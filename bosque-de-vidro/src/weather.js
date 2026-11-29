@@ -85,7 +85,7 @@ export function createWeather(scene, W) {
   function set(n) { name = n; target = PRESETS[n]; }
   function water(at) { showerT = 2.8; showerAt.copy(at); sdrops.forEach(d => { d.x = at.x + (Math.random() - 0.5) * 0.9; d.z = at.z + (Math.random() - 0.5) * 0.7; d.y = at.y + 0.6 + Math.random() * 1.2; }); }
 
-  function update(dt, t, night) {
+  function update(dt, t, night, dusk = 0, sunDir = null) {
     const k = 1 - Math.exp(-dt / 3.5);
     KEYS.forEach(key => { cur[key] = lerp(cur[key], target[key], k); });
     const n = night;
@@ -94,7 +94,11 @@ export function createWeather(scene, W) {
     const dayTop = SKY.clear[0].clone().lerp(SKY.over[0], cur.cloud).lerp(SKY.storm[0], clamp(cur.storm * 0.9 + cur.rain * 0.35, 0, 1));
     const dayHor = SKY.clear[1].clone().lerp(SKY.over[1], cur.cloud).lerp(SKY.storm[1], clamp(cur.storm * 0.9 + cur.rain * 0.35, 0, 1));
     const nTop = SKY.night[0].clone().lerp(SKY.nightStorm[0], cur.cloud * 0.7), nHor = SKY.night[1].clone().lerp(SKY.nightStorm[1], cur.cloud * 0.7);
+    const duskK = dusk * (1 - cur.cloud * 0.7);
+    dayHor.lerp(new THREE.Color('#f0a46e'), duskK * 0.75); dayTop.lerp(new THREE.Color('#5b5a8c'), duskK * 0.45);
     out.top.copy(dayTop).lerp(nTop, n); out.hor.copy(dayHor).lerp(nHor, n);
+    if (sunDir) skyMat.uniforms.sunDir.value.copy(sunDir);
+    skyMat.uniforms.sunCol.value.set('#fff0d0').lerp(new THREE.Color('#ff9a50'), dusk);
     const fogHor = out.hor.clone().lerp(new THREE.Color('#dfe6e2'), cur.fog * 1.5 * (1 - n));
     skyMat.uniforms.top.value.copy(out.top); skyMat.uniforms.hor.value.copy(fogHor);
     skyMat.uniforms.bot.value.copy(fogHor).multiplyScalar(0.35);
@@ -144,5 +148,6 @@ export function createWeather(scene, W) {
     return cur;
   }
 
-  return { update, set, water, get name() { return name; }, cur, out, PRESETS };
+  function snap(n) { name = n; target = PRESETS[n]; KEYS.forEach(k => { cur[k] = target[k]; }); }
+  return { update, set, snap, water, get name() { return name; }, cur, out, PRESETS };
 }

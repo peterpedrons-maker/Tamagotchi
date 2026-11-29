@@ -7,136 +7,169 @@
 <title>Bosque de Vidro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
 <style>
-/* One full-screen 3D view with a quiet glass HUD over it. Deliberately single (dark) look. */
+/* Two worlds: dark glass over the 3D scene (menu, game) and warm paper for world creation (wizard). */
 :root {
-  --bg: #121a16;
-  --panel: rgba(14, 22, 19, 0.5);
-  --ink: #edf3ea;
-  --muted: #a3b4a6;
-  --jade: #9bd0a3;
-  --amber: #ecc883;
-  --line: rgba(237, 243, 234, 0.16);
+  --bg: #121a16; --panel: rgba(14, 22, 19, 0.52); --ink: #edf3ea; --muted: #a3b4a6; --jade: #9bd0a3; --amber: #ecc883; --line: rgba(237, 243, 234, 0.16);
+  --paper: #ece3cd; --paper-2: #f6f0e1; --paper-ink: #33281d; --paper-muted: #7d6b55; --seal: #b3402a; --paper-line: rgba(80, 64, 44, .22);
   --font-display: "Shippori Mincho", "Iowan Old Style", Georgia, serif;
   --font-ui: "Zen Kaku Gothic New", "Hiragino Sans", system-ui, sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font-ui); overflow: hidden; }
+button { font-family: var(--font-ui); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; }
 #app { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 #app canvas { display: block; width: 100%; height: 100%; cursor: grab; }
-#app canvas:active { cursor: grabbing; }
-#app.pruning canvas { cursor: crosshair; }
+#app.aiming canvas { cursor: crosshair; }
+.safe { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 
-.hud {
-  position: fixed; left: 0; right: 0; top: 0; z-index: 2;
-  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
-  padding: calc(16px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 36px max(16px, env(safe-area-inset-left, 0px));
-  pointer-events: none;
-  background: linear-gradient(to bottom, rgba(8,13,11,.55), rgba(8,13,11,0));
-}
-.day { display: grid; gap: 3px; text-shadow: 0 1px 10px rgba(0,0,0,.5); }
-.day .name { font-family: var(--font-display); font-weight: 700; font-size: 21px; letter-spacing: .02em; }
-.day .when { font-size: 11.5px; color: #dfe9dc; opacity: .85; letter-spacing: .1em; text-transform: uppercase; }
-.wx { margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 8px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-size: 12px; justify-self: start; text-shadow: none; }
-.wx svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; color: var(--amber); }
+/* screen switching */
+.screen { display: none; }
+body[data-screen="menu"] #menu, body[data-screen="wizard"] #wizard, body[data-screen="game"] #game { display: block; }
+body[data-screen="wizard"] #app { visibility: hidden; }
+.step { display: none; }
+body[data-step="map"] #stepMap, body[data-step="species"] #stepSpecies, body[data-step="companion"] #stepCompanion, body[data-step="name"] #stepName { display: flex; }
+
+/* ---------- main menu ---------- */
+#menu { position: fixed; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(to bottom, rgba(6,10,8,.55), rgba(6,10,8,0) 38%, rgba(6,10,8,0) 55%, rgba(6,10,8,.75)); }
+.menu-inner { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding-top: calc(54px + env(safe-area-inset-top, 0px)); padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+.title { text-align: center; text-shadow: 0 2px 24px rgba(0,0,0,.45); }
+.title small { display: block; font-size: 12px; letter-spacing: .32em; text-transform: uppercase; color: #dbe7d8; opacity: .85; margin-bottom: 10px; }
+.title h1 { margin: 0; font: 800 clamp(40px, 11vw, 64px)/1 var(--font-display); letter-spacing: .01em; }
+.title p { margin: 12px auto 0; max-width: 30ch; color: #e1ebde; font-size: 14px; line-height: 1.55; opacity: .9; }
+.menu-btns { display: grid; gap: 10px; width: min(360px, 100%); margin: 0 auto; pointer-events: auto; }
+.mbtn { appearance: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  border-radius: 16px; padding: 14px 18px; font: 700 16px var(--font-ui); text-align: left; cursor: pointer; display: grid; gap: 2px; }
+.mbtn small { font: 400 12.5px var(--font-ui); color: var(--muted); }
+.mbtn.primary { background: rgba(155, 208, 163, .9); color: #10200f; border-color: transparent; }
+.mbtn.primary small { color: #2c4a2c; }
+.mbtn:active { transform: scale(.98); }
+
+/* ---------- dialogs ---------- */
+.dialog { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(5,8,7,.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.dialog[hidden] { display: none; }
+.dialog .box { width: min(380px, calc(100% - 32px)); background: rgba(16,24,21,.94); border: 1px solid var(--line); border-radius: 22px; padding: 20px; display: grid; gap: 14px; }
+.dialog h2 { margin: 0; font: 700 20px var(--font-display); }
+.dialog p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+.seg button, .dbtn { appearance: none; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--ink); border-radius: 12px; padding: 10px 8px; font: 500 13px var(--font-ui); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: rgba(155,208,163,.22); border-color: rgba(155,208,163,.65); color: #e2f6e5; }
+.dbtn.primary { background: var(--jade); color: #10200f; border-color: transparent; font-weight: 700; }
+.dbtn.danger { background: #c4553e; color: #fff; border-color: transparent; font-weight: 700; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.note { font-size: 12px !important; }
+
+/* ---------- wizard (paper) ---------- */
+#wizard { position: fixed; inset: 0; z-index: 3; background: var(--paper); color: var(--paper-ink); color-scheme: light; }
+.step { position: absolute; inset: 0; flex-direction: column; padding-top: calc(14px + env(safe-area-inset-top, 0px)); padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); gap: 12px; }
+.whead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.whead .back { appearance: none; border: 0; background: none; color: var(--paper-muted); font: 500 14px var(--font-ui); cursor: pointer; padding: 6px 0; }
+.whead .stepn { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--paper-muted); }
+.wtitle { margin: 0; font: 800 26px/1.15 var(--font-display); text-wrap: balance; }
+.wsub { margin: 0; color: var(--paper-muted); font-size: 14px; line-height: 1.5; }
+.pbtn { appearance: none; border: 1px solid var(--paper-line); background: var(--paper-2); color: var(--paper-ink); border-radius: 12px; padding: 9px 12px; font: 500 13px var(--font-ui); cursor: pointer; white-space: nowrap; }
+.go { appearance: none; border: 0; background: var(--seal); color: #fff; border-radius: 14px; padding: 15px; font: 700 16px var(--font-ui); cursor: pointer; width: 100%; }
+.go:disabled { opacity: .4; cursor: default; }
+#map { flex: 1; min-height: 0; width: 100%; display: block; touch-action: manipulation; cursor: pointer; }
+.card { background: var(--paper-2); border: 1px solid var(--paper-line); border-radius: 16px; padding: 14px; display: grid; gap: 8px; min-height: 92px; }
+.card p { margin: 0; font-size: 13.5px; line-height: 1.5; color: #5a4a38; }
+.card .muted { color: var(--paper-muted); }
+.rc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rc-head b { font: 800 18px var(--font-display); }
+.tag { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--seal); border: 1px solid rgba(179,64,42,.4); border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
+.cbars { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.cbar { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; font-size: 12px; color: var(--paper-muted); }
+.cbar i { height: 5px; border-radius: 5px; background: linear-gradient(90deg, #8a6d3b calc(var(--v) * 100%), rgba(80,64,44,.15) 0); }
+.picks { display: grid; gap: 10px; overflow-y: auto; min-height: 0; flex: 1; align-content: start; }
+.pick { appearance: none; text-align: left; border: 1.5px solid var(--paper-line); background: var(--paper-2); color: var(--paper-ink); border-radius: 16px; padding: 14px; display: grid; grid-template-columns: 38px 1fr; gap: 12px; cursor: pointer; align-items: start; }
+.pick.on { border-color: var(--seal); box-shadow: 0 0 0 3px rgba(179,64,42,.15); }
+.pick .swatch { width: 38px; height: 38px; border-radius: 12px; border: 1px solid rgba(0,0,0,.15); }
+.pick b { font: 800 17px var(--font-display); display: block; margin-bottom: 3px; }
+.pick small { display: block; font-size: 13px; line-height: 1.45; color: #5a4a38; }
+.pick em { display: inline-block; margin-top: 7px; font-style: normal; font-size: 11.5px; padding: 3px 8px; border-radius: 999px; }
+.pick em.good { background: rgba(80,130,70,.15); color: #3e6b33; }
+.pick em.hard { background: rgba(179,64,42,.12); color: var(--seal); }
+.namebox { display: grid; gap: 8px; }
+.namebox input { appearance: none; border: 1.5px solid var(--paper-line); background: var(--paper-2); color: var(--paper-ink); border-radius: 14px; padding: 14px; font: 700 18px var(--font-display); width: 100%; }
+.summary { background: var(--paper-2); border: 1px solid var(--paper-line); border-radius: 16px; padding: 14px; display: grid; gap: 8px; font-size: 14px; }
+.summary div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--paper-line); padding-bottom: 6px; }
+.summary div:last-child { border: 0; padding: 0; }
+.summary span { color: var(--paper-muted); }
+.spacer { flex: 1; }
+
+/* ---------- game HUD ---------- */
+.hud { position: fixed; left: 0; right: 0; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  padding-top: calc(14px + env(safe-area-inset-top, 0px)); padding-bottom: 36px; pointer-events: none; background: linear-gradient(to bottom, rgba(8,13,11,.6), rgba(8,13,11,0)); }
+.who { display: grid; gap: 4px; text-shadow: 0 1px 10px rgba(0,0,0,.5); min-width: 0; }
+.who .name { font: 700 19px var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 48vw; }
+.who .when { font-size: 11.5px; color: #dfe9dc; letter-spacing: .08em; text-transform: uppercase; opacity: .9; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 8px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-size: 12px; text-shadow: none; }
+.chip svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; color: var(--amber); }
+.grow { margin-top: 6px; width: min(210px, 50vw); padding: 8px 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); text-shadow: none; }
+.grow b { font: 700 13px var(--font-display); }
+.grow .bar { margin-top: 6px; }
 .right { display: grid; gap: 8px; justify-items: end; }
-.meters {
-  display: grid; gap: 7px; padding: 10px 12px; border-radius: 15px;
-  background: var(--panel); backdrop-filter: blur(12px) saturate(1.2); -webkit-backdrop-filter: blur(12px) saturate(1.2);
-  border: 1px solid var(--line);
-}
-.meter { display: grid; grid-template-columns: 15px 58px 24px; align-items: center; gap: 7px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meters { display: grid; gap: 7px; padding: 10px 12px; border-radius: 15px; background: var(--panel); backdrop-filter: blur(12px) saturate(1.2); -webkit-backdrop-filter: blur(12px) saturate(1.2); border: 1px solid var(--line); }
+.meter { display: grid; grid-template-columns: 15px 50px 24px; align-items: center; gap: 7px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .meter svg, .mini svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+.bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,.14); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: inherit; background: var(--jade); transition: width .6s ease; }
-.meter.hum { color: #a6dcde; } .meter.hum i { background: #a6dcde; }
-.meter.lux { color: var(--amber); } .meter.lux i { background: var(--amber); }
-.meter.har { color: var(--jade); }
-.mini {
-  pointer-events: auto; appearance: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  border-radius: 12px; height: 34px; padding: 0 11px; display: flex; align-items: center; gap: 6px; font: 500 11.5px var(--font-ui); cursor: pointer;
-}
-.mini:focus-visible, .tool:focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; }
-
-.hint {
-  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; pointer-events: none;
-  padding: 10px 16px; border-radius: 999px; background: rgba(10,16,13,.55); border: 1px solid var(--line);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: 13px; white-space: nowrap; transition: opacity .8s ease;
-}
+.meter.m1 { color: #a6dcde; } .meter.m1 i { background: #a6dcde; }
+.meter.m2 { color: #f0a7a0; } .meter.m2 i { background: #f0a7a0; }
+.meter.m3 { color: var(--jade); }
+.mini { pointer-events: auto; appearance: none; border: 1px solid var(--line); background: var(--panel); color: var(--ink); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 12px; height: 34px; padding: 0 11px; display: flex; align-items: center; gap: 6px; font: 500 11.5px var(--font-ui); cursor: pointer; }
+.hint { position: fixed; left: 50%; top: 72%; transform: translate(-50%, -50%); z-index: 2; pointer-events: none; padding: 10px 16px; border-radius: 999px; background: rgba(10,16,13,.55); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: 13px; white-space: nowrap; transition: opacity .8s ease; }
 .hint.gone { opacity: 0; }
-
-.toolbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 2;
-  display: grid; grid-template-columns: repeat(5, minmax(0, 84px)); justify-content: center; gap: 7px;
-  padding: 34px max(14px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
-  background: linear-gradient(to top, rgba(8,13,11,.7), rgba(8,13,11,.3) 60%, transparent);
-  pointer-events: none;
-}
-.tool {
-  pointer-events: auto; appearance: none; border: 1px solid var(--line); background: var(--panel);
-  backdrop-filter: blur(12px) saturate(1.2); -webkit-backdrop-filter: blur(12px) saturate(1.2);
-  color: var(--ink); border-radius: 18px; padding: 10px 4px 8px;
-  display: grid; justify-items: center; gap: 4px; cursor: pointer;
-  font: 500 11px/1.1 var(--font-ui); letter-spacing: .02em;
-  transition: transform .15s ease, background .2s ease, border-color .2s ease;
-}
+.toolbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 80px)); justify-content: center; gap: 7px;
+  padding-top: 34px; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, rgba(8,13,11,.72), rgba(8,13,11,.3) 60%, transparent); pointer-events: none; }
+.tool { pointer-events: auto; appearance: none; border: 1px solid var(--line); background: var(--panel); backdrop-filter: blur(12px) saturate(1.2); -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  color: var(--ink); border-radius: 18px; padding: 10px 2px 8px; display: grid; justify-items: center; gap: 4px; cursor: pointer; font: 500 11px/1.1 var(--font-ui); }
 .tool svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .tool:active { transform: scale(.95); }
 .tool[aria-pressed="true"] { background: rgba(155,208,163,.22); border-color: rgba(155,208,163,.6); color: #e2f6e5; }
-
-.toast {
-  position: fixed; left: 50%; bottom: calc(118px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 8px); z-index: 3;
-  max-width: calc(100% - 40px); padding: 9px 15px; border-radius: 999px;
-  background: rgba(12,18,16,.72); border: 1px solid var(--line);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  font-size: 13px; text-align: center; opacity: 0; transition: opacity .35s ease, transform .35s ease; pointer-events: none;
-}
+.modebar { position: fixed; left: 50%; top: calc(150px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 999px; background: rgba(155,208,163,.92); color: #10200f; font: 500 13px var(--font-ui); max-width: calc(100% - 24px); }
+.modebar[hidden] { display: none; }
+.modebar button { appearance: none; border: 0; border-radius: 999px; background: rgba(16,32,15,.15); color: #10200f; padding: 6px 12px; font: 700 12px var(--font-ui); cursor: pointer; white-space: nowrap; }
+.toast { position: fixed; left: 50%; bottom: calc(118px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 8px); z-index: 25; max-width: calc(100% - 40px); width: max-content; padding: 10px 16px; border-radius: 16px;
+  background: rgba(12,18,16,.8); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-size: 13px; line-height: 1.45; text-align: center; opacity: 0; transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
-
-.sheet {
-  position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 4;
-  width: min(440px, calc(100% - 20px));
-  border-radius: 26px; padding: 18px 18px 20px;
-  background: rgba(13,19,17,.88); border: 1px solid var(--line);
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-  transform: translate(-50%, calc(100% + 40px)); transition: transform .45s cubic-bezier(.2,.8,.2,1);
-}
+.sheet { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 4; width: min(440px, calc(100% - 20px)); max-height: 70vh; overflow-y: auto;
+  border-radius: 26px; padding: 18px 18px 20px; background: rgba(13,19,17,.92); border: 1px solid var(--line); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  transform: translate(-50%, calc(100% + 40px)); transition: transform .45s cubic-bezier(.2,.8,.2,1); }
 .sheet.open { transform: translate(-50%, 0); }
-.sheet header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.sheet header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; gap: 10px; }
 .sheet h2 { margin: 0; font: 700 18px var(--font-display); }
 .sheet .close { appearance: none; background: none; border: 0; color: var(--muted); font: 500 13px var(--font-ui); cursor: pointer; padding: 6px; }
+.plants { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.plant { appearance: none; text-align: left; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--ink); border-radius: 14px; padding: 11px; display: grid; gap: 3px; cursor: pointer; }
+.plant b { font: 700 14px var(--font-display); }
+.plant small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.plant .cost { font-size: 11.5px; color: var(--amber); margin-top: 3px; }
+.plant:disabled { opacity: .4; cursor: default; }
+.bookhead { display: grid; gap: 3px; margin-bottom: 12px; }
+.bookhead b { font: 700 16px var(--font-display); } .bookhead small { color: var(--muted); font-size: 12.5px; }
 .critters { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.critter { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; }
-.critter .dot { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,.05); border: 1px solid var(--line); }
-.critter .dot span { width: 12px; height: 12px; border-radius: 50%; }
+.critter { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: center; }
+.critter .dot { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: rgba(155,208,163,.15); border: 1px solid var(--line); }
+.critter .dot span { width: 10px; height: 10px; border-radius: 50%; background: var(--jade); }
 .critter b { font-weight: 700; font-size: 14px; display: block; }
 .critter small { color: var(--muted); font-size: 12px; line-height: 1.35; display: block; }
 .critter .mood { font-size: 11px; color: var(--jade); white-space: nowrap; }
-.critter.locked { opacity: .5; } .critter.locked .mood { color: var(--muted); }
+.critter.locked .dot { background: rgba(255,255,255,.04); } .critter.locked .dot span { background: rgba(255,255,255,.2); }
+.critter.locked .mood { color: var(--muted); }
+.loading { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(8,12,10,.7); font: 700 18px var(--font-display); }
+.loading[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .sheet, .toast, .bar i, .hint { transition: none; } }
 </style>
 </head>
-<body>
+<body data-screen="menu" data-step="map">
 <div id="app" aria-label="Bosque em miniatura 3D: arraste para girar, use a pinça ou a roda do mouse para dar zoom"></div>
-
-<div class="hud">
-  <div class="day"><span class="name">Bosque de Vidro</span><span class="when" id="when">Manhã · dia 12</span>
-    <span class="wx" aria-live="polite"><svg viewBox="0 0 24 24"><use id="wxIcon" href="#i-sun"/></svg><span id="wxLabel">Sol</span></span></div>
-  <div class="right">
-    <div class="meters" aria-label="Estado do bosque">
-      <div class="meter hum"><svg viewBox="0 0 24 24"><path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/></svg><div class="bar"><i id="mHum"></i></div><span id="vHum">68</span></div>
-      <div class="meter lux"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg><div class="bar"><i id="mLux"></i></div><span id="vLux">80</span></div>
-      <div class="meter har"><svg viewBox="0 0 24 24"><path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15"/><path d="M5 19 14 10"/></svg><div class="bar"><i id="mHar"></i></div><span id="vHar">74</span></div>
-    </div>
-    <button class="mini" id="tReset" type="button"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>Centralizar</button>
-  </div>
-</div>
-
-<div class="hint" id="hint">Arraste para girar · pinça para zoom</div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
@@ -145,26 +178,131 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   <symbol id="i-storm" viewBox="0 0 24 24"><path d="M7 13h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 6.2 3.5 3.5 0 0 0 7 13z"/><path d="M12.5 14l-2.5 4h3l-2 4"/></symbol>
   <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3"/><path d="M3 14h15a3 3 0 1 1-3 3"/><path d="M3 19h6"/></symbol>
   <symbol id="i-fog" viewBox="0 0 24 24"><path d="M4 9h16M3 13h18M5 17h14"/></symbol>
+  <symbol id="i-seed" viewBox="0 0 24 24"><path d="M12 20c-4-2-6-6-5-11 4 0 7 3 7 7"/><path d="M12 20c3-2 5-5 4-9-3 0-5 2-5 5"/></symbol>
 </svg>
-<nav class="toolbar" aria-label="Ferramentas">
-  <button class="tool" id="tWater" type="button"><svg viewBox="0 0 24 24"><path d="M5 10h10v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M15 12l5-4"/><path d="M15 10a3 3 0 0 0-3-3H9"/><path d="M20 11v.01M21 14v.01M19 14.5v.01"/></svg>Regar</button>
-  <button class="tool" id="tPrune" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="6" cy="17.5" r="2.6"/><circle cx="6" cy="6.5" r="2.6"/><path d="M8.3 8 20 18.5M8.3 16 20 5.5"/></svg>Podar</button>
-  <button class="tool" id="tWeather" type="button"><svg viewBox="0 0 24 24"><use href="#i-rain"/></svg>Clima</button>
-  <button class="tool" id="tLight" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.4 6.4 0 0 0 10 10z"/></svg><span id="lightLabel">Noite</span></button>
-  <button class="tool" id="tLife" type="button" aria-expanded="false" aria-controls="sheet"><svg viewBox="0 0 24 24"><path d="M12 8v10"/><path d="M12 10C9.5 5 4.5 5.5 5 9.5c.5 3.5 4.5 3.5 7 2.5"/><path d="M12 10c2.5-5 7.5-4.5 7-.5-.5 3.5-4.5 3.5-7 2.5"/><path d="M12 13c-2 1-4.5 3-3.7 5.2.8 1.6 3.2.5 3.7-2.2M12 13c2 1 4.5 3 3.7 5.2-.8 1.6-3.2.5-3.7-2.2"/></svg>Habitantes</button>
-</nav>
 
-<section class="sheet" id="sheet" aria-label="Habitantes">
-  <header><h2>Habitantes</h2><button class="close" id="closeSheet" type="button">Fechar</button></header>
-  <ul class="critters">
-    <li class="critter"><div class="dot"><span style="background:#7aa344"></span></div><div><b>Rã-musgo</b><small>Adora chuva. Mora na pedra musgosa da beira do lago.</small></div><span class="mood">Contente</span></li>
-    <li class="critter"><div class="dot"><span style="background:#e08a63"></span></div><div><b>Camarões-cristal</b><small>Limpam o lago. Ficam mais vermelhos com água limpa.</small></div><span class="mood">5 no lago</span></li>
-    <li class="critter"><div class="dot"><span style="background:#f07a2a"></span></div><div><b>Carpas-anãs</b><small>Nadam em volta da ilha. Fogem quando você toca no lago.</small></div><span class="mood">4 no lago</span></li>
-    <li class="critter"><div class="dot"><span style="background:#b98d5c"></span></div><div><b>Caracol-âmbar</b><small>Sobe o tronco do bonsai devagar.</small></div><span class="mood">Curioso</span></li>
-    <li class="critter"><div class="dot"><span style="background:#f0c36b"></span></div><div><b>Borboleta-de-cobre</b><small>Aparece de dia quando a harmonia passa de 70.</small></div><span class="mood">Visitando</span></li>
-    <li class="critter locked"><div class="dot"><span style="background:#c9e07a"></span></div><div><b>Vaga-lumes</b><small>Surgem à noite se o musgo estiver úmido.</small></div><span class="mood">À noite</span></li>
-  </ul>
+<!-- ============ MAIN MENU ============ -->
+<section id="menu" class="screen">
+  <div class="menu-inner safe">
+    <div class="title">
+      <small>Um jogo de cuidar</small>
+      <h1>Bosque de Vidro</h1>
+      <p>Escolha um canto de um mundo novo, plante um bonsai e acompanhe ele crescer, chuva após chuva.</p>
+    </div>
+    <div class="menu-btns">
+      <button class="mbtn primary" id="btnContinue" type="button" hidden>Continuar<small id="continueInfo"></small></button>
+      <button class="mbtn" id="btnNew" type="button">Novo jogo<small>Gerar um mundo e escolher onde plantar</small></button>
+      <button class="mbtn" id="btnOptions" type="button">Opções<small>Qualidade gráfica e velocidade do tempo</small></button>
+    </div>
+  </div>
 </section>
+
+<!-- ============ NEW GAME WIZARD ============ -->
+<section id="wizard" class="screen">
+  <div class="step safe" id="stepMap">
+    <div class="whead"><button class="back" data-back="menu" type="button">← Menu</button><span class="stepn">Passo 1 de 4</span><button class="pbtn" id="btnReroll" type="button">Outro mundo</button></div>
+    <div><h2 class="wtitle" id="worldTitle">Mundo</h2><p class="wsub">Um mundo novo foi criado. Escolha a região onde o seu bonsai vai crescer.</p></div>
+    <canvas id="map" aria-label="Mapa do mundo; toque numa região para escolher"></canvas>
+    <div class="card" id="regionCard"></div>
+    <button class="go" id="btnRegion" type="button" disabled>Escolher esta região</button>
+  </div>
+
+  <div class="step safe" id="stepSpecies">
+    <div class="whead"><button class="back" data-back="map" type="button">← Mapa</button><span class="stepn">Passo 2 de 4</span><span></span></div>
+    <div><h2 class="wtitle">Qual árvore você vai plantar?</h2><p class="wsub">Cada espécie gosta de um clima. Ela vai viver com o tempo da região que você escolheu.</p></div>
+    <div class="picks" id="speciesList"></div>
+    <button class="go" id="btnSpecies" type="button" disabled>Continuar</button>
+  </div>
+
+  <div class="step safe" id="stepCompanion">
+    <div class="whead"><button class="back" data-back="species" type="button">← Espécie</button><span class="stepn">Passo 3 de 4</span><span></span></div>
+    <div><h2 class="wtitle">Quem vem morar primeiro?</h2><p class="wsub">Os outros bichos chegam sozinhos, dependendo de como você cuida do bosque.</p></div>
+    <div class="picks" id="companionList"></div>
+    <button class="go" id="btnCompanion" type="button" disabled>Continuar</button>
+  </div>
+
+  <div class="step safe" id="stepName">
+    <div class="whead"><button class="back" data-back="companion" type="button">← Habitante</button><span class="stepn">Passo 4 de 4</span><span></span></div>
+    <div><h2 class="wtitle">Dê um nome ao seu bosque</h2><p class="wsub">Ele começa pequeno: uma muda, um pouco de musgo e o seu primeiro habitante.</p></div>
+    <div class="namebox"><label class="label" for="bosqueName" style="color:var(--paper-muted)">Nome</label><input id="bosqueName" maxlength="28" autocomplete="off"></div>
+    <div class="spacer"></div>
+    <button class="go" id="btnPlant" type="button">Plantar</button>
+  </div>
+</section>
+
+<!-- ============ GAME ============ -->
+<section id="game" class="screen">
+  <div class="hud safe">
+    <div class="who">
+      <span class="name" id="hName">Bosque</span>
+      <span class="when" id="hWhen">Dia 1 · 07:00</span>
+      <div class="chips">
+        <span class="chip" aria-live="polite"><svg viewBox="0 0 24 24"><use id="wxIcon" href="#i-sun"/></svg><span id="wxLabel">Sol</span></span>
+        <span class="chip" title="Sementes"><svg viewBox="0 0 24 24" style="color:var(--jade)"><use href="#i-seed"/></svg><span id="seedChip">0</span></span>
+      </div>
+      <div class="grow"><b id="stage">Muda</b><div class="bar"><i id="growBar"></i></div></div>
+    </div>
+    <div class="right">
+      <div class="meters" aria-label="Estado do bosque">
+        <div class="meter m1" title="Umidade do solo"><svg viewBox="0 0 24 24"><path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/></svg><div class="bar"><i id="mMoist"></i></div><span id="vMoist">0</span></div>
+        <div class="meter m2" title="Saúde do bonsai"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><div class="bar"><i id="mHealth"></i></div><span id="vHealth">0</span></div>
+        <div class="meter m3" title="Harmonia do bosque"><svg viewBox="0 0 24 24"><path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15"/><path d="M5 19 14 10"/></svg><div class="bar"><i id="mHar"></i></div><span id="vHar">0</span></div>
+      </div>
+      <button class="mini" id="tHome" type="button"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>Centralizar</button>
+    </div>
+  </div>
+  <div class="hint" id="hint">Arraste para girar · pinça para zoom</div>
+  <div class="modebar" id="modeBar" hidden><span id="modeText"></span><button id="modeCancel" type="button">Cancelar</button></div>
+
+  <nav class="toolbar safe" aria-label="Ferramentas">
+    <button class="tool" id="tWater" type="button"><svg viewBox="0 0 24 24"><path d="M5 10h10v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M15 12l5-4"/><path d="M15 10a3 3 0 0 0-3-3H9"/><path d="M20 11v.01M21 14v.01M19 14.5v.01"/></svg>Regar</button>
+    <button class="tool" id="tPrune" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="6" cy="17.5" r="2.6"/><circle cx="6" cy="6.5" r="2.6"/><path d="M8.3 8 20 18.5M8.3 16 20 5.5"/></svg>Podar</button>
+    <button class="tool" id="tPlant" type="button"><svg viewBox="0 0 24 24"><use href="#i-seed"/><path d="M5 21h14"/></svg>Plantar</button>
+    <button class="tool" id="tBook" type="button"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>Caderno</button>
+    <button class="tool" id="tPause" type="button"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+  </nav>
+
+  <section class="sheet" id="plantSheet" aria-label="Plantar">
+    <header><h2>Plantar</h2><span class="chip"><svg viewBox="0 0 24 24" style="color:var(--jade)"><use href="#i-seed"/></svg><span id="seedCount">0</span> sementes</span><button class="close" data-close type="button">Fechar</button></header>
+    <div class="plants" id="plantList"></div>
+    <p class="note" style="color:var(--muted);margin:12px 0 0">O vento traz sementes novas com o tempo. Ventanias trazem mais.</p>
+  </section>
+  <section class="sheet" id="bookSheet" aria-label="Caderno do bosque">
+    <header><h2>Caderno do bosque</h2><button class="close" data-close type="button">Fechar</button></header>
+    <div class="bookhead" id="bookHead"></div>
+    <ul class="critters" id="animalList"></ul>
+  </section>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- ============ DIALOGS ============ -->
+<div class="dialog" id="pause" hidden>
+  <div class="box">
+    <h2>Pausa</h2>
+    <p>O bosque fica salvo. O tempo continua passando lá dentro mesmo com o jogo fechado.</p>
+    <button class="dbtn primary" id="resume" type="button">Voltar ao bosque</button>
+    <button class="dbtn" id="btnOptions2" type="button">Opções</button>
+    <button class="dbtn" id="quit" type="button">Menu principal</button>
+  </div>
+</div>
+<div class="dialog" id="options" hidden>
+  <div class="box">
+    <h2>Opções</h2>
+    <div><div class="label">Qualidade gráfica</div><div class="seg"><button data-opt="quality" data-val="baixa" type="button">Baixa</button><button data-opt="quality" data-val="media" type="button">Média</button><button data-opt="quality" data-val="alta" type="button">Alta</button></div>
+      <p class="note" style="margin-top:6px">A quantidade de folhas e musgo muda ao criar ou carregar um bosque.</p></div>
+    <div><div class="label">Velocidade do tempo</div><div class="seg"><button data-opt="speed" data-val="normal" type="button">Normal · 1 dia = 6 min</button><button data-opt="speed" data-val="rapido" type="button">Rápida · 1 dia = 1 min</button></div></div>
+    <button class="dbtn primary" id="closeOptions" type="button">Pronto</button>
+  </div>
+</div>
+<div class="dialog" id="confirmNew" hidden>
+  <div class="box">
+    <h2>Começar de novo?</h2>
+    <p>Um novo jogo substitui o bosque salvo. Essa ação não pode ser desfeita.</p>
+    <div class="row"><button class="dbtn" id="confirmNo" type="button">Cancelar</button><button class="dbtn danger" id="confirmYes" type="button">Novo jogo</button></div>
+  </div>
+</div>
+<div class="loading" id="loading">Preparando o bosque…</div>
 
 <script type="module" src="/src/main.js"></script>
 </body>

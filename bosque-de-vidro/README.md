@@ -1,34 +1,44 @@
 # Bosque de Vidro
 
-Jogo zen em 3D: um bosque em miniatura numa grande bandeja de cerâmica (suiban),
-ao ar livre, com bonsai, lago, bichinhos e clima de verdade: sol, nuvens, chuva,
-tempestade com raios, ventania e neblina.
+Jogo zen em 3D sobre fazer um bonsai crescer.
 
-Feito com [Three.js](https://threejs.org) (WebGL) e Vite. Roda no navegador,
-inclusive no celular. Toda a cena é gerada por código: pedras, bonsai, musgo,
-samambaias, água e criaturas.
+Cada novo jogo gera um mundo fictício (um mapa ilustrado com regiões, rios e
+montanhas). Você escolhe a região onde vai plantar, a espécie de árvore e o
+primeiro habitante. A partir daí o tempo passa sozinho: dia e noite, e um clima
+aleatório que depende da região (sol, nublado, chuva, tempestade, ventania,
+neblina). Você não controla o clima; você cuida do bosque.
+
+## Objetivo
+
+Levar o bonsai de **muda** a **bonsai lendário** (muda → jovem → adulto →
+ancião → lendário). Ele cresce mais rápido com saúde e harmonia altas.
+
+- **Saúde** depende da umidade do solo estar na faixa que a espécie gosta, de
+  luz e de vento/sol que ela tolera.
+- **Harmonia** sobe com variedade de plantas, habitantes e poda; cai quando os
+  galhos crescem desordenados.
+- **Sementes** chegam com o vento (ventanias trazem mais) e servem para plantar.
+- **Habitantes** chegam sozinhos quando o bosque atende o que eles precisam
+  (veja o Caderno no jogo).
 
 ## Rodar
 
 ```bash
 npm install
-npm run dev      # abre em http://localhost:5173
+npm run dev      # http://localhost:5173
 npm run build    # gera dist/
 ```
 
-## Controles
-
-- Arrastar: girar a câmera · pinça / roda do mouse: zoom
-- Tocar na cena: aproxima a câmera daquele ponto · botão "Centralizar" volta
-- Regar, Podar (toque nas copas do bonsai), Clima, Noite/Dia, Habitantes
-- O clima também muda sozinho a cada 1–2 minutos
-- Tocar na rã ou no lago
+`?still` na URL desliga a animação e expõe `window.__bosque.step()` para
+screenshots automáticos.
 
 ## Estrutura
 
-- `src/main.js`: renderer, câmera orbital, luzes, dia/noite, interações e HUD
-- `src/world.js`: monta a bandeja, terreno, pedras, bonsai, bordo, azaleias, musgo, grama, lago e bichos
+- `src/main.js`: telas (menu, criação de mundo, jogo, pausa, opções), câmera, luz, loop e HUD
+- `src/game.js`: regras: regiões, espécies, plantas, habitantes, simulação e salvamento
+- `src/mapgen.js`: gerador de mundo e mapa ilustrado
+- `src/world.js`: a bandeja, terreno, pedras e vegetação nativa de cada região, bichos e plantio
+- `src/bonsai.js`: o bonsai do jogador, reconstruído conforme cresce
+- `src/flora.js`: peças de plantas (galhos, copas, samambaias, musgo, grama, azaleias, cogumelos)
 - `src/weather.js`: céu, nuvens, chuva, raios, vento e superfícies molhadas
-- `?still` na URL desliga a animação e expõe `window.__bosque.step()` (para screenshots automáticos)
-- `src/util.js`: ruído, números aleatórios com semente e texturas desenhadas em canvas
-- `public/waternormals.jpg`: textura de ondas da água (exemplos do three.js, MIT)
+- `src/util.js`: ruído, números aleatórios com semente, texturas e vento nas plantas
