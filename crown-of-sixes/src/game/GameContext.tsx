@@ -81,6 +81,7 @@ type Action =
   | { type: 'BUY_META_UPGRADE'; upgradesPatch: Partial<MetaUpgrades>; shardCost: number }
   | { type: 'UNLOCK_META_COSMETIC_SET'; setId: string; shardCost: number }
   | { type: 'REFRESH_META_FROM_STORAGE' }
+  | { type: 'DEBUG_PATCH'; patch: Partial<GameState> }
   | { type: 'SAVE_AND_QUIT' };
 
 const generateInitialDice = (): Dice[] => {
@@ -1056,6 +1057,8 @@ function reducer(state: GameState, action: Action): GameState {
           };
         }
 
+        case 'DEBUG_PATCH':
+          return import.meta.env.DEV ? { ...state, ...action.patch } : state;
         default:
           return state;
       }
@@ -1073,6 +1076,7 @@ function reducer(state: GameState, action: Action): GameState {
           metaUpgrades: meta.upgrades
         };
       });
+      if (import.meta.env.DEV) (window as any).__game = { state, dispatch };
       return <GameContext.Provider value={{ state, dispatch }}>{children}</GameContext.Provider>;
     }
 

@@ -121,3 +121,14 @@ html, body, #root {
   .face-3 { transform: rotateX(90deg) translateZ(4rem); }
   .face-4 { transform: rotateX(-90deg) translateZ(4rem); }
 }
+
+/* Horizontal/vertical scrollers that shouldn't show a scrollbar track */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* "Rotate your phone" notice: only on touch phones held sideways, where the
+   dice table would be squeezed to a sliver. Tablets/desktops are unaffected. */
+.rotate-hint { display: none; }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .rotate-hint { display: flex; }
+}

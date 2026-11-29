@@ -704,16 +704,43 @@ const createVelvetTexture = (): THREE.CanvasTexture => {
   return texture;
 };
 
+// Tray geometry. On portrait phones the tray is narrowed so the camera can zoom in and
+// the dice end up large enough to read and tap; landscape keeps the original wide table.
+type TrayLayout = { hw: number; lockSpacing: number; startSpacing: number };
+const trayLayoutFor = (portrait: boolean): TrayLayout =>
+  portrait
+    ? { hw: 8.8, lockSpacing: 3.6, startSpacing: 3.4 }
+    : { hw: 16, lockSpacing: 4.6, startSpacing: 4.4 };
+
+const usePortraitBoard = () => {
+  const query = "(max-aspect-ratio: 1/1)";
+  const [portrait, setPortrait] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(query).matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = () => setPortrait(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return portrait;
+};
+
 const DiceManager = ({
   onRollComplete,
   pointPops = [],
   triggerExplosionCount = 0,
+  portrait = false,
 }: {
   onRollComplete: (hand: ReturnType<typeof evaluateHand>) => void;
   pointPops?: any[];
   triggerExplosionCount?: number;
+  portrait?: boolean;
 }) => {
   const { state, dispatch } = useGame();
+  const layout = trayLayoutFor(portrait);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
 
   // Ref to always hold the freshest dice state and prevent closure stale bugs in the WebGL tick frame loop
   const diceStateRef = useRef(state.dice);
@@ -1022,8 +1049,9 @@ const DiceManager = ({
     scene.add(spotLight.target);
 
     // 4. Setup beautiful wooden tray and felt floor
+    const { hw } = layoutRef.current;
     const velvetTex = createVelvetTexture();
-    const feltFloorGeo = new THREE.BoxGeometry(32, 24, 1);
+    const feltFloorGeo = new THREE.BoxGeometry(hw * 2, 24, 1);
     const feltFloorMat = new THREE.MeshStandardMaterial({
       map: velvetTex,
       roughness: 0.85,
@@ -1034,7 +1062,7 @@ const DiceManager = ({
     scene.add(feltFloorMesh);
 
     // Golden Tray Divider bar
-    const dividerGeo = new THREE.BoxGeometry(32, 0.15, 0.25);
+    const dividerGeo = new THREE.BoxGeometry(hw * 2, 0.15, 0.25);
     const dividerMat = new THREE.MeshStandardMaterial({
       color: 0xd4af37,
       metalness: 0.8,
@@ -1056,7 +1084,7 @@ const DiceManager = ({
       new THREE.BoxGeometry(1.2, 25.2, 2.5),
       borderMat,
     );
-    leftBorder.position.set(-16.6, 0, 0.4);
+    leftBorder.position.set(-(hw + 0.6), 0, 0.4);
     leftBorder.castShadow = true;
     leftBorder.receiveShadow = true;
     scene.add(leftBorder);
@@ -1065,13 +1093,13 @@ const DiceManager = ({
       new THREE.BoxGeometry(1.2, 25.2, 2.5),
       borderMat,
     );
-    rightBorder.position.set(16.6, 0, 0.4);
+    rightBorder.position.set(hw + 0.6, 0, 0.4);
     rightBorder.castShadow = true;
     rightBorder.receiveShadow = true;
     scene.add(rightBorder);
 
     const topBorder = new THREE.Mesh(
-      new THREE.BoxGeometry(34.4, 1.2, 2.5),
+      new THREE.BoxGeometry(hw * 2 + 2.4, 1.2, 2.5),
       borderMat,
     );
     topBorder.position.set(0, 12.6, 0.4);
@@ -1080,7 +1108,7 @@ const DiceManager = ({
     scene.add(topBorder);
 
     const bottomBorder = new THREE.Mesh(
-      new THREE.BoxGeometry(34.4, 1.2, 2.5),
+      new THREE.BoxGeometry(hw * 2 + 2.4, 1.2, 2.5),
       borderMat,
     );
     bottomBorder.position.set(0, -12.6, 0.4);
@@ -1111,34 +1139,34 @@ const DiceManager = ({
 
     // Top-Left corner
     const tl1 = new THREE.Mesh(cornerGeomH, metalMat);
-    tl1.position.set(-15.4, 11.9, 0.45);
+    tl1.position.set(-(hw - 0.6), 11.9, 0.45);
     scene.add(tl1);
     const tl2 = new THREE.Mesh(cornerGeomV, metalMat);
-    tl2.position.set(-15.9, 11.4, 0.45);
+    tl2.position.set(-(hw - 0.1), 11.4, 0.45);
     scene.add(tl2);
 
     // Top-Right corner
     const tr1 = new THREE.Mesh(cornerGeomH, metalMat);
-    tr1.position.set(15.4, 11.9, 0.45);
+    tr1.position.set((hw - 0.6), 11.9, 0.45);
     scene.add(tr1);
     const tr2 = new THREE.Mesh(cornerGeomV, metalMat);
-    tr2.position.set(15.9, 11.4, 0.45);
+    tr2.position.set((hw - 0.1), 11.4, 0.45);
     scene.add(tr2);
 
     // Bottom-Left corner
     const bl1 = new THREE.Mesh(cornerGeomH, metalMat);
-    bl1.position.set(-15.4, -11.9, 0.45);
+    bl1.position.set(-(hw - 0.6), -11.9, 0.45);
     scene.add(bl1);
     const bl2 = new THREE.Mesh(cornerGeomV, metalMat);
-    bl2.position.set(-15.9, -11.4, 0.45);
+    bl2.position.set(-(hw - 0.1), -11.4, 0.45);
     scene.add(bl2);
 
     // Bottom-Right corner
     const br1 = new THREE.Mesh(cornerGeomH, metalMat);
-    br1.position.set(15.4, -11.9, 0.45);
+    br1.position.set((hw - 0.6), -11.9, 0.45);
     scene.add(br1);
     const br2 = new THREE.Mesh(cornerGeomV, metalMat);
-    br2.position.set(15.9, -11.4, 0.45);
+    br2.position.set((hw - 0.1), -11.4, 0.45);
     scene.add(br2);
 
     // 5. Setup physical Cannon.js world
@@ -1170,7 +1198,7 @@ const DiceManager = ({
 
     // Physical boundaries matching wooden frames
     const groundBody = new CANNON.Body({ mass: 0, material: trayPhysMaterial });
-    const groundShape = new CANNON.Box(new CANNON.Vec3(16, 12, 1));
+    const groundShape = new CANNON.Box(new CANNON.Vec3(hw, 12, 1));
     groundBody.addShape(groundShape);
     groundBody.position.set(0, 0, -1);
     world.addBody(groundBody);
@@ -1178,13 +1206,13 @@ const DiceManager = ({
     // Left wall
     const wallLeft = new CANNON.Body({ mass: 0, material: trayPhysMaterial });
     wallLeft.addShape(new CANNON.Box(new CANNON.Vec3(10, 20, 20))); // Thicker
-    wallLeft.position.set(-26, 0, 5);
+    wallLeft.position.set(-(hw + 10), 0, 5);
     world.addBody(wallLeft);
 
     // Right wall
     const wallRight = new CANNON.Body({ mass: 0, material: trayPhysMaterial });
     wallRight.addShape(new CANNON.Box(new CANNON.Vec3(10, 20, 20)));
-    wallRight.position.set(26, 0, 5);
+    wallRight.position.set(hw + 10, 0, 5);
     world.addBody(wallRight);
 
     // Top wall
@@ -1210,7 +1238,7 @@ const DiceManager = ({
       mass: 0,
       material: trayPhysMaterial,
     });
-    dividerPhys.addShape(new CANNON.Box(new CANNON.Vec3(16, 0.1, 4)));
+    dividerPhys.addShape(new CANNON.Box(new CANNON.Vec3(hw, 0.1, 4)));
     dividerPhys.position.set(0, 6.4, 2);
     world.addBody(dividerPhys);
 
@@ -1504,7 +1532,7 @@ const DiceManager = ({
       const distHeightRequired = 28.5 / 2 / tanHalfFOV;
 
       // Fit floor width (max x = 17.2, total width = 34.4)
-      const distWidthRequired = 36.5 / 2 / (aspect * tanHalfFOV);
+      const distWidthRequired = (hw * 2 + 4.5) / 2 / (aspect * tanHalfFOV);
 
       // Take the larger distance to fit both dimensions safely
       // Give appropriate snug margin depending on screen orientation. Made 20%+ roomier for safety.
@@ -1581,16 +1609,16 @@ const DiceManager = ({
 
           let wobbleScale = d.locked ? 0.9 : 1.0;
           if (d.locked) {
-            targetPos.set((i - 2) * 4.6, 9.2, 1.15);
+            targetPos.set((i - 2) * layoutRef.current.lockSpacing, 9.2, 1.15);
             targetQuat = getFaceQuaternion(d.value);
           } else {
             if (landingPositions.current[i]) {
               targetPos.copy(landingPositions.current[i]);
-              targetPos.x = Math.max(-14.5, Math.min(14.5, targetPos.x));
+              targetPos.x = Math.max(-(layoutRef.current.hw - 1.5), Math.min(layoutRef.current.hw - 1.5, targetPos.x));
               targetPos.y = Math.max(-10.5, Math.min(4.8, targetPos.y));
               targetPos.z = 1.1;
             } else {
-              targetPos.set((i - 2) * 4.6, -4, 1.1);
+              targetPos.set((i - 2) * layoutRef.current.lockSpacing, -4, 1.1);
             }
             targetQuat = getFaceQuaternion(d.value);
 
@@ -1796,7 +1824,7 @@ const DiceManager = ({
           if (d.locked) {
             body.mass = 0;
             body.type = CANNON.Body.STATIC;
-            body.position.set((i - 2) * 4.6, 9.2, 1.15);
+            body.position.set((i - 2) * layoutRef.current.lockSpacing, 9.2, 1.15);
             body.velocity.set(0, 0, 0);
             body.angularVelocity.set(0, 0, 0);
           } else {
@@ -1808,7 +1836,7 @@ const DiceManager = ({
 
             // Space starting positions widely so dice do not start in an overlapping state!
             // Spacing them by 4.4 units ensures at least 4.4 - 1.1*2 = 2.2 units of clearance.
-            const startX = (i - 2) * 4.4 + (Math.random() - 0.5) * 0.8;
+            const startX = (i - 2) * layoutRef.current.startSpacing + (Math.random() - 0.5) * 0.8;
             // Spawn inside the bottom active region of the board, clear of the Y = -12.0 bottom boundary wall
             const startY = -9.2;
             // Spawn high enough above the ground but below the Z = 10.0 physical ceiling
@@ -2378,6 +2406,7 @@ const TargetMeter = ({
 };
 
 export function GameBoard() {
+  const portraitBoard = usePortraitBoard();
   const { state, dispatch } = useGame();
   const [showRules, setShowRules] = useState(false);
   const [musicOn, setMusicOn] = useState(sfx.musicEnabled);
@@ -2977,10 +3006,10 @@ export function GameBoard() {
       {/* Main Play Area */}
       <main className="flex-1 flex flex-col md:flex-row overflow-hidden relative">
         <aside
-          className={`w-full md:w-72 border-b md:border-b-0 md:border-r border-g-border bg-[#0a0b0e] flex flex-col shrink-0 shadow-2xl transition-all duration-300 md:h-full overflow-hidden ${
+          className={`md:w-72 border-b md:border-b-0 md:border-r border-g-border bg-[#0a0b0e] flex flex-col shrink-0 shadow-2xl transition-all duration-300 md:h-full overflow-hidden ${
             isSidebarOpenMobile
-              ? "absolute inset-y-0 left-0 w-72 max-w-[calc(100vw-4rem)] h-full z-40 border-r shadow-[0_0_50px_rgba(0,0,0,0.9)] !block"
-              : "h-0 md:h-full hidden md:flex"
+              ? "absolute inset-y-0 left-0 w-[min(22rem,calc(100vw-4rem))] h-full z-40 border-r shadow-[0_0_50px_rgba(0,0,0,0.9)] !flex"
+              : "w-full h-0 md:h-full hidden md:flex"
           }`}
         >
           {/* Cybernetic High-Tech Sidebar Tab Bar */}
@@ -3049,10 +3078,10 @@ export function GameBoard() {
             </button>
           </div>
 
-          <div className="p-2 md:p-5 overflow-x-auto md:overflow-y-auto flex flex-row md:flex-col gap-2 md:gap-3 flex-grow no-scrollbar w-full h-full items-start">
+          <div className="p-3 md:p-5 overflow-y-auto overscroll-contain flex flex-col gap-2 md:gap-3 flex-1 min-h-0 no-scrollbar w-full items-stretch pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {sidebarTab === "talismans" ? (
               state.relics.length === 0 ? (
-                <div className="flex flex-row md:flex-col items-center justify-center p-3 md:p-6 border border-dashed border-white/10 rounded-xl bg-black/20 text-center gap-2 w-full">
+                <div className="flex flex-col items-center justify-center p-6 border border-dashed border-white/10 rounded-xl bg-black/20 text-center gap-2 w-full">
                   <div className="w-6 h-6 md:w-8 md:h-8 rounded-full bg-white/5 flex items-center justify-center text-g-muted/50 mb-1">
                     <HelpCircle className="w-3 md:w-4 h-3 md:h-4" />
                   </div>
@@ -3084,17 +3113,17 @@ export function GameBoard() {
                         stiffness: 350,
                         damping: 25,
                       }}
-                      className={`flex items-center md:items-start gap-3 p-3 md:p-4 border rounded-xl group relative overflow-hidden transition-all duration-300 shrink-0 w-52 md:w-full ${rarityStyle}`}
+                      className={`flex items-start gap-3 p-3 md:p-4 border rounded-xl group relative overflow-hidden transition-all duration-300 shrink-0 w-full ${rarityStyle}`}
                     >
                       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-out" />
                       <div className="w-8 h-8 md:w-10 md:h-10 shrink-0 flex items-center justify-center bg-black/60 border border-inherit rounded-lg overflow-hidden shadow-inner">
                         <Icon className="w-4.5 h-4.5 md:w-5 md:h-5 drop-shadow-[0_0_6px_currentColor] animate-pulse" />
                       </div>
                       <div className="flex flex-col w-full min-w-0">
-                        <div className="text-[10px] md:text-xs font-black text-white uppercase tracking-wider truncate mb-0.5 md:mb-1">
+                        <div className="text-xs font-black text-white uppercase tracking-wider truncate mb-0.5 md:mb-1">
                           {def.name}
                         </div>
-                        <div className="text-[8px] md:text-[9px] text-zinc-400 leading-relaxed font-sans line-clamp-1 md:line-clamp-3">
+                        <div className="text-[11px] md:text-[9px] text-zinc-400 leading-snug font-sans line-clamp-4 md:line-clamp-3">
                           {def.description}
                         </div>
                       </div>
@@ -3127,7 +3156,7 @@ export function GameBoard() {
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: idx * 0.04 }}
-                    className={`flex items-center justify-between p-3 border rounded-xl shrink-0 w-44 md:w-full transition-all duration-350 select-none ${activeStyle}`}
+                    className={`flex items-center justify-between p-3 border rounded-xl shrink-0 w-full transition-all duration-350 select-none ${activeStyle}`}
                   >
                     <div className="flex flex-col min-w-0 pr-2">
                       <span
@@ -3185,7 +3214,7 @@ export function GameBoard() {
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: idx * 0.04 }}
-                    className={`flex flex-col p-3 border rounded-xl shrink-0 w-44 md:w-full transition-all duration-350 select-none relative overflow-hidden ${
+                    className={`flex flex-col p-3 border rounded-xl shrink-0 w-full transition-all duration-350 select-none relative overflow-hidden ${
                       isAscended
                         ? "border-cyan-500/50 bg-[#0d2230]/80 shadow-[0_0_15px_rgba(0,255,255,0.15)]"
                         : "border-zinc-900 bg-[#0d0d11]/80"
@@ -3661,7 +3690,7 @@ export function GameBoard() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -30, scale: 0.9 }}
                 transition={{ type: "spring", duration: 0.4 }}
-                className="absolute top-2 md:top-6 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center select-none w-[95%] max-w-sm md:max-w-md px-1 md:px-4 scale-75 md:scale-100 origin-top"
+                className="absolute top-6 left-1/2 -translate-x-1/2 z-30 hidden md:flex flex-col items-center select-none w-[95%] max-w-md px-4 origin-top"
               >
                 {(() => {
                   const currentBase = liveScoringHUD.base;
@@ -3815,8 +3844,43 @@ export function GameBoard() {
             )}
           </AnimatePresence>
 
-          <div className="flex flex-col items-center z-10 w-full flex-1 justify-center relative">
+          {/* Mobile strip above the tray: holds the Grimório button and a compact live score,
+              so nothing ever floats over the dice on small screens. */}
+          <div className="md:hidden shrink-0 w-full h-16 relative z-20 flex items-center justify-end pl-44 pr-3">
+            {(isScoring || state.lastHandInfo !== null) && (() => {
+              const text = isScoring ? liveScoringHUD.text || "..." : currentHand.text;
+              const base = isScoring ? liveScoringHUD.base : currentHand.base;
+              const mult = isScoring ? liveScoringHUD.mult : currentHand.mult;
+              return (
+                <div
+                  className={`min-w-0 max-w-full flex flex-col items-end rounded-xl border px-3 py-1.5 bg-black/55 backdrop-blur transition-colors ${
+                    isScoring ? "border-g-gold/60 shadow-[0_0_18px_rgba(212,175,55,0.25)]" : "border-white/10"
+                  }`}
+                >
+                  <span className="max-w-full truncate text-[10px] font-mono font-black uppercase tracking-widest text-white/70">
+                    {text}
+                  </span>
+                  <span className="font-mono font-black tabular-nums leading-tight text-lg whitespace-nowrap flex items-baseline">
+                    <motion.span animate={{ scale: pulseBase ? 1.3 : 1 }} className={pulseBase ? "text-blue-400" : "text-blue-200"}>
+                      {Math.round(base * 10) / 10}
+                    </motion.span>
+                    <span className="text-white/30 mx-1 text-sm">×</span>
+                    <motion.span animate={{ scale: pulseMult ? 1.3 : 1 }} className={pulseMult ? "text-red-500" : "text-red-400"}>
+                      {Math.round(mult * 10) / 10}
+                    </motion.span>
+                    {isScoring && (
+                      <span className="text-g-gold ml-2">+{Math.round(base * mult)}</span>
+                    )}
+                  </span>
+                </div>
+              );
+            })()}
+          </div>
+
+          <div className="flex flex-col items-center z-10 w-full flex-1 min-h-0 justify-center relative">
             <DiceManager
+              key={portraitBoard ? "portrait" : "landscape"}
+              portrait={portraitBoard}
               onRollComplete={handleRollComplete}
               pointPops={pointPops}
               triggerExplosionCount={explosionTriggerCount}
@@ -3858,7 +3922,7 @@ export function GameBoard() {
               <motion.p
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="text-g-muted text-xs font-mono uppercase tracking-widest mt-8"
+                className="absolute bottom-2 inset-x-0 px-4 text-center pointer-events-none z-20 text-g-muted text-[10px] md:text-xs font-mono uppercase tracking-widest"
               >
                 Toque nos dados para travar / destravar antes de rolar.
               </motion.p>

@@ -53,7 +53,7 @@ export function ShopScreen() {
   const handsToUpgrade = ['Solo Die', 'Double', 'Two Doubles', 'Triple', 'Sequence', 'Full Chamber', 'Quad', 'Pentad'];
 
   return (
-    <div id="shop_screen_root" className="absolute inset-0 flex flex-col items-center justify-start bg-[#050507]/99 backdrop-blur-3xl z-50 p-4 sm:p-10 overflow-y-auto w-full h-full select-none text-white font-sans">
+    <div id="shop_screen_root" className="absolute inset-0 flex flex-col items-center justify-start bg-[#050507]/99 backdrop-blur-3xl z-50 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-0 sm:px-10 sm:pt-10 overflow-y-auto overscroll-contain w-full h-full select-none text-white font-sans">
       
       {/* Background ambient lighting */}
       <div className="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%)] bg-[length:100%_4px] pointer-events-none opacity-40 z-0" />
@@ -282,7 +282,7 @@ export function ShopScreen() {
                  <h2 className="text-sm text-zinc-400 mb-4 uppercase tracking-widest font-black flex items-center gap-2">
                      <ArrowUpCircle className="w-4 h-4 text-zinc-500"/> Calibrar Frequências da Matriz (Cartas)
                  </h2>
-                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                 <div className="grid grid-cols-2 gap-3 sm:gap-4">
                      {handsToUpgrade.map((hand, i) => {
                         const levelInfo = state.handLevels[hand];
                         const cost = 1;
@@ -315,14 +315,19 @@ export function ShopScreen() {
           </div>
       </div>
       
-      {/* LEAVE SHOP TRIGGER */}
+      {/* LEAVE SHOP TRIGGER: pinned to the bottom so it's always reachable on phones */}
+      <div className="sticky bottom-0 z-20 w-full max-w-6xl mt-6 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-10 flex items-center justify-center gap-3 bg-gradient-to-t from-[#050507] via-[#050507]/95 to-transparent">
+      <div className="sm:hidden shrink-0 flex items-center gap-1.5 px-3 h-12 rounded-xl border border-[#d4af37]/45 bg-[#160f0a] text-g-gold font-serif font-black">
+        <Coins className="w-4 h-4" />${state.gold}
+      </div>
       <button 
         onMouseEnter={() => sfx.playHover()}
         onClick={handleLeaveShop}
-        className="mt-8 px-12 py-3.5 bg-g-gold text-black font-black text-xs uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-[0_0_30px_rgba(212,175,55,0.2)] rounded-xl cursor-pointer border border-[#ffd700]/30 hover:border-white flex items-center gap-2 group shrink-0"
+        className="flex-1 sm:flex-none justify-center h-12 sm:h-auto px-12 py-3.5 bg-g-gold text-black font-black text-xs uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-[0_0_30px_rgba(212,175,55,0.2)] rounded-xl cursor-pointer border border-[#ffd700]/30 hover:border-white flex items-center gap-2 group shrink-0"
       >
         PRÓXIMO BLIND <ChevronRight className="w-4 h-4 text-black group-hover:translate-x-1.5 transition-transform" />
       </button>
+      </div>
     </div>
   );
 }

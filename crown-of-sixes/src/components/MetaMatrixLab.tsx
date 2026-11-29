@@ -268,22 +268,22 @@ export function MetaMatrixLab() {
       <div className="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.3)_50%)] bg-[length:100%_4px] pointer-events-none opacity-20" />
       
       {/* Outer wrapper max-w-7xl for responsive desktop-first discipline */}
-      <div className="w-full max-w-5xl mx-auto flex flex-col min-h-screen px-4 py-6 md:py-10 relative z-10">
+      <div className="w-full max-w-5xl mx-auto flex flex-col min-h-full px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:py-10 relative z-10">
         
         {/* Header bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-purple-900/30 pb-6 mb-8">
-          <div className="flex items-center gap-4">
+        <div className="shrink-0 flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-purple-900/30 pb-5 mb-5 md:pb-6 md:mb-8">
+          <div className="flex items-center gap-3 sm:gap-4 w-full sm:w-auto">
             <button
               id="lab_back_btn"
               onClick={handleBack}
               onMouseEnter={() => sfx.playHover()}
-              className="px-4 py-2 border border-zinc-800 hover:border-purple-500 rounded-xl flex items-center gap-2 text-xs font-mono font-bold tracking-widest text-zinc-400 hover:text-white transition-all cursor-pointer bg-zinc-950/40"
+              className="shrink-0 px-3 sm:px-4 py-2 border border-zinc-800 hover:border-purple-500 rounded-xl flex items-center gap-2 text-xs font-mono font-bold tracking-widest text-zinc-400 hover:text-white transition-all cursor-pointer bg-zinc-950/40"
             >
               <ArrowLeft className="w-4 h-4 text-purple-400" />
               MENU
             </button>
             <div>
-              <h1 className="text-2xl md:text-3xl font-serif font-black tracking-wider text-g-gold drop-shadow-[0_2px_15px_rgba(212,175,55,0.45)]">
+              <h1 className="text-lg sm:text-2xl md:text-3xl leading-tight font-serif font-black tracking-wide sm:tracking-wider text-g-gold drop-shadow-[0_2px_15px_rgba(212,175,55,0.45)]">
                 Altar de Consagração Rúnica
               </h1>
               <p className="text-[10px] font-serif text-g-gold/80 tracking-widest uppercase">
@@ -308,7 +308,7 @@ export function MetaMatrixLab() {
         </div>
 
         {/* Tab Selector */}
-        <div className="flex items-center gap-2 border-b border-g-border/30 pb-px mb-8 overflow-x-auto whitespace-nowrap">
+        <div className="shrink-0 flex items-center gap-1 sm:gap-2 border-b border-g-border/30 pb-px mb-5 md:mb-8 overflow-x-auto overscroll-x-contain no-scrollbar whitespace-nowrap -mx-4 px-4 sm:mx-0 sm:px-0">
           {[
             { id: 'cosmetics', name: 'Relíquias Visuais', icon: Layers },
             { id: 'molecular', name: 'Bênçãos Alquímicas', icon: Wand2 },
@@ -323,7 +323,7 @@ export function MetaMatrixLab() {
                 key={tab.id}
                 onClick={() => { sfx.playClick(); setActiveTab(tab.id as any); }}
                 onMouseEnter={() => sfx.playHover()}
-                className={`px-5 py-3 text-xs md:text-sm font-serif tracking-wider uppercase border-b-2 transition-all cursor-pointer flex items-center gap-2 ${
+                className={`shrink-0 px-3 sm:px-5 py-3 text-xs md:text-sm font-serif tracking-wider uppercase border-b-2 transition-all cursor-pointer flex items-center gap-2 ${
                   active 
                     ? 'border-g-gold text-g-gold bg-amber-950/10 font-bold' 
                     : 'border-transparent text-g-muted hover:text-white'
