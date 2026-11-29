@@ -39,6 +39,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .day { display: grid; gap: 3px; text-shadow: 0 1px 10px rgba(0,0,0,.5); }
 .day .name { font-family: var(--font-display); font-weight: 700; font-size: 21px; letter-spacing: .02em; }
 .day .when { font-size: 11.5px; color: #dfe9dc; opacity: .85; letter-spacing: .1em; text-transform: uppercase; }
+.wx { margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 8px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-size: 12px; justify-self: start; text-shadow: none; }
+.wx svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; color: var(--amber); }
 .right { display: grid; gap: 8px; justify-items: end; }
 .meters {
   display: grid; gap: 7px; padding: 10px 12px; border-radius: 15px;
@@ -68,7 +70,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 
 .toolbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 2;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 88px)); justify-content: center; gap: 8px;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 84px)); justify-content: center; gap: 7px;
   padding: 34px max(14px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
   background: linear-gradient(to top, rgba(8,13,11,.7), rgba(8,13,11,.3) 60%, transparent);
   pointer-events: none;
@@ -78,7 +80,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   backdrop-filter: blur(12px) saturate(1.2); -webkit-backdrop-filter: blur(12px) saturate(1.2);
   color: var(--ink); border-radius: 18px; padding: 10px 4px 8px;
   display: grid; justify-items: center; gap: 4px; cursor: pointer;
-  font: 500 11.5px/1.1 var(--font-ui); letter-spacing: .03em;
+  font: 500 11px/1.1 var(--font-ui); letter-spacing: .02em;
   transition: transform .15s ease, background .2s ease, border-color .2s ease;
 }
 .tool svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -118,10 +120,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 </style>
 </head>
 <body>
-<div id="app" aria-label="Terrário 3D: arraste para girar, use a pinça ou a roda do mouse para dar zoom"></div>
+<div id="app" aria-label="Bosque em miniatura 3D: arraste para girar, use a pinça ou a roda do mouse para dar zoom"></div>
 
 <div class="hud">
-  <div class="day"><span class="name">Bosque de Vidro</span><span class="when" id="when">Manhã · dia 12</span></div>
+  <div class="day"><span class="name">Bosque de Vidro</span><span class="when" id="when">Manhã · dia 12</span>
+    <span class="wx" aria-live="polite"><svg viewBox="0 0 24 24"><use id="wxIcon" href="#i-sun"/></svg><span id="wxLabel">Sol</span></span></div>
   <div class="right">
     <div class="meters" aria-label="Estado do bosque">
       <div class="meter hum"><svg viewBox="0 0 24 24"><path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/></svg><div class="bar"><i id="mHum"></i></div><span id="vHum">68</span></div>
@@ -135,9 +138,18 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 <div class="hint" id="hint">Arraste para girar · pinça para zoom</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 11.2 3.5 3.5 0 0 0 7 18z"/></symbol>
+  <symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 7.2 3.5 3.5 0 0 0 7 14z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/></symbol>
+  <symbol id="i-storm" viewBox="0 0 24 24"><path d="M7 13h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 6.2 3.5 3.5 0 0 0 7 13z"/><path d="M12.5 14l-2.5 4h3l-2 4"/></symbol>
+  <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3"/><path d="M3 14h15a3 3 0 1 1-3 3"/><path d="M3 19h6"/></symbol>
+  <symbol id="i-fog" viewBox="0 0 24 24"><path d="M4 9h16M3 13h18M5 17h14"/></symbol>
+</svg>
 <nav class="toolbar" aria-label="Ferramentas">
-  <button class="tool" id="tSpray" type="button"><svg viewBox="0 0 24 24"><path d="M8 10h7v10.5H8z"/><path d="M9.5 10V7h4v3"/><path d="M13.5 7.5H17"/><path d="M19 5.5h.01M20.5 7.5h.01M19 9.5h.01"/></svg>Borrifar</button>
+  <button class="tool" id="tWater" type="button"><svg viewBox="0 0 24 24"><path d="M5 10h10v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M15 12l5-4"/><path d="M15 10a3 3 0 0 0-3-3H9"/><path d="M20 11v.01M21 14v.01M19 14.5v.01"/></svg>Regar</button>
   <button class="tool" id="tPrune" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="6" cy="17.5" r="2.6"/><circle cx="6" cy="6.5" r="2.6"/><path d="M8.3 8 20 18.5M8.3 16 20 5.5"/></svg>Podar</button>
+  <button class="tool" id="tWeather" type="button"><svg viewBox="0 0 24 24"><use href="#i-rain"/></svg>Clima</button>
   <button class="tool" id="tLight" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.4 6.4 0 0 0 10 10z"/></svg><span id="lightLabel">Noite</span></button>
   <button class="tool" id="tLife" type="button" aria-expanded="false" aria-controls="sheet"><svg viewBox="0 0 24 24"><path d="M12 8v10"/><path d="M12 10C9.5 5 4.5 5.5 5 9.5c.5 3.5 4.5 3.5 7 2.5"/><path d="M12 10c2.5-5 7.5-4.5 7-.5-.5 3.5-4.5 3.5-7 2.5"/><path d="M12 13c-2 1-4.5 3-3.7 5.2.8 1.6 3.2.5 3.7-2.2M12 13c2 1 4.5 3 3.7 5.2-.8 1.6-3.2.5-3.7-2.2"/></svg>Habitantes</button>
 </nav>
@@ -145,9 +157,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 <section class="sheet" id="sheet" aria-label="Habitantes">
   <header><h2>Habitantes</h2><button class="close" id="closeSheet" type="button">Fechar</button></header>
   <ul class="critters">
-    <li class="critter"><div class="dot"><span style="background:#7aa344"></span></div><div><b>Rã-musgo</b><small>Gosta de umidade alta. Mora na pedra musgosa da frente.</small></div><span class="mood">Contente</span></li>
-    <li class="critter"><div class="dot"><span style="background:#e08a63"></span></div><div><b>Camarões-cristal</b><small>Limpam o lago. Ficam mais vermelhos com água limpa.</small></div><span class="mood">4 no lago</span></li>
-    <li class="critter"><div class="dot"><span style="background:#dfe8f0"></span></div><div><b>Peixes-nuvem</b><small>Nadam em roda perto do vidro.</small></div><span class="mood">3 no lago</span></li>
+    <li class="critter"><div class="dot"><span style="background:#7aa344"></span></div><div><b>Rã-musgo</b><small>Adora chuva. Mora na pedra musgosa da beira do lago.</small></div><span class="mood">Contente</span></li>
+    <li class="critter"><div class="dot"><span style="background:#e08a63"></span></div><div><b>Camarões-cristal</b><small>Limpam o lago. Ficam mais vermelhos com água limpa.</small></div><span class="mood">5 no lago</span></li>
+    <li class="critter"><div class="dot"><span style="background:#f07a2a"></span></div><div><b>Carpas-anãs</b><small>Nadam em volta da ilha. Fogem quando você toca no lago.</small></div><span class="mood">4 no lago</span></li>
     <li class="critter"><div class="dot"><span style="background:#b98d5c"></span></div><div><b>Caracol-âmbar</b><small>Sobe o tronco do bonsai devagar.</small></div><span class="mood">Curioso</span></li>
     <li class="critter"><div class="dot"><span style="background:#f0c36b"></span></div><div><b>Borboleta-de-cobre</b><small>Aparece de dia quando a harmonia passa de 70.</small></div><span class="mood">Visitando</span></li>
     <li class="critter locked"><div class="dot"><span style="background:#c9e07a"></span></div><div><b>Vaga-lumes</b><small>Surgem à noite se o musgo estiver úmido.</small></div><span class="mood">À noite</span></li>

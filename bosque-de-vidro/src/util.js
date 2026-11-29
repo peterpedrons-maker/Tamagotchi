@@ -122,3 +122,65 @@ export function wingTexture() {
     g.strokeStyle = '#3a1f0c'; g.lineWidth = 3; g.beginPath(); g.ellipse(s * .5, -s * .14, s * .48, s * .3, -.3, 0, Math.PI * 2); g.stroke();
   });
 }
+
+// ---------------------------------------------------------------------------
+// Wind: shared uniforms that bend leaves, grass and ferns in the vertex shader.
+export const windU = { uTime: { value: 0 }, uWind: { value: 0.2 } };
+const WIND_FACTOR = { leaf: '1.0', height: 'max(position.y, 0.0)', blade: 'position.y * position.y' };
+export function addWind(mat, mode, amp) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = windU.uTime; sh.uniforms.uWind = windU.uWind;
+    sh.vertexShader = 'uniform float uTime;\nuniform float uWind;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+      vec4 mvPosition = vec4( transformed, 1.0 );
+      #ifdef USE_INSTANCING
+        mvPosition = instanceMatrix * mvPosition;
+      #endif
+      vec4 wpW = modelMatrix * mvPosition;
+      float wf = ${WIND_FACTOR[mode]} * ${amp.toFixed(4)};
+      float gust = 0.55 + 0.45 * sin(uTime * 0.7 + wpW.x * 0.8 + wpW.z * 0.3);
+      vec2 sway = vec2(sin(uTime * 1.9 + wpW.x * 2.3 + wpW.z * 1.7) + 0.35 * sin(uTime * 5.3 + wpW.z * 6.0), 0.6 * cos(uTime * 1.5 + wpW.z * 2.1));
+      wpW.xz += sway * wf * (0.12 + uWind * 1.1) * gust + vec2(1.0, 0.35) * uWind * uWind * wf * 0.9;
+      mvPosition = viewMatrix * wpW;
+      gl_Position = projectionMatrix * mvPosition;`);
+  };
+  mat.customProgramCacheKey = () => 'wind-' + mode + amp;
+  return mat;
+}
+
+/** Flowers: tiny pink/white petals, tinted per instance. */
+export function blossomTexture() {
+  return canvasTex(128, (g, s) => {
+    const c = s / 2;
+    for (let i = 0; i < 5; i++) { g.save(); g.translate(c, c); g.rotate(i / 5 * Math.PI * 2); const gr = g.createLinearGradient(0, 0, 0, -s * .42); gr.addColorStop(0, '#fff3c8'); gr.addColorStop(.3, '#ffffff'); gr.addColorStop(1, '#f4eef0'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, -s * .22, s * .13, s * .21, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+    g.fillStyle = '#f2c94c'; g.beginPath(); g.arc(c, c, s * .07, 0, Math.PI * 2); g.fill();
+  });
+}
+
+/** Maple: a cluster of small palmate leaves. */
+export function mapleTexture() {
+  return canvasTex(256, (g, s) => {
+    const R = rng(17);
+    for (let k = 0; k < 9; k++) {
+      const x = s * (.25 + R() * .5), y = s * (.25 + R() * .5), r = s * (.1 + R() * .06), rot = R() * 6.28;
+      g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = R() < .5 ? '#ffffff' : '#f1e6dc'; g.beginPath();
+      for (let i = 0; i <= 14; i++) { const a = i / 14 * Math.PI * 2, rr = r * (i % 2 ? .45 : 1); g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      g.fill(); g.strokeStyle = 'rgba(150,110,90,.6)'; g.lineWidth = 1.2; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * r * .9, Math.sin(a) * r * .9); g.stroke(); }
+      g.restore();
+    }
+  });
+}
+
+export function grassBladeGeometry() {
+  const w = 0.5, P = [[-w, 0], [w, 0], [-w * .7, .4], [w * .7, .4], [-w * .35, .75], [w * .35, .75], [0, 1]];
+  const pos = [], colr = [], idx = [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6];
+  P.forEach(([x, y]) => { pos.push(x, y, 0); const t = y; colr.push(.35 + t * .65, .45 + t * .55, .3 + t * .5); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+export function cloudTexture() {
+  return canvasTex(256, (g, s) => {
+    const R = rng(44);
+    for (let i = 0; i < 26; i++) { const x = s * (.2 + R() * .6), y = s * (.35 + R() * .35), r = s * (.1 + R() * .16); const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  });
+}
