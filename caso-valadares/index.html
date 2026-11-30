@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1822">
+<title>Caso Valadares</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,500..800,100&family=Karla:wght@400;500;700&family=Caveat:wght@500;700&display=swap">
+<style>
+/* One full-screen game: top bar, the scene, an action bar; sheets and overlays slide over it.
+   Single look on purpose: a lamp-lit library at night (plum ink, old paper, brass, wine). */
+:root {
+  --bg: #1c1822; --card: #28222f; --card-2: #342b3d; --ink: #f4ead9; --muted: #bcae9f; --brass: #dcab4c; --wine: #a8434e; --line: rgba(244,234,217,.14);
+  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif; --font-body: "Karla", "Helvetica Neue", Arial, sans-serif; --font-hand: "Caveat", "Segoe Script", cursive;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font-body); overflow: hidden; }
+button { font-family: inherit; color: inherit; }
+button:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+.gutter { padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px)); }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: calc(10px + env(safe-area-inset-top, 0px)); padding-bottom: 10px; }
+.top .where { display: grid; gap: 1px; min-width: 0; }
+.top small { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--brass); }
+.top b { font: 700 19px var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
+.pill b { font: 700 14px var(--font-body); color: var(--brass); font-variant-numeric: tabular-nums; }
+.pill svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+
+.stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; background: linear-gradient(#1b302f 0 50%, #2a170d 50% 100%); }
+#scene { width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+#scene.zoomed { cursor: move; }
+.tip { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: rgba(28,24,34,.8); border: 1px solid var(--line); font-size: 12.5px; white-space: nowrap; pointer-events: none; transition: opacity .8s; }
+.tip.gone { opacity: 0; }
+
+.bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 10px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.act { appearance: none; border: 1px solid var(--line); background: var(--card); border-radius: 16px; padding: 10px 6px 9px; display: grid; justify-items: center; gap: 4px; font: 500 12.5px var(--font-body); cursor: pointer; }
+.act svg { width: 24px; height: 24px; stroke: var(--brass); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.act:active { transform: scale(.96); }
+
+/* hotspots + scene animation */
+.hot { cursor: pointer; outline: none; }
+.hot .hit { fill: transparent; }
+.hot .ring { fill: none; stroke: #f2c86a; stroke-width: 1.4; transform-box: fill-box; transform-origin: center; animation: pulse 2.4s ease-in-out infinite; }
+.hot .dot { fill: rgba(28,24,34,.55); stroke: #f2c86a; stroke-width: 1.2; }
+.hot .lens { fill: none; stroke: #f2c86a; stroke-width: .9; stroke-linecap: round; }
+.hot.found .ring { animation: none; opacity: 0; }
+.hot.found .dot { fill: rgba(28,24,34,.4); stroke: #9fd6a8; opacity: .7; }
+.hot.found .lens { stroke: #9fd6a8; opacity: .7; }
+.hot:focus-visible .dot { stroke: #fff; stroke-width: 2.4; }
+@keyframes pulse { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.5); opacity: .15; } }
+.rain line { stroke: rgba(205,220,245,.5); stroke-width: .9; animation: fall .75s linear infinite; }
+@keyframes fall { from { transform: translate(0, -34px); } to { transform: translate(-6px, 44px); } }
+.flash { opacity: 0; animation: flash 9s infinite; }
+@keyframes flash { 0%, 71%, 74%, 76%, 100% { opacity: 0; } 72% { opacity: .55; } 75% { opacity: .35; } }
+.flicker { animation: flick 6s ease-in-out infinite; }
+@keyframes flick { 0%, 46%, 100% { opacity: 1; } 48% { opacity: .82; } 51% { opacity: .96; } }
+.dust circle { animation: drift 8s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: translate(-4px, 6px); opacity: .2; } to { transform: translate(6px, -10px); opacity: .9; } }
+.zzz text { animation: zzz 3.2s ease-in-out infinite; }
+.zzz text:nth-child(2) { animation-delay: .5s; } .zzz text:nth-child(3) { animation-delay: 1s; }
+@keyframes zzz { 0% { opacity: 0; transform: translate(0, 6px); } 40% { opacity: .9; } 100% { opacity: 0; transform: translate(6px, -8px); } }
+.glint { transform-box: fill-box; transform-origin: center; animation: glint 2.6s ease-in-out infinite; }
+@keyframes glint { 0%, 70%, 100% { opacity: 0; transform: scale(.4); } 80% { opacity: 1; transform: scale(1); } }
+.tail { transform-box: fill-box; transform-origin: 0% 100%; animation: tail 4s ease-in-out infinite; }
+@keyframes tail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-14deg); } }
+@media (prefers-reduced-motion: reduce) { .hot .ring, .rain line, .flash, .flicker, .dust circle, .zzz text, .glint, .tail { animation: none; } .flash { opacity: 0; } }
+
+/* sheets */
+.sheet { position: fixed; left: 50%; bottom: 0; z-index: 10; width: min(480px, 100%); max-height: 78vh; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-radius: 24px 24px 0 0;
+  padding: 18px max(18px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+  transform: translate(-50%, 105%); transition: transform .42s cubic-bezier(.2,.8,.2,1); box-shadow: 0 -20px 60px rgba(0,0,0,.5); }
+.sheet.open { transform: translate(-50%, 0); }
+.sheet header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.sheet h2 { margin: 0; font: 700 21px var(--font-display); }
+.link { appearance: none; border: 0; background: none; color: var(--muted); font: 500 14px var(--font-body); cursor: pointer; padding: 6px; }
+.cu-art svg { width: 100%; height: auto; display: block; border-radius: 16px; border: 1px solid var(--line); }
+.cu-body { margin-top: 14px; display: grid; gap: 8px; }
+.cu-body h3 { margin: 0; font: 700 21px var(--font-display); }
+.cu-body p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; }
+.added { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #9fd6a8; }
+.btn { appearance: none; border: 1px solid rgba(220,171,76,.55); background: rgba(220,171,76,.14); color: var(--ink); border-radius: 14px; padding: 13px; font: 700 15px var(--font-body); cursor: pointer; width: 100%; }
+.btn.ghost { background: transparent; border-color: var(--line); font-weight: 500; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.nb { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.nb-item { display: grid; grid-template-columns: 74px 1fr; gap: 12px; align-items: start; padding: 10px; border-radius: 16px; background: var(--card-2); border: 1px solid var(--line); }
+.nb-thumb svg { width: 74px; height: auto; display: block; border-radius: 10px; }
+.nb-item b { font: 700 16px var(--font-display); }
+.nb-item p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; font-family: var(--font-body); }
+.empty { color: var(--muted); font-size: 14px; }
+.sus-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sus { appearance: none; border: 1px solid var(--line); background: var(--card-2); border-radius: 18px; padding: 8px 8px 10px; display: grid; gap: 3px; text-align: left; cursor: pointer; min-width: 0; }
+.sus svg { width: 100%; height: auto; border-radius: 12px; display: block; margin-bottom: 4px; }
+.sus b { font: 700 16px var(--font-display); } .sus small { color: var(--brass); font-size: 12px; }
+.rooms { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.room { display: flex; justify-content: space-between; align-items: center; padding: 13px 14px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line); }
+.room b { font: 700 16px var(--font-display); } .room span { font-size: 12.5px; color: var(--muted); }
+.room.here { border-color: rgba(220,171,76,.6); } .room.here span { color: var(--brass); }
+.room.locked { opacity: .55; }
+
+/* interrogation */
+.talk { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: radial-gradient(120% 80% at 50% 20%, #3a2f44 0%, #1c1822 70%); }
+.talk .face { flex: 1; min-height: 0; display: grid; place-items: end center; padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+.talk .face svg { height: 100%; max-height: 56vh; width: auto; max-width: 92vw; border-radius: 26px 26px 0 0; display: block; }
+.talk .box { background: var(--card); border-top: 1px solid var(--line); padding-top: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 12px; }
+.talk .who b { font: 800 22px var(--font-display); } .talk .who small { color: var(--brass); font-size: 12.5px; margin-left: 8px; }
+.talk .speech { margin: 0; font-size: 16.5px; line-height: 1.55; min-height: 78px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { appearance: none; border: 1px solid rgba(220,171,76,.5); background: rgba(220,171,76,.1); border-radius: 999px; padding: 8px 12px; font: 500 13.5px var(--font-body); cursor: pointer; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choices .btn { padding: 11px 8px; font-size: 14px; }
+
+/* intro */
+.intro { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: radial-gradient(90% 70% at 50% 30%, #2c4f4d 0%, #1c1822 75%); overflow-y: auto; }
+.intro .card { width: min(440px, 100%); padding: calc(28px + env(safe-area-inset-top, 0px)) max(22px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(22px, env(safe-area-inset-left, 0px)); display: grid; gap: 14px; }
+.intro small { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--brass); }
+.intro h1 { margin: 0; font: 800 clamp(36px, 10vw, 50px)/1.02 var(--font-display); font-variation-settings: "SOFT" 100; text-wrap: balance; }
+.intro .text p { margin: 0 0 10px; color: #e3d8c6; font-size: 16px; line-height: 1.6; }
+.intro .text p:first-child { font-family: var(--font-hand); font-size: 22px; color: var(--brass); }
+.intro .btn { margin-top: 8px; background: var(--brass); color: #231a10; border-color: transparent; font-size: 16px; padding: 15px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top gutter">
+    <div class="where"><small>Capítulo 1</small><b id="roomLabel">Biblioteca</b></div>
+    <span class="pill"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>Pistas <b id="count">0/6</b></span>
+  </header>
+  <div class="stage">
+    <svg id="scene" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Biblioteca do Casarão Valadares à noite"></svg>
+    <div class="tip" id="tip">Toque nos pontos brilhantes · pinça para zoom</div>
+  </div>
+  <nav class="bar gutter" aria-label="Ações">
+    <button class="act" id="bNotebook" type="button"><svg viewBox="0 0 24 24"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M6 3v18M9.5 8h6M9.5 12h6M9.5 16h3"/></svg>Caderno</button>
+    <button class="act" id="bSuspects" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-7 8-7s7 2.5 8 7"/></svg>Suspeitos</button>
+    <button class="act" id="bRooms" type="button"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5V20H3z"/><path d="M9.5 20v-6h5v6"/></svg>Locais</button>
+  </nav>
+</div>
+
+<section class="sheet" id="closeup" aria-label="Pista de perto">
+  <div class="cu-art" id="cuArt"></div>
+  <div class="cu-body">
+    <span class="added" id="cuAdded">Adicionada ao caderno</span>
+    <h3 id="cuTitle"></h3>
+    <p id="cuText"></p>
+    <button class="btn" id="cuAction" type="button"></button>
+    <button class="btn ghost" id="cuBack" type="button">Voltar à cena</button>
+  </div>
+</section>
+<section class="sheet" id="notebook" aria-label="Caderno do detetive"><header><h2>Caderno do detetive</h2><button class="link" data-close type="button">Fechar</button></header><ul class="nb" id="nbList"></ul></section>
+<section class="sheet" id="suspects" aria-label="Suspeitos"><header><h2>Suspeitos</h2><button class="link" data-close type="button">Fechar</button></header><div class="sus-grid" id="susList"></div></section>
+<section class="sheet" id="rooms" aria-label="Locais"><header><h2>Locais do casarão</h2><button class="link" data-close type="button">Fechar</button></header><ul class="rooms" id="roomList"></ul></section>
+
+<div class="talk" id="talk" hidden>
+  <div class="face" id="talkFace"></div>
+  <div class="box gutter">
+    <div class="who"><b id="talkName"></b><small id="talkRole"></small></div>
+    <p class="speech" id="talkText" aria-live="polite"></p>
+    <div class="chips" id="cluePick" hidden></div>
+    <div class="choices"><button class="btn" id="askWhere" type="button">Onde você estava?</button><button class="btn" id="askClue" type="button">Mostrar uma pista</button></div>
+    <button class="btn ghost" id="talkBye" type="button">Encerrar conversa</button>
+  </div>
+</div>
+
+<div class="intro" id="intro">
+  <div class="card">
+    <small id="introChapter"></small>
+    <h1 id="introTitle"></h1>
+    <div class="text" id="introText"></div>
+    <button class="btn" id="introGo" type="button">Começar a investigação</button>
+  </div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
