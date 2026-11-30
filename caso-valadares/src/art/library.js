@@ -39,6 +39,8 @@ export const DEFS = `
   <radialGradient id="holeLamp" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000"/><stop offset=".5" stop-color="#000" stop-opacity=".85"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
   <radialGradient id="holeSoft" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".7"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
   <radialGradient id="vignette" cx=".5" cy=".55" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+  <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="glossV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff" stop-opacity=".12"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
   <radialGradient id="skin" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#f6cfae"/><stop offset="1" stop-color="#d79c79"/></radialGradient>
   <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.4"/></filter>
   <filter id="softer" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
@@ -47,7 +49,7 @@ export const DEFS = `
     <feColorMatrix in="n" type="matrix" values="0 0 0 0 .5  0 0 0 0 .42  0 0 0 0 .35  0 0 0 .55 0"/>
   </filter>
   <mask id="dark">
-    <rect width="400" height="520" fill="#fff"/>
+    <rect y="-130" width="400" height="800" fill="#fff"/>
     <ellipse cx="312" cy="392" rx="170" ry="150" fill="url(#holeLamp)"/>
     <ellipse cx="205" cy="200" rx="90" ry="140" fill="url(#holeSoft)"/>
     <ellipse cx="235" cy="440" rx="120" ry="60" fill="url(#holeSoft)"/>
@@ -85,6 +87,18 @@ function globe(cx, sy) {
   return `<g><path d="M${cx - 7} ${sy} L${cx + 7} ${sy} L${cx + 4} ${sy - 4} L${cx - 4} ${sy - 4} Z" fill="url(#brass)"/><path d="M${cx} ${sy - 4} L${cx} ${sy - 8}" stroke="url(#brass)" stroke-width="1.6"/>
     <circle cx="${cx}" cy="${sy - 19}" r="11" fill="#2f6a78"/><path d="M${cx - 9} ${sy - 24} Q${cx - 2} ${sy - 18} ${cx + 3} ${sy - 27} Q${cx + 8} ${sy - 21} ${cx + 9} ${sy - 15} Q${cx + 2} ${sy - 12} ${cx - 3} ${sy - 15} Z" fill="#c9b27a"/>
     <path d="M${cx - 13} ${sy - 19} A13 13 0 0 0 ${cx + 9} ${sy - 9}" stroke="url(#brass)" stroke-width="1.4" fill="none"/><circle cx="${cx - 4}" cy="${sy - 24}" r="3" fill="#fff" opacity=".25"/></g>`;
+}
+
+function rug() {
+  const cx = 236, cy = 484; let s = `<ellipse cx="${cx}" cy="${cy}" rx="174" ry="35" fill="#e8d6b0" opacity=".5"/><ellipse cx="${cx}" cy="${cy}" rx="172" ry="34" fill="url(#rug)"/>`;
+  s += `<ellipse cx="${cx}" cy="${cy}" rx="163" ry="30.5" fill="none" stroke="#d8a24c" stroke-width="1.6" opacity=".8"/><ellipse cx="${cx}" cy="${cy}" rx="150" ry="26" fill="none" stroke="#d8a24c" stroke-width="1.6" opacity=".8"/>`;
+  for (let i = 0; i < 46; i++) { const a = i / 46 * Math.PI * 2, x = cx + Math.cos(a) * 156.5, y = cy + Math.sin(a) * 28.2; s += `<path d="M${f(x)} ${f(y - 2.6)} L${f(x + 3.4)} ${f(y)} L${f(x)} ${f(y + 2.6)} L${f(x - 3.4)} ${f(y)} Z" fill="${i % 2 ? '#2f5b6b' : '#e2b866'}" opacity=".85"/>`; }
+  s += `<ellipse cx="${cx}" cy="${cy}" rx="120" ry="19" fill="none" stroke="#2f5b6b" stroke-width="1" opacity=".55"/>`;
+  s += `<ellipse cx="${cx}" cy="${cy}" rx="62" ry="11.5" fill="#2f5b6b" opacity=".75"/><ellipse cx="${cx}" cy="${cy}" rx="54" ry="9.5" fill="none" stroke="#e2b866" stroke-width="1"/>`;
+  s += `<path d="M${cx - 50} ${cy} Q${cx} ${cy - 16} ${cx + 50} ${cy} Q${cx} ${cy + 16} ${cx - 50} ${cy} Z" fill="#8c3040" opacity=".9"/><ellipse cx="${cx}" cy="${cy}" rx="14" ry="3.4" fill="#e2b866"/>`;
+  for (const k of [-1, 1]) { s += `<path d="M${cx + k * 90} ${cy - 3} q${k * 8} 3 0 6 q${k * -8} -3 0 -6 Z" fill="#e2b866" opacity=".8"/><circle cx="${cx + k * 30}" cy="${cy}" r="2" fill="#e2b866"/><circle cx="${cx + k * 104}" cy="${cy}" r="2.4" fill="#2f5b6b"/>`; }
+  for (let i = 0; i < 60; i++) { const a = Math.PI * 0.08 + i / 59 * Math.PI * 0.84, x = cx + Math.cos(a) * 172, y = cy + Math.sin(a) * 34; s += `<line x1="${f(x)}" y1="${f(y)}" x2="${f(x + Math.cos(a) * 5)}" y2="${f(y + Math.sin(a) * 4)}" stroke="#e8d6b0" stroke-width=".8" opacity=".7"/>`; }
+  return s;
 }
 
 function rain() {
@@ -128,6 +142,9 @@ export function libraryScene() {
   seed = 11;
   return `
   <g id="layer-wall">
+    <rect y="-130" width="400" height="140" fill="#17120f"/>
+    ${Array.from({ length: 5 }, (_, i) => `<rect x="${i * 88 - 12}" y="-130" width="16" height="130" fill="#2a1a10"/><rect x="${i * 88 - 12}" y="-130" width="3" height="130" fill="#4a2e1c"/>`).join('')}
+    <rect y="-22" width="400" height="22" fill="#2a1a10"/><rect y="-6" width="400" height="6" fill="#3e2416"/>
     <rect width="400" height="330" fill="url(#wall)"/>
     <rect width="400" height="300" fill="url(#damask)"/>
     <rect y="20" width="400" height="80" fill="#000" opacity=".12"/>
@@ -139,17 +156,16 @@ export function libraryScene() {
     ${[[140, 60], [210, 60], [356, 44]].map(([x, w]) => `<rect x="${x}" y="306" width="${w}" height="52" rx="3" fill="#000" opacity=".12"/><rect x="${x}" y="306" width="${w}" height="52" rx="3" fill="none" stroke="#2c170c" stroke-width="2"/><rect x="${x + 1}" y="307" width="${w - 2}" height="1" fill="#b07a4c" opacity=".5"/>`).join('')}
   </g>
   <g id="layer-floor">
-    <rect y="372" width="400" height="148" fill="url(#floor)"/>
-    <rect y="372" width="400" height="148" fill="url(#grainWood)" opacity=".7"/>
+    <rect y="372" width="400" height="290" fill="url(#floor)"/>
+    <rect y="372" width="400" height="290" fill="url(#grainWood)" opacity=".7"/>
+    <rect y="520" width="400" height="142" fill="#2a160c"/><rect y="520" width="400" height="142" fill="url(#grainWood)" opacity=".6"/>
+    ${[548, 590, 640].map(y => `<line x1="0" y1="${y}" x2="400" y2="${y}" stroke="#1a0d06" stroke-width="1.2" opacity=".6"/>`).join('')}
+    ${Array.from({ length: 14 }, (_, i) => `<line x1="${i * 40 - 260}" y1="520" x2="${i * 52 - 360}" y2="662" stroke="#1a0d06" stroke-width="1.1" opacity=".55"/>`).join('')}
     ${planks()}
     <rect y="372" width="400" height="8" fill="#000" opacity=".3"/>
     <polygon points="168,268 244,268 330,520 140,520" fill="url(#moonBeam)" style="mix-blend-mode:screen"/>
     <ellipse cx="238" cy="488" rx="176" ry="36" fill="#000" opacity=".25" filter="url(#soft)"/>
-    <ellipse cx="236" cy="484" rx="172" ry="34" fill="url(#rug)"/>
-    <ellipse cx="236" cy="484" rx="160" ry="29" fill="none" stroke="#d8a24c" stroke-width="2" opacity=".75"/>
-    <ellipse cx="236" cy="484" rx="146" ry="24" fill="none" stroke="#d8a24c" stroke-width="1" stroke-dasharray="3 5" opacity=".6"/>
-    <ellipse cx="236" cy="484" rx="80" ry="12" fill="none" stroke="#2f5b6b" stroke-width="5" opacity=".55"/>
-    <ellipse cx="236" cy="484" rx="40" ry="6" fill="#d8a24c" opacity=".4"/>
+    ${rug()}
   </g>
 
   <g id="window">
@@ -172,13 +188,13 @@ export function libraryScene() {
     <g id="cat" transform="translate(176 232)">
       <path d="M0 34 C-2 16 4 8 12 7 L13 0 L18 6 L23 0 L25 8 C32 11 33 22 30 34 Z" fill="#141018"/>
       <path d="M28 34 C40 34 44 24 39 17" stroke="#141018" stroke-width="4.2" fill="none" stroke-linecap="round" class="tail"/>
-      <ellipse cx="14" cy="15" rx="2" ry="1.5" fill="#f2cf5a"/><ellipse cx="21" cy="15" rx="2" ry="1.5" fill="#f2cf5a"/>
-      <path d="M14 14 L14 16.4 M21 14 L21 16.4" stroke="#141018" stroke-width=".7"/>
+      <g class="blink"><ellipse cx="14" cy="15" rx="2" ry="1.5" fill="#f2cf5a"/><ellipse cx="21" cy="15" rx="2" ry="1.5" fill="#f2cf5a"/>
+      <path d="M14 14 L14 16.4 M21 14 L21 16.4" stroke="#141018" stroke-width=".7"/></g>
     </g>
   </g>
   <g id="curtains">
-    <path d="M124 36 L170 36 C164 120 174 210 162 300 C150 306 132 306 116 300 C126 210 118 120 124 36 Z" fill="url(#curtain)"/>
-    <path d="M286 36 L240 36 C246 120 236 210 248 300 C260 306 278 306 294 300 C284 210 292 120 286 36 Z" fill="url(#curtain)"/>
+    <path class="sway" d="M124 36 L170 36 C164 120 174 210 162 300 C150 306 132 306 116 300 C126 210 118 120 124 36 Z" fill="url(#curtain)"/>
+    <path class="sway sway2" d="M286 36 L240 36 C246 120 236 210 248 300 C260 306 278 306 294 300 C284 210 292 120 286 36 Z" fill="url(#curtain)"/>
     <path d="M118 210 Q140 222 166 206" stroke="url(#brass)" stroke-width="3" fill="none"/><path d="M292 210 Q270 222 244 206" stroke="url(#brass)" stroke-width="3" fill="none"/>
     <circle cx="118" cy="210" r="3.5" fill="url(#brass)"/><circle cx="292" cy="210" r="3.5" fill="url(#brass)"/>
     <path d="M116 26 L294 26 L294 50 ${Array.from({ length: 9 }, (_, i) => `Q${289 - i * 20} 62 ${284 - i * 20} 50`).join(' ')} Q${119} 58 116 50 Z" fill="#c8922e"/>
@@ -192,13 +208,20 @@ export function libraryScene() {
     <rect x="8" y="62" width="122" height="312" fill="url(#grainWood)" opacity=".6"/>
     ${books()}
     <rect x="4" y="54" width="130" height="10" rx="2" fill="url(#woodTop)"/><rect x="4" y="54" width="130" height="2" fill="#c08a5c"/>
-    <rect x="8" y="64" width="6" height="310" fill="#000" opacity=".25"/>
+    <rect x="8" y="64" width="6" height="310" fill="#000" opacity=".25"/><rect x="18" y="64" width="22" height="310" fill="url(#glossV)"/><ellipse cx="69" cy="376" rx="66" ry="5" fill="#000" opacity=".5" filter="url(#soft)"/>
     <g transform="translate(96 40)"><path d="M3 14 L21 14 L18 24 L6 24 Z" fill="#a8574a"/><rect x="2" y="12" width="20" height="3" rx="1" fill="#c06a5a"/>
       <path d="M12 13 C6 3 2 1 -2 -6 M12 13 C12 3 14 -4 16 -10 M12 13 C17 5 23 1 28 0 M12 13 C8 6 9 0 6 -4" stroke="#4f8a4a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
       <ellipse cx="-1" cy="-5" rx="4" ry="2" fill="#5f9a52" transform="rotate(-30 -1 -5)"/><ellipse cx="16" cy="-9" rx="4" ry="2" fill="#5f9a52" transform="rotate(-70 16 -9)"/><ellipse cx="27" cy="0" rx="4" ry="2" fill="#5f9a52"/></g>
   </g>
 
-  <g id="painting" transform="rotate(5 326 66)">
+  <g id="chandelier">
+    <path d="M200 -130 L200 -64" stroke="#3a2a18" stroke-width="2"/>
+    <ellipse cx="200" cy="-60" rx="8" ry="4" fill="url(#brass)"/>
+    <path d="M160 -44 Q200 -26 240 -44 M172 -44 Q200 -34 228 -44" stroke="url(#brass)" stroke-width="2.4" fill="none"/>
+    <path d="M200 -58 L200 -30" stroke="url(#brass)" stroke-width="3"/><circle cx="200" cy="-28" r="4" fill="url(#brass)"/>
+    ${[160, 180, 200, 220, 240].map((x, i) => `<rect x="${x - 2}" y="-58" width="4" height="12" rx="1" fill="#efe6d2"/><path d="M${x} -60 Q${x + 1.4} -63 ${x} -65 Q${x - 1.4} -63 ${x} -60 Z" fill="#3a2a18"/>${Array.from({ length: 3 }, (_, k) => `<path d="M${x - 1.6} ${-42 + k * 5} L${x} ${-38 + k * 5} L${x + 1.6} ${-42 + k * 5} L${x} ${-46 + k * 5} Z" fill="#cfe0f2" opacity=".55"/>`).join('')}`).join('')}
+  </g>
+  <g id="paintingWrap"><g id="painting" transform="rotate(5 326 66)">
     <rect x="288" y="24" width="76" height="86" rx="3" fill="#000" opacity=".35" filter="url(#soft)" transform="translate(3 4)"/>
     <rect x="288" y="24" width="76" height="86" rx="3" fill="url(#brass)"/>
     <rect x="292" y="28" width="68" height="78" rx="2" fill="none" stroke="#7a521c" stroke-width="1.2"/>
@@ -209,7 +232,7 @@ export function libraryScene() {
     <path d="M317 74 C321 71 324 72 326 73.5 C328 72 331 71 335 74 C331 77 328 76 326 75.5 C324 76 321 77 317 74 Z" fill="#efebe4"/>
     <circle cx="321" cy="66" r="1.3" fill="#1a1410"/><circle cx="331" cy="66" r="1.3" fill="#1a1410"/>
     <rect x="297" y="33" width="58" height="68" fill="url(#vignette)" opacity=".6"/>
-  </g>
+  </g></g>
 
   <g id="clock">
     <rect x="300" y="140" width="54" height="236" fill="#000" opacity=".3" filter="url(#soft)" transform="translate(4 4)"/>
@@ -223,10 +246,10 @@ export function libraryScene() {
     <rect x="312" y="206" width="30" height="124" rx="13" fill="none" stroke="url(#brass)" stroke-width="1.4"/>
     <path d="M327 212 L327 296" stroke="url(#brass)" stroke-width="2"/><circle cx="327" cy="304" r="10" fill="url(#brass)"/><circle cx="324" cy="301" r="3" fill="#fff" opacity=".4"/>
     <path d="M316 214 L320 324" stroke="#fff" stroke-width="2" opacity=".08"/>
-    <rect x="298" y="372" width="58" height="8" fill="#3a2114"/>
+    <rect x="298" y="372" width="58" height="8" fill="#3a2114"/><rect x="302" y="148" width="18" height="228" fill="url(#glossV)"/>
   </g>
   <g id="fern" transform="translate(370 300)">
-    <path d="M-10 60 L10 60 L7 76 L-7 76 Z" fill="#7a3f2c"/><rect x="-12" y="58" width="24" height="4" rx="1" fill="#93503a"/>
+    <ellipse cx="0" cy="77" rx="14" ry="3" fill="#000" opacity=".45" filter="url(#soft)"/><path d="M-10 60 L10 60 L7 76 L-7 76 Z" fill="#7a3f2c"/><rect x="-12" y="58" width="24" height="4" rx="1" fill="#93503a"/>
     ${Array.from({ length: 9 }, (_, i) => { const a = -2.6 + i * 0.32, l = 34 + (i % 3) * 8; return `<path d="M0 58 Q${f(Math.cos(a) * l * 0.5)} ${f(58 + Math.sin(a) * l * 0.7 - 10)} ${f(Math.cos(a) * l)} ${f(58 + Math.sin(a) * l * 0.9)}" stroke="#3f7a3f" stroke-width="3" fill="none" stroke-linecap="round"/>`; }).join('')}
   </g>
 
@@ -250,12 +273,14 @@ export function libraryScene() {
     <path d="M152 399 L328 399 L340 414 L140 414 Z" fill="url(#inlay)"/>
     <path d="M152 399 L328 399 L340 414 L140 414 Z" fill="none" stroke="#d1a04a" stroke-width=".8" opacity=".7"/>
     <path d="M124 418 L354 418 L354 424 L124 424 Z" fill="#5b3622"/><path d="M124 418 L354 418" stroke="#c08a5c" stroke-width="1"/>
-    <rect x="132" y="424" width="214" height="58" fill="url(#woodDark)"/><rect x="132" y="424" width="214" height="58" fill="url(#grainWood)" opacity=".6"/>
+    <rect x="132" y="424" width="214" height="58" fill="url(#woodDark)"/><rect x="132" y="424" width="214" height="58" fill="url(#grainWood)" opacity=".6"/><rect x="132" y="424" width="214" height="26" fill="url(#gloss)"/>
     ${[[142, 432], [246, 432], [142, 456], [246, 456]].map(([x, y]) => `<rect x="${x}" y="${y}" width="90" height="20" rx="2" fill="#000" opacity=".12"/><rect x="${x}" y="${y}" width="90" height="20" rx="2" fill="none" stroke="#2a170d" stroke-width="1.5"/><path d="M${x + 38} ${y + 10} Q${x + 45} ${y + 15} ${x + 52} ${y + 10}" stroke="url(#brass)" stroke-width="2" fill="none"/>`).join('')}
     <!-- books, photo frame, inkwell -->
     <rect x="300" y="384" width="8" height="12" fill="#2f5b6b"/><rect x="292" y="388" width="30" height="5" fill="#8c2f39" rx="1"/><rect x="294" y="383" width="26" height="5" fill="#c8922e" rx="1"/>
     <g transform="translate(150 378)"><rect width="16" height="18" rx="1" fill="url(#brass)"/><rect x="2" y="2" width="12" height="14" fill="#d9c7a2"/><circle cx="8" cy="8" r="3" fill="#a07a5a"/><path d="M3 16 Q8 10 13 16" fill="#6b4a3a"/></g>
     <g transform="translate(178 388)"><rect width="10" height="8" rx="2" fill="#1d1a24"/><rect x="2" y="-2" width="6" height="3" fill="url(#brass)"/><path d="M8 -2 Q16 -14 20 -18" stroke="#efe3c4" stroke-width="1.6" fill="none"/></g>
+    <g id="glasses" transform="translate(168 404) rotate(-8)"><circle cx="0" cy="0" r="4" fill="rgba(220,235,255,.25)" stroke="#2a1a14" stroke-width="1"/><circle cx="10" cy="0" r="4" fill="rgba(220,235,255,.25)" stroke="#2a1a14" stroke-width="1"/><path d="M4 0 L6 0 M-4 -1 L-10 3 M14 -1 L18 4" stroke="#2a1a14" stroke-width="1"/><path d="M-2 -2 L0 -3.4 M8 -2 L10 -3.4" stroke="#fff" stroke-width=".7" opacity=".8"/></g>
+    <g id="pipe" transform="translate(288 394)"><path d="M0 0 L14 -3" stroke="#2a1a14" stroke-width="2" stroke-linecap="round"/><path d="M12 -6 L20 -6 L19 1 Q16 3 13 1 Z" fill="#6b3a22"/><ellipse cx="16" cy="-6" rx="4" ry="1.2" fill="#1a0f09"/></g>
     <!-- torn letter -->
     <g id="letter"><path d="M200 404 L228 400 L226 404 L231 406 L228 409 L233 412 L206 415 Z" fill="url(#paper)"/>
       <path d="M204 406 L222 403.5 M205 409 L224 406.5 M206 412 L218 410.5" stroke="#6b5a48" stroke-width=".5"/><circle cx="216" cy="411" r="2.6" fill="#a8434e"/><circle cx="215.4" cy="410.4" r=".8" fill="#e07a84"/></g>
@@ -275,6 +300,13 @@ export function libraryScene() {
     </g>
   </g>
 
+  <g id="newspaper" transform="translate(196 498) rotate(-10)">
+    <path d="M2 4 L48 0 L50 16 L4 20 Z" fill="#000" opacity=".3" filter="url(#soft)"/>
+    <path d="M0 0 L46 -4 L48 12 L2 16 Z" fill="#ece3cf"/><path d="M24 -2 L26 14" stroke="#cfc3a6" stroke-width=".8"/>
+    <text x="3" y="3.6" font-family="Fraunces, serif" font-weight="800" font-size="4.2" fill="#2a1a14" transform="rotate(-5 3 3)">DIÁRIO DE MINAS</text>
+    <path d="M4 8 L22 6.4 M4 10.4 L22 8.8 M4 12.8 L18 11.4 M28 5 L44 3.6 M28 7.4 L44 6 M28 9.8 L42 8.6" stroke="#6b5a48" stroke-width=".6"/>
+    <rect x="29" y="10.6" width="12" height="4" fill="#9a8c74" transform="rotate(-5 29 10.6)"/>
+  </g>
   <g id="earring" transform="translate(146 496)">
     <ellipse cx="0" cy="3" rx="5" ry="1.6" fill="#000" opacity=".35"/>
     <circle cx="0" cy="0" r="3.6" fill="url(#porcelain)"/><circle cx="-1.1" cy="-1.1" r="1.1" fill="#fff"/>
@@ -283,10 +315,16 @@ export function libraryScene() {
   </g>
 
   <g id="lighting" pointer-events="none">
-    <rect width="400" height="520" fill="#0a0612" opacity=".55" mask="url(#dark)"/>
+    <rect y="-130" width="400" height="800" fill="#0a0612" opacity=".55" mask="url(#dark)"/>
     <g class="flicker" style="mix-blend-mode:screen"><ellipse cx="322" cy="398" rx="150" ry="122" fill="url(#lampGlow)"/></g>
+    <g class="flash" style="mix-blend-mode:screen">
+      <rect y="-130" width="400" height="800" fill="#cfdcff" opacity=".1"/>
+      <polygon points="150,382 262,382 340,520 96,520" fill="#e3ecff" opacity=".42"/>
+      <path d="M206 382 L218 520 M128 450 L300 450" stroke="#1a1426" stroke-width="7" opacity=".55"/>
+    </g>
+    <g stroke="#fff4d6" stroke-linecap="round" opacity=".35"><path d="M196 386 L210 384" stroke-width="1"/><path d="M228 392 L250 389" stroke-width=".8"/><path d="M172 398 L186 396" stroke-width=".8"/></g>
     <g class="dust">${Array.from({ length: 16 }, () => `<circle cx="${f(270 + R() * 110)}" cy="${f(320 + R() * 90)}" r="${f(0.5 + R() * 0.8)}" fill="#ffe7b0" style="animation-delay:${f(R() * -8)}s"/>`).join('')}</g>
-    <rect width="400" height="520" fill="url(#vignette)"/>
-    <rect width="400" height="520" filter="url(#grain)" opacity=".5" style="mix-blend-mode:overlay"/>
+    <rect y="-130" width="400" height="800" fill="url(#vignette)"/>
+    <rect y="-130" width="400" height="800" filter="url(#grain)" opacity=".5" style="mix-blend-mode:overlay"/>
   </g>`;
 }

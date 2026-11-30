@@ -5,7 +5,8 @@ import { CASE } from './data/case1.js';
 
 const $ = id => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const W = 400, H = 520, ASPECT = H / W;
+const W = 400, H = 520, TOP = -130, BOTTOM = 662;   // the room extends above and below the 400×520 frame
+let ASPECT = H / W;
 const state = { found: new Set(), revealed: new Set(), room: 'biblioteca' };
 
 // ---------- scene ----------
@@ -26,8 +27,18 @@ function markFound() { hotG.querySelectorAll('.hot').forEach(g => g.classList.to
 // ---------- camera ----------
 let cam = { x: 0, y: 0, w: W }, anim = null;
 const camH = w => w * ASPECT;
-function clampCam(c) { const w = Math.min(W, Math.max(70, c.w)); return { w, x: Math.min(W - w, Math.max(0, c.x)), y: Math.min(H - camH(w), Math.max(0, c.y)) }; }
-function applyCam() { svg.setAttribute('viewBox', `${cam.x.toFixed(2)} ${cam.y.toFixed(2)} ${cam.w.toFixed(2)} ${camH(cam.w).toFixed(2)}`); svg.classList.toggle('zoomed', cam.w < W - 1); }
+function clampCam(c) { const w = Math.min(W, Math.max(70, c.w)); return { w, x: Math.min(W - w, Math.max(0, c.x)), y: Math.min(BOTTOM - camH(w), Math.max(TOP, c.y)) }; }
+// parallax: far layers drift with the camera, near layers against it
+const DEPTH = { 'layer-wall': 0.05, window: 0.05, curtains: 0.045, bookshelf: 0.04, paintingWrap: 0.05, clock: 0.04, fern: 0.02, armchair: -0.03, augusto: -0.03, 'armchair-front': -0.04, desk: -0.035 };
+const CLUE_DEPTH = { quadro: 0.05, relogio: 0.04, augusto: -0.03, xicara: -0.035, carta: -0.035, brinco: 0 };
+const layers = Object.entries(DEPTH).map(([id, k]) => [svg.querySelector('#' + CSS.escape(id)), k]).filter(([el]) => el);
+function applyCam() {
+  svg.setAttribute('viewBox', `${cam.x.toFixed(2)} ${cam.y.toFixed(2)} ${cam.w.toFixed(2)} ${camH(cam.w).toFixed(2)}`); svg.classList.toggle('zoomed', cam.w < W - 1);
+  const dx = cam.x + cam.w / 2 - W / 2, dy = cam.y + camH(cam.w) / 2 - H / 2, z = 1 - cam.w / W;
+  const off = k => `translate(${(dx * k * (0.6 + z)).toFixed(2)} ${(dy * k * (0.6 + z)).toFixed(2)})`;
+  layers.forEach(([el, k]) => el.setAttribute('transform', off(k)));
+  hotG.querySelectorAll('.hot').forEach(g => g.setAttribute('transform', off(CLUE_DEPTH[g.dataset.id] || 0)));
+}
 function moveCam(target, ms = 700) {
   const from = { ...cam }, to = clampCam(target); cancelAnimationFrame(anim);
   if (reduce) { cam = to; applyCam(); return Promise.resolve(); }
@@ -41,7 +52,10 @@ function moveCam(target, ms = 700) {
 }
 // frame the object in the upper part of the screen, above the close-up panel
 const zoomOn = c => { const w = c.zoom[2]; return { w, x: c.at[0] - w / 2, y: c.at[1] - camH(w) * 0.22 }; };
-const home = () => moveCam({ x: 0, y: 0, w: W });
+const homeCam = () => ({ x: 0, y: H / 2 + 10 - camH(W) / 2, w: W });
+const home = () => moveCam(homeCam());
+function fitStage() { const st = svg.parentElement; ASPECT = Math.min((BOTTOM - TOP) / W, Math.max(0.9, st.clientHeight / st.clientWidth)); cam = clampCam(cam.w >= W - 1 ? homeCam() : cam); applyCam(); }
+new ResizeObserver(fitStage).observe(svg.parentElement);
 
 // free exploration: drag to pan, pinch / wheel to zoom
 const ptrs = new Map(); let dragMoved = false, pinch0 = null, drag0 = null;
@@ -130,4 +144,4 @@ $('introTitle').textContent = CASE.title; $('introChapter').textContent = CASE.c
 $('introText').innerHTML = CASE.intro.map(p => `<p>${p}</p>`).join('');
 $('introGo').addEventListener('click', () => { $('intro').hidden = true; setTimeout(() => $('tip').classList.add('gone'), 6000); });
 $('roomLabel').textContent = CASE.rooms[state.room].label;
-markFound(); applyCam();
+markFound(); fitStage();

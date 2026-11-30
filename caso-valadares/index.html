@@ -67,9 +67,13 @@ button:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 @keyframes zzz { 0% { opacity: 0; transform: translate(0, 6px); } 40% { opacity: .9; } 100% { opacity: 0; transform: translate(6px, -8px); } }
 .glint { transform-box: fill-box; transform-origin: center; animation: glint 2.6s ease-in-out infinite; }
 @keyframes glint { 0%, 70%, 100% { opacity: 0; transform: scale(.4); } 80% { opacity: 1; transform: scale(1); } }
+.sway { transform-box: fill-box; transform-origin: 50% 0; animation: sway 7s ease-in-out infinite; } .sway2 { animation-delay: -3s; }
+@keyframes sway { 0%, 100% { transform: skewX(0deg); } 50% { transform: skewX(1.6deg); } }
+.blink { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 .tail { transform-box: fill-box; transform-origin: 0% 100%; animation: tail 4s ease-in-out infinite; }
 @keyframes tail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-14deg); } }
-@media (prefers-reduced-motion: reduce) { .hot .ring, .rain line, .flash, .flicker, .dust circle, .zzz text, .glint, .tail { animation: none; } .flash { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hot .ring, .rain line, .flash, .flicker, .dust circle, .zzz text, .glint, .tail, .sway, .blink { animation: none; } .flash { opacity: 0; } }
 
 /* sheets */
 .sheet { position: fixed; left: 50%; bottom: 0; z-index: 10; width: min(480px, 100%); max-height: 78vh; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-radius: 24px 24px 0 0;
