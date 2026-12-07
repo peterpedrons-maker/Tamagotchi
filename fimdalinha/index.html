@@ -501,6 +501,32 @@ html,body{background:#3a2416}
 .rcard small{font-size:11.5px}
 .chip{font-size:11.5px;padding:3px 8px 3px 4px}.chip img{width:24px;height:24px}
 @media (max-height:500px){.tile small.inf{display:none}.tile.ttile .pp{margin:2px 0}}
+
+/* menu circular do trem */
+#ring{position:fixed;left:0;top:0;width:0;height:0;z-index:45;pointer-events:none}
+#ring .rc{position:absolute;width:46px;height:46px;left:-23px;top:-23px;border-radius:50%;background:rgba(28,15,7,.88);border:3px solid #ffd04a;display:grid;place-items:center;box-shadow:0 0 0 6px rgba(255,208,74,.18),0 4px 0 rgba(0,0,0,.35);animation:rpop .18s ease-out}
+#ring .rc svg{width:34px;height:34px}#ring .rc b{color:#ffd04a;font-family:"Lilita One";font-size:30px;font-weight:400;line-height:1}
+#ring .rn{position:absolute;left:0;top:30px;transform:translateX(-50%);white-space:nowrap;font-weight:900;font-size:12px;color:#fff3dc;background:rgba(28,15,7,.85);border-radius:8px;padding:1px 8px;pointer-events:none}
+#ring .ri{position:absolute;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;pointer-events:auto;padding:0;display:grid;place-items:center;cursor:pointer;
+ background:radial-gradient(circle at 50% 35%,#7a4a2a,#4a2a16);border:3px solid #f0b93a;box-shadow:0 4px 0 #1c0f07,0 6px 12px rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.18);animation:rpop .22s cubic-bezier(.2,.9,.3,1.4) both;transition:transform .1s}
+#ring .ri:hover:not(:disabled){transform:scale(1.08)}#ring .ri:active:not(:disabled){transform:scale(.94)}
+#ring .ri svg{width:40px;height:40px;pointer-events:none}
+#ring .ri>span{position:absolute;top:calc(100% - 9px);left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:900;font-size:12.5px;color:#fff3dc;background:#1c0f07;border:2px solid #8a5a14;border-radius:9px;padding:0 6px;line-height:17px;pointer-events:none}
+#ring .ri>span .coin{width:12px;height:12px;vertical-align:-2px;margin-right:1px}
+#ring .ri:disabled{filter:grayscale(.75) brightness(.7);cursor:default}#ring .ri:disabled>span{color:#ff9a7a}
+#ring .ri.up{background:radial-gradient(circle at 50% 35%,#5cbf4a,#2e7a26);border-color:#bff0a8}
+#ring .ri.sell{background:radial-gradient(circle at 50% 35%,#c4553a,#7a2a1a);border-color:#ffb08a}
+#ring .ri.aim{background:radial-gradient(circle at 50% 35%,#4a6a9a,#26385a);border-color:#9ac4ff}
+#ring .rg{font-style:normal;font-family:"Lilita One";font-size:28px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.4);line-height:1}
+@keyframes rpop{from{transform:scale(.3);opacity:0}}
+/* loja recolhida: o trem ocupa a tela */
+.shmin{flex:none;width:34px;height:34px;border-radius:9px;border:2px solid #8a5a14;background:#1c0f07;color:#ffd04a;font-size:18px;line-height:1;padding:0;cursor:pointer}
+.mhint{display:none}
+#shop.mini .sh-body{display:none}
+#shop.mini .mhint{display:block;padding:7px 12px 2px;font-weight:900;font-size:13px;color:#ffd86a;text-align:center}
+#shop.mini{bottom:auto}
+@media (max-width:760px),(orientation:portrait) and (max-width:1100px){#shop.mini{top:auto;bottom:8px;max-height:none}}
+@media (max-height:500px){#shop.mini{top:auto;bottom:6px}}
 </style>
 </head>
 <body>
@@ -521,6 +547,7 @@ html,body{background:#3a2416}
 <div id="intro"><span class="pin"></span><small>Procura-se</small><img class="por" alt=""><div class="disp"></div><p></p><span class="stamp">Novo</span></div>
 <div id="nums"></div>
 <div id="stags"></div>
+<div id="ring" class="hidden"></div>
 <div id="shop" class="panel fr hidden"></div>
 
 <div id="title" class="hidden">
@@ -544,7 +571,7 @@ html,body{background:#3a2416}
  <div class="obody" id="obody"></div><div class="ofoot"><button id="bOBack" class="btn sec">Voltar</button></div></div></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="coach" class="panel hidden" role="status"><span class="face"></span><p></p><button id="bSkip" class="btn sec sm">Pular</button></div>
-<div id="pause" class="ov hidden"><div class="box panel fr"><h2>Pausa</h2><p>O carrinho espera por você.</p><div class="vols"><label>Música <input type="range" id="vMus" min="0" max="100" aria-label="Volume da música"></label><label>Efeitos <input type="range" id="vSfx" min="0" max="100" aria-label="Volume dos efeitos"></label></div><div class="stack"><button id="bResume" class="btn">Continuar</button><button id="bQuit" class="btn sec">Voltar ao início</button></div></div></div>
+<div id="pause" class="ov hidden"><div class="box panel fr"><h2>Pausa</h2><p>O carrinho espera por você.</p><div class="vols"><label>Música <input type="range" id="vMus" min="0" max="100" aria-label="Volume da música"></label><label>Efeitos <input type="range" id="vSfx" min="0" max="100" aria-label="Volume dos efeitos"></label></div><div class="stack"><button id="bResume" class="btn">Continuar</button><button id="bGfx" class="btn sec">Efeitos visuais</button><button id="bQuit" class="btn sec">Voltar ao início</button></div></div></div>
 <div id="over" class="ov hidden"><div class="box panel fr"><h2>Carrinho destruído!</h2><p id="overTxt"></p><div class="stack"><button id="bRetry" class="btn"></button><button id="bQuit2" class="btn sec">Voltar ao início</button></div></div></div>
 <div id="win" class="ov hidden"><div class="box panel fr"><h2 id="winTitle">Fim da linha!</h2><p id="winTxt"></p><div class="stars" id="winStars"></div><div id="recBadge"></div><div class="stat3 stat4" id="winStats"></div><div class="stack"><button id="bNext" class="btn">Próximo mundo ▶</button><button id="bAgain" class="btn sec">Mapa dos mundos</button></div></div></div>
 
