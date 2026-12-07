@@ -1094,9 +1094,9 @@ const ETYPES={
  mole:{name:'Toupeira',hp:70,spd:6.6,dmg:4,rate:1,gold:10,r:.6,sc:1,desc:'Cava por baixo da terra. Só dá para acertar quando ela sai.'},
  brute:{name:'Brutamontes',hp:240,spd:3.6,dmg:14,rate:1.7,gold:25,r:.95,sc:1,desc:'Lento, enorme e muito resistente.'},
  king:{name:'Rei Saqueador',hp:1500,spd:4.6,dmg:18,rate:2.4,gold:240,r:1.5,sc:1.45,boss:1,far:2.9,summon:'goblin',nsum:4,throwK:'barrel',desc:'O chefe dos saqueadores quer o seu ouro.'},
- sgolem:{name:'Colosso de Arenito',hp:2300,spd:4.2,dmg:22,rate:2.8,gold:280,r:2.2,sc:1.1,boss:1,far:3.4,summon:'thrower',nsum:3,throwK:'sand',desc:'Acordou dentro da mina antiga.'},
- yeti:{name:'Yeti Ancião',hp:2800,spd:4.8,dmg:22,rate:2.5,gold:300,r:1.8,sc:1.65,boss:1,far:3,summon:'wolf',nsum:4,throwK:'snow',desc:'O senhor dos picos gelados.'},
- golem:{name:'Golem de Cristal',hp:3400,spd:4.2,dmg:26,rate:3,gold:320,r:2.2,sc:1.15,boss:1,far:3.4,summon:'salam',nsum:3,throwK:'crystal',desc:'O guardião do coração da montanha.'},
+ sgolem:{name:'Colosso de Arenito',hp:2900,spd:4.2,dmg:22,rate:2.8,gold:280,r:2.2,sc:1.1,boss:1,far:3.4,summon:'thrower',nsum:3,throwK:'sand',desc:'Acordou dentro da mina antiga.'},
+ yeti:{name:'Yeti Ancião',hp:3900,spd:4.8,dmg:22,rate:2.5,gold:300,r:1.8,sc:1.65,boss:1,far:3,summon:'wolf',nsum:4,throwK:'snow',desc:'O senhor dos picos gelados.'},
+ golem:{name:'Golem de Cristal',hp:5200,spd:4.2,dmg:26,rate:3,gold:320,r:2.2,sc:1.15,boss:1,far:3.4,summon:'salam',nsum:3,throwK:'crystal',desc:'O guardião do coração da montanha.'},
  balloon:{name:'Balão de suprimentos',hp:60,spd:0,dmg:0,rate:9,gold:0,r:1.3,fly:1,sc:1,lowp:1,desc:''},
  rocks:{name:'Pedras no trilho',hp:200,spd:0,dmg:0,rate:9,gold:15,r:1.6,sc:1,stat:1,desc:''},
 };
@@ -1123,7 +1123,10 @@ const WAVESETS=[
   {mix:{salam:.3,goblin:.2,bat:.2,shield:.15,mole:.15},ev:[[.28,'BOSS',1]]}]];
 const RATE0=[null,[.45,.8],[.75,1.1],[.9,1.3],[1,1.45],[.9,1.3]];
 const HPMUL=[1,1,1.2,1.45,1.75,2.1];
-const WHP=[1,1.12,1.22,1.3],GOLDM=[1,1.1,1.2,1.3],START_GOLD=[150,280,350,430],DMGM=[1,1.08,1.16,1.24];
+/* curva de dificuldade por mundo: o 1º é tranquilo, cada mundo seguinte aperta bem mais */
+const WHP0=[1,1.25,1.62,1.9],GOLDM=[1,1.15,1.3,1.45],START_GOLD=[150,280,350,430],DMGM0=[1,1.15,1.36,1.5],WRATE0=[1,1.08,1.18,1.3];
+/* o aperto cresce ao longo das ondas: começo de cada mundo mais leve, final bem pesado */
+const wRamp=()=>.5+.1*Math.min(5,Math.max(1,G.ns)),WHPf=()=>1+(WHP0[G.wi]-1)*wRamp();
 const AMBUSH=[['goblin','goblin','bomber'],['goblin','shield','thrower'],['wolf','wolf','shield'],['salam','goblin','bomber']];
 const TIPS=[
  ['Bem-vindo ao Vale Dourado! Compre torres e toque em Partir quando estiver pronto.','Morcegos voam: canhão não acerta. A metralhadora dá conta.','Fique de olho nos baús ao lado do trilho: o carrinho pega sozinho.','Pedras no trilho param o carrinho. Dinamite resolve rápido!','Dizem que o Rei Saqueador espera perto da Vila Dourada… Venha preparado.'],
@@ -1145,7 +1148,7 @@ const G={state:'loading',wi:0,s:0,v:0,vMax:6.6,ns:1,hp:210,gold:0,armor:0,dynLv:
  seen:{},evFired:[],spawnT:0,clock:0,userZoom:1,boss:null,cp:null,zoom:1,zoomT:1,focus:V3(),dist:0,clack:0,smokeT:0,sel:-1,hitT:0,overT:0,camS:0,mouse:{x:0,y:0,in:false},npcs:[]};
 const hpMax=()=>Math.round((120+90*G.wagons+45*G.armor)*(1+.08*PU('hp'))),dynMax=()=>3+G.dynLv+PU('dyn'),dynDmg=()=>80*(1+.3*G.dynLv)*(1+.12*PU('dyn'));
 const ARMOR_COST=[90,140,200],WAGON_COST=[220,380];
-const goldMul=()=>GOLDM[G.wi]*(G.risk?1.5:1)*(1+.06*PU('loot'))*endGold(),dmgMul=()=>DMGM[G.wi];
+const goldMul=()=>GOLDM[G.wi]*(G.risk?1.5:1)*(1+.06*PU('loot'))*endGold(),dmgMul=()=>1+(DMGM0[G.wi]-1)*wRamp();
 
 /* ---------- carrinho ---------- */
 function rebuildTrain(turrets){
@@ -1176,7 +1179,7 @@ function locoTop(){const c=G.cars[0];return{x:c.cx,y:c.cy+2.4,z:c.cz}}
 /* ---------- inimigos ---------- */
 const HPB={bg:new THREE.PlaneGeometry(1,.16),fg:new THREE.PlaneGeometry(1,.16).translate(.5,0,0),mb:new THREE.MeshBasicMaterial({color:0x1a1418,depthTest:false,transparent:true,opacity:.75}),mf:new THREE.MeshBasicMaterial({color:0xff5a4a,depthTest:false})};
 function enemyHp(d,type){return enemyHp0(d,type)*endHp()}
-function enemyHp0(d,type){if(d.boss)return d.hp*(G.risk?1.15:1);if(type==='balloon')return d.hp*(1+.25*G.wi);if(type==='rocks')return d.hp*WHP[G.wi]*Math.sqrt(HPMUL[G.ns]);return d.hp*WHP[G.wi]*HPMUL[G.ns]}
+function enemyHp0(d,type){if(d.boss)return d.hp*(G.risk?1.15:1);if(type==='balloon')return d.hp*(1+.25*G.wi);if(type==='rocks')return d.hp*WHPf()*Math.sqrt(HPMUL[G.ns]);return d.hp*WHPf()*HPMUL[G.ns]}
 function spawnEnemy(type,o={}){
  const d=ETYPES[type];if(G.enemies.length>=72&&!d.boss&&!d.stat)return null;
  let side=o.side||(Math.random()<.5?-1:1);const behind=o.behind;
@@ -1267,7 +1270,7 @@ function enemyAttack(e,c){const d=e.d;e.swing=1;e.atkN++;
  if(e.type==='thrower'){enemyThrow(e,'rock');return}
  if(d.heal){shamanHeal(e);return}
  if(d.boss){e.wind=1;e.slamT=.65;e.slamCar=c;return}
- hurtTrain(d.dmg*dmgMul()*(e.elite?1.3:1),c);sparks(lerp(e.x,c.cx,.6),c.cy+.8,lerp(e.z,c.cz,.6),3,e.type==='salam'?'#ffb84a':'#fff1c0');if(e.type==='salam'&&Math.random()<.3)sfx('hiss',.5,e.x,e.z)}
+ hurtTrain(d.dmg*dmgMul()*(e.elite?1.4:1),c);sparks(lerp(e.x,c.cx,.6),c.cy+.8,lerp(e.z,c.cz,.6),3,e.type==='salam'?'#ffb84a':'#fff1c0');if(e.type==='salam'&&Math.random()<.3)sfx('hiss',.5,e.x,e.z)}
 function bossSlam(e,c){e.wind=0;e.swing=1;sfx('slam',0,e.x,e.z);const cx=e.x+(c.cx-e.x)*.5,cz=e.z+(c.cz-e.z)*.5;
  const rc={king:'#ffe08a',sgolem:'#ffc48a',yeti:'#dff6ff',golem:'#9ff3ff'}[e.type]||'#ffffff';fxRing(cx,heightAt(cx,cz),cz,6,rc,.6);dust(cx,heightAt(cx,cz),cz,14,e.type==='yeti'?'#eef6ff':'#9aa0aa',5);hurtTrain(e.d.dmg*dmgMul(),c);
  if(e.atkN%4===0)for(let k=0;k<e.d.nsum;k++)spawnEnemy(e.d.summon,{side:e.side})}
@@ -1293,7 +1296,7 @@ function killEnemy(e,src){e.dead=true;e.state='dying';e.dieT=0;e.vy=8;const c=G.
   coinBurst(e.x,e.y+1,e.z,e.d.gold*goldMul());if(G.block===e){G.block=null;warn('Caminho livre!')}return}
  G.kills++;PROF.st.kills++;if(src==='dyn')PROF.st.dynK++;sfx('pop',.03,e.x,e.z);dust(e.x,e.y,e.z,e.d.boss?30:6,e.type==='bat'?'#8a6ab8':'#c9b08a',e.d.boss?6:2.5);sparks(e.x,e.y+1,e.z,6,'#ffe08a');
  coinBurst(e.x,e.y+1,e.z,e.d.gold*goldMul()*(e.elite?4:1),e.d.boss?20:e.elite?12:6);if(e.elite){PROF.st.elite++;explosion(e.x,e.y+1,e.z,2,false);popNum(e.x,e.y+3,e.z,'Elite!','big')}
- if(e.d.boss){G.bossKilled=1;G.boss=null;PROF.st.boss++;pepGive(6,'Chefe derrotado');showBoss(false);explosion(e.x,e.y+3,e.z,5,true);sfx('boom');banner(e.d.name+' caiu!','O caminho até a estação está livre');musMode('action')}}
+ if(e.d.boss){G.bossKilled=1;G.boss=null;PROF.st.boss++;pepGive(8+2*G.wi,'Chefe derrotado');showBoss(false);explosion(e.x,e.y+3,e.z,5,true);sfx('boom');banner(e.d.name+' caiu!','O caminho até a estação está livre');musMode('action')}}
 function collectCoin(v){G.gold+=v;G.goldTotal+=v;sfx('coin',.045);bumpGold()}
 function dropCrate(x,y,z){const m=new THREE.Group();m.add(mesh(EG.crate),mesh(EG.chute,MAT.vcd,false));scene.add(m);const p=tpos(G.s+G.v*2.2,{});const tx=lerp(x,p.x,.6),tz=lerp(z,p.z,.6);
  G.proj.push({kind:'crate',m,x0:x,y0:y,z0:z,x1:tx,y1:heightAt(tx,tz)+.4,z1:tz,t:0,T:2.2,h:0})}
@@ -1425,7 +1428,7 @@ function updWaves(dt){const wv=WAVESETS[G.wi][G.ns];if(!wv)return;const a=W.st[G
   if(ev[1]==='BOSS'){const bt=W.world.boss;banner('Algo enorme se aproxima…',ETYPES[bt].name);spawnEnemy(bt,{side:stationSide(G.s)});return}
   if(ev[1]==='brute'||ev[1]==='bomber'||ev[1]==='shield')warn(ETYPES[ev[1]].name+(ev[2]>1?'s':'')+' à vista!');
   for(let i=0;i<ev[2];i++)spawnEnemy(ev[1],{side,ds:R(-4,4)})}});
- G.spawnT-=dt;if(G.spawnT<=0){const r0=wv.r0??RATE0[G.ns][0],r1=wv.r1??RATE0[G.ns][1];const r=lerp(r0,r1,f)*(G.risk?1.4:1)*endRate();let t=pickW(wv.mix);
+ G.spawnT-=dt;if(G.spawnT<=0){const r0=wv.r0??RATE0[G.ns][0],r1=wv.r1??RATE0[G.ns][1];const r=lerp(r0,r1,f)*(G.risk?1.4:1)*endRate()*(1+(WRATE0[G.wi]-1)*wRamp());let t=pickW(wv.mix);
   const n=t==='goblin'||t==='wolf'?2+(Math.random()*(1+G.ns*.5)|0):t==='bat'?3+(Math.random()*3|0):t==='spider'?5+(Math.random()*4|0):t==='vulture'?1+(Math.random()*2|0):1;
   const side=Math.random()<.5?-1:1,behind=(t==='bat'||t==='wolf')&&Math.random()<.4;for(let i=0;i<n;i++)spawnEnemy(t,{side,behind,ds:R(-3,3)});G.spawnT=n/r*R(.7,1.3)}}
 function pickW(mix){let s=0;for(const k in mix)s+=mix[k];let r=Math.random()*s;for(const k in mix){r-=mix[k];if(r<=0)return k}return'goblin'}
@@ -1470,7 +1473,7 @@ async function startFrom(cp,wi=0){if(!cp){cp=newCP(wi);PROF.st.runs++;profSave()
  G.focus.copy(trainCenter());G.state='station';openShop(cp.ns,0,true);hud(true)}
 function trainCenter(){const p=tpos(G.s-trainLen()/2,{});return V3(p.x,p.y,p.z)}
 function arrive(){const i=G.ns;
- if(i>(G.pst||0)){G.pst=i;pepGive(2)}if(i>0&&!(G.dmgWave>0))achGive('nohit');G.dmgWave=0;
+ if(i>(G.pst||0)){G.pst=i;pepGive(3+G.wi)}if(i>0&&!(G.dmgWave>0))achGive('nohit');G.dmgWave=0;
  if(i===W.st.length-1){if(G.end)endLegDone();else victory();return}achCheck();
  envPick(i);
  G.state='station';for(const e of G.enemies){if(!e.dead){e.state='flee';e.fleeT=0;if(e.hpb){scene.remove(e.hpb);e.hpb=null}if(e.m.mound){e.m.mound.visible=false;e.m.body.visible=true}}}
@@ -1518,12 +1521,12 @@ const ECOL0={shaman:'#5fd08a',vulture:'#8a6040',spider:'#6a3a8a'};
 /* novos inimigos e minichefes (elites) nas ondas */
 (()=>{const add=(w,n,mix,ev)=>{const wv=WAVESETS[w][n];for(const k in mix)wv.mix[k]=(wv.mix[k]||0)+mix[k];if(ev)wv.ev.push(...ev);wv.ev.sort((a,b)=>a[0]-b[0])};
  add(0,3,{spider:.06},[[.45,'spider',6]]);add(0,4,{},[[.55,'ELITE','thrower']]);
- add(1,3,{vulture:.05,shaman:.04},[[.45,'shaman',1],[.6,'vulture',2]]);add(1,4,{vulture:.06,shaman:.04},[[.55,'ELITE','thrower']]);add(1,5,{vulture:.05});
- add(2,2,{shaman:.04},[[.55,'shaman',1]]);add(2,3,{vulture:.06},[[.5,'ELITE','wolf'],[.85,'vulture',3]]);add(2,4,{shaman:.05,vulture:.05},[[.5,'ELITE','shield']]);add(2,5,{vulture:.06});
- add(3,1,{},[[.6,'spider',6]]);add(3,2,{spider:.05},[[.85,'spider',7]]);add(3,3,{shaman:.05,spider:.08},[[.5,'ELITE','salam']]);add(3,4,{spider:.08,shaman:.05},[[.45,'ELITE','shield'],[.8,'spider',9]]);add(3,5,{spider:.08})})();
+ add(1,3,{vulture:.06,shaman:.05},[[.45,'shaman',1],[.6,'vulture',3],[.7,'ELITE','shield']]);add(1,4,{vulture:.07,shaman:.05},[[.4,'ELITE','thrower'],[.7,'ELITE','brute']]);add(1,5,{vulture:.05});
+ add(2,2,{shaman:.04},[[.55,'shaman',1]]);add(2,3,{vulture:.06},[[.5,'ELITE','wolf'],[.85,'vulture',3]]);add(2,4,{shaman:.06,vulture:.06},[[.35,'ELITE','shield'],[.6,'ELITE','brute'],[.8,'shaman',2]]);add(2,5,{vulture:.06});
+ add(3,1,{spider:.08},[[.6,'spider',8]]);add(3,2,{spider:.08},[[.6,'ELITE','goblin'],[.85,'spider',9]]);add(3,3,{shaman:.06,spider:.08},[[.4,'ELITE','salam'],[.7,'ELITE','shield']]);add(3,4,{spider:.08,shaman:.06},[[.3,'ELITE','brute'],[.55,'ELITE','salam'],[.8,'spider',12]]);add(3,5,{spider:.08})})();
 const ELITEOK=['goblin','shield','thrower','wolf','salam','shaman','brute','bomber'];
-function eliteChance(){return G.end?(G.ns<2?0:.01*G.ns+.012*G.end.leg):G.ns<4?0:.008*(G.ns-3)+(G.risk?.015:0)}
-function makeElite(e){e.elite=1;const mul=e.type==='brute'?1.8:2.6;e.hp*=mul;e.max*=mul;e.m.root.scale.multiplyScalar(1.3);e.slotLat+=.25;
+function eliteChance(){return G.end?(G.ns<2?0:.01*G.ns+.012*G.end.leg):G.wi===0||G.ns<3?0:.008*G.wi*(G.ns-2)+(G.risk?.015:0)}
+function makeElite(e){e.elite=1;const mul=e.type==='brute'?2.1:2.9;e.hp*=mul;e.max*=mul;e.m.root.scale.multiplyScalar(1.3);e.slotLat+=.25;
  const a=mesh(EG.aura,MAT.glow,false);a.position.y=.12;e.m.root.add(a);e.m.aura=a}
 /* ---------- marcações no chão (aviso de ataque) ---------- */
 const MARKS=[];let MKG=null,MKD=null;
@@ -1549,17 +1552,17 @@ function bossUpdate(e,dt){if(e.dead||e.state==='flee')return;const d=e.d;
   for(let k=0;k<d.nsum*2;k++)spawnEnemy(d.summon,{side:k%2?e.side:-e.side,ds:R(-6,6)});const a=mesh(EG.auraR,MAT.glow,false);a.position.y=.15;a.scale.setScalar(1.6/d.sc);e.m.root.add(a);e.m.aura=a}
  if(e.phase===2&&Math.random()<dt*14)PF.emit(e.x+R(-1.5,1.5),e.y+R(.5,4),e.z+R(-1.5,1.5),0,R(1.5,3.5),0,R(.4,.8),R(.12,.22),0,pick(['#ff5a3a','#ffb84a']),{drag:1,grav:-1});
  const c0=G.cars[0];if(Math.hypot(e.x-c0.cx,e.z-c0.cz)>34)return;
- e.spT-=dt;if(e.spT>0)return;e.spT=e.phase===2?8:12;warn(BOSSSP[e.type]||'Cuidado!');e.wind=1;setTimeout(()=>{e.wind=0;e.swing=1},500);
+ e.spT-=dt;if(e.spT>0)return;e.spT=(e.phase===2?8:12)-G.wi*.6;warn(BOSSSP[e.type]||'Cuidado!');e.wind=1;setTimeout(()=>{e.wind=0;e.swing=1},500);
  if(e.type==='king'){const n=e.phase===2?5:3;for(let k=0;k<n;k++){const c=G.cars[k%G.cars.length],p=carAhead(c,1.5);const x=p.x+R(-1.5,1.5),z=p.z+R(-1.5,1.5);
-   mark(x,z,2.6,1.5,'#ffcf4a',kk=>{explosion(kk.x,heightAt(kk.x,kk.z)+.5,kk.z,2.6,false);sfx('boom',.05,kk.x,kk.z);for(const cc of carsNear(kk.x,kk.z,2.6))hurtTrain(d.dmg*.42*dmgMul(),cc)});
+   mark(x,z,2.6,1.5,'#ffcf4a',kk=>{explosion(kk.x,heightAt(kk.x,kk.z)+.5,kk.z,2.6,false);sfx('boom',.05,kk.x,kk.z);for(const cc of carsNear(kk.x,kk.z,2.6))hurtTrain(d.dmg*.45*dmgMul(),cc)});
    const m=mesh(EG.bould.barrel||EG.rock);scene.add(m);G.proj.push({kind:'fx',m,x0:e.x,y0:e.y+5,z0:e.z,x1:x,y1:heightAt(x,z)+.4,z1:z,t:0,T:1.5,h:7})}sfx('throw',0,e.x,e.z)}
  else if(e.type==='sgolem'){const n=e.phase===2?4:3;for(let k=0;k<n;k++){const c=G.cars[k%G.cars.length],p=carAhead(c,1.3),x=p.x+R(-1,1),z=p.z+R(-1,1);
    mark(x,z,3,1.3,'#ff9a4a',kk=>{const y=heightAt(kk.x,kk.z);dust(kk.x,y,kk.z,16,'#d9a066',5);fxRing(kk.x,y,kk.z,3.5,'#ffc48a',.5);sfx('slam',.1,kk.x,kk.z);for(let q=0;q<6;q++)PL.emit(kk.x,y+.3,kk.z,R(-3,3),R(4,8),R(-3,3),R(.4,.7),.3,.8,'#b9824a',{grav:18});
-    for(const cc of carsNear(kk.x,kk.z,3))hurtTrain(d.dmg*.38*dmgMul(),cc)})}}
- else if(e.type==='yeti'){G.turFrz=e.phase===2?2:1.5;fxRing(e.x,e.y,e.z,26,'#dff6ff',.9);sfx('freeze');sfx('roar',0,e.x,e.z);
+    for(const cc of carsNear(kk.x,kk.z,3))hurtTrain(d.dmg*.45*dmgMul(),cc)})}}
+ else if(e.type==='yeti'){G.turFrz=e.phase===2?2.6:1.8;fxRing(e.x,e.y,e.z,26,'#dff6ff',.9);sfx('freeze');sfx('roar',0,e.x,e.z);
   for(const sl of G.slots)if(sl.tur){sl.anchor.getWorldPosition(_v);for(let q=0;q<8;q++)PF.emit(_v.x+R(-.4,.4),_v.y+R(0,.9),_v.z+R(-.4,.4),0,R(.2,1),0,R(.6,1),R(.1,.16),0,pick(['#ffffff','#dff6ff']),{drag:2})}}
  else if(e.type==='golem'){const n=e.phase===2?6:4;for(let k=0;k<n;k++){const c=G.cars[k%G.cars.length],p=carAhead(c,1.6),x=p.x+R(-2.2,2.2),z=p.z+R(-2.2,2.2);
-   mark(x,z,2.2,1.6+k*.08,'#9ff3ff',kk=>{const y=heightAt(kk.x,kk.z);explosion(kk.x,y+.3,kk.z,2.2,false);sparks(kk.x,y+.5,kk.z,10,'#9ff3ff');sfx('clank',.05,kk.x,kk.z);for(const cc of carsNear(kk.x,kk.z,2.2))hurtTrain(d.dmg*.26*dmgMul(),cc)});
+   mark(x,z,2.2,1.6+k*.08,'#9ff3ff',kk=>{const y=heightAt(kk.x,kk.z);explosion(kk.x,y+.3,kk.z,2.2,false);sparks(kk.x,y+.5,kk.z,10,'#9ff3ff');sfx('clank',.05,kk.x,kk.z);for(const cc of carsNear(kk.x,kk.z,2.2))hurtTrain(d.dmg*.32*dmgMul(),cc)});
    const m=mesh(EG.shard);scene.add(m);G.proj.push({kind:'fx',m,x0:x,y0:heightAt(x,z)+22,z0:z,x1:x,y1:heightAt(x,z)+.4,z1:z,t:0,T:1.6+k*.08,h:0})}}}
 /* ---------- modelos ---------- */
 function foeGeos(){
@@ -1675,7 +1678,7 @@ function hrand(s){s=(s^61)^(s>>>16);s=s+(s<<3)|0;s=s^(s>>>4);s=Math.imul(s,0x27d
 function endWorld(leg,seed){const th=leg<4?leg:Math.floor(hrand(seed+leg*31)*4),base=WORLDS[th],sd=(seed+leg*7919)%99991+11;
  const names=[],used=new Set();for(let i=0;names.length<6;i++){const a=ENDN1[Math.floor(hrand(sd*31+i*1013)*ENDN1.length)],b=ENDN2[Math.floor(hrand(sd*17+i*7919+77)*ENDN2.length)],n=a[0]+' '+(b[1]&&a[1]?b[1]:b[0]);if(!used.has(n)||i>40){used.add(n);names.push(n)}}
  return{...base,key:'E'+seed+'_'+leg,seed:sd,twist:base.twist+(hrand(sd+3)-.5)*.12,names,theme:th,name:'Expedição · trecho '+(leg+1)}}
-const endHp=()=>G.end?1+.3*G.end.leg+.05*G.end.leg*G.end.leg:1,endRate=()=>G.end?Math.min(1.8,1+.09*G.end.leg):1,endGold=()=>G.end?1+.08*G.end.leg:1;
+const endHp=()=>G.end?1+.35*G.end.leg+.06*G.end.leg*G.end.leg:1,endRate=()=>G.end?Math.min(1.8,1+.09*G.end.leg):1,endGold=()=>G.end?1+.08*G.end.leg:1;
 const endDist=()=>G.end?G.end.dist0+Math.max(0,G.s-W.st[0]):0;
 function newEndCP(){const seed=(Math.random()*90000|0)+1000,cp=newCP(0);cp.gold=START_GOLD[0]+60+35*PU('gold');cp.end={leg:0,seed,dist0:0};return cp}
 async function startEndless(){auInit();sfx('click');$('title').classList.add('hidden');PROF.st.runs++;profSave();await startFrom(newEndCP());banner('Expedição infinita','Até onde o trilho vai?')}
