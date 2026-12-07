@@ -143,8 +143,57 @@ function genTrack(wd){
 function featW(s,k){let w=0;for(const f of W.feat)if(f.k===k)w=Math.max(w,sstep(f.s0-(k==='lake'?22:3),f.s0+(k==='lake'?12:4),s)*(1-sstep(f.s1-(k==='lake'?12:4),f.s1+(k==='lake'?22:3),s)));return w}
 function blockedAt(x,z){const h=heightAt(x,z);if(h<WATERY+.35)return true;if(W.feat&&W.feat.some(f=>f.k==='gorge')){const i=nearIdx(x,z,-1);if(featW(i*TDS,'gorge')>.15&&h<TY[i]-2.2)return true}return false}
 function inFeat(s,k,m=0){for(const f of W.feat)if(f.k===k&&s>f.s0-m&&s<f.s1+m)return f;return null}
+/* ---------- desvio do atalho perigoso: o trilho se divide e volta a se juntar adiante ---------- */
+function genDetours(){W.det=[];W.dOn=null;
+ for(let n=1;n<W.st.length;n++){W.det[n]=null;const a=W.st[n-1]+40,b=W.st[n]-42;
+  let segs=[[a,b]];for(const f of W.feat)if(f.k==='gorge'){const g0=f.s0-42,g1=f.s1+42;segs=segs.flatMap(([p,q])=>q<=g0||p>=g1?[[p,q]]:[[p,Math.min(q,g0)],[Math.max(p,g1),q]].filter(([x,y])=>y-x>0))}
+  segs.sort((u,v)=>(v[1]-v[0])-(u[1]-u[0]));const sg=segs[0];if(!sg||sg[1]-sg[0]<120)continue;
+  const L=Math.min(sg[1]-sg[0],210),mid=(sg[0]+sg[1])/2,A=mid-L/2,B=mid+L/2;
+  const lake=W.feat.some(f=>f.k==='lake'&&f.s1+45>A&&f.s0-45<B);
+  const pm=tpos(mid,{}),camS=((-pm.tz)*CAMH[0]+pm.tx*CAMH[1])>0?1:-1;
+  /* raio da curva do lado de dentro limita o afastamento */
+  const maxD=sd=>{let r=1e9;for(let q=A;q<=B;q+=2){const cu=TCU[Math.min(TN,q/TDS|0)];if(cu*sd>0)r=Math.min(r,1/Math.abs(cu))}return Math.min(L*.12,24,r*.5)};
+  /* lado da câmera de preferência; afastamento máximo que a curva permite */
+  let dd=null;for(const sd of lake?[-camS]:[camS,-camS]){const D=Math.min(24,maxD(sd));if(D<11)continue;const q=mkDet(n,A,B,L,sd,D);if(q.k>.86&&q.k<1.2){dd=q;break}}
+  W.det[n]=dd}}
+/* posição no trilho a "dist" metros atrás de s, medida ao longo do caminho que o trem faz (desvio incluso) */
+function sBack(s,dist){const d=W.dOn;if(!d)return s-dist;const sig=x=>x<=d.A?x:x>=d.B?x+(d.L*d.k-d.L):d.A+(x-d.A)*d.k;
+ const g=sig(s)-dist,Ld=d.L*d.k;return g<=d.A?g:g>=d.A+Ld?g-(Ld-d.L):d.A+(g-d.A)/d.k}
+function mkDet(n,A,B,L,side,D){
+  const off=u=>D*sstep(0,.36,u)*(1-sstep(.64,1,u));
+  const M0=Math.ceil(L),raw=[],cum=[0];for(let j=0;j<=M0;j++){const u=j/M0,p=tpos(A+L*u,{}),o=side*off(u);raw.push([p.x-p.tz*o,p.z+p.tx*o,p.y,Math.abs(o)]);if(j)cum.push(cum[j-1]+Math.hypot(raw[j][0]-raw[j-1][0],raw[j][1]-raw[j-1][1]))}
+  const Ld=cum[M0],N=Math.ceil(L/TDS),X=new Float32Array(N+1),Z=new Float32Array(N+1),Y=new Float32Array(N+1),O=new Float32Array(N+1),AX=new Float32Array(N+1),AZ=new Float32Array(N+1);
+  let r=0;for(let j=0;j<=N;j++){const l=Ld*j/N;while(r<M0-1&&cum[r+1]<l)r++;const t=clamp((l-cum[r])/((cum[r+1]-cum[r])||1),0,1),p=raw[r],q=raw[r+1];
+   X[j]=p[0]+(q[0]-p[0])*t;Z[j]=p[1]+(q[1]-p[1])*t;Y[j]=p[2]+(q[2]-p[2])*t;O[j]=p[3]+(q[3]-p[3])*t}
+  for(let j=0;j<=N;j++){const i0=Math.max(0,j-6),i1=Math.min(N,j+6);const dx=X[i1]-X[i0],dz=Z[i1]-Z[i0],l=Math.hypot(dx,dz)||1;AX[j]=dx/l;AZ[j]=dz/l}
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(let j=0;j<=N;j++){x0=Math.min(x0,X[j]);x1=Math.max(x1,X[j]);z0=Math.min(z0,Z[j]);z1=Math.max(z1,Z[j])}
+  return{n,A,B,L,N,k:Ld/L,X,Z,Y,O,AX,AZ,side,D,bb:[x0,x1,z0,z1]}}
+function dpos(d,s,o){const f=clamp((s-d.A)/d.L,0,1)*d.N,i=Math.min(f|0,d.N-1),t=f-i;
+ o.x=d.X[i]+(d.X[i+1]-d.X[i])*t;o.z=d.Z[i]+(d.Z[i+1]-d.Z[i])*t;o.y=d.Y[i]+(d.Y[i+1]-d.Y[i])*t;
+ let tx=d.AX[i]+(d.AX[i+1]-d.AX[i])*t,tz=d.AZ[i]+(d.AZ[i+1]-d.AZ[i])*t;const l=Math.hypot(tx,tz)||1;o.tx=tx/l;o.tz=tz/l;o.cu=0;o.i=Math.min(TN,s/TDS|0);return o}
+let _dd=1e9,_dy=0,_dj=0,_dk=null;
+function detDist(x,z,M=14){_dd=1e9;_dk=null;if(!W.det)return _dd;for(const d of W.det){if(!d)continue;const b=d.bb;if(x<b[0]-M||x>b[1]+M||z<b[2]-M||z>b[3]+M)continue;
+  let bj=0,best=1e18;for(let j=0;j<=d.N;j+=4){const dx=x-d.X[j],dz=z-d.Z[j],q=dx*dx+dz*dz;if(q<best){best=q;bj=j}}
+  for(let j=Math.max(0,bj-4);j<=Math.min(d.N,bj+4);j++){const dx=x-d.X[j],dz=z-d.Z[j],q=dx*dx+dz*dz;if(q<best){best=q;bj=j}}
+  const dd=Math.sqrt(best);if(dd<_dd){_dd=dd;_dy=d.Y[bj];_dj=bj;_dk=d}}return _dd}
+function buildDetours(root){const rust=hex('#8a6a58'),rustT=hex('#c9b8a8');
+ for(const d of W.det){if(!d)continue;const pf=(s,o)=>dpos(d,s,o);
+  const bal=ribbon(d.A,d.B,1,[[-2.2,-.52],[-1.55,-.005],[1.55,-.005],[2.2,-.52]],(s,k,r)=>{const g=bmix(bioAt(s),B=>B.grav),j=.8+hash2(r,k)*.16;return[g[0]*j*.92,g[1]*j*.9,g[2]*j*.88]},pf);
+  const bm=new THREE.Mesh(bal,MAT.vc);bm.receiveShadow=true;root.add(bm);
+  for(const c of[-.72,.72]){const rg=ribbon(d.A,d.B,1,[[c-.08,.2],[c-.08,.37],[c+.08,.37],[c+.08,.2]],(s,k)=>k===1?rustT:rust,pf);const rm=new THREE.Mesh(rg,MAT.vc);rm.castShadow=true;rm.receiveShadow=true;root.add(rm)}
+  const ss=[];for(let s=d.A+.4;s<d.B;s+=1.25){const j=Math.round((s-d.A)/d.L*d.N);if(d.O[j]>1.6)ss.push(s)}
+  const im=new THREE.InstancedMesh(DECO.sleeper,MAT.white,ss.length);const q={};
+  ss.forEach((s,k)=>{const p=dpos(d,s,q);_m4.compose(_v.set(p.x,p.y+.1,p.z),_q.setFromAxisAngle(_v2.set(0,1,0),Math.atan2(p.tx,p.tz)+R(-.12,.12)),_s.set(R(.92,1.02),1,1));im.setMatrixAt(k,_m4);
+   _c.set(BIOMES[bmain(bioAt(s))].sleeper).multiplyScalar(R(.6,.9));im.setColorAt(k,_c)});im.receiveShadow=true;root.add(im);
+  /* placa de caveira e alavanca de troca na bifurcação */
+  for(const [s,fin] of[[d.A,0],[d.B,1]]){const p=tpos(s+(fin?6:-6),{}),l=d.side*-3.4,x=p.x-p.tz*l,z=p.z+p.tx*l,ry=Math.atan2(-p.tz,p.tx);
+   const g=new THREE.Group();g.position.set(x,heightAt(x,z)-.05,z);g.rotation.y=ry;root.add(g);
+   g.add(mesh(M([P(BOX(.26,2.6,.26),'#5a3e2a',0,1.3,0),P(BOX(.5,.3,.5),'#3a3a40',0,.15,0),P(CYL(.42,.42,.1,14),'#d63a2a',0,2.45,0,Math.PI/2,0,0),P(CYL(.3,.3,.12,14),'#fff3dc',0,2.45,0,Math.PI/2,0,0),
+    P(BOX(.12,.9,.12),'#2a2a30',.28,.6,0,0,0,-.45),P(SPH?SPH(.12,6,4):BOX(.2,.2,.2),'#d63a2a',.62,1.02,0)])));
+   if(!fin){const sg=new THREE.Mesh(new THREE.PlaneGeometry(2.6,.95),new THREE.MeshBasicMaterial({map:textTex('☠ ATALHO',512,180,'#8a1e16','#fff3dc'),side:THREE.DoubleSide}));
+    sg.position.set(0,3.4,0);sg.rotation.y=Math.PI/2;g.add(sg);g.add(mesh(M([P(BOX(.18,1.3,.18),'#5a3e2a',0,2.9,0)])))}}}}
 const _tp={x:0,y:0,z:0,tx:1,tz:0,cu:0,i:0};
-function tpos(s,o=_tp){s=clamp(s,0,TL-1e-3);const f=s/TDS,i=Math.min(f|0,TN-1),t=f-i;
+function tpos(s,o=_tp){const dv=W.dOn;if(dv&&s>dv.A&&s<dv.B)return dpos(dv,s,o);s=clamp(s,0,TL-1e-3);const f=s/TDS,i=Math.min(f|0,TN-1),t=f-i;
  o.x=TX[i]+(TX[i+1]-TX[i])*t;o.z=TZ[i]+(TZ[i+1]-TZ[i])*t;o.y=TY[i]+(TY[i+1]-TY[i])*t;
  let tx=TAX[i]+(TAX[i+1]-TAX[i])*t,tz=TAZ[i]+(TAZ[i+1]-TAZ[i])*t;const l=Math.hypot(tx,tz)||1;o.tx=tx/l;o.tz=tz/l;o.cu=TCU[i];o.i=i;return o}
 const _bw={};
@@ -195,7 +244,7 @@ function buildTerrain(root){
   let h=bnum(b,B=>B.h(n,n2,d,wf));h=Math.max(h,bnum(b,B=>B.minH));
   if(W.world.liquid==='lava'&&b.snow>.01)h=Math.max(h,lerp(h,WATERY+.5,b.snow));
   const s0=bi*TDS,wl=featW(s0,'lake');if(wl>0){const lk=wl*sstep(.1,.45,cs)*sstep(4,8.5,d)*(1-sstep(55,75,d));if(lk>0)h=lerp(h,WATERY-1.6+n2*.5+n*.4,lk)}
-  const bed=TY[bi]-.32;h=lerp(bed,h,sstep(3.2,11,d));
+  let bed=TY[bi]-.32;h=lerp(bed,h,sstep(3.2,11,d));if(detDist(x,z)<12){const b2=_dy-.32;h=lerp(b2,h,sstep(3.2,11,_dd));if(_dd<d){bed=b2;DG[k]=_dd}}
   if(b.mine>.01)h=Math.max(h,lerp(h,WATERY+.45,b.mine));
   const g=featW(s0+n2*4,'gorge');if(g>0){const fl=WATERY-1.4+n2*.4,wall=sstep(0,1,g);h=lerp(h,Math.max(fl,h-14),wall);if(g>.98&&d<3.2)h=fl}
   HG[k]=h;BG[k]=bed}
@@ -220,8 +269,8 @@ function buildTerrain(root){
  const water=new THREE.Mesh(wg,LIQ[W.world.liquid]());water.position.set(GX0+GW*GS/2,WATERY,GZ0+GH*GS/2);water.receiveShadow=W.world.liquid!=='lava';root.add(water);W.water=water}
 
 /* ---------- trilho ---------- */
-function ribbon(sA,sB,step,prof,colFn){
- const rings=[];for(let s=sA;s<=sB+1e-6;s+=step){const p=tpos(s,{});const nx=-p.tz,nz=p.tx;rings.push({s,pts:prof.map(([l,dy])=>[p.x+nx*l,p.y+dy,p.z+nz*l])})}
+function ribbon(sA,sB,step,prof,colFn,pf=tpos){
+ const rings=[];for(let s=sA;s<=sB+1e-6;s+=step){const p=pf(s,{});const nx=-p.tz,nz=p.tx;rings.push({s,pts:prof.map(([l,dy])=>[p.x+nx*l,p.y+dy,p.z+nz*l])})}
  const pos=[],col=[];
  for(let r=0;r<rings.length-1;r++){const A=rings[r].pts,B=rings[r+1].pts;
   for(let k=0;k<prof.length-1;k++){const c=colFn(rings[r].s,k,r);const q=[A[k],B[k],A[k+1],A[k+1],B[k],B[k+1]];
@@ -337,7 +386,7 @@ function buildDecor(){
  const add=(t,x,y,z,ry,sc,col)=>{t=vary(t);const ci=Math.floor(x/CELL),cj=Math.floor(z/CELL),key=ci*10000+cj;let c=cellMap.get(key);if(!c){c={x:(ci+.5)*CELL,z:(cj+.5)*CELL,lists:{}};cellMap.set(key,c)}(c.lists[t]=c.lists[t]||[]).push([x,y,z,ry,sc,col])};
  for(const ch of W.chunks){
   let stb=false;const okAt=(s,u,x,z,p,tall)=>{stb=false;for(const st of W.st)if(Math.abs(s-st+6)<17&&Math.abs(u)<17){stb=true;return false}
-   nearIdx(x,z,p.i);if(_nd<(tall?8.5:5.6))return false;
+   nearIdx(x,z,p.i);if(_nd<(tall?8.5:5.6))return false;if(detDist(x,z,10)<(tall?7:4.6))return false;
    if(tall){const cs=((x-TX[_nidx])*CAMH[0]+(z-TZ[_nidx])*CAMH[1])/(_nd||1);if(cs>.2&&_nd<17)return false}return true};
   /* espalhados */
   const tries=(ch.sB-ch.sA)*150/12|0;
@@ -362,9 +411,9 @@ function buildDecor(){
   /* capim e flores perto do trilho */
   for(let s=ch.sA;s<ch.sB;s+=1.15){const b=bioAt(s),pr=b.prairie,ca=b.canyon;if(pr<.3&&ca<.3)continue;const p=tpos(s,{});
    for(let k=0;k<5;k++){const side=rnd()<.5?-1:1,u=side*rnd(3.6,34);const x=p.x-p.tz*u,z=p.z+p.tx*u;const dn=fbm(x*.08-3,z*.08+5,2);if(dn<-.15||rnd()>.8)continue;
-    nearIdx(x,z,p.i);if(_nd<3.4)continue;let near=false;for(const st of W.st)if(Math.abs(s-st+6)<12&&Math.abs(u)<7)near=true;if(near)continue;
+    nearIdx(x,z,p.i);if(_nd<3.4||detDist(x,z,6)<3.4)continue;let near=false;for(const st of W.st)if(Math.abs(s-st+6)<12&&Math.abs(u)<7)near=true;if(near)continue;
     const h=heightAt(x,z);if(h<WATERY+.2)continue;const t=pr>ca?(dn>.28&&rnd()<.35?pick(['flowers1','flowers2','flowers3']):'tgrass'):'dgrass';add(t,x,h-.04,z,rnd(0,TAU),rnd(.75,1.25),null)}}
-  for(let s=Math.ceil(ch.sA/11)*11;s<ch.sB;s+=11){if(bioAt(s).mine<.6)continue;let nearSt=false;for(const st of W.st)if(Math.abs(s-st+6)<14)nearSt=true;if(nearSt)continue;const p=tpos(s,{});
+  for(let s=Math.ceil(ch.sA/11)*11;s<ch.sB;s+=11){if(bioAt(s).mine<.6)continue;let nearSt=W.det.some(d=>d&&s>d.A-6&&s<d.B+6);for(const st of W.st)if(Math.abs(s-st+6)<14)nearSt=true;if(nearSt)continue;const p=tpos(s,{});
    const ry=Math.atan2(-p.tz,p.tx);add('frame',p.x,p.y-.3,p.z,ry,1,null);add('lantern',p.x+(-p.tz)*2.2,p.y+3.3,p.z+p.tx*2.2,ry,1,null);const hs=halo(2.6);hs.position.set(p.x+(-p.tz)*2.2,p.y+3.3,p.z+p.tx*2.2);W.root.add(hs)}
   }
  W.cells=[];for(const c of cellMap.values()){const g=new THREE.Group();W.root.add(g);W.cells.push({g,x:c.x,z:c.z});const lists=c.lists;
@@ -417,7 +466,7 @@ function disposeWorld(){if(!W.root)return;W.root.traverse(o=>{if(o.geometry&&!o.
  scene.remove(W.root);W.root=null;W.chunks=[];W.cells=[];W.stationObjs=[]}
 async function buildWorld(wi,prog=async()=>{},wd=null){
  disposeWorld();W.wi=wi;W.world=wd||WORLDS[wi];W.key=wd?wd.key:wi;W.root=new THREE.Group();scene.add(W.root);
- await prog(10);genTrack(W.world);await prog(20);buildTerrain(W.root);await prog(60);decoGeos();buildTrack(W.root);buildBridges(W.root);await prog(72);buildDecor();await prog(86);buildStations(W.root);await prog(94)}
+ await prog(10);genTrack(W.world);genDetours();await prog(20);buildTerrain(W.root);await prog(60);decoGeos();buildTrack(W.root);buildBridges(W.root);buildDetours(W.root);await prog(72);buildDecor();await prog(86);buildStations(W.root);await prog(94)}
 /* ================= modelos: carrinho, torres, inimigos, eventos ================= */
 const IRON='#3b4049',IRON2='#4c525c',BRASS='#f0b93a',WOOD='#9a6438',WOODD='#6b4a2e';
 function mkSlot(g,x,y,z){const o=new THREE.Object3D();o.position.set(x,y,z);g.add(o);return{anchor:o,tur:null}}
@@ -1594,7 +1643,7 @@ const WAVESETS=[
 const RATE0=[null,[.45,.8],[.75,1.1],[.9,1.3],[1,1.45],[.9,1.3]];
 const HPMUL=[1,1,1.2,1.45,1.75,2.1];
 /* curva de dificuldade por mundo: o 1º é tranquilo, cada mundo seguinte aperta bem mais */
-const WHP0=[1,1.25,1.62,1.9],GOLDM=[1,1.15,1.3,1.45],START_GOLD=[150,280,350,430],DMGM0=[1,1.15,1.36,1.5],WRATE0=[1,1.08,1.18,1.3];
+const WHP0=[1,1.25,1.62,1.9],GOLDM=[.82,.92,1.02,1.12],START_GOLD=[150,280,350,430],DMGM0=[1,1.15,1.36,1.5],WRATE0=[1,1.08,1.18,1.3];
 /* o aperto cresce ao longo das ondas: começo de cada mundo mais leve, final bem pesado */
 const wRamp=()=>.5+.1*Math.min(5,Math.max(1,G.ns)),WHPf=()=>1+(WHP0[G.wi]-1)*wRamp();
 const AMBUSH=[['goblin','goblin','bomber'],['goblin','shield','thrower'],['wolf','wolf','shield'],['salam','goblin','bomber']];
@@ -1618,7 +1667,8 @@ const G={state:'loading',wi:0,s:0,v:0,vMax:6.6,ns:1,hp:210,gold:0,armor:0,dynLv:
  seen:{},evFired:[],spawnT:0,clock:0,userZoom:1,boss:null,cp:null,zoom:1,zoomT:1,focus:V3(),dist:0,clack:0,smokeT:0,sel:-1,hitT:0,overT:0,camS:0,mouse:{x:0,y:0,in:false},npcs:[]};
 const hpMax=()=>Math.round((120+90*G.wagons+45*G.armor)*(1+.08*PU('hp'))),dynMax=()=>3+G.dynLv+PU('dyn'),dynDmg=()=>80*(1+.3*G.dynLv)*(1+.12*PU('dyn'));
 const ARMOR_COST=[90,140,200],WAGON_COST=[220,380];
-const goldMul=()=>GOLDM[G.wi]*(G.risk?1.5:1)*(1+.06*PU('loot'))*endGold(),dmgMul=()=>1+(DMGM0[G.wi]-1)*wRamp();
+const onDet=()=>!!(W.dOn&&G.state==='play'&&G.s>W.dOn.A-8&&G.s-trainLen()<W.dOn.B+4);
+const goldMul=()=>GOLDM[G.wi]*1*(1+.06*PU('loot'))*endGold(),dmgMul=()=>1+(DMGM0[G.wi]-1)*wRamp();
 
 /* ---------- carrinho ---------- */
 function rebuildTrain(turrets){
@@ -1633,7 +1683,7 @@ function setTurret(sl,type,lvl,prio){const keep=prio||(sl.tur&&sl.tur.prio)||'ne
  if(!type){sl.tur=null;return}const m=buildTurret(type,lvl);sl.anchor.add(m.g);sl.tur={type,lvl,prio:keep,cd:R(0,.3),yawW:sl.car.yaw||0,model:m,target:null,retT:0,rec:0,spin:0}}
 const _fa=new THREE.Vector3(),_fb=new THREE.Vector3(),_bx=new THREE.Vector3(),_by=new THREE.Vector3(),_bz=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0),_qr=new THREE.Quaternion();
 function placeTrain(dt){
- for(const c of G.cars){const s=G.s-c.off;const a=tpos(s+1,{}),b=tpos(s-1,{});
+ for(const c of G.cars){const s=sBack(G.s,c.off);const a=tpos(s+1,{}),b=tpos(s-1,{});
   _fa.set(a.x,a.y,a.z);_fb.set(b.x,b.y,b.z);_bx.subVectors(_fa,_fb).normalize();_bz.crossVectors(_bx,_up).normalize();_by.crossVectors(_bz,_bx);
   _m4.makeBasis(_bx,_by,_bz);c.g.quaternion.setFromRotationMatrix(_m4);
   const roll=clamp(-a.cu*G.v*G.v*.05,-.09,.09);c.roll=lerp(c.roll||0,roll,damp(4,dt||1));_qr.setFromAxisAngle(V3(1,0,0),c.roll);c.g.quaternion.multiply(_qr);
@@ -1650,7 +1700,7 @@ function locoTop(){const c=G.cars[0];return{x:c.cx,y:c.cy+2.4,z:c.cz}}
 /* ---------- inimigos ---------- */
 const HPB={bg:new THREE.PlaneGeometry(1,.16),fg:new THREE.PlaneGeometry(1,.16).translate(.5,0,0),mb:new THREE.MeshBasicMaterial({color:0x1a1418,depthTest:false,transparent:true,opacity:.75}),mf:new THREE.MeshBasicMaterial({color:0xff5a4a,depthTest:false})};
 function enemyHp(d,type){return enemyHp0(d,type)*endHp()}
-function enemyHp0(d,type){if(d.boss)return d.hp*(G.risk?1.15:1);if(type==='balloon')return d.hp*(1+.25*G.wi);if(type==='rocks')return d.hp*WHPf()*Math.sqrt(HPMUL[G.ns]);return d.hp*WHPf()*HPMUL[G.ns]}
+function enemyHp0(d,type){if(d.boss)return d.hp;if(type==='balloon')return d.hp*(1+.25*G.wi);if(type==='rocks')return d.hp*WHPf()*Math.sqrt(HPMUL[G.ns]);return d.hp*WHPf()*HPMUL[G.ns]}
 function spawnEnemy(type,o={}){
  const d=ETYPES[type];if(G.enemies.length>=72&&!d.boss&&!d.stat)return null;
  let side=o.side||(Math.random()<.5?-1:1);const behind=o.behind;
@@ -1760,7 +1810,7 @@ function enemyAttack(e,c){const d=e.d;e.swing=1;e.atkN++;
 function bossSlam(e,c){e.wind=0;e.swing=1;sfx('slam',0,e.x,e.z);const cx=e.x+(c.cx-e.x)*.5,cz=e.z+(c.cz-e.z)*.5;
  const rc={king:'#ffe08a',sgolem:'#ffc48a',yeti:'#dff6ff',golem:'#9ff3ff'}[e.type]||'#ffffff';fxRing(cx,heightAt(cx,cz),cz,6,rc,.6);dust(cx,heightAt(cx,cz),cz,14,e.type==='yeti'?'#eef6ff':'#9aa0aa',5);hurtTrain(e.d.dmg*dmgMul(),c);
  if(e.atkN%4===0)for(let k=0;k<e.d.nsum;k++)spawnEnemy(e.d.summon,{side:e.side})}
-function enemyThrow(e,kind){const c=G.cars[Math.min(e.car,G.cars.length-1)];const T=kind==='boulder'?1.2:.9;const ts=G.s-c.off+G.v*T;const p=tpos(ts,{});
+function enemyThrow(e,kind){const c=G.cars[Math.min(e.car,G.cars.length-1)];const T=kind==='boulder'?1.2:.9;const ts=sBack(G.s,c.off)+G.v*T;const p=tpos(ts,{});
  const m=mesh(kind==='boulder'?EG.bould[e.d.throwK]:EG.rock);scene.add(m);const y0=e.y+(kind==='boulder'?4*e.d.sc:1.6);
  G.proj.push({kind,m,x0:e.x,y0,z0:e.z,x1:p.x+R(-.4,.4),y1:p.y+RAILY+1,z1:p.z+R(-.4,.4),t:0,T,h:kind==='boulder'?5:2.5,dmg:(kind==='boulder'?20:e.d.dmg)*dmgMul(),hostile:1});sfx('throw',.1,e.x,e.z)}
 function bomberBlow(e){const c=G.cars[Math.min(e.car,G.cars.length-1)];explosion(e.x,e.y,e.z,3,false);sfx('boom',0,e.x,e.z);hurtTrain(e.d.dmg*dmgMul(),c);
@@ -1781,7 +1831,7 @@ function killEnemy(e,src){e.dead=true;e.state='dying';e.dieT=0;e.vy=8;const c=G.
  if(e.d.stat){sfx('crumble',0,e.x,e.z);for(let k=0;k<5;k++)dust(e.x+R(-1.5,1.5),e.y,e.z+R(-1.5,1.5),6,'#a9a39a',4);explosion(e.x,e.y,e.z,2.5,false);
   coinBurst(e.x,e.y+1,e.z,e.d.gold*goldMul());if(G.block===e){G.block=null;warn('Caminho livre!')}return}
  G.kills++;PROF.st.kills++;if(src==='dyn')PROF.st.dynK++;sfx('pop',.03,e.x,e.z);dust(e.x,e.y,e.z,e.d.boss?30:6,e.type==='bat'?'#8a6ab8':'#c9b08a',e.d.boss?6:2.5);sparks(e.x,e.y+1,e.z,6,'#ffe08a');
- coinBurst(e.x,e.y+1,e.z,e.d.gold*goldMul()*(e.elite?4:1),e.d.boss?20:e.elite?12:6);if(e.elite){PROF.st.elite++;explosion(e.x,e.y+1,e.z,2,false);popNum(e.x,e.y+3,e.z,'Elite!','big')}
+ coinBurst(e.x,e.y+1,e.z,e.d.gold*goldMul()*(e.elite?4:1)*(e.gm||1),e.d.boss?20:e.elite?12:6);if(e.elite){PROF.st.elite++;explosion(e.x,e.y+1,e.z,2,false);popNum(e.x,e.y+3,e.z,'Elite!','big')}
  if(e.d.boss){G.bossKilled=1;G.boss=null;PROF.st.boss++;pepGive(8+2*G.wi,'Chefe derrotado');showBoss(false);explosion(e.x,e.y+3,e.z,5,true);sfx('boom');banner(e.d.name+' caiu!','O caminho até a estação está livre');musMode('action')}}
 function collectCoin(v){G.gold+=v;G.goldTotal+=v;sfx('coin',.045);bumpGold()}
 function dropCrate(x,y,z){const m=new THREE.Group();m.add(mesh(EG.crate),mesh(EG.chute,MAT.vcd,false));scene.add(m);const p=tpos(G.s+G.v*2.2,{});const tx=lerp(x,p.x,.6),tz=lerp(z,p.z,.6);
@@ -1889,9 +1939,10 @@ function useTool(k){if(G.state!=='play'||G.paused)return;if(k==='dyn'){autoDyn()
 /* ---------- eventos no trilho ---------- */
 const ROCKNAME={prairie:'Deslizamento',canyon:'Desabamento',mine:'Desabamento',snow:'Avalanche',lava:'Rochas vulcânicas'};
 function genEvents(){const a=W.st[G.ns-1],b=W.st[G.ns],L=b-a,boss=G.ns===NWAVES,ev=[];
- const nC=(G.risk?2:1)+(Math.random()<.5?1:0);for(let k=0;k<nC;k++)ev.push({kind:'chest',s:a+L*R(.12,.82)});
+ const dt0=G.risk&&W.det[G.ns];if(dt0)W.dOn=dt0;const nC=Math.random()<.4?2:1;for(let k=0;k<nC;k++){let s=a+L*R(.12,.82);if(dt0&&s>dt0.A-10&&s<dt0.B+10)s=s<(dt0.A+dt0.B)/2?dt0.A-25:dt0.B+25;ev.push({kind:'chest',s})}
+ if(dt0)ev.push({kind:'chest',s:dt0.A+dt0.L*.7});
  if(!boss&&G.ns>=2)ev.push({kind:Math.random()<.6?'rocks':'ambush',s:a+L*R(.35,.68)});
- if(G.risk&&!boss)ev.push({kind:'ambush',s:a+L*R(.75,.85)});
+ if(dt0)ev.push({kind:'ambush',s:dt0.A+dt0.L*R(.2,.3)},{kind:'ambush',s:dt0.A+dt0.L*R(.6,.7)});
  if(Math.random()<.55)ev.push({kind:'balloon',s:a+L*R(.2,.7)});
  for(const e of ev){const f=inFeat(e.s,'gorge',30);if(f)e.s=e.kind==='rocks'?f.s0-45:f.s1+35}
  ev.sort((p,q)=>p.s-q.s);G.events=ev}
@@ -1905,7 +1956,7 @@ function updEvents(dt){
   else if(ev.kind==='rocks'){if(G.s>ev.s-75){ev.done=1;const e=spawnEnemy('rocks',{s:ev.s,lat:0});if(e){G.block=e;warn(ROCKNAME[bmain(bioAt(ev.s))]+' no trilho!');sfx('warn')}}}
   else if(ev.kind==='balloon'){if(G.s>=ev.s){ev.done=1;spawnEnemy('balloon',{side:Math.random()<.5?-1:1});warn('Balão de suprimentos! Derrube-o')}}
   else if(ev.kind==='ambush'){if(G.s>=ev.s){ev.done=1;banner('Emboscada!','Eles vêm de todos os lados');sfx('warn');sfx('roar');const A=AMBUSH[G.wi];
-    for(let k=0;k<6+G.ns;k++)spawnEnemy(A[k%3],{side:k%2?1:-1,ds:R(-6,10)});for(let k=0;k<4;k++)spawnEnemy(A[0],{side:k%2?1:-1,behind:true})}}}}
+    const lean=e=>{if(e)e.gm=.5};for(let k=0;k<6+G.ns;k++)lean(spawnEnemy(A[k%3],{side:k%2?1:-1,ds:R(-6,10)}));for(let k=0;k<4;k++)lean(spawnEnemy(A[0],{side:k%2?1:-1,behind:true}))}}}}
 function clearEvents(){for(const ev of G.events)if(ev.m)scene.remove(ev.m);G.events=[];G.block=null;G.featSt={}}
 
 /* ---------- ondas ---------- */
@@ -1915,7 +1966,7 @@ function updWaves(dt){const wv=WAVESETS[G.wi][G.ns];if(!wv)return;const a=W.st[G
   if(ev[1]==='BOSS'){const bt=W.world.boss;banner('Algo enorme se aproxima…',ETYPES[bt].name);spawnEnemy(bt,{side:stationSide(G.s)});return}
   if(ev[1]==='brute'||ev[1]==='bomber'||ev[1]==='shield')warn(ETYPES[ev[1]].name+(ev[2]>1?'s':'')+' à vista!');
   for(let i=0;i<ev[2];i++)spawnEnemy(ev[1],{side,ds:R(-4,4)})}});
- G.spawnT-=dt;if(G.spawnT<=0){const r0=wv.r0??RATE0[G.ns][0],r1=wv.r1??RATE0[G.ns][1];const r=lerp(r0,r1,f)*(G.risk?1.4:1)*endRate()*(1+(WRATE0[G.wi]-1)*wRamp());let t=pickW(wv.mix);
+ G.spawnT-=dt;if(G.spawnT<=0){const r0=wv.r0??RATE0[G.ns][0],r1=wv.r1??RATE0[G.ns][1];const r=lerp(r0,r1,f)*(onDet()?1.7:1)*endRate()*(1+(WRATE0[G.wi]-1)*wRamp());let t=pickW(wv.mix);
   const n=t==='goblin'||t==='wolf'?2+(Math.random()*(1+G.ns*.5)|0):t==='bat'?3+(Math.random()*3|0):t==='spider'?5+(Math.random()*4|0):t==='vulture'?1+(Math.random()*2|0):1;
   const side=Math.random()<.5?-1:1,behind=(t==='bat'||t==='wolf')&&Math.random()<.4;for(let i=0;i<n;i++)spawnEnemy(t,{side,behind,ds:R(-3,3)});G.spawnT=n/r*R(.7,1.3)}}
 function pickW(mix){let s=0;for(const k in mix)s+=mix[k];let r=Math.random()*s;for(const k in mix){r-=mix[k];if(r<=0)return k}return'goblin'}
@@ -1925,7 +1976,8 @@ function wavePreview(wi,ns){const wv=WAVESETS[wi][ns];if(!wv)return[];const set=
 function updTrain(dt){
  if(G.state==='play'){let target=W.st[G.ns],isSt=true;if(G.block&&!G.block.dead){const bs=G.block.s-4.4;if(bs<target){target=bs;isSt=false}}
   const rem=target-G.s;const vStop=Math.sqrt(2*2.3*Math.max(0,rem));const vT=Math.min(G.vMax,vStop);
-  G.v+=clamp(vT-G.v,-4*dt,1.4*dt);G.s=Math.min(target,G.s+G.v*dt);if(rem<.06&&G.v<.3){G.s=target;G.v=0;if(isSt)arrive()}
+  G.v+=clamp(vT-G.v,-4*dt,1.4*dt);const dk=W.dOn&&G.s>W.dOn.A&&G.s<W.dOn.B?W.dOn.k:1;G.s=Math.min(target,G.s+G.v*dt/dk);
+  if(W.dOn){if(!G.detSt&&G.s>W.dOn.A-22){G.detSt=1;warn('Trocando de trilho: atalho perigoso!');sfx('clank')}else if(G.detSt===1&&G.s-trainLen()>W.dOn.B){G.detSt=2;warn('De volta ao trilho principal');sfx('clank')}}if(rem<.06&&G.v<.3){G.s=target;G.v=0;if(isSt)arrive()}
   if(G.dyn<dynMax()){G.dynCd+=dt;if(G.dynCd>=DYN_RECH){G.dynCd=0;G.dyn++}}
   for(const k in G.tcd)if(G.tcd[k]>0)G.tcd[k]=Math.max(0,G.tcd[k]-dt);if(G.ovrT>0)G.ovrT-=dt}
  else if(G.state!=='over')G.v=Math.max(0,G.v-6*dt);
@@ -1953,21 +2005,21 @@ async function startFrom(cp,wi=0){if(!cp){cp=newCP(wi);PROF.st.runs++;profSave()
  const wd=cp.end?endWorld(cp.end.leg,cp.end.seed):null;if(W.key!==(wd?wd.key:cp.wi))await loadWorld(cp.wi,wd);clearWorld();
  G.end=cp.end?{...cp.end}:null;G.pst=cp.pst||0;G.dmgWave=0;if(cp.ns===0&&(!cp.end||cp.end.leg===0))G.pepRun=0;
  Object.assign(G,{wi:cp.wi,ns:cp.ns,gold:cp.gold,armor:cp.armor,dynLv:cp.dynLv,wagons:cp.wagons,kills:cp.kills,time:cp.time,goldTotal:cp.goldTotal,bossKilled:cp.bossKilled||0,v:0,seen:{},evFired:[],
-  tl:{rep:0,ovr:0,frz:0,air:0,...(cp.tl||{})},tcd:{rep:0,ovr:0,frz:0,air:0},ovrT:0,risk:false,riskNext:false,paused:false});
+  tl:{rep:0,ovr:0,frz:0,air:0,...(cp.tl||{})},tcd:{rep:0,ovr:0,frz:0,air:0},ovrT:0,risk:false,riskNext:false,paused:false,detSt:0});W.dOn=null;
  for(let w=1;w<=cp.ns;w++)for(const t of wavePreview(cp.wi,w))G.seen[t]=1;
  G.s=W.st[cp.ns];envPick(cp.ns,true);rebuildTrain(cp.turrets);G.hp=cp.hp??hpMax();G.dyn=dynMax();G.dynCd=0;G.cp=cp;
  musSong(W.world.music);musMode('calm');
  G.focus.copy(trainCenter());G.state='station';openShop(cp.ns,0,true);hud(true)}
-function trainCenter(){const p=tpos(G.s-trainLen()/2,{});return V3(p.x,p.y,p.z)}
+function trainCenter(){const p=tpos(sBack(G.s,trainLen()/2),{});return V3(p.x,p.y,p.z)}
 function arrive(){const i=G.ns;
  if(i>(G.pst||0)){G.pst=i;pepGive(3+G.wi)}if(i>0&&!(G.dmgWave>0))achGive('nohit');G.dmgWave=0;
  if(i===W.st.length-1){if(G.end)endLegDone();else victory();return}achCheck();
  envPick(i);
  G.state='station';for(const e of G.enemies){if(!e.dead){e.state='flee';e.fleeT=0;if(e.hpb){scene.remove(e.hpb);e.hpb=null}if(e.m.mound){e.m.mound.visible=false;e.m.body.visible=true}}}
  for(const p of G.proj)scene.remove(p.m);G.proj=[];clearMarks();G.turFrz=0;if(G.boss){G.boss=null;showBoss(false)}clearEvents();G.ovrT=0;
- const bonus=Math.round((30+15*i)*goldMul());G.gold+=bonus;G.goldTotal+=bonus;const rep=Math.min(hpMax()-G.hp,Math.round(hpMax()*(.15+.05*PU('rep'))));G.hp+=rep;G.dyn=dynMax();G.risk=false;
+ W.dOn=null;const bonus=Math.round((22+10*i)*goldMul());G.gold+=bonus;G.goldTotal+=bonus;const rep=Math.min(hpMax()-G.hp,Math.round(hpMax()*(.15+.05*PU('rep'))));G.hp+=rep;G.dyn=dynMax();G.risk=false;
  musMode('calm');sfx('bell');setTimeout(()=>{if(G.state==='station')openShop(i,bonus,false,rep)},900)}
-function depart(){if(G.state!=='station')return;tutEv('depart');closeShop();saveCP();G.dmgWave=0;G.ns++;G.state='play';G.evFired=[];G.spawnT=2.5;G.sel=-1;G.risk=G.riskNext;G.riskNext=false;genEvents();
+function depart(){if(G.state!=='station')return;tutEv('depart');closeShop();saveCP();G.dmgWave=0;G.ns++;G.state='play';G.evFired=[];G.spawnT=2.5;G.sel=-1;G.risk=G.riskNext&&!!W.det[G.ns];G.riskNext=false;W.dOn=null;G.detSt=0;genEvents();
  for(const k in G.tcd)G.tcd[k]=0;musMode('action');
  sfx('whistle');sfx('hiss');banner('Onda '+G.ns+' de '+NWAVES,'Rumo a '+W.names[G.ns]+(G.risk?' · atalho perigoso':''))}
 function trainDestroyed(){G.state='over';G.overT=0;if(G.end){G.endRes=endRecord();pepGive(Math.floor(endDist()/250))}achCheck();profSave();musMode('off');musStinger('lose');for(const c of G.cars){setTimeout(()=>{explosion(c.cx,c.cy,c.cz,3.5,true);sfx('boom')},c.k*260)}
@@ -2026,7 +2078,7 @@ const ECOL0={shaman:'#e8eef4',vulture:'#f0c430',spider:'#d8d0a0',drake:'#d0503a'
  add(2,4,{drake:.05});add(2,5,{drake:.04});add(3,3,{drake:.05},[[.55,'drake',2]]);add(3,4,{drake:.06});add(3,5,{drake:.04});
  add(3,1,{spider:.08},[[.6,'spider',8]]);add(3,2,{spider:.08},[[.6,'ELITE','goblin'],[.85,'spider',9]]);add(3,3,{shaman:.06,spider:.08},[[.4,'ELITE','salam'],[.7,'ELITE','shield']]);add(3,4,{spider:.08,shaman:.06},[[.3,'ELITE','brute'],[.55,'ELITE','salam'],[.8,'spider',12]]);add(3,5,{spider:.08})})();
 const ELITEOK=['goblin','shield','thrower','wolf','salam','shaman','brute','bomber'];
-function eliteChance(){return G.end?(G.ns<2?0:.01*G.ns+.012*G.end.leg):G.wi===0||G.ns<3?0:.008*G.wi*(G.ns-2)+(G.risk?.015:0)}
+function eliteChance(){return G.end?(G.ns<2?0:.01*G.ns+.012*G.end.leg):G.wi===0||G.ns<3?0:.008*G.wi*(G.ns-2)+(onDet()?.04:0)}
 function makeElite(e){e.elite=1;const mul=e.type==='brute'?2.1:2.9;e.hp*=mul;e.max*=mul;e.m.root.scale.multiplyScalar(1.3);e.slotLat+=.25;
  const a=mesh(EG.aura,MAT.glow,false);a.position.y=.12;e.m.root.add(a);e.m.aura=a}
 /* ---------- marcações no chão (aviso de ataque) ---------- */
@@ -2038,7 +2090,7 @@ function updMarks(dt){for(let i=MARKS.length-1;i>=0;i--){const k=MARKS[i];k.t+=d
  if(k.t>=k.T){scene.remove(k.m);k.m.material.dispose();k.f.material.dispose();MARKS.splice(i,1);if(G.state==='play')k.cb(k)}}}
 function clearMarks(){for(const k of MARKS){scene.remove(k.m);k.m.material.dispose();k.f.material.dispose()}MARKS.length=0}
 function carsNear(x,z,r){return G.cars.filter(c=>Math.hypot(c.cx-x,c.cz-z)<r+1.3)}
-function carAhead(c,T){const p=tpos(G.s-c.off+G.v*T,{});return p}
+function carAhead(c,T){const p=tpos(sBack(G.s,c.off)+G.v*T,{});return p}
 /* ---------- xamã: cura em área ---------- */
 function shamanHeal(e){let n=0;for(const o of G.enemies){if(o.dead||o===e||o.d.stat||o.type==='balloon'||o.hp>=o.max)continue;if(Math.hypot(o.x-e.x,o.z-e.z)>9)continue;
   const h=Math.min(o.max-o.hp,o.max*(o.d.boss?.02:.12));if(h<1)continue;o.hp+=h;n++;if(o.hpb)o.hpb.fg.scale.x=Math.max(.001,o.hp/o.max);popNum(o.x,o.y+1.8*o.d.sc*(o.d.boss?2.5:1),o.z,'+'+Math.round(h),'heal');
@@ -2908,9 +2960,9 @@ function tabRoute(){const n=G.ns+1,types=wavePreview(G.wi,n),boss=W.world.boss,d
  return`<div class="nextst"><b>${W.names[n]}</b><small>Onda ${n} de ${NWAVES} · ${dist} m · ${WXNAME[ENV.type]}</small></div>
   <div class="sec-t">Inimigos à frente</div><div class="chips">${types.map(t=>`<span class="chip${t===boss?' boss':''}" style="--ec:${ECOL[t]||'#fff'}">${porImg(t)||`<i style="background:${ECOL[t]||'#fff'}"></i>`}${ETYPES[t].name}${t===boss?' · chefe':''}</span>`).join('')}</div>
   <div class="sec-t">Escolha o caminho</div><div class="routes">
-   <button class="rcard${!G.riskNext?' on':''}" data-a="risk" data-v="0"><b>Trilho principal</b><small>Viagem normal.</small></button>
-   <button class="rcard danger${G.riskNext?' on':''}" data-a="risk" data-v="1"><b>Atalho perigoso</b><small>+40% inimigos, <b>+50% ouro</b>.</small></button></div>`}
-function renderShop(){const i=G.ns,gold=Math.floor(G.gold),sh=$('shop');
+   <button class="rcard${!G.riskNext?' on':''}" data-a="risk" data-v="0"><svg class="rsv" viewBox="0 0 80 28"><path d="M3 20H77" stroke="#c9ced6" stroke-width="4" stroke-linecap="round"/><path d="M3 20H77" stroke="#5a3a26" stroke-width="1.4" stroke-dasharray="2 4"/></svg><b>Trilho principal</b><small>Segue reto, viagem normal.</small></button>
+   ${W.det[n]?`<button class="rcard danger${G.riskNext?' on':''}" data-a="risk" data-v="1"><svg class="rsv" viewBox="0 0 80 28"><path d="M3 20H77" stroke="#8a8f98" stroke-width="3" stroke-linecap="round" opacity=".55"/><path d="M14 20C24 20 24 5 34 5H46C56 5 56 20 66 20" fill="none" stroke="#d6573f" stroke-width="4" stroke-linecap="round"/><circle cx="40" cy="5" r="4" fill="#1c0f07" stroke="#fff3dc" stroke-width="1.5"/></svg><b>☠ Atalho perigoso</b><small>O trilho se divide no meio do trecho. No desvio: quase o dobro de inimigos, 2 emboscadas e elites. Prêmio: <b>um baú escondido</b>.</small></button>`:`<div class="rcard off"><b>Sem atalho</b><small>Nenhum desvio neste trecho.</small></div>`}</div>`}
+function renderShop(){if(G.riskNext&&!W.det[G.ns+1])G.riskNext=false;const i=G.ns,gold=Math.floor(G.gold),sh=$('shop');
  const tip=TIPS[G.wi][Math.min(i,4)],info=shopInfo.bonus?`<span class="hbon">Onda ${i} vencida · +${shopInfo.bonus} ouro${shopInfo.rep>0?` · +${shopInfo.rep} vida`:''}</span>`:'';
  const tabs=[['tur','Torres'],['car','Carrinho'],['tool','Ferramentas'],['route','Rota']];
  const body=shopTab==='tur'?tabTur(gold):shopTab==='car'?tabCar(gold):shopTab==='tool'?tabTool(gold):tabRoute();
@@ -2934,7 +2986,7 @@ function shopClick(ev){const b=ev.target.closest('[data-a]');if(!b||b.disabled)r
  else if(a==='rep'){const c=Math.ceil((hpMax()-G.hp)*.6);if(c>0&&spend(c)){G.hp=hpMax();sfx('repair');for(const cc of G.cars)sparks(cc.cx,cc.cy+1,cc.cz,10,'#bff0a8')}}
  else if(a==='armor'){if(G.armor<3&&spend(ARMOR_COST[G.armor])){G.armor++;G.hp+=45;sfx('clank')}}
  else if(a==='tool'){const k=b.dataset.k;if(k==='dyn'){if(G.dynLv<2&&spend(TOOLS.dyn.cost[G.dynLv])){G.dynLv++;G.dyn=dynMax()}}else{const lv=G.tl[k];if(lv<2&&spend(TOOLS[k].cost[lv])){G.tl[k]++;buildTools()}}}
- else if(a==='risk'){G.riskNext=b.dataset.v==='1';sfx(G.riskNext?'warn':'click')}
+ else if(a==='risk'){G.riskNext=b.dataset.v==='1'&&!!W.det[G.ns+1];sfx(G.riskNext?'warn':'click')}
  else if(a==='go'){depart();return}
  renderShop()}
 function popTurret(sl){sl.anchor.getWorldPosition(_v);sparks(_v.x,_v.y+.6,_v.z,12,'#ffe08a');sl.tur.model.g.scale.setScalar(.2);sl.tur.pop=0}
