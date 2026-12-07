@@ -1901,14 +1901,15 @@ const _cf=new THREE.Color();
 function mixL(key,b,out){out.setRGB(0,0,0);for(const k of BKEYS){const w=b[k];if(w<1e-4)continue;const c=BIOMES[k].LC[key];out.r+=c.r*w;out.g+=c.g*w;out.b+=c.b*w}return out}
 /* enquadra o trem inteiro na parte da tela que a loja não cobre */
 function stationView(tc){_v.set(1,0,0).applyQuaternion(camera.quaternion);_v2.set(0,1,0).applyQuaternion(camera.quaternion);
- let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const L=trainLen(),q={};
- for(let k=-2;k<=L+.6;k+=.5){const p=tpos(G.s-k,q);for(const h of[-.2,3.3]){const dx=p.x-tc.x,dy=p.y+h-tc.y,dz=p.z-tc.z,a=dx*_v.x+dy*_v.y+dz*_v.z,b=dx*_v2.x+dy*_v2.y+dz*_v2.z;
+ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const L=trainLen(),q={};let k0=-2,k1=L+.6;
+ const sl=G.slots[G.sel];if(sl&&G.cars.length>1){const c=G.cars.find(c=>c.slots.includes(sl));if(c){const h=(c.half||1.9)+1.6;k0=c.off-h;k1=c.off+h}}
+ for(let k=k0;k<=k1;k+=.5){const p=tpos(G.s-k,q);for(const h of[-.2,3.3]){const dx=p.x-tc.x,dy=p.y+h-tc.y,dz=p.z-tc.z,a=dx*_v.x+dy*_v.y+dz*_v.z,b=dx*_v2.x+dy*_v2.y+dz*_v2.z;
   if(a<x0)x0=a;if(a>x1)x1=a;if(b<y0)y0=b;if(b>y1)y1=b}}
  const W0=innerWidth,H0=innerHeight;let fx0=0,fx1=W0,fy0=0,fy1=H0;
  for(const id of['hpBox','topBtns','coach']){const e=$(id);if(!e||e.classList.contains('hidden'))continue;const r=e.getBoundingClientRect();if(!r.height)continue;if(r.bottom<H0*.4&&r.left<W0*.75)fy0=Math.max(fy0,r.bottom+6);else if(r.top>H0*.5&&id==='coach')fy1=Math.min(fy1,r.top-6)}
  const sh=$('shop');if(!sh.classList.contains('hidden')){const r=sh.getBoundingClientRect();if(r.width>W0*.8)fy1=Math.min(fy1,r.top-6);else fx1=Math.min(fx1,r.left-6)}
  const fw=Math.max(80,fx1-fx0),fh=Math.max(80,fy1-fy0),bw=x1-x0+2.4,bh=y1-y0+2.6,cw=camera.right-camera.left,ch=camera.top-camera.bottom;
- const z=clamp(Math.min(fw*.92*cw/(W0*bw),fh*.88*ch/(H0*bh)),.6,1.9),ppu=W0*z*G.userZoom/cw;
+ const z=clamp(Math.min(fw*.9*cw/(W0*bw),fh*.82*ch/(H0*bh)),.6,2.8),ppu=W0*z*G.userZoom/cw;
  tc.addScaledVector(_v,(x0+x1)/2-((fx0+fx1)/2-W0/2)/ppu).addScaledVector(_v2,(y0+y1)/2-(H0/2-(fy0+fy1)/2)/ppu);return z}
 function updCamera(dt){let tgt;
  if(G.state==='title'){G.camS+=dt*2.2;const s=W.st[0]+((G.camS%140));const p=tpos(s,{});tgt=V3(p.x,p.y,p.z);G.zoomT=1.05;if(G.camS%140<dt*2.3)G.focus.copy(tgt)}
@@ -2713,15 +2714,15 @@ function tabTur(gold){const av=availT(avW());
    return`<button class="slot${idx===G.sel?' on':''}" data-a="sel" data-i="${idx}" aria-label="Lugar ${idx+1}">${t?ICON[t.type]+`<span class="pips">${'<i></i>'.repeat(t.lvl)}</span>`:'+'}</button>`}).join('')}</div></div>`).join('')
   +(G.wagons<3?`<button class="car add" data-a="wagon" ${gold<WAGON_COST[G.wagons-1]?'disabled':''}>+ Vagão<small>+90 vida · 2 lugares</small><b>${coin(WAGON_COST[G.wagons-1])}</b></button>`:'');
  const sl=G.slots[G.sel];let det='';
- if(sl&&!sl.tur){det=`<div class="sec-t">Escolha uma torre para este lugar</div><div class="cards">${Object.keys(TTYPES).map(k=>{const T=TTYPES[k],ok=av.includes(k);
-   if(!ok){const w=unlockWT(k);return`<div class="card locked"><div class="top">${ICON[k]}<span class="nm">${T.name}</span></div><p>${T.desc}</p><span class="lk">${ICON.lock} Mundo ${w+1}: ${WORLDS[w].name}</span></div>`}
-   return`<button class="card" data-a="buy" data-t="${k}" ${gold<tCost(k)?'disabled':''}><div class="top">${ICON[k]}<span class="nm">${T.name}</span></div><p>${T.desc}</p><span class="st">${statLine(k)}</span><span class="pr">${coin(tCost(k))}</span></button>`}).join('')}</div>`}
+ if(sl&&!sl.tur){det=`<div class="sec-t">Escolha uma torre para este lugar</div><div class="tiles">${Object.keys(TTYPES).map(k=>{const T=TTYPES[k],ok=av.includes(k);
+   if(!ok)return'';
+   const s1=tstats(k,1);return`<button class="tile" data-a="buy" data-t="${k}" title="${T.desc}" ${gold<tCost(k)?'disabled':''}>${ICON[k]}<b>${T.name}</b><small>${s1.dps} dano/s</small><span class="pr">${coin(tCost(k))}</span></button>`}).join('')}${(()=>{const lk=Object.keys(TTYPES).filter(k=>!av.includes(k));return lk.length?`<div class="tile locked" title="${lk.map(k=>TTYPES[k].name+' · Mundo '+(unlockWT(k)+1)).join('\n')}">${ICON.lock}<b>+${lk.length} torre${lk.length>1?'s':''}</b><small>nos próximos mundos</small></div>`:''})()}</div>`}
  else if(sl){const t=sl.tur,T=TTYPES[t.type],cur=tstats(t.type,t.lvl),nx=t.lvl<3?tstats(t.type,t.lvl+1):null,uc=t.lvl<3?upCost(t.type,t.lvl):0,refund=Math.round(sellValue(t));
-  const noAir=t.type==='can'||t.type==='mor',np=t.type==='gel';
-  det=`<div class="sec-t trh">Torre selecionada</div><div class="tdet"><div class="top">${ICON[t.type]}<div><div class="nm">${T.name}</div><div class="lv">${'<i class="on"></i>'.repeat(t.lvl)}${'<i></i>'.repeat(3-t.lvl)} Nível ${t.lvl} de 3</div></div></div>
+  const noAir=t.type==='can'||t.type==='mor',np=t.type==='gel',up=(a,b)=>`<b>${a}${b!=null&&b!==a?` <em>→ ${b}</em>`:''}</b>`;
+  const stl=[['Dano/s',cur.dps,nx&&nx.dps],['Alcance',cur.range,nx&&nx.range],...cur.ex.map((e,k)=>[e[0],e[1],nx&&nx.ex[k][1]])];
+  det=`<div class="tsel"><div class="tsh">${ICON[t.type]}<div class="tnm"><b>${T.name}</b><span class="lv">${'<i class="on"></i>'.repeat(t.lvl)}${'<i></i>'.repeat(3-t.lvl)} Nível ${t.lvl}</span></div>
+   <div class="tst">${stl.map(([l,a,b])=>`<span>${l} ${up(a,b)}</span>`).join('')}</div></div>
    <div class="row2">${t.lvl<3?`<button class="btn" data-a="up" ${gold<uc?'disabled':''}>Melhorar ${coin(uc)}</button>`:'<button class="btn" disabled>Nível máximo</button>'}<button class="btn sec" data-a="sell">Vender +${refund}</button></div>
-   ${sbar('Dano/s',cur.dps,nx&&nx.dps,130)}${sbar('Alcance',cur.range,nx&&nx.range,32)}
-   ${cur.ex.length?`<div class="exs">${cur.ex.map((e,k)=>`<span>${e[0]} <b>${e[1]}${nx&&nx.ex[k][1]!==e[1]?` <em>→ ${nx.ex[k][1]}</em>`:''}</b></span>`).join('')}</div>`:''}
    ${np?'':`<div class="prio"><span>Mirar em</span><div class="seg">${[['near','Ameaça'],['strong','Mais forte'],['air','Voadores']].map(([p,l])=>`<button data-a="prio" data-p="${p}" class="${t.prio===p?'on':''}" ${p==='air'&&noAir?'disabled':''}>${l}</button>`).join('')}</div></div>`}</div>`}
  return`<div class="sec-t trh">Seu carrinho · toque num lugar ou no trem</div><div class="train">${cars}</div>${det}`}
 function tabCar(gold){const mx=hpMax(),repC=Math.ceil((mx-G.hp)*.6),nT=G.slots.filter(s=>s.tur).length;
@@ -2738,27 +2739,25 @@ function toolInfo(k,lv){const T=TOOLS[k],i=Math.max(0,lv-1);
  if(k==='frz')return`Congela ${T.dur[i]}s · recarga ${T.cd[i]}s`;
  return`${T.n[i]} bombas de ${T.dmg[i]} · recarga ${T.cd[i]}s`}
 function tabTool(gold){const av=availK(avW());
- return`<div class="sec-t">Ferramentas do maquinista</div><div class="tlist">${TOOLK.map((k,ix)=>{const T=TOOLS[k];
-  if(!av.includes(k)){const w=unlockWK(k);return`<div class="trow locked"><div class="ti">${ICON[k]}</div><div class="tx"><b>${T.name}</b><small>${T.desc}</small><span class="lk">${ICON.lock} Mundo ${w+1}: ${WORLDS[w].name}</span></div></div>`}
+ return`<div class="sec-t">Ferramentas do maquinista</div><div class="tiles t3">${TOOLK.map((k,ix)=>{const T=TOOLS[k];
+  if(!av.includes(k)){const w=unlockWK(k);return`<div class="tile ttile locked" title="${T.desc}">${ICON[k]}<b>${T.name}</b><small>${ICON.lock} Mundo ${w+1}</small></div>`}
   const lv=k==='dyn'?G.dynLv+1:G.tl[k],max=k==='dyn'?3:2,cost=k==='dyn'?(G.dynLv<2?T.cost[G.dynLv]:0):(lv<2?T.cost[lv]:0);
-  const lbl=lv===0?'Comprar':lv>=max?'Máx.':'Melhorar';
-  return`<div class="trow${lv?' own':''}"><div class="ti">${ICON[k]}<i class="key">${ix+1}</i></div><div class="tx"><b>${T.name}</b><small>${T.desc}</small><span class="tinf">${lv?toolInfo(k,lv):toolInfo(k,1)}${lv<max&&lv>0?`<em> → ${toolInfo(k,lv+1)}</em>`:''}</span><span class="pp">${'<i class="on"></i>'.repeat(lv)}${'<i></i>'.repeat(max-lv)}</span></div>
-   <button class="btn sm" data-a="tool" data-k="${k}" ${lv>=max||gold<cost?'disabled':''}>${lbl}${lv<max?' '+coin(cost):''}</button></div>`}).join('')}</div>
-  <p class="hint">Durante a viagem, use as ferramentas pelos botões no canto da tela ou pelas teclas 1 a 5.</p>`}
+  const lbl=lv===0?'Comprar':lv>=max?'Máximo':'Melhorar';
+  return`<button class="tile ttile${lv?' own':''}" data-a="tool" data-k="${k}" title="${T.desc}" ${lv>=max||gold<cost?'disabled':''}><i class="key">${ix+1}</i>${ICON[k]}<b>${T.name}</b><span class="pp">${'<i class="on"></i>'.repeat(lv)}${'<i></i>'.repeat(max-lv)}</span><small class="inf">${lv?toolInfo(k,lv):T.desc}</small><span class="pr">${lv<max?lbl+' '+coin(cost):lbl}</span></button>`}).join('')}</div>`}
 function tabRoute(){const n=G.ns+1,types=wavePreview(G.wi,n),boss=W.world.boss,dist=Math.round(W.st[n]-W.st[G.ns]);
- return`<div class="sec-t">Próximo trecho</div><div class="nextst"><b>${W.names[n]}</b><small>Onda ${n} de ${NWAVES} · ${dist} m de trilho · clima: ${WXNAME[ENV.type]}</small></div>
+ return`<div class="nextst"><b>${W.names[n]}</b><small>Onda ${n} de ${NWAVES} · ${dist} m · ${WXNAME[ENV.type]}</small></div>
   <div class="sec-t">Inimigos à frente</div><div class="chips">${types.map(t=>`<span class="chip${t===boss?' boss':''}" style="--ec:${ECOL[t]||'#fff'}">${porImg(t)||`<i style="background:${ECOL[t]||'#fff'}"></i>`}${ETYPES[t].name}${t===boss?' · chefe':''}</span>`).join('')}</div>
   <div class="sec-t">Escolha o caminho</div><div class="routes">
-   <button class="rcard${!G.riskNext?' on':''}" data-a="risk" data-v="0"><b>Trilho principal</b><small>Viagem normal. Baús e balões pelo caminho.</small></button>
-   <button class="rcard danger${G.riskNext?' on':''}" data-a="risk" data-v="1"><b>Atalho perigoso</b><small>+40% de inimigos e uma emboscada, mas <b>+50% de ouro</b> e baús extras.</small></button></div>`}
+   <button class="rcard${!G.riskNext?' on':''}" data-a="risk" data-v="0"><b>Trilho principal</b><small>Viagem normal.</small></button>
+   <button class="rcard danger${G.riskNext?' on':''}" data-a="risk" data-v="1"><b>Atalho perigoso</b><small>+40% inimigos, <b>+50% ouro</b>.</small></button></div>`}
 function renderShop(){const i=G.ns,gold=Math.floor(G.gold),sh=$('shop');
- const tip=TIPS[G.wi][Math.min(i,4)],info=shopInfo.bonus?`<div class="bonus">Onda ${i} vencida! +${shopInfo.bonus} de ouro${shopInfo.rep>0?` · o mecânico remendou +${shopInfo.rep} de vida`:''}</div>`:'';
+ const tip=TIPS[G.wi][Math.min(i,4)],info=shopInfo.bonus?`<span class="hbon">Onda ${i} vencida · +${shopInfo.bonus} ouro${shopInfo.rep>0?` · +${shopInfo.rep} vida`:''}</span>`:'';
  const tabs=[['tur','Torres'],['car','Carrinho'],['tool','Ferramentas'],['route','Rota']];
  const body=shopTab==='tur'?tabTur(gold):shopTab==='car'?tabCar(gold):shopTab==='tool'?tabTool(gold):tabRoute();
  const st=sh.querySelector('.sh-body')?.scrollTop||0;
- sh.innerHTML=`<div class="sh-head"><div><small>${W.world.name} · ${i===0?'ponto de partida':'estação '+i+' de '+NWAVES}</small><h2>${W.names[i]}</h2></div><div class="sh-gold">${coin(gold)}</div></div>
+ sh.innerHTML=`<div class="sh-head"><div><small>${W.world.name} · ${i===0?'ponto de partida':'estação '+i+' de '+NWAVES}</small><h2>${W.names[i]}</h2>${info}</div><div class="sh-gold">${coin(gold)}</div></div>
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-a="tab" data-t="${k}" class="${shopTab===k?'on':''}">${l}${k==='route'&&G.riskNext?'<i class="dot"></i>':''}</button>`).join('')}</div>
-  <div class="sh-body">${info}<div class="tip${shopTab==='route'?'':' tx2'}"><span class="face"></span><span><b>Mecânico:</b> ${tip}</span></div>${body}</div>
+  <div class="sh-body"><div class="tip${shopTab==='route'?'':' tx2'}"><span class="face"></span><span><b>Mecânico:</b> ${tip}</span></div>${body}</div>
   <div class="sh-foot"><button class="btn${G.riskNext?' red':''}" data-a="go">Partir para ${W.names[i+1]||''}${G.riskNext?' · atalho':''} ▶</button></div>`;
  stagsRender(gold);if(shopInfo._keepScroll)sh.querySelector('.sh-body').scrollTop=st;shopInfo._keepScroll=false;if(TUT.step>=0)tutMark()}
 function sellValue(t){let v=TTYPES[t.type].cost;for(let l=1;l<t.lvl;l++)v+=upCost(t.type,l);return v*.6}
