@@ -431,6 +431,12 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
 /* retrato do chefe */
 #bossBar{padding-left:74px;min-height:52px}
 #bossPor{position:absolute;left:-10px;top:50%;width:76px;height:76px;margin-top:-38px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#5a3a26,#1c0f07);border:3px solid var(--brass);box-shadow:0 4px 0 rgba(0,0,0,.4),0 0 16px rgba(159,243,255,.35);object-fit:contain}
+#bossBar.sub{width:min(400px,calc(100vw - 36px - 2*min(270px,46vw)));min-height:44px}
+#bossBar.sub .disp{color:#ffc48a;font-size:15px}
+#bossBar.sub .disp::before{content:'Subchefe · ';color:#ff8a5a;font-size:12px}
+#bossBar.sub .bar{height:13px}
+#bossBar.sub .bar i{background:linear-gradient(180deg,#ffb07a,#d8502a)}
+#bossBar.sub #bossPor{width:60px;height:60px;margin-top:-30px;border-color:#d8502a}
 
 /* v7: interface contida no celular */
 #bHow{display:none;margin-top:10px;min-height:0;padding:7px 18px;font-size:15px}
