@@ -248,14 +248,52 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
  .routes{grid-template-columns:1fr}
  .stat4{grid-template-columns:repeat(2,1fr)}
  #intro{top:auto;bottom:76px}
- #shop{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:62vh;animation:slup .35s cubic-bezier(.2,.9,.3,1.1)}
+ #shop{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:56vh;animation:slup .35s cubic-bezier(.2,.9,.3,1.1)}
  @keyframes slup{from{transform:translateY(110%)}}
  .sh-head{padding:10px 12px 8px}.sh-head h2{font-size:23px}
  .sh-body{padding:10px 10px 4px}.sh-foot{padding:9px 10px}
  .sh-foot .btn{min-height:48px;font-size:19px}
 }
 @media (max-width:420px){.cards{grid-template-columns:1fr}.card{flex-direction:row;flex-wrap:wrap;align-items:center}.card p{flex-basis:100%}}
+/* loja compacta: celular em pé e deitado */
+@media (max-width:760px),(max-height:500px){
+ .sh-head{padding:8px 12px 7px}.sh-head small{font-size:11px}.sh-head h2{font-size:20px}.sh-gold{font-size:16px;padding:4px 8px}
+ .tabs{padding:4px 4px 0}.tabs button{font-size:13px;padding:7px 2px 6px}
+ .sh-body{padding:8px 10px 4px}
+ .tip.tx2,.sec-t.trh{display:none}
+ .bonus{font-size:12px;margin:0 0 6px}
+ .sec-t{font-size:14.5px;margin:8px 0 5px}
+ .train{gap:5px;padding:0 0 8px;overflow:visible}
+ .car{flex:1 1 0;min-width:0;padding:5px 4px}
+ .car span{font-size:10.5px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .car .slots{gap:4px}
+ .slot{width:auto;height:auto;flex:1 1 0;max-width:50px;min-width:0;aspect-ratio:1;border-width:2px;font-size:20px}
+ .slot svg{width:68%;height:68%}
+ .car.add{min-width:0;font-size:11.5px;padding:4px}.car.add small{display:none}
+ .tdet{padding:9px 10px}.tdet svg{width:32px;height:32px}.tdet .nm{font-size:17px}.tdet .row2{margin-bottom:4px}
+ .cards{grid-template-columns:1fr 1fr;gap:6px}.card{flex-direction:column;align-items:stretch;padding:7px 8px}.card p{display:none}
+ .sh-foot{padding:8px 10px}.sh-foot .btn{min-height:44px;font-size:17px}
+}
+@media (orientation:portrait) and (min-width:761px) and (max-width:1100px){
+ #shop{top:auto;left:12px;right:12px;bottom:12px;width:auto;max-height:50vh;animation:slup2 .35s cubic-bezier(.2,.9,.3,1.1)}
+ @keyframes slup2{from{transform:translateY(110%)}}
+ .tip.tx2{display:none}
+}
+@media (max-height:500px){
+ #shop{top:6px;bottom:6px;right:6px;width:min(372px,47vw)}
+ .sh-head{padding:6px 12px}.sh-head small{display:none}.sh-head h2{font-size:19px}.sh-foot{padding:6px 10px}.sh-foot .btn{min-height:40px;font-size:16px}
+ .car span{display:none}.tabs button{padding:6px 2px 5px}.tdet .top{margin-bottom:4px}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* marcadores no trem */
+#stags{position:fixed;inset:0;pointer-events:none}
+#stags button{position:absolute;width:var(--ts,34px);height:var(--ts,34px);transform:translate(-50%,-50%);border-radius:50%;pointer-events:auto;background:rgba(36,21,12,.86);border:3px solid #a07a4f;color:#ffd04a;font-family:"Lilita One";font-size:calc(var(--ts,34px)*.62);line-height:1;display:grid;place-items:center;box-shadow:0 3px 0 rgba(0,0,0,.35);padding:0}
+#stags button:hover{border-color:#ffd04a}
+#stags button.e{border-style:dashed;background:rgba(36,21,12,.7)}
+#stags button.on{border-color:#ffd04a;background:#ffd04a;color:#3a2416;box-shadow:0 0 0 3px rgba(255,208,74,.35),0 3px 0 rgba(0,0,0,.35)}
+#stags .pp{margin:0;gap:max(1px,calc(var(--ts,34px)*.06))}#stags .pp i{width:calc(var(--ts,34px)*.17);height:calc(var(--ts,34px)*.26);background:#ffd04a}#stags .on .pp i{background:#3a2416}
+#stags em{position:absolute;right:-7px;top:-7px;width:17px;height:17px;border-radius:50%;background:#5cbf4a;color:#fff;font-style:normal;font-size:10px;display:grid;place-items:center;border:2px solid #24150c}
 
 /* oficina, pepitas, avisos */
 .pepi{width:18px;height:18px;vertical-align:-3px;flex:none}
@@ -315,6 +353,7 @@ body.shopping #coach{left:calc((100vw - 400px)/2)}
 <div id="warn"></div>
 <div id="intro" class="panel"><small>Novo inimigo</small><div class="disp"></div><p></p></div>
 <div id="nums"></div>
+<div id="stags"></div>
 <div id="shop" class="panel hidden"></div>
 
 <div id="title" class="hidden">

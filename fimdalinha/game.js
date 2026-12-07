@@ -1494,11 +1494,20 @@ const SUNOFF=new THREE.Vector3(-18,42,-26);
 for(const k of BKEYS){const L=BIOMES[k].light;BIOMES[k].LC={fog:new THREE.Color(L.fog),sky:new THREE.Color(L.sky),gnd:new THREE.Color(L.gnd),sun:new THREE.Color(L.sun)}}
 const _cf=new THREE.Color();
 function mixL(key,b,out){out.setRGB(0,0,0);for(const k of BKEYS){const w=b[k];if(w<1e-4)continue;const c=BIOMES[k].LC[key];out.r+=c.r*w;out.g+=c.g*w;out.b+=c.b*w}return out}
+/* enquadra o trem inteiro na parte da tela que a loja não cobre */
+function stationView(tc){_v.set(1,0,0).applyQuaternion(camera.quaternion);_v2.set(0,1,0).applyQuaternion(camera.quaternion);
+ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const L=trainLen(),q={};
+ for(let k=-2;k<=L+.6;k+=.5){const p=tpos(G.s-k,q);for(const h of[-.2,3.3]){const dx=p.x-tc.x,dy=p.y+h-tc.y,dz=p.z-tc.z,a=dx*_v.x+dy*_v.y+dz*_v.z,b=dx*_v2.x+dy*_v2.y+dz*_v2.z;
+  if(a<x0)x0=a;if(a>x1)x1=a;if(b<y0)y0=b;if(b>y1)y1=b}}
+ const W0=innerWidth,H0=innerHeight;let fx0=0,fx1=W0,fy0=0,fy1=H0;
+ for(const id of['hpBox','topBtns','coach']){const e=$(id);if(!e||e.classList.contains('hidden'))continue;const r=e.getBoundingClientRect();if(r.height&&r.bottom<H0*.4&&r.left<W0*.75)fy0=Math.max(fy0,r.bottom+6)}
+ const sh=$('shop');if(!sh.classList.contains('hidden')){const r=sh.getBoundingClientRect();if(r.width>W0*.8)fy1=Math.min(fy1,r.top-6);else fx1=Math.min(fx1,r.left-6)}
+ const fw=Math.max(80,fx1-fx0),fh=Math.max(80,fy1-fy0),bw=x1-x0+2.4,bh=y1-y0+2.6,cw=camera.right-camera.left,ch=camera.top-camera.bottom;
+ const z=clamp(Math.min(fw*.92*cw/(W0*bw),fh*.88*ch/(H0*bh)),.6,1.9),ppu=W0*z*G.userZoom/cw;
+ tc.addScaledVector(_v,(x0+x1)/2-((fx0+fx1)/2-W0/2)/ppu).addScaledVector(_v2,(y0+y1)/2-(H0/2-(fy0+fy1)/2)/ppu);return z}
 function updCamera(dt){let tgt;
  if(G.state==='title'){G.camS+=dt*2.2;const s=W.st[0]+((G.camS%140));const p=tpos(s,{});tgt=V3(p.x,p.y,p.z);G.zoomT=1.05;if(G.camS%140<dt*2.3)G.focus.copy(tgt)}
- else if(G.state==='station'){tgt=trainCenter();G.zoomT=1.32;const sh=$('shop');if(!sh.classList.contains('hidden')){const r=sh.getBoundingClientRect(),vw=(camera.right-camera.left)/camera.zoom,vh=(camera.top-camera.bottom)/camera.zoom;
-  _v.set(1,0,0).applyQuaternion(camera.quaternion);_v2.set(0,1,0).applyQuaternion(camera.quaternion);
-  if(r.width>innerWidth*.8){const f=r.height/innerHeight;tgt.addScaledVector(_v2,-f/2*vh)}else{const f=r.width/innerWidth;tgt.addScaledVector(_v,f/2*vw)}}}
+ else if(G.state==='station'){tgt=trainCenter();G.zoomT=stationView(tgt)}
  else if(G.state==='win'){const p=tpos(W.st[W.st.length-1]-4,{});tgt=V3(p.x,p.y,p.z);G.zoomT=1.1}
  else{const c=G.cars[0];tgt=V3(c.cx+c.fx*5.5,c.cy,c.cz+c.fz*5.5);G.zoomT=1}
  G.focus.lerp(tgt,damp(G.state==='play'?5:2.5,dt));
@@ -1768,7 +1777,17 @@ function showBoss(on,name){$('bossBar').classList.toggle('hidden',!on);if(name)$
 let shopInfo={},shopTab='tur';
 function openShop(i,bonus,fresh,rep){document.body.classList.add('shopping');shopInfo={i,bonus,fresh,rep};if(G.sel<0||G.sel>=G.slots.length){const e=G.slots.findIndex(s=>!s.tur);G.sel=e>=0?e:0}
  if(fresh)shopTab='tur';$('shop').classList.remove('hidden');renderShop()}
-function closeShop(){document.body.classList.remove('shopping');$('shop').classList.add('hidden');G.sel=-1}
+function closeShop(){document.body.classList.remove('shopping');$('shop').classList.add('hidden');G.sel=-1;$('stags').innerHTML=''}
+/* marcadores sobre os lugares do trem */
+function stagsRender(gold){const c=$('stags');c.innerHTML=G.slots.map((s,i)=>{const t=s.tur,up=t&&t.lvl<3&&gold>=upCost(t.type,t.lvl);
+  return`<button data-i="${i}" class="${t?'':'e'}${i===G.sel?' on':''}" aria-label="Lugar ${i+1}">${t?`<span class="pp">${'<i></i>'.repeat(t.lvl)}</span>${up?'<em>▲</em>':''}`:'+'}</button>`}).join('')}
+function stagsUpdate(){const c=$('stags');if(G.state!=='station'||!c.firstChild){if(c.firstChild)c.innerHTML='';return}
+ const sh=$('shop').getBoundingClientRect(),W0=innerWidth,H0=innerHeight,ppu=W0*camera.zoom/(camera.right-camera.left),ts=clamp(ppu*1.05,20,34);
+ if(Math.abs((c._ts||0)-ts)>.5){c._ts=ts;c.style.setProperty('--ts',ts.toFixed(1)+'px')}
+ c.style.display=ts<23?'none':'';if(ts<23)return;
+ for(const b of c.children){const sl=G.slots[+b.dataset.i];if(!sl){b.style.display='none';continue}sl.anchor.getWorldPosition(_v);_v.y+=sl.tur?1.45:.55;_v.project(camera);
+  const x=(_v.x+1)/2*W0,y=(1-_v.y)/2*H0,hid=x<14||x>W0-14||y<14||y>H0-14||(x>sh.left-16&&x<sh.right+16&&y>sh.top-16&&y<sh.bottom+16);
+  b.style.display=hid?'none':'';if(!hid){b.style.left=x.toFixed(1)+'px';b.style.top=y.toFixed(1)+'px'}}}
 function tabTur(gold){const av=availT(avW());
  const cars=G.cars.map((c,k)=>`<div class="car"><span>${k?'Vagão '+k:'Locomotiva'}</span><div class="slots">${c.slots.map(s=>{const idx=G.slots.indexOf(s),t=s.tur;
    return`<button class="slot${idx===G.sel?' on':''}" data-a="sel" data-i="${idx}" aria-label="Lugar ${idx+1}">${t?ICON[t.type]+`<span class="pips">${'<i></i>'.repeat(t.lvl)}</span>`:'+'}</button>`}).join('')}</div></div>`).join('')
@@ -1779,12 +1798,12 @@ function tabTur(gold){const av=availT(avW());
    return`<button class="card" data-a="buy" data-t="${k}" ${gold<tCost(k)?'disabled':''}><div class="top">${ICON[k]}<span class="nm">${T.name}</span></div><p>${T.desc}</p><span class="st">${statLine(k)}</span><span class="pr">${coin(tCost(k))}</span></button>`}).join('')}</div>`}
  else if(sl){const t=sl.tur,T=TTYPES[t.type],cur=tstats(t.type,t.lvl),nx=t.lvl<3?tstats(t.type,t.lvl+1):null,uc=t.lvl<3?upCost(t.type,t.lvl):0,refund=Math.round(sellValue(t));
   const noAir=t.type==='can'||t.type==='mor',np=t.type==='gel';
-  det=`<div class="sec-t">Torre selecionada</div><div class="tdet"><div class="top">${ICON[t.type]}<div><div class="nm">${T.name}</div><div class="lv">${'<i class="on"></i>'.repeat(t.lvl)}${'<i></i>'.repeat(3-t.lvl)} Nível ${t.lvl} de 3</div></div></div>
+  det=`<div class="sec-t trh">Torre selecionada</div><div class="tdet"><div class="top">${ICON[t.type]}<div><div class="nm">${T.name}</div><div class="lv">${'<i class="on"></i>'.repeat(t.lvl)}${'<i></i>'.repeat(3-t.lvl)} Nível ${t.lvl} de 3</div></div></div>
+   <div class="row2">${t.lvl<3?`<button class="btn" data-a="up" ${gold<uc?'disabled':''}>Melhorar ${coin(uc)}</button>`:'<button class="btn" disabled>Nível máximo</button>'}<button class="btn sec" data-a="sell">Vender +${refund}</button></div>
    ${sbar('Dano/s',cur.dps,nx&&nx.dps,130)}${sbar('Alcance',cur.range,nx&&nx.range,32)}
    ${cur.ex.length?`<div class="exs">${cur.ex.map((e,k)=>`<span>${e[0]} <b>${e[1]}${nx&&nx.ex[k][1]!==e[1]?` <em>→ ${nx.ex[k][1]}</em>`:''}</b></span>`).join('')}</div>`:''}
-   ${np?'':`<div class="prio"><span>Mirar em</span><div class="seg">${[['near','Ameaça'],['strong','Mais forte'],['air','Voadores']].map(([p,l])=>`<button data-a="prio" data-p="${p}" class="${t.prio===p?'on':''}" ${p==='air'&&noAir?'disabled':''}>${l}</button>`).join('')}</div></div>`}
-   <div class="row2">${t.lvl<3?`<button class="btn" data-a="up" ${gold<uc?'disabled':''}>Melhorar ${coin(uc)}</button>`:'<button class="btn" disabled>Nível máximo</button>'}<button class="btn sec" data-a="sell">Vender +${refund}</button></div></div>`}
- return`<div class="sec-t">Seu carrinho · toque num lugar</div><div class="train">${cars}</div>${det}`}
+   ${np?'':`<div class="prio"><span>Mirar em</span><div class="seg">${[['near','Ameaça'],['strong','Mais forte'],['air','Voadores']].map(([p,l])=>`<button data-a="prio" data-p="${p}" class="${t.prio===p?'on':''}" ${p==='air'&&noAir?'disabled':''}>${l}</button>`).join('')}</div></div>`}</div>`}
+ return`<div class="sec-t trh">Seu carrinho · toque num lugar ou no trem</div><div class="train">${cars}</div>${det}`}
 function tabCar(gold){const mx=hpMax(),repC=Math.ceil((mx-G.hp)*.6),nT=G.slots.filter(s=>s.tur).length;
  return`<div class="hpbig"><div class="row"><span>Vida do carrinho</span><b>${Math.ceil(G.hp)} / ${mx}</b></div><div class="bar"><i style="width:${G.hp/mx*100}%"></i></div></div>
   <div class="facts"><div><b>${G.wagons}</b><small>vagões</small></div><div><b>${nT}/${G.slots.length}</b><small>torres</small></div><div><b>${G.armor}/3</b><small>blindagem</small></div></div>
@@ -1819,9 +1838,9 @@ function renderShop(){const i=G.ns,gold=Math.floor(G.gold),sh=$('shop');
  const st=sh.querySelector('.sh-body')?.scrollTop||0;
  sh.innerHTML=`<div class="sh-head"><div><small>${W.world.name} · ${i===0?'ponto de partida':'estação '+i+' de '+NWAVES}</small><h2>${W.names[i]}</h2></div><div class="sh-gold">${coin(gold)}</div></div>
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-a="tab" data-t="${k}" class="${shopTab===k?'on':''}">${l}${k==='route'&&G.riskNext?'<i class="dot"></i>':''}</button>`).join('')}</div>
-  <div class="sh-body">${info}<div class="tip"><span class="face"></span><span><b>Mecânico:</b> ${tip}</span></div>${body}</div>
+  <div class="sh-body">${info}<div class="tip${shopTab==='route'?'':' tx2'}"><span class="face"></span><span><b>Mecânico:</b> ${tip}</span></div>${body}</div>
   <div class="sh-foot"><button class="btn${G.riskNext?' red':''}" data-a="go">Partir para ${W.names[i+1]||''}${G.riskNext?' · atalho':''} ▶</button></div>`;
- if(shopInfo._keepScroll)sh.querySelector('.sh-body').scrollTop=st;shopInfo._keepScroll=false;if(TUT.step>=0)tutMark()}
+ stagsRender(gold);if(shopInfo._keepScroll)sh.querySelector('.sh-body').scrollTop=st;shopInfo._keepScroll=false;if(TUT.step>=0)tutMark()}
 function sellValue(t){let v=TTYPES[t.type].cost;for(let l=1;l<t.lvl;l++)v+=upCost(t.type,l);return v*.6}
 function spend(c){if(G.gold<c){sfx('deny');return false}G.gold-=c;sfx('buy');return true}
 function shopClick(ev){const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;auInit();const a=b.dataset.a;const sl=G.slots[G.sel];shopInfo._keepScroll=true;
@@ -1886,6 +1905,7 @@ function bindInput(){
   if(k==='m')setMute(!AU.on);
   if(k==='enter'&&G.state==='station'&&!G.paused)depart();if(k==='enter'&&G.state==='title'&&!$('title').classList.contains('hidden'))$('bStart').click()});
  $('bDyn').addEventListener('click',()=>{auInit();autoDyn()});
+ $('stags').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||G.state!=='station')return;auInit();G.sel=+b.dataset.i;shopTab='tur';sfx('click');shopInfo._keepScroll=false;renderShop();const d=$('shop').querySelector('.tdet,.cards');if(d)d.scrollIntoView({block:'nearest'})});
  $('tools').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){auInit();useTool(b.dataset.k)}});
  $('shop').addEventListener('click',shopClick);
  $('wgrid').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b&&!b.disabled)pickWorld(+b.dataset.w)});
@@ -1919,7 +1939,7 @@ function update(dt){G.clock+=dt;if(G.state==='play')G.time+=dt;
  for(const e of G.enemies)updEnemy(e,dt);
  for(let i=G.enemies.length-1;i>=0;i--){const e=G.enemies[i];if(e.remove){scene.remove(e.m.root);if(e.hpb)scene.remove(e.hpb);if(G.boss===e){G.boss=null;showBoss(false)}if(G.block===e)G.block=null;G.enemies.splice(i,1)}
   else if(e.hpb){const hb=e.type==='brute'||e.d.stat;e.hpb.position.set(e.x,e.y+(e.type==='balloon'?2.2:e.d.fly?.8:e.d.stat?3.2:2.1*e.d.sc*(e.type==='brute'?1.25:1)),e.z);e.hpb.quaternion.copy(camera.quaternion);e.hpb.scale.setScalar(hb?1.5:.9)}}
- updTurrets(dt);updProj(dt);updMarks(dt);ambient(dt);PF.update(dt);PL.update(dt);PC.update(dt);BM.update(dt);fxUpdate(dt);softUpdate(dt);tutTick(dt);updCamera(dt);envUpdate(dt);
+ updTurrets(dt);updProj(dt);updMarks(dt);ambient(dt);PF.update(dt);PL.update(dt);PC.update(dt);BM.update(dt);fxUpdate(dt);softUpdate(dt);tutTick(dt);updCamera(dt);envUpdate(dt);stagsUpdate();
  for(const sl of G.slots)if(sl.tur&&sl.tur.pop!==undefined){sl.tur.pop+=dt*4;const k=Math.min(1,sl.tur.pop);sl.tur.model.g.scale.setScalar(k<1?.2+.8*k+Math.sin(k*Math.PI)*.3:1);if(k>=1)delete sl.tur.pop}
  for(const n of G.npcs){const near=Math.abs(n.s-G.focusS)<60;n.r.root.visible=near;if(!near)continue;const wave=(G.state==='station'&&G.ns===n.i)||(G.state==='title'&&n.i===0);
   n.r.armR.rotation.x=wave?-2.6+Math.sin(G.clock*8)*.35:Math.sin(G.clock*1.5+n.i)*.08;n.r.armR.rotation.z=wave?.3:0;n.r.body.position.y=n.r.d.hip+Math.sin(G.clock*2+n.i)*.02}
@@ -1962,7 +1982,7 @@ async function init(){
  PC=new Parts(scene,160,CYL(.5,.5,.18,10).rotateX(Math.PI/2),new THREE.MeshLambertMaterial({color:0xffc531,emissive:0x5a3a00}));
  BM=new Beams(scene,300);numsInit();envInit(scene);softInit(scene);
  const rg=new THREE.RingGeometry(.62,.8,32);rg.rotateX(-Math.PI/2);selRing=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({color:0xffd04a,transparent:true,opacity:.95,depthTest:false}));selRing.renderOrder=5;scene.add(selRing);
- const rr=new THREE.RingGeometry(.97,1,64);rr.rotateX(-Math.PI/2);rangeRing=new THREE.Mesh(rr,new THREE.MeshBasicMaterial({color:0xfff3dc,transparent:true,opacity:.55,depthTest:false}));rangeRing.renderOrder=4;scene.add(rangeRing);
+ const rr=new THREE.RingGeometry(.97,1,64);rr.rotateX(-Math.PI/2);rangeRing=new THREE.Mesh(rr,new THREE.MeshBasicMaterial({color:0xfff3dc,transparent:true,opacity:.3,depthTest:false}));rangeRing.renderOrder=4;scene.add(rangeRing);
  const ret=new THREE.RingGeometry(4.45,4.75,48);ret.rotateX(-Math.PI/2);reticle=new THREE.Mesh(ret,new THREE.MeshBasicMaterial({color:0xfff3dc,transparent:true,opacity:.8,depthTest:false}));reticle.renderOrder=6;scene.add(reticle);
  let muted=false;try{muted=localStorage.getItem('fimdalinha.mute')==='1';const v=JSON.parse(localStorage.getItem('fimdalinha.vol'));if(v){AU.vol.m=v.m;AU.vol.s=v.s}}catch(e){}
  AU.on=!muted;$('bMute').innerHTML=AU.on?SND_ON:SND_OFF;$('vMus').value=Math.round(AU.vol.m*100);$('vSfx').value=Math.round(AU.vol.s*100);
