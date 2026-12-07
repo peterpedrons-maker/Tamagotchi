@@ -1,0 +1,36 @@
+Fim da Linha: créditos de arte e som de terceiros
+==================================================
+
+Todos os itens abaixo são de domínio público (CC0 1.0), exceto quando indicado.
+Agradecemos aos autores.
+
+Modelos 3D (pasta models/)
+---------------------------------
+- Kenney (www.kenney.nl), CC0:
+  - Train Kit: locomotivas, vagões e engates.
+  - Nature Kit: árvores, pedras, cactos, cogumelos, cercas e plantações.
+- Quaternius (quaternius.com), CC0:
+  - Animated Monster Pack: esqueleto, morcego, dragonete, gosma.
+  - Cute Animated Monsters: ciclope, casco-duro, diabrete, raiz-viva, brutamontes, espírito, caveirinha, cervo rei, cacto colossal, yeti, dragão de magma, vespão.
+  - Animal Pack Vol. 2: lobo e piranha.
+  - Animated Fish Pack: tubarão.
+
+Os modelos foram convertidos, simplificados e recoloridos para o jogo.
+
+Efeitos sonoros (pasta snd/fx/)
+-------------------------------
+Todos vêm do OpenGameArt.org e são CC0:
+- "Steam whistle" e "Steam release sounds", de bart.
+- "25 CC0 bang / firework SFX", "100 CC0 SFX", "80 CC0 RPG SFX", "75 CC0 breaking / falling / hit sfx" e "40 CC0 water / splash / slime SFX", de rubberduck.
+- "Cannon fire", de Thimras.
+- "RPG Sound Pack", de artisticdude.
+
+Os sons foram recortados, normalizados e convertidos para MP3.
+
+Música
+------
+Amostras de instrumentos FluidR3 GM SoundFont (MIT). Veja snd/CREDITS.txt.
+
+Bibliotecas
+-----------
+three.js (MIT). Inclui GLTFLoader e SkeletonUtils.
