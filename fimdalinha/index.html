@@ -2,7 +2,11 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fim da Linha">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -449,6 +453,13 @@ body.shopping #coach{left:calc((100vw - 400px)/2)}
  body.shopping #banner{right:48vw;top:16%}body.shopping #banner .t{font-size:30px}
  #hpBox{transform:scale(.88);transform-origin:left top}
 }
+
+/* tela cheia e áreas seguras (notch) */
+html,body{background:#3a2416}
+#hud{top:env(safe-area-inset-top);right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);left:env(safe-area-inset-left)}
+#title{padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+#fsTip{max-width:330px;margin:10px auto 0;font-size:13px;font-weight:800;color:#fff3dc;text-shadow:0 2px 0 #3a2416;opacity:.92}
+@media (max-width:420px){#topBtns{gap:6px}.ib{width:40px;height:40px}.ib svg{width:21px;height:21px}#tod svg{width:30px;height:30px}#hpBox{width:min(270px,44vw)}}
 </style>
 </head>
 <body>
@@ -458,7 +469,7 @@ body.shopping #coach{left:calc((100vw - 400px)/2)}
 <div id="hud" class="hidden">
  <div id="hpBox" class="panel"><div class="row"><span class="lbl">Carrinho</span><span id="goldTxt"><span class="coin"></span> <span id="gold">0</span></span></div><div class="bar"><i id="hpFill"></i><b id="hpTxt"></b></div></div>
  <div id="route" class="panel"><div id="routeLbl"></div><div id="routeLine"><i id="routeFill"></i><div id="routeTrain"></div></div></div>
- <div id="topBtns"><div id="tod" class="ib panel" title="Hora do dia"></div><button id="bMute" class="ib panel" aria-label="Som"></button><button id="bPause" class="ib panel" aria-label="Pausar">II</button></div>
+ <div id="topBtns"><div id="tod" class="ib panel" title="Hora do dia"></div><button id="bFs" class="ib panel" aria-label="Tela cheia"></button><button id="bMute" class="ib panel" aria-label="Som"></button><button id="bPause" class="ib panel" aria-label="Pausar">II</button></div>
  <button id="bDyn" aria-label="Dinamite"><div class="in"><svg viewBox="0 0 40 40"><g transform="rotate(-30 20 20)"><rect x="9" y="15" width="22" height="10" rx="2" fill="#d8402f" stroke="#5a1a12" stroke-width="2"/><rect x="13" y="15" width="3" height="10" fill="#f1e6c8"/><rect x="24" y="15" width="3" height="10" fill="#f1e6c8"/><path d="M31 20 q5 -2 5 -7" stroke="#2b2e35" stroke-width="2" fill="none"/><circle cx="36" cy="12" r="3" fill="#ffd04a"/></g></svg></div><div id="dynPips"></div><i class="key">1</i></button>
  <div id="tools"></div>
  <div id="dynHint">Clique no chão ou aperte <b>Espaço</b> para lançar dinamite</div>
@@ -478,6 +489,7 @@ body.shopping #coach{left:calc((100vw - 400px)/2)}
  <div class="stack"><button id="bStart" class="btn">Jogar</button><button id="bCont" class="btn sec hidden"></button>
   <div class="row2t"><button id="bEnd" class="btn sec">Expedição<small>Trilho sem fim</small></button><button id="bOfc" class="btn sec">Oficina<small id="titlePep"></small></button></div></div>
  <button id="bHow" class="btn sec sm">Como jogar</button>
+ <p id="fsTip" class="hidden">Para jogar em tela cheia no iPhone: toque em Compartilhar e depois em <b>Adicionar à Tela de Início</b>.</p>
  <div id="how" class="panel fr"><ul>
   <li>O carrinho anda sozinho pelo trilho e as <b>torres atiram sozinhas</b>.</li>
   <li><b>Clique ou toque no chão</b> para lançar dinamite (no teclado, <b>Espaço</b> mira no cursor).</li>

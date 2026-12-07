@@ -2513,6 +2513,9 @@ const APPI='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect wi
  +'<path d="M38 12h18v28H38z" fill="#2f78a8"/><path d="M35 10h24v5H35z" fill="#8a5a34"/><rect x="42" y="18" width="10" height="9" rx="1.5" fill="#bfeaff"/>'
  +'<path d="M4 40h56v6H4z" fill="#3a3f48"/><path d="M2 46l6-6v6z" fill="#4a505a"/>'
  +'<circle cx="15" cy="47" r="6" fill="#d9483b"/><circle cx="29" cy="47" r="6" fill="#d9483b"/><circle cx="47" cy="46" r="8" fill="#d9483b"/><circle cx="15" cy="47" r="2" fill="#f0b93a"/><circle cx="29" cy="47" r="2" fill="#f0b93a"/><circle cx="47" cy="46" r="2.6" fill="#f0b93a"/><path d="M15 47h32" stroke-width="2.4"/></g></svg>';
+
+const FS_ON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="#fff3dc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const FS_OFF='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="#fff3dc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /* ---------- retratos 3D dos inimigos para as janelas ---------- */
 const PORT={};let _pr=null;
 function enemyPortrait(t){if(PORT[t])return PORT[t];if(!renderer||!ETYPES[t])return'';
@@ -2837,7 +2840,7 @@ function bindInput(){
  $('bRetry').onclick=()=>{$('over').classList.add('hidden');startFrom(G.cp)};
  $('bAgain').onclick=()=>{$('win').classList.add('hidden');showTitle();showWorlds()};
  $('bNext').onclick=()=>{$('win').classList.add('hidden');pickWorld(G.wi+1)};
- $('bMute').onclick=()=>setMute(!AU.on);$('bSkip').onclick=()=>{sfx('click');tutEnd()};
+ fsInit();$('bMute').onclick=()=>setMute(!AU.on);$('bSkip').onclick=()=>{sfx('click');tutEnd()};
  const vol=()=>{const m=$('vMus').value/100,s=$('vSfx').value/100;auVol(m,s);try{localStorage.setItem('fimdalinha.vol',JSON.stringify({m,s}))}catch(e){}};
  $('vMus').oninput=vol;$('vSfx').oninput=()=>{vol();sfx('coin',.08)};
  addEventListener('resize',resize);
@@ -2913,3 +2916,22 @@ async function init(){
  if(location.hash==='#dev')window.__g={G,W,spawnEnemy,startFrom,depart,TTYPES,setTurret,throwDyn,heightAt,tpos,useTool,loadWorld,WORLDS};
  requestAnimationFrame(loop)}
 init().catch(e=>{$('loading').innerHTML='<div style="max-width:420px;font-size:18px">Não foi possível iniciar o jogo neste navegador.<br><small style="font-family:Nunito">'+String(e&&e.message||e)+'</small></div>';console.error(e)});
+
+/* ---------- tela cheia ---------- */
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement,
+ fsCan=()=>{const e=document.documentElement;return!!(e.requestFullscreen||e.webkitRequestFullscreen)},
+ fsApp=()=>matchMedia('(display-mode: fullscreen),(display-mode: standalone)').matches||navigator.standalone===true,
+ fsTouch=()=>matchMedia('(pointer: coarse)').matches;
+let fsUserOff=false;try{fsUserOff=localStorage.getItem('fimdalinha.fs')==='0'}catch(e){}
+function fsEnter(){const e=document.documentElement;try{const r=e.requestFullscreen?e.requestFullscreen({navigationUI:'hide'}):e.webkitRequestFullscreen&&e.webkitRequestFullscreen();if(r&&r.catch)r.catch(()=>{})}catch(err){}}
+function fsExit(){try{const r=document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen&&document.webkitExitFullscreen();if(r&&r.catch)r.catch(()=>{})}catch(err){}}
+function fsToggle(){auInit();sfx('click');if(fsEl()){fsExit();fsUserOff=true}else{fsEnter();fsUserOff=false}try{localStorage.setItem('fimdalinha.fs',fsUserOff?'0':'1')}catch(e){}}
+/* no celular, entra em tela cheia no primeiro toque em Jogar/Continuar/Expedição */
+function fsAuto(){if(fsTouch()&&fsCan()&&!fsApp()&&!fsEl()&&!fsUserOff)fsEnter()}
+function fsSync(){const b=$('bFs');if(b){b.innerHTML=fsEl()?FS_OFF:FS_ON;b.setAttribute('aria-label',fsEl()?'Sair da tela cheia':'Tela cheia')}setTimeout(resize,60);setTimeout(resize,400)}
+function fsInit(){const b=$('bFs');if(!fsCan()||fsApp())b.classList.add('hidden');b.onclick=fsToggle;fsSync();
+ document.addEventListener('fullscreenchange',fsSync);document.addEventListener('webkitfullscreenchange',fsSync);
+ for(const id of['bStart','bCont','bEnd'])$(id).addEventListener('click',fsAuto,true);
+ const ios=/iPhone|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1&&!fsCan());
+ if(ios&&!fsApp())$('fsTip').classList.remove('hidden');
+ addEventListener('keydown',e=>{if((e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey&&e.target.tagName!=='INPUT')fsToggle()})}
