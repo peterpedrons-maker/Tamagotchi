@@ -351,9 +351,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
 #coach{position:fixed;left:50%;top:92px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 12px;width:min(520px,calc(100vw - 24px));z-index:25;border-left:6px solid var(--go)}
 #coach.pop{animation:cpop .4s cubic-bezier(.2,.9,.3,1.3)}@keyframes cpop{from{transform:translateX(-50%) scale(.85);opacity:0}}
 #coach p{margin:0;flex:1;font-weight:800;font-size:15px;line-height:1.3}#coach .face{flex:none}
-body.shopping #coach{left:calc((100vw - 400px)/2)}
 .tutp{animation:tutp 1s ease-in-out infinite;position:relative;z-index:2}@keyframes tutp{50%{box-shadow:0 0 0 4px #ffe066,0 0 22px 6px rgba(255,224,102,.75)}}
-@media (max-width:760px){#coach{top:auto;bottom:118px}body.shopping #coach{left:50%;bottom:calc(62vh + 18px)}}
+@media (max-width:760px){#coach{top:auto;bottom:118px}}
 
 /* ===== janelas: madeira com veio, latão, rebites e placas penduradas ===== */
 :root{
@@ -554,6 +553,59 @@ html,body{background:#3a2416}
 #stags button.eq svg{width:72%;height:72%}#stags button.eq.on{background:#9ac4ff;border-color:#fff}
 
 .row2t.sm{display:flex;gap:8px;justify-content:center;margin-top:8px}.row2t.sm .btn{white-space:nowrap;font-size:15px;padding-left:14px;padding-right:14px}
+
+/* v11: estação só com fichas */
+#sta{position:fixed;left:0;right:0;bottom:0;z-index:30;pointer-events:none}
+#staBar{position:fixed;left:10px;right:10px;bottom:10px;display:flex;align-items:flex-end;gap:10px;pointer-events:none}
+#staInfo{pointer-events:auto;min-width:0;max-width:520px;padding:7px 12px 8px;border-left:5px solid var(--go)}
+#staInfo .hbon{font-size:13px;margin:0 0 3px}
+#staInfo .nx small{display:block;font-size:12.5px;font-weight:800;color:var(--dim);margin-bottom:4px}#staInfo .nx small b{color:#fff3dc}
+#staInfo .fk{color:#ff9a7a}
+#staInfo .chips{gap:4px;flex-wrap:nowrap;overflow:hidden}
+#staInfo .chip{padding:0;background:none;box-shadow:none}#staInfo .chip .pimg{width:34px;height:34px;margin:0}#staInfo .chip i{width:26px;height:26px;margin:4px}
+#staInfo .chip.boss .pimg{border-color:#ff5a4a;box-shadow:0 0 0 2px #5a1a12}
+#staInfo .tp{margin:5px 0 0;font-size:12px;line-height:1.3;color:var(--dim)}#staInfo .tp b{color:#ffd04a}
+#bGo{pointer-events:auto;margin-left:auto;font-size:26px;padding:14px 30px;min-height:64px;flex:none}#bGo span{font-size:.8em}
+#stags button{transition:opacity .15s}
+#stags button.dim{opacity:.3}
+#ring .ri>span svg{width:12px;height:12px;vertical-align:-1px}
+#stags button.t{background:radial-gradient(circle at 50% 35%,#6a4a32,#2a170b);border-color:#ffd04a}
+#stags button.t svg{width:70%;height:70%;margin-top:-10%}
+#stags button.t .pp{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:#24150c;border-radius:6px;padding:2px 3px;display:flex}
+#stags button.e b{font-family:"Lilita One";font-weight:400;font-size:calc(var(--ts,34px)*.7);color:#7cd05a;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+#stags button.e{border-color:#7cd05a;animation:tpulse 1.8s ease-in-out infinite}
+@keyframes tpulse{50%{box-shadow:0 0 0 6px rgba(124,208,90,.25),0 3px 0 rgba(0,0,0,.35)}}
+#stags button.eq.tl{background:radial-gradient(circle at 50% 35%,#a0683a,#5a3416);border-color:#ffd04a}
+#stags em{width:19px;height:19px;font-size:11px}
+#ring .rc{cursor:pointer;pointer-events:auto;padding:0;width:50px;height:50px;left:-25px;top:-25px}
+#ring .ri.no{filter:grayscale(.75) brightness(.72)}#ring .ri.no>span{color:#ff9a7a}
+#ring .ri.pk{box-shadow:0 0 0 4px #fff3dc,0 0 0 8px rgba(255,208,74,.55),0 4px 0 rgba(0,0,0,.35);transform:scale(1.12);z-index:2}
+#ring .ri.no.pk{filter:grayscale(.4) brightness(.85)}
+#rdet{position:fixed;left:50%;bottom:var(--rdb,96px);transform:translateX(-50%);width:min(400px,calc(100vw - 16px));z-index:46;padding:9px 11px 10px;animation:rpop .18s ease-out}
+#rdet .eqh .x{margin-left:auto;align-self:flex-start;background:none;border:0;color:var(--dim);font-size:18px;cursor:pointer;padding:0 2px}
+#rdet p{margin:5px 0 4px;font-size:12.5px;line-height:1.3;color:var(--dim)}#rdet p .dk{color:#ffd86a}#rdet p.nt{color:#ffd86a;font-weight:800}#rdet p.hint{margin:0;text-align:center;font-weight:800}
+#rdet .tst{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:3px 12px;font-size:12.5px;margin:4px 0 7px;text-align:left}
+#rdet .btn{width:100%;min-height:44px;font-size:17px}
+#rdet .eqh svg{width:34px;height:34px}
+body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);width:min(480px,calc(100vw - 20px))}
+@media (max-width:760px){#bGo{font-size:22px;padding:10px 18px;min-height:56px}#staInfo{padding:6px 9px}#staInfo .tp{display:none}#staInfo .chip .pimg{width:30px;height:30px}#staBar{left:6px;right:6px;bottom:6px;gap:6px}
+ body.shopping #coach{top:68px;padding:6px 10px}body.shopping #coach p{font-size:13px}}
+@media (max-height:500px){#rdet{left:auto;right:8px;top:58px;bottom:auto;transform:none;width:270px;max-height:calc(100vh - 140px);overflow:auto}#rdet p:not(.nt):not(.hint){font-size:11.5px}
+ #staInfo .tp{display:none}#staInfo .hbon{font-size:12px}#bGo{min-height:50px;padding:8px 18px}body.shopping #coach{top:auto;bottom:74px;left:8px;transform:none;width:min(420px,52vw)}}
+@media (min-width:761px) and (min-height:501px){#rdet{left:auto;right:14px;top:100px;bottom:auto;transform:none;width:340px}}
+
+#fork{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:40;padding:8px 10px 10px;width:min(440px,calc(100vw - 16px));border-top:4px solid #ff7a5a}
+#fork.pop{animation:fpop .35s cubic-bezier(.2,.9,.3,1.3)}@keyframes fpop{from{transform:translateX(-50%) scale(.8);opacity:0}}
+#fork .ft{font-family:"Lilita One";font-size:20px;text-align:center;color:#ffd04a;margin-bottom:6px;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+#fork .fb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#fork button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 6px 8px;border-radius:12px;border:3px solid #a07a4f;background:linear-gradient(180deg,#5a3a26,#3a2416);color:#fff3dc;cursor:pointer;font-family:inherit;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+#fork button:hover{border-color:#ffd04a}#fork button:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+#fork button.dg{border-color:#d6573f;background:linear-gradient(180deg,#6a2a1a,#3a140c)}#fork button.dg:hover{border-color:#ff9a7a}
+#fork svg{width:100%;max-width:120px;height:34px}
+#fork b{font-family:"Lilita One";font-weight:400;font-size:19px}#fork small{font-size:12px;font-weight:800;color:var(--dim)}
+#fork .fbar{height:6px;border-radius:3px;background:rgba(0,0,0,.4);margin-top:8px;overflow:hidden}#fork .fbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff7a5a,#ffd04a)}
+@media (max-width:760px){#fork{top:84px}#fork b{font-size:17px}#fork .ft{font-size:18px}}
+@media (max-height:500px){#fork{top:62px;width:min(400px,60vw);padding:5px 8px 7px}#fork svg{height:24px}#fork .ft{font-size:16px;margin-bottom:3px}#fork small{display:none}}
 </style>
 </head>
 <body>
@@ -575,7 +627,9 @@ html,body{background:#3a2416}
 <div id="nums"></div>
 <div id="stags"></div>
 <div id="ring" class="hidden"></div>
-<div id="shop" class="panel fr hidden"></div>
+<div id="sta" class="hidden"><div id="staBar"><div id="staInfo" class="panel"></div><button id="bGo" class="btn">Partir</button></div></div>
+<div id="rdet" class="panel hidden"></div>
+<div id="fork" class="panel hidden"></div>
 
 <div id="title" class="hidden">
  <div id="logo">Fim da<span>Linha</span></div>
