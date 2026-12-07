@@ -62,6 +62,9 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
 .rdot.end{width:16px;height:16px;margin:-8px 0 0 -8px;background:var(--red);border-color:#fff3dc}
 #routeTrain{position:absolute;top:50%;width:18px;height:12px;margin:-6px 0 0 -9px;background:var(--red);border:2px solid #fff3dc;border-radius:4px;left:0}
 #topBtns{position:absolute;right:12px;top:12px;display:flex;gap:8px}
+#tod{pointer-events:none;padding:0}#tod svg{width:36px;height:36px;display:block}
+#duskv{position:fixed;inset:0;pointer-events:none;opacity:0;mix-blend-mode:soft-light;background:linear-gradient(170deg,#ffb050 0%,#ff9050 55%,#e07060 100%)}
+#nightv{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse 75% 70% at 50% 48%,rgba(30,40,110,0) 40%,rgba(10,12,40,.38) 78%,rgba(4,6,24,.62) 100%)}
 .ib{width:46px;height:46px;display:grid;place-items:center;font-family:"Lilita One";font-size:18px}
 .ib svg{width:24px;height:24px}
 #bDyn{position:absolute;right:18px;bottom:18px;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;
@@ -288,6 +291,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
  #shop{top:6px;bottom:6px;right:6px;width:min(372px,47vw)}
  .sh-head{padding:6px 12px}.sh-head small{display:none}.sh-head h2{font-size:19px}.sh-foot{padding:6px 10px}.sh-foot .btn{min-height:40px;font-size:16px}
  .car span{display:none}.tabs button{padding:6px 2px 5px}.tdet .top{margin-bottom:4px}
+ #route{top:auto;bottom:10px;left:12px;transform:none;width:min(440px,calc(100vw - 250px));padding:7px 12px 8px}
+ #tod svg{width:30px;height:30px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -346,13 +351,13 @@ body.shopping #coach{left:calc((100vw - 400px)/2)}
 </style>
 </head>
 <body>
-<canvas id="c"></canvas><div id="vig"></div>
+<canvas id="c"></canvas><div id="duskv"></div><div id="nightv"></div><div id="vig"></div>
 <div id="loading"><div>Assentando os trilhos…<div id="loadTxt"></div><div class="bar"><i id="loadFill"></i></div></div></div>
 
 <div id="hud" class="hidden">
  <div id="hpBox" class="panel"><div class="row"><span class="lbl">Carrinho</span><span id="goldTxt"><span class="coin"></span> <span id="gold">0</span></span></div><div class="bar"><i id="hpFill"></i><b id="hpTxt"></b></div></div>
  <div id="route" class="panel"><div id="routeLbl"></div><div id="routeLine"><i id="routeFill"></i><div id="routeTrain"></div></div></div>
- <div id="topBtns"><button id="bMute" class="ib panel" aria-label="Som"></button><button id="bPause" class="ib panel" aria-label="Pausar">II</button></div>
+ <div id="topBtns"><div id="tod" class="ib panel" title="Hora do dia"></div><button id="bMute" class="ib panel" aria-label="Som"></button><button id="bPause" class="ib panel" aria-label="Pausar">II</button></div>
  <button id="bDyn" aria-label="Dinamite"><div class="in"><svg viewBox="0 0 40 40"><g transform="rotate(-30 20 20)"><rect x="9" y="15" width="22" height="10" rx="2" fill="#d8402f" stroke="#5a1a12" stroke-width="2"/><rect x="13" y="15" width="3" height="10" fill="#f1e6c8"/><rect x="24" y="15" width="3" height="10" fill="#f1e6c8"/><path d="M31 20 q5 -2 5 -7" stroke="#2b2e35" stroke-width="2" fill="none"/><circle cx="36" cy="12" r="3" fill="#ffd04a"/></g></svg></div><div id="dynPips"></div><i class="key">1</i></button>
  <div id="tools"></div>
  <div id="dynHint">Clique no chão ou aperte <b>Espaço</b> para lançar dinamite</div>
