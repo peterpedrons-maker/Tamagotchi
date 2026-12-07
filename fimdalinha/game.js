@@ -1602,6 +1602,139 @@ function foeAnim(e,dt){const m=e.m,t=e.type;
  if(t==='spider'){for(let i=0;i<8;i++){const l=m.legs[i],ph=e.ph+(i%2?Math.PI:0)+((i>>1)%2?Math.PI:0);l.rotation.y=l.userData.ry+Math.sin(ph)*.3;l.rotation.z=(i%2?-1:1)*Math.max(0,Math.sin(ph))*.3}
   m.body.position.y=.34+Math.abs(Math.sin(e.ph*2))*.03;m.body.rotation.x=e.swing>0?-.4*Math.sin(e.swing*Math.PI):0;return true}
  return false}
+/* ================= ícones próprios (SVG, grade 64) =================
+   estilo: contorno marrom-escuro grosso, cor base + luz + sombra, cantos arredondados */
+const IK='#24150c',NS=' stroke="none"';
+const isv=b=>`<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${IK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${b}</g></svg>`;
+const pol=(cx,cy,r,a)=>[cx+Math.cos(a)*r,cy+Math.sin(a)*r].map(v=>v.toFixed(2)).join(' ');
+/* estrela com n pontas */
+function istar(cx,cy,ro,ri,n,fill,ex=''){let d='';for(let k=0;k<n*2;k++){const a=-Math.PI/2+k*Math.PI/n;d+=(k?'L':'M')+pol(cx,cy,k%2?ri:ro,a)}return`<path d="${d}Z" fill="${fill}"${ex}/>`}
+/* engrenagem */
+function igear(cx,cy,ro,ri,n,fill,hole){const s=Math.PI*2/n;let d='';for(let k=0;k<n;k++){const a=k*s;
+  d+=(k?'L':'M')+pol(cx,cy,ri,a-.3*s)+'L'+pol(cx,cy,ro,a-.16*s)+'L'+pol(cx,cy,ro,a+.16*s)+'L'+pol(cx,cy,ri,a+.3*s)}
+ return`<path d="${d}Z" fill="${fill}"/><circle cx="${cx}" cy="${cy}" r="${(ri*.38).toFixed(1)}" fill="${hole}"/>`}
+/* traço com contorno (desenha duas vezes) */
+const iline=(d,c,w)=>`<path d="${d}" fill="none" stroke="${IK}" stroke-width="${w+3.4}"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+const ISPARK=(x,y,s=1)=>istar(x,y,7*s,2.8*s,8,'#ffd04a')+`<circle cx="${x}" cy="${y}" r="${1.8*s}" fill="#fff8d8"${NS}/>`;
+const IPED='<path d="M10 59l5-9h34l5 9z" fill="#5a616c"/><path d="M17.5 53h29" stroke="#8a93a0" stroke-width="2.2"/>';
+const IWRENCH='<path d="M20 16a12 12 0 0 1 8-11.3V14h8V4.7a12 12 0 0 1 8 11.3a12 12 0 0 1-7 10.9V54a5 5 0 0 1-10 0V26.9a12 12 0 0 1-7-10.9z" fill="#c3cad3"/><path d="M30 30v22" stroke="#eef1f4" stroke-width="2.6"/>';
+
+const ICON={
+ /* torres */
+ gat:isv(IPED+'<rect x="28" y="20" width="30" height="7" rx="3.5" fill="#4a505a"/><rect x="28" y="29" width="30" height="7" rx="3.5" fill="#4a505a"/><rect x="28" y="38" width="30" height="7" rx="3.5" fill="#4a505a"/>'
+  +'<rect x="45" y="17" width="7" height="31" rx="2.5" fill="#f0b93a"/><rect x="47" y="19.5" width="2.4" height="9" rx="1.2" fill="#ffe08a"'+NS+'/>'
+  +'<rect x="15" y="10" width="11" height="8" rx="2.5" fill="#4a505a"/>'
+  +'<rect x="6" y="16" width="30" height="33" rx="8" fill="#7f9c46"/><rect x="10" y="20" width="17" height="4.5" rx="2.2" fill="#a8c46a"'+NS+'/><path d="M9.5 44.5h23" stroke="#56702c" stroke-width="3"/>'
+  +'<circle cx="12" cy="38" r="2" fill="'+IK+'"'+NS+'/><circle cx="30" cy="38" r="2" fill="'+IK+'"'+NS+'/>'),
+ can:isv('<g transform="translate(3 3) scale(.92)"><path d="M8 55l20-15 8 5-18 13z" fill="#a0683a"/>'
+  +'<g transform="rotate(-24 30 34)"><rect x="9" y="25" width="44" height="18" rx="9" fill="#4a505a"/><rect x="48" y="22" width="9" height="24" rx="3" fill="#5a616c"/><rect x="21" y="23" width="6" height="22" rx="2" fill="#f0b93a"/>'
+  +'<rect x="14" y="28.5" width="30" height="4.5" rx="2.2" fill="#8a93a0"'+NS+'/><circle cx="8" cy="34" r="4.5" fill="#4a505a"/></g>'
+  +'<circle cx="28" cy="46" r="13" fill="#a0683a"/><circle cx="28" cy="46" r="8.5" fill="none" stroke-width="2.4"/><path d="M28 34v24M16 46h24M19.5 37.5l17 17M36.5 37.5l-17 17" stroke-width="2.4"/><circle cx="28" cy="46" r="4.2" fill="#f0b93a"/></g>'),
+ fla:isv(IPED+'<path d="M39 36C45 26 53 22 63 23C59 27 61 31 63 35C58 37 61 42 63 47C53 49 45 45 39 36z" fill="#ff8a2a"/>'
+  +'<path d="M43 36C47 31 52 29 57 29.5C55 32.5 56 35.5 58 38.5C52 41 47 40 43 36z" fill="#ffd04a"'+NS+'/><ellipse cx="47" cy="35.5" rx="3.5" ry="2.2" fill="#fff6cc"'+NS+'/>'
+  +'<rect x="21" y="31" width="15" height="9" rx="2.5" fill="#8a93a0"/><path d="M33 27h6l4 4.5v9L39 45h-6z" fill="#4a505a"/>'
+  +'<rect x="12" y="6" width="7" height="8" rx="2" fill="#5a616c"/><rect x="5" y="12" width="20" height="40" rx="10" fill="#d9483b"/><rect x="9" y="17" width="4.5" height="24" rx="2.2" fill="#ff8a70"'+NS+'/>'
+  +'<rect x="4" y="29" width="22" height="6" rx="1.5" fill="#f0b93a"/>'),
+ tes:isv(IPED+'<rect x="25" y="22" width="14" height="29" rx="2" fill="#c47a3a"/>'
+  +[26,32.5,39,45.5].map(y=>`<rect x="18" y="${y}" width="28" height="5.5" rx="2.75" fill="#f0b93a"/><rect x="21" y="${y+1.3}" width="10" height="1.8" rx=".9" fill="#ffe08a"${NS}/>`).join('')
+  +iline('M43 13l8-4-2 7 9-2',"#ffe066",3.2)+iline('M21 13l-8-4 2 7-9-2',"#ffe066",3.2)
+  +'<circle cx="32" cy="15" r="10.5" fill="#8ff8ff"/><circle cx="32" cy="15" r="5.5" fill="#dfffff"'+NS+'/><circle cx="28.5" cy="11" r="2.6" fill="#fff"'+NS+'/>'),
+ bal:isv('<g transform="translate(4 4) scale(.88) rotate(-20 32 34)">'+iline('M38 7Q53 34 38 61','#c98c52',4.5)
+  +'<path d="M38 7L23 34L38 61" fill="none" stroke="#f3ead4" stroke-width="2"/>'
+  +'<rect x="6" y="31" width="42" height="9" rx="3" fill="#a0683a"/><rect x="9" y="33" width="20" height="2.4" rx="1.2" fill="#c98c52"'+NS+'/>'
+  +iline('M14 27.5H52','#eadfc4',2.6)+'<path d="M51 21.5L63 27.5L51 33.5z" fill="#c3cad3"/>'
+  +'<path d="M16 27.5l-6-6h6.5l5 6-5 6H10z" fill="#d9483b"/></g>'),
+ gel:isv(IPED+'<rect x="33" y="27" width="19" height="13" rx="3" fill="#8a93a0"/><rect x="36" y="29.5" width="12" height="2.6" rx="1.3" fill="#c3cad3"'+NS+'/><rect x="49" y="23.5" width="7" height="20" rx="2.5" fill="#5a616c"/>'
+  +'<path d="M56 23l7-7-1.5 10z" fill="#dff6ff"/><path d="M57 33.5l7 .5-6 5z" fill="#bfeaff"/><path d="M56 44l7 6-9-1z" fill="#dff6ff"/>'
+  +'<rect x="5" y="17" width="32" height="33" rx="9" fill="#4fa6d6"/><rect x="9" y="30" width="4.5" height="14" rx="2.2" fill="#8fd0f2"'+NS+'/>'
+  +'<path d="M5 26a9 9 0 0 1 9-9h14a9 9 0 0 1 9 9q-3 4-6 0q-3 4-6 0q-3 4-6.5 0q-3 4-5.5 0q-3 4-8 0z" fill="#eefaff"/>'
+  +'<g stroke="#fff" stroke-width="2.6"><path d="M23 30v15M16.5 33.7l13 7.5M16.5 41.2l13-7.5"/></g>'),
+ mor:isv('<ellipse cx="25" cy="51" rx="19" ry="8" fill="#5a616c"/><path d="M11 50.5q14 5 28 0" stroke="#8a93a0" stroke-width="2.2" fill="none"/>'
+  +'<g transform="rotate(35 25 44)"><rect x="16" y="19" width="18" height="29" rx="4" fill="#56702c"/><rect x="14" y="15" width="22" height="8" rx="2.5" fill="#7f9c46"/><rect x="19.5" y="26" width="4" height="17" rx="2" fill="#a8c46a"'+NS+'/></g>'
+  +'<path d="M38 22Q42 16 45 15" fill="none" stroke="#fff3dc" stroke-width="2.6" stroke-dasharray="1 5"/>'
+  +'<path d="M54.5 7.5q2-4.5 5.5-3.5" fill="none" stroke-width="2.6"/><circle cx="50" cy="15" r="8.5" fill="#2f343c"/><circle cx="47" cy="12" r="2.6" fill="#7a818c"'+NS+'/>'+ISPARK(60,4,.7)),
+ /* ferramentas */
+ dyn:isv('<g transform="rotate(-16 30 38)">'+iline('M30 21q2-10 13-12','#6a6058',2.2)
+  +[13,24.5,36].map(x=>`<rect x="${x}" y="21" width="11.5" height="34" rx="3.5" fill="#d9483b"/><rect x="${x+2.3}" y="24" width="3" height="27" rx="1.5" fill="#ff8a70"${NS}/>`).join('')
+  +'<rect x="10" y="33" width="40" height="7" rx="2" fill="#c98c52"/><path d="M14 36.5h32" stroke="#8a5a34" stroke-width="1.6" stroke-dasharray="3 3"/></g>'+ISPARK(46,8,1.1)),
+ rep:isv('<g transform="rotate(-40 30 31)">'+IWRENCH+'</g><circle cx="46" cy="46" r="13" fill="#5cbf4a"/><path d="M46 39.5v13M39.5 46h13" stroke="#fff" stroke-width="4.4"/>'),
+ ovr:isv(istar(32,32,30,21,12,'#ff8a2a')+'<circle cx="32" cy="32" r="19" fill="#d9483b"/><circle cx="32" cy="32" r="14" fill="#ef6a3a"'+NS+'/>'
+  +'<path d="M36 7L17 35h12l-4 22L47 27H35l5-20z" fill="#ffe066"/><path d="M33 12L22 31" stroke="#fff8c0" stroke-width="2.4"/>'),
+ frz:isv((()=>{let s='<path d="'+[0,1,2,3,4,5].map(k=>(k?'L':'M')+pol(32,32,29,k*Math.PI/3+Math.PI/6)).join('')+'Z" fill="#3f8fc0"/><path d="'+[0,1,2,3,4,5].map(k=>(k?'L':'M')+pol(32,32,23,k*Math.PI/3+Math.PI/6)).join('')+'Z" fill="#4fa6d6"'+NS+'/>';
+   let d='';for(let k=0;k<6;k++){const a=k*Math.PI/3-Math.PI/2;d+='M32 32L'+pol(32,32,21,a);const [bx,by]=pol(32,32,13,a).split(' ').map(Number);
+    d+='M'+bx+' '+by+'L'+pol(bx,by,7,a+.8)+'M'+bx+' '+by+'L'+pol(bx,by,7,a-.8)}
+   return s+iline(d,'#f2fbff',3.4)+'<circle cx="32" cy="32" r="4.5" fill="#f2fbff"/>'})()),
+ air:isv('<path d="M14 6v10M20 4v7M50 30v8" stroke="#fff3dc" stroke-width="3"/>'
+  +'<g transform="rotate(14 34 34)"><path d="M28 21l-8-10h9zM40 21l8-10h-9z" fill="#d9483b"/><rect x="29" y="11" width="10" height="13" rx="2" fill="#5a616c"/>'
+  +'<path d="M34 59C23 50 22 37 24 24h20C46 37 45 50 34 59z" fill="#4a505a"/><path d="M23.3 32h21.4v6H23.3z" fill="#f0b93a"/><path d="M28 41q0 8 4 13" fill="none" stroke="#8a93a0" stroke-width="3"/></g>'),
+ /* interface */
+ lock:isv(iline('M21 29v-8a11 11 0 0 1 22 0v8','#c3cad3',4.6)+'<rect x="12" y="28" width="40" height="30" rx="6" fill="#f0b93a"/><rect x="16" y="32" width="5" height="21" rx="2.5" fill="#ffe08a"'+NS+'/><circle cx="32" cy="40" r="4.5" fill="'+IK+'"/><path d="M32 42v8" stroke-width="4.4"/>')};
+const SND_ON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2h3.6L12 5v14l-4.9-4.2H3.5a1 1 0 0 1-1-1V10.2a1 1 0 0 1 1-1z" fill="#fff3dc"/><path d="M15.5 8.6a4.8 4.8 0 0 1 0 6.8M18.2 6a8.5 8.5 0 0 1 0 12" stroke="#ffd04a" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>';
+const SND_OFF='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2h3.6L12 5v14l-4.9-4.2H3.5a1 1 0 0 1-1-1V10.2a1 1 0 0 1 1-1z" fill="#fff3dc" opacity=".75"/><path d="M15.8 9.3l5.4 5.4M21.2 9.3l-5.4 5.4" stroke="#ff6a4a" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const PAUSEI='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.4" height="14" rx="1.6" fill="#fff3dc"/><rect x="13.6" y="5" width="4.4" height="14" rx="1.6" fill="#fff3dc"/></svg>';
+
+/* oficina: melhorias permanentes */
+const UPGI={
+ hp:isv('<path d="M32 57C11 44 4 31 8 20C12 9 26 8 32 20C38 8 52 9 56 20C60 31 53 44 32 57z" fill="#d9483b"/><path d="M14 18c3-4 8-4 10 0" stroke="#ff9a85" stroke-width="3.4" fill="none"/>'
+  +'<rect x="8" y="27" width="48" height="11" rx="2.5" fill="#8a93a0"/><rect x="11" y="29" width="42" height="2.4" rx="1.2" fill="#c3cad3"'+NS+'/>'+[14,25,39,50].map(x=>`<circle cx="${x}" cy="34" r="1.9" fill="${IK}"${NS}/>`).join('')),
+ dmg:isv('<path d="M15 16Q10 36 15 56H49Q54 36 49 16z" fill="#a0683a"/><path d="M24 18Q22 36 24 54M40 18Q42 36 40 54" stroke="#6e4424" stroke-width="2.2" fill="none"/><path d="M19 20Q16 36 19 52" stroke="#c98c52" stroke-width="3" fill="none"'+NS+'/>'
+  +'<path d="M13.3 24.5h37.4M13 47.5h38" stroke="'+IK+'" stroke-width="8"/><path d="M13.3 24.5h37.4M13 47.5h38" stroke="#8a93a0" stroke-width="4"/>'
+  +'<ellipse cx="32" cy="16" rx="17" ry="5" fill="#6e4424"/><path d="M19 16q13-15 26 0z" fill="#2f343c"/><circle cx="28" cy="10.5" r="1.6" fill="#7a818c"'+NS+'/><circle cx="35" cy="12" r="1.3" fill="#7a818c"'+NS+'/>'),
+ rate:isv(igear(46,19,14,10,8,'#c3cad3','#5a616c')+igear(25,39,21,15.5,10,'#f0b93a','#a0683a')+'<path d="M13 31a14 14 0 0 1 8-6" stroke="#ffe08a" stroke-width="2.6" fill="none"'+NS+'/>'),
+ gold:isv('<circle cx="24" cy="12" r="6" fill="#ffd04a"/><circle cx="36" cy="9" r="6" fill="#ffd04a"/><circle cx="31" cy="16" r="6" fill="#ffd04a"/>'
+  +'<path d="M7 29v-6a10 10 0 0 1 10-10h30a10 10 0 0 1 10 10v6z" fill="#8a5a34"/><rect x="7" y="29" width="50" height="27" rx="3" fill="#a0683a"/><path d="M11 42h42" stroke="#6e4424" stroke-width="2"/>'
+  +'<rect x="14" y="13" width="7" height="43" fill="#f0b93a"/><rect x="43" y="13" width="7" height="43" fill="#f0b93a"/><rect x="27" y="25" width="10" height="12" rx="2" fill="#ffd04a"/><circle cx="32" cy="30" r="1.8" fill="'+IK+'"'+NS+'/>'),
+ loot:isv('<path d="M5 47l6-12 12-4 10 8 2 10-10 8-14-2z" fill="#ffd03a"/><path d="M11 41l5-4 6-1" stroke="#fff6c0" stroke-width="2.6" fill="none"'+NS+'/>'
+  +'<path d="M48 39l10 13" stroke="'+IK+'" stroke-width="10"/><path d="M48 39l10 13" stroke="#8a5a34" stroke-width="6"/>'
+  +'<circle cx="39" cy="26" r="15" fill="#bfeaff" fill-opacity=".85" stroke-width="5.5"/><circle cx="39" cy="26" r="15" fill="none" stroke="#f0b93a" stroke-width="2.2"/><path d="M31 20a9 9 0 0 1 7-5" stroke="#fff" stroke-width="3" fill="none"'+NS+'/>'),
+ dyn:isv('<g transform="rotate(-14 22 30)"><rect x="12" y="10" width="10" height="26" rx="3" fill="#d9483b"/><path d="M17 10q0-5 4-7" fill="none" stroke-width="2.2"/></g><rect x="25" y="8" width="10" height="28" rx="3" fill="#d9483b"/><g transform="rotate(14 42 30)"><rect x="38" y="10" width="10" height="26" rx="3" fill="#d9483b"/></g>'
+  +'<rect x="6" y="28" width="52" height="29" rx="3" fill="#a0683a"/><path d="M8.5 37.5h47M8.5 47h47" stroke="#6e4424" stroke-width="2.2"/><path d="M12 31l40 23M52 31L12 54" stroke="#6e4424" stroke-width="3.2"/><rect x="10" y="30.5" width="44" height="2.6" rx="1.2" fill="#c98c52"'+NS+'/>'),
+ tool:isv('<g transform="rotate(45 32 32)">'+IWRENCH+'</g><g transform="rotate(-45 32 32)"><rect x="28.5" y="20" width="7" height="40" rx="3" fill="#a0683a"/><rect x="18" y="6" width="28" height="13" rx="3" fill="#5a616c"/><rect x="21" y="8.5" width="12" height="3" rx="1.5" fill="#8a93a0"'+NS+'/></g>'),
+ rep:isv('<g transform="rotate(-38 32 32)"><rect x="3" y="20" width="58" height="24" rx="12" fill="#f3c99a"/><rect x="22" y="20" width="20" height="24" fill="#fbe3c4"/><path d="M22 20v24M42 20v24" stroke-width="2.4"/>'
+  +[[27,26],[37,26],[32,32],[27,38],[37,38]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.7" fill="#d9a070"${NS}/>`).join('')+[[10,28],[10,36],[54,28],[54,36],[15,32],[49,32]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.4" fill="#c98c62"${NS}/>`).join('')
+  +'<path d="M8 25q3-2.5 8-2.5" stroke="#fff1de" stroke-width="2.6" fill="none"'+NS+'/></g>'+ISPARK(52,10,.8)),
+ disc:isv('<path d="M48 16q6-12 13-12" fill="none" stroke-width="2.4"/><path d="M33 5H56a3 3 0 0 1 3 3V31L31 59L5 33z" fill="#f0b93a"/><path d="M33 9H54" stroke="#ffe08a" stroke-width="3"'+NS+'/><circle cx="49" cy="15" r="4.2" fill="#6e4424"/>'
+  +'<circle cx="26" cy="29" r="4" fill="none" stroke-width="3.2"/><circle cx="37.5" cy="41" r="4" fill="none" stroke-width="3.2"/><path d="M39.5 26.5L24 44" stroke-width="3.4"/>')};
+
+/* conquistas */
+const IFLAG=c=>isv('<ellipse cx="22" cy="58" rx="15" ry="3.6" fill="#6e4424"'+NS+' opacity=".45"/><rect x="14" y="8" width="5.5" height="50" rx="2.5" fill="#8a5a34"/><path d="M19.5 11h34l-8 10 8 10h-34z" fill="'+c+'"/><path d="M23 15h23" stroke="#fff" stroke-opacity=".45" stroke-width="3"'+NS+'/><circle cx="16.8" cy="7" r="4" fill="#f0b93a"/>');
+const IGOB=(gold)=>isv('<path d="M14 26L3 18l5 16zM50 26l11-8-5 16z" fill="#6aa83e"/><ellipse cx="32" cy="34" rx="20" ry="19" fill="#7cc34a"/><path d="M18 26a15 15 0 0 1 10-8" stroke="#a8e07a" stroke-width="3.4" fill="none"'+NS+'/>'
+  +'<path d="M20 28l7 7M27 28l-7 7M37 28l7 7M44 28l-7 7" stroke-width="3.6"/><path d="M23 45q9-6 18 0" fill="none" stroke-width="3.4"/>'
+  +(gold?'<path d="M17 14l5-10 6 7 4-9 4 9 6-7 5 10z" fill="#ffd04a"/>':''));
+const ICROWN=crack=>isv('<path d="M8 50L5 18l15 13 12-20 12 20 15-13-3 32z" fill="#ffd04a"/><rect x="7" y="48" width="50" height="9" rx="2.5" fill="#e0a02a"/>'
+  +'<circle cx="32" cy="38" r="5" fill="#d9483b"/><circle cx="17" cy="41" r="3.6" fill="#4fa6d6"/><circle cx="47" cy="41" r="3.6" fill="#5cbf4a"/><path d="M12 25l2 16" stroke="#fff2b0" stroke-width="3"'+NS+'/>'
+  +(crack?'<path d="M36 11l-3 10 5 5-4 9 4 6-3 9" fill="none" stroke-width="3.4"/>':''));
+const ACHI={
+ w1:IFLAG('#f2c230'),w2:IFLAG('#d9483b'),w3:IFLAG('#8fd8ff'),w4:IFLAG('#b38cff'),
+ all:isv('<path d="M18 13h-7a7 7 0 0 0 7 14M46 13h7a7 7 0 0 1-7 14" fill="none" stroke="'+IK+'" stroke-width="7"/><path d="M18 13h-7a7 7 0 0 0 7 14M46 13h7a7 7 0 0 1-7 14" fill="none" stroke="#e0a02a" stroke-width="3"/>'
+  +'<path d="M17 7h30v13a15 15 0 0 1-30 0z" fill="#ffd04a"/><path d="M22 11v9a10 10 0 0 0 4 8" stroke="#fff2b0" stroke-width="3" fill="none"'+NS+'/><rect x="27.5" y="34" width="9" height="10" fill="#e0a02a"/><rect x="17" y="43" width="30" height="8" rx="2" fill="#a0683a"/><rect x="21" y="51" width="22" height="7" rx="2" fill="#6e4424"/>'
+  +istar(32,19,6.5,2.8,5,'#fff6cc')),
+ s3:isv(istar(32,34,28,12.5,5,'#ffd04a')+'<path d="M24 26l6-1" stroke="#fff6c0" stroke-width="3.4"'+NS+'/>'),
+ s12:isv(istar(32,24,19,8.5,5,'#ffd04a')+istar(13,47,11,5,5,'#ffd04a')+istar(51,47,11,5,5,'#ffd04a')+'<path d="M20 44l6-6M44 44l-6-6" stroke="#fff3dc" stroke-width="2.2" stroke-dasharray="2 3"'+NS+'/>'),
+ nohit:isv('<path d="M32 5L55 13V30C55 45 45 54 32 59C19 54 9 45 9 30V13z" fill="#3f78c0"/><path d="M32 11L49 17V30C49 41 42 48 32 52.5C22 48 15 41 15 30V17z" fill="#5a98e0"'+NS+'/>'+iline('M21 32l8 8 14-16','#ffffff',4.4)),
+ rich:isv([48,41,34,27].map(y=>`<path d="M6 ${y}v7a17 5.5 0 0 0 34 0v-7z" fill="#d49a20"/><ellipse cx="23" cy="${y}" rx="17" ry="5.5" fill="#ffd04a"/>`).join('')
+  +'<path d="M12 25.5q6-3 12-2.6" stroke="#fff2b0" stroke-width="2.4" fill="none"'+NS+'/><circle cx="46" cy="42" r="14" fill="#ffd04a"/><circle cx="46" cy="42" r="9" fill="none" stroke="#e0a02a" stroke-width="2.6"/>'+istar(46,42,5.5,2.4,5,'#e0a02a',NS)),
+ full3:isv('<path d="M13 58V20h38v38z" fill="#9aa3ad"/><path d="M11 20V9h8v5h6V9h6v5h6V9h6v5h6V9h8v11z" fill="#b8c0c9"/><path d="M16 30h10M38 30h10M22 41h20M16 52h8M40 52h8" stroke="#6a727c" stroke-width="2.2"/>'
+  +'<path d="M25 58V46a7 7 0 0 1 14 0v12z" fill="#4a3020"/><rect x="29.5" y="23" width="5" height="9" rx="2.5" fill="'+IK+'"/>'),
+ k500:IGOB(false),k3000:IGOB(true),
+ dyn50:ICON.dyn,
+ elite10:isv('<circle cx="32" cy="32" r="27" fill="#fff3dc"/><circle cx="32" cy="32" r="19" fill="#d9483b"/><circle cx="32" cy="32" r="11" fill="#fff3dc"/><circle cx="32" cy="32" r="4.5" fill="#d9483b"/><path d="M32 1v14M32 49v14M1 32h14M49 32h14" stroke-width="3.6"/>'),
+ boss5:ICROWN(true),
+ leg1:isv('<circle cx="32" cy="32" r="27" fill="#f0b93a"/><circle cx="32" cy="32" r="21" fill="#fff3dc"/><path d="M32 13v4M32 47v4M13 32h4M47 32h4" stroke-width="2.4"/>'
+  +'<path d="M32 32L44 16 36 34z" fill="#d9483b"/><path d="M32 32L20 48 28 30z" fill="#4a505a"/><circle cx="32" cy="32" r="3" fill="#f0b93a"/>'),
+ d5k:isv('<path d="M26 6h12l20 52H6z" fill="#c98c52"/>'+[[12,7],[21,6],[31,5],[42,4.4],[52,4]].map(([y,h],k)=>{const w=5+k*4.6;return`<rect x="${32-w}" y="${y}" width="${w*2}" height="${h}" rx="1" fill="#8a5a34" stroke-width="2"/>`}).join('')
+  +'<path d="M29.5 6L18 58M34.5 6L46 58" stroke-width="7"/><path d="M29.5 6L18 58M34.5 6L46 58" stroke="#c3cad3" stroke-width="3"/>'),
+ leg5:isv('<path d="M5 14l17-6 20 6 17-6v42l-17 6-20-6-17 6z" fill="#f3e0b8"/><path d="M22 8v42M42 14v42" stroke="#c9a870" stroke-width="2.2"/>'
+  +'<path d="M10 44q8-2 10-10t12-6 12-4" fill="none" stroke="#8a5a34" stroke-width="2.6" stroke-dasharray="3 4"/>'+iline('M44 17l8 8M52 17l-8 8','#d9483b',3.4))};
+
+/* ícone do aplicativo: locomotiva */
+const APPI='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#f2c230"/><circle cx="32" cy="30" r="25" fill="#ffd95a"/>'
+ +'<g stroke="'+IK+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 54h56" stroke-width="4"/>'
+ +'<path d="M16 12h8l-1 9h-6z" fill="#4a505a"/><path d="M14 9h12v5H14z" fill="#2f343c"/>'
+ +'<rect x="8" y="22" width="32" height="18" rx="6" fill="#d9483b"/><rect x="12" y="25" width="22" height="3.6" rx="1.8" fill="#ff8a70" stroke="none"/><rect x="22" y="21" width="4" height="20" fill="#f0b93a"/>'
+ +'<path d="M38 12h18v28H38z" fill="#2f78a8"/><path d="M35 10h24v5H35z" fill="#8a5a34"/><rect x="42" y="18" width="10" height="9" rx="1.5" fill="#bfeaff"/>'
+ +'<path d="M4 40h56v6H4z" fill="#3a3f48"/><path d="M2 46l6-6v6z" fill="#4a505a"/>'
+ +'<circle cx="15" cy="47" r="6" fill="#d9483b"/><circle cx="29" cy="47" r="6" fill="#d9483b"/><circle cx="47" cy="46" r="8" fill="#d9483b"/><circle cx="15" cy="47" r="2" fill="#f0b93a"/><circle cx="29" cy="47" r="2" fill="#f0b93a"/><circle cx="47" cy="46" r="2.6" fill="#f0b93a"/><path d="M15 47h32" stroke-width="2.4"/></g></svg>';
 /* ================= progressão: pepitas, oficina, pinturas, conquistas, expedição ================= */
 const PROFK='fimdalinha.prof.v1';
 const ST0={kills:0,dynK:0,boss:0,elite:0,runs:0,maxDist:0,maxLeg:0,pepTot:0};
@@ -1652,7 +1785,7 @@ const PEPI='<svg class="pepi" viewBox="0 0 20 20" aria-hidden="true"><path d="M3
 const pep=n=>`<span class="pep">${PEPI}${n}</span>`;
 function pepGive(n,why){n=Math.round(n);if(n<=0)return;PROF.pep+=n;PROF.st.pepTot+=n;G.pepRun=(G.pepRun||0)+n;profSave();if(why)toast(why,'+'+n+' pepitas')}
 function achGive(id){if(PROF.ach[id])return;const a=ACH.find(x=>x.id===id);if(!a)return;PROF.ach[id]=Date.now();PROF.pep+=a.pep;PROF.st.pepTot+=a.pep;G.pepRun=(G.pepRun||0)+a.pep;
- const sk=SKINS.find(s=>s.ach===id);if(sk&&!PROF.skins.includes(sk.id))PROF.skins.push(sk.id);profSave();toast('Conquista: '+a.name,'+'+a.pep+' pepitas'+(sk?' · pintura '+sk.name:''),1);sfx('record')}
+ const sk=SKINS.find(s=>s.ach===id);if(sk&&!PROF.skins.includes(sk.id))PROF.skins.push(sk.id);profSave();toast('Conquista: '+a.name,'+'+a.pep+' pepitas'+(sk?' · pintura '+sk.name:''),1,ACHI[id]);sfx('record')}
 function achCheck(){const s=PROF.st,rec=loadRec(),w=rec.w||[];
  for(let i=0;i<4;i++)if(w[i]&&w[i].done)achGive('w'+(i+1));if([0,1,2,3].every(i=>w[i]&&w[i].done))achGive('all');
  if(w.some(r=>r&&r.stars>=3))achGive('s3');if(w.reduce((a,r)=>a+(r&&r.stars||0),0)>=12)achGive('s12');
@@ -1660,7 +1793,7 @@ function achCheck(){const s=PROF.st,rec=loadRec(),w=rec.w||[];
  if(s.maxLeg>=1)achGive('leg1');if(s.maxLeg>=4)achGive('leg5');if(s.maxDist>=5000)achGive('d5k');
  if(G.state==='play'||G.state==='station'){if(G.gold>=1500)achGive('rich');if(G.slots.filter(sl=>sl.tur&&sl.tur.lvl>=3).length>=5)achGive('full3')}}
 /* avisos curtos no canto (conquistas e pepitas) */
-let _toastN=0;function toast(t,s,big){const box=$('toasts');if(!box)return;const d=document.createElement('div');d.className='toast'+(big?' big':'');d.innerHTML=`${PEPI}<div><b>${t}</b><small>${s||''}</small></div>`;
+let _toastN=0;function toast(t,s,big,ic){const box=$('toasts');if(!box)return;const d=document.createElement('div');d.className='toast'+(big?' big':'');d.innerHTML=`${ic?'<span class="ti2">'+ic+'</span>':PEPI}<div><b>${t}</b><small>${s||''}</small></div>`;
  box.appendChild(d);requestAnimationFrame(()=>d.classList.add('on'));setTimeout(()=>{d.classList.remove('on');setTimeout(()=>d.remove(),400)},big?3600:2400);while(box.children.length>3)box.firstChild.remove()}
 
 /* ---------- oficina (tela) ---------- */
@@ -1668,10 +1801,10 @@ let ofcTab='up';
 function showOfc(){$('title').classList.add('hidden');ofcTab='up';renderOfc();$('ofc').classList.remove('hidden')}
 function renderOfc(){$('pepTxt').innerHTML=pep(PROF.pep);[...$('otabs').children].forEach(b=>b.classList.toggle('on',b.dataset.o===ofcTab));let h='';
  if(ofcTab==='up')h=`<p class="ohint">Melhorias permanentes valem para todas as viagens, nos mundos e na Expedição.</p><div class="ogrid">`+Object.keys(UPG).map(k=>{const u=UPG[k],lv=PU(k),mx=lv>=u.max,c=mx?0:u.cost[lv];
-  return`<button class="ocard" data-a="up" data-k="${k}" ${mx||PROF.pep<c?'disabled':''}><b>${u.name}</b><small>${u.desc}</small><span class="lvp">${[...Array(u.max)].map((_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</span><span class="pr">${mx?'Completo':pep(c)}</span></button>`}).join('')+'</div>';
+  return`<button class="ocard" data-a="up" data-k="${k}" ${mx||PROF.pep<c?'disabled':''}><span class="otop"><span class="oi">${UPGI[k]}</span><b>${u.name}</b></span><small>${u.desc}</small><span class="lvp">${[...Array(u.max)].map((_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</span><span class="pr">${mx?'Completo':pep(c)}</span></button>`}).join('')+'</div>';
  else if(ofcTab==='skin')h=`<p class="ohint">Pinte a sua locomotiva. Algumas pinturas só saem com conquistas.</p><div class="ogrid">`+SKINS.map(s=>{const own=PROF.skins.includes(s.id),on=PROF.skin===s.id;const sw=s.c.slice(0,3).map(c=>`<i style="background:${c}"></i>`).join('');
   const a=s.ach&&ACH.find(x=>x.id===s.ach);return`<button class="ocard skin${on?' sel':''}" data-a="skin" data-k="${s.id}" ${!own&&(a||PROF.pep<s.cost)?'disabled':''}><span class="sw">${sw}</span><b>${s.name}</b><span class="pr">${on?'Em uso':own?'Usar':a?'Conquista: '+a.name:pep(s.cost)}</span></button>`}).join('')+'</div>';
- else{const n=ACH.filter(a=>PROF.ach[a.id]).length;h=`<p class="ohint">${n} de ${ACH.length} conquistas · ${PROF.st.kills} inimigos derrotados · recorde na Expedição: ${Math.round(PROF.st.maxDist)} m</p><div class="alist">`+ACH.map(a=>`<div class="ach${PROF.ach[a.id]?' got':''}"><span class="ck">${PROF.ach[a.id]?'✓':''}</span><div><b>${a.name}</b><small>${a.desc}</small></div>${pep(a.pep)}</div>`).join('')+'</div>'}
+ else{const n=ACH.filter(a=>PROF.ach[a.id]).length;h=`<p class="ohint">${n} de ${ACH.length} conquistas · ${PROF.st.kills} inimigos derrotados · recorde na Expedição: ${Math.round(PROF.st.maxDist)} m</p><div class="alist">`+ACH.map(a=>`<div class="ach${PROF.ach[a.id]?' got':''}"><span class="ai">${ACHI[a.id]||''}${PROF.ach[a.id]?'<i class="ck">✓</i>':''}</span><div><b>${a.name}</b><small>${a.desc}</small></div>${pep(a.pep)}</div>`).join('')+'</div>'}
  $('obody').innerHTML=h}
 function ofcClick(e){const b=e.target.closest('[data-a],[data-o]');if(!b||b.disabled)return;auInit();
  if(b.dataset.o){ofcTab=b.dataset.o;sfx('tab');renderOfc();return}
@@ -1716,22 +1849,6 @@ function tutTick(dt){const c=$('coach');if(TUT.step<0){if(!c.classList.contains(
  if(vis){TUT.t+=dt;if(S.done==='dyn'&&TUT.t>22){tutEv('dyn');return}const p=c.querySelector('p');if(p._s!==TUT.step){p._s=TUT.step;p.innerHTML=S.t;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop')}}
  c.classList.toggle('hidden',!vis)}
 /* ================= interface ================= */
-const ICON={
- gat:'<svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="10" height="8" rx="2" fill="#7f9c46" stroke="#2b2e35" stroke-width="1.2"/><g fill="#2b2e35"><rect x="12" y="8.6" width="10" height="1.8" rx=".9"/><rect x="12" y="11.1" width="10" height="1.8" rx=".9"/><rect x="12" y="13.6" width="10" height="1.8" rx=".9"/></g><rect x="4" y="16" width="7" height="4" fill="#4c525c"/></svg>',
- can:'<svg viewBox="0 0 24 24"><rect x="10" y="8.5" width="12" height="5.5" rx="1.5" fill="#3b4049" stroke="#1a1418" stroke-width="1"/><rect x="20" y="8" width="2.5" height="6.5" fill="#f0b93a"/><circle cx="9" cy="12" r="6" fill="#5a606c" stroke="#1a1418" stroke-width="1.2"/><rect x="3" y="17" width="12" height="4" rx="1" fill="#4c525c"/></svg>',
- tes:'<svg viewBox="0 0 24 24"><rect x="9.5" y="9" width="5" height="10" fill="#c47a3a"/><g fill="none" stroke="#f0b93a" stroke-width="1.6"><ellipse cx="12" cy="11" rx="5" ry="1.6"/><ellipse cx="12" cy="14" rx="5" ry="1.6"/><ellipse cx="12" cy="17" rx="5" ry="1.6"/></g><circle cx="12" cy="6" r="3.6" fill="#8ff8ff" stroke="#1d6f86" stroke-width="1"/><path d="M19 2 l-3 4 h2.5 l-2.5 4" stroke="#8ff8ff" stroke-width="1.5" fill="none"/><rect x="6" y="19" width="12" height="3" fill="#4c525c"/></svg>',
- fla:'<svg viewBox="0 0 24 24"><path d="M14 4 q6 4 3 10 q-1 3 -4 3 q3 -4 -1 -7 q0 3 -2 4 q-1 -6 4 -10z" fill="#ffa53a" stroke="#c8423a" stroke-width="1"/><rect x="3" y="12" width="9" height="7" rx="2" fill="#c8423a" stroke="#5a1a12" stroke-width="1"/><rect x="11" y="14" width="5" height="2.5" fill="#2b2e35"/><rect x="3" y="19" width="10" height="3" fill="#4c525c"/></svg>',
- bal:'<svg viewBox="0 0 24 24"><path d="M6 3.5 Q15 12 6 20.5" fill="none" stroke="#5a3a22" stroke-width="2.2"/><path d="M6 3.5 L10 12 L6 20.5" fill="none" stroke="#efe6d2" stroke-width="1"/><rect x="3" y="10.8" width="17" height="2.4" rx="1" fill="#8a5a34" stroke="#3a2416" stroke-width=".8"/><path d="M19.5 9.6 l3.5 2.4 -3.5 2.4z" fill="#d8dce2" stroke="#3a3f48" stroke-width=".6"/></svg>',
- gel:'<svg viewBox="0 0 24 24"><rect x="6" y="9" width="12" height="10" rx="3" fill="#4fa6d6" stroke="#1d4f6a" stroke-width="1.2"/><rect x="6" y="12" width="12" height="1.6" fill="#e8f6ff"/><g stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"><path d="M12 1.5v6M9.4 3l5.2 3M9.4 6l5.2-3"/></g><rect x="5" y="19" width="14" height="3" fill="#4c525c"/></svg>',
- mor:'<svg viewBox="0 0 24 24"><ellipse cx="10" cy="15.5" rx="7" ry="4.5" fill="#5a6a4a" stroke="#1f2a14" stroke-width="1.2"/><rect x="9" y="4" width="5" height="11" rx="1.5" transform="rotate(35 11.5 10)" fill="#3a4a2a" stroke="#1f2a14" stroke-width="1"/><circle cx="19" cy="3.6" r="2" fill="#2b2e35"/><rect x="3" y="19.5" width="14" height="2.5" fill="#4c525c"/></svg>',
- dyn:'<svg viewBox="0 0 40 40"><g transform="rotate(-30 20 20)"><rect x="9" y="15" width="22" height="10" rx="2" fill="#d8402f" stroke="#5a1a12" stroke-width="2"/><rect x="13" y="15" width="3" height="10" fill="#f1e6c8"/><rect x="24" y="15" width="3" height="10" fill="#f1e6c8"/><path d="M31 20 q5 -2 5 -7" stroke="#2b2e35" stroke-width="2" fill="none"/><circle cx="36" cy="12" r="3" fill="#ffd04a"/></g></svg>',
- rep:'<svg viewBox="0 0 24 24"><path d="M14.5 3a5 5 0 0 0-4.7 6.6L3.5 16a2 2 0 0 0 2.9 2.9l6.4-6.3A5 5 0 0 0 19.4 8l-3 3-2.6-.8-.8-2.6 3-3A5 5 0 0 0 14.5 3z" fill="#d8dce2" stroke="#3a3f48" stroke-width="1.2"/><circle cx="18" cy="18" r="4.2" fill="#5cbf4a" stroke="#1f4a18" stroke-width="1"/><path d="M18 15.8v4.4M15.8 18h4.4" stroke="#fff" stroke-width="1.7"/></svg>',
- ovr:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#3a2416" stroke="#f0b93a" stroke-width="2"/><path d="M13.5 3.5 7 13h4.5l-1 7.5L17 11h-4.5z" fill="#ffd04a" stroke="#7a4f0a" stroke-width="1"/></svg>',
- frz:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1d4f6a"/><g stroke="#dff6ff" stroke-width="2" stroke-linecap="round" fill="none"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M9.5 4.6 12 7l2.5-2.4M9.5 19.4 12 17l2.5 2.4"/></g></svg>',
- air:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="13.5" rx="5" ry="6.5" fill="#2b2e35" stroke="#0f1014" stroke-width="1"/><path d="M8.5 5.5h7l-1.5 3h-4z" fill="#6a707a"/><path d="M12 20.5v2.5" stroke="#d9483b" stroke-width="2.2"/><path d="M3 3l3 3M21 3l-3 3M2 10.5h3M22 10.5h-3" stroke="#ffd04a" stroke-width="1.7" stroke-linecap="round"/></svg>',
- lock:'<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2" fill="#a2825f"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#a2825f" stroke-width="2.4"/><circle cx="12" cy="15" r="1.6" fill="#3a2416"/></svg>'};
-const SND_ON='<svg viewBox="0 0 24 24" fill="#fff3dc"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" stroke="#fff3dc" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
-const SND_OFF='<svg viewBox="0 0 24 24" fill="#fff3dc"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9l6 6M22 9l-6 6" stroke="#fff3dc" stroke-width="2" stroke-linecap="round"/></svg>';
 const ECOL={goblin:'#7cc34a',bat:'#8a6ab8',bomber:'#e0503a',thrower:'#3f6fae',shield:'#9aa3ad',wolf:'#8a8f99',salam:'#ff8a3a',mole:'#8d6447',brute:'#c9a77d',king:'#ffd04a',sgolem:'#e6b27a',yeti:'#dff6ff',golem:'#7ff0ff',...ECOL0};
 const coin=n=>`<span class="coin"></span> ${n}`;
 const fmtT=t=>{const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')};
@@ -1985,7 +2102,7 @@ async function init(){
  const rr=new THREE.RingGeometry(.97,1,64);rr.rotateX(-Math.PI/2);rangeRing=new THREE.Mesh(rr,new THREE.MeshBasicMaterial({color:0xfff3dc,transparent:true,opacity:.3,depthTest:false}));rangeRing.renderOrder=4;scene.add(rangeRing);
  const ret=new THREE.RingGeometry(4.45,4.75,48);ret.rotateX(-Math.PI/2);reticle=new THREE.Mesh(ret,new THREE.MeshBasicMaterial({color:0xfff3dc,transparent:true,opacity:.8,depthTest:false}));reticle.renderOrder=6;scene.add(reticle);
  let muted=false;try{muted=localStorage.getItem('fimdalinha.mute')==='1';const v=JSON.parse(localStorage.getItem('fimdalinha.vol'));if(v){AU.vol.m=v.m;AU.vol.s=v.s}}catch(e){}
- AU.on=!muted;$('bMute').innerHTML=AU.on?SND_ON:SND_OFF;$('vMus').value=Math.round(AU.vol.m*100);$('vSfx').value=Math.round(AU.vol.s*100);
+ AU.on=!muted;$('bMute').innerHTML=AU.on?SND_ON:SND_OFF;$('bPause').innerHTML=PAUSEI;$('bDyn').querySelector('.in').innerHTML=ICON.dyn;$('vMus').value=Math.round(AU.vol.m*100);$('vSfx').value=Math.round(AU.vol.s*100);
  bindInput();
  const sv=loadSave(),rec=loadRec();const wi0=sv?sv.wi:Math.min(WORLDS.length-1,Math.max(0,(rec.unlocked||1)-1));
  await loadWorld(wi0);
