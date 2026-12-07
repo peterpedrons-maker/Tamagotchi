@@ -17,6 +17,12 @@ Modelos 3D (pasta models/)
 
 Os modelos foram convertidos, simplificados e recoloridos para o jogo.
 
+Ícones (embutidos em game.js)
+-----------------------------
+- game-icons.net (https://game-icons.net), de Lorc, Delapouite e colaboradores,
+  licença Creative Commons BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
+  Os ícones foram recoloridos e ganharam contorno para o jogo.
+
 Efeitos sonoros (pasta snd/fx/)
 -------------------------------
 Todos vêm do OpenGameArt.org e são CC0:

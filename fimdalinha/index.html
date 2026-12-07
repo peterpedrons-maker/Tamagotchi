@@ -606,6 +606,53 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
 #fork .fbar{height:6px;border-radius:3px;background:rgba(0,0,0,.4);margin-top:8px;overflow:hidden}#fork .fbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff7a5a,#ffd04a)}
 @media (max-width:760px){#fork{top:84px}#fork b{font-size:17px}#fork .ft{font-size:18px}}
 @media (max-height:500px){#fork{top:62px;width:min(400px,60vw);padding:5px 8px 7px}#fork svg{height:24px}#fork .ft{font-size:16px;margin-bottom:3px}#fork small{display:none}}
+
+#rfoc{position:fixed;inset:0;z-index:20;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(circle at var(--fx,50%) var(--fy,50%),rgba(10,5,2,0) 0,rgba(10,5,2,0) var(--fr,120px),rgba(10,5,2,.5) calc(var(--fr,120px) + 90px))}
+#rfoc.on{opacity:1}
+
+/* v12: seleção de mundos */
+#worlds{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 30%,rgba(255,200,120,.16),transparent 60%),radial-gradient(ellipse at 50% 120%,rgba(0,0,0,.6),transparent 60%),repeating-linear-gradient(45deg,rgba(255,255,255,.015) 0 2px,transparent 2px 12px),#24150c;padding:max(12px,env(safe-area-inset-top)) 0 max(10px,env(safe-area-inset-bottom));animation:wfade .25s ease-out}
+#worlds.hidden{display:none}
+@keyframes wfade{from{opacity:0}}
+.wtop{display:flex;align-items:center;gap:12px;padding:0 16px;margin-bottom:6px}
+.wtop h2{flex:1;text-align:center;margin:0;font-family:"Lilita One";font-weight:400;font-size:clamp(26px,4.4vw,42px);color:#ffd04a;text-shadow:0 3px 0 #5a3416,0 6px 16px rgba(0,0,0,.5)}
+.wsts{font-weight:900;font-size:16px;background:rgba(0,0,0,.35);border-radius:20px;padding:5px 12px;white-space:nowrap}.wsts .st{color:#ffd04a}
+.wrow{flex:1;display:flex;gap:18px;align-items:center;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:14px max(16px,calc((100vw - 4*270px - 3*18px)/2)) 18px;scrollbar-width:none}
+.wrow::-webkit-scrollbar{display:none}
+.wc{flex:0 0 270px;scroll-snap-align:center;display:flex;flex-direction:column;text-align:left;padding:0;border-radius:18px;overflow:hidden;cursor:pointer;color:#fff3dc;font-family:inherit;
+ background:linear-gradient(180deg,#4a2e1c,#2a170b 70%);border:3px solid #120a05;box-shadow:0 0 0 2px var(--c2),0 10px 24px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);transition:transform .15s,box-shadow .15s;animation:wcin .4s cubic-bezier(.2,.9,.3,1.2) both;height:min(470px,100%)}
+@keyframes wcin{from{transform:translateY(30px);opacity:0}}
+.wc:hover:not(:disabled),.wc:focus-visible{transform:translateY(-6px);box-shadow:0 0 0 3px var(--c1),0 16px 30px rgba(0,0,0,.55),0 0 24px var(--c2)}
+.wart{position:relative;aspect-ratio:16/10;background:#000 center/cover;flex:none}
+.wart:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25),transparent 30%,transparent 60%,#4a2e1c);pointer-events:none}
+.wtag{position:absolute;z-index:1;left:10px;top:10px;font-family:"Lilita One";font-size:15px;background:linear-gradient(180deg,#ffe07a,#f0b53a);color:#3a2416;padding:2px 10px;border-radius:6px;transform:rotate(-3deg);box-shadow:0 3px 0 #7a4f0a}
+.wst{position:absolute;z-index:1;right:10px;top:9px;background:rgba(20,10,4,.7);border-radius:14px;padding:1px 7px}
+.wst i{font-style:normal;font-size:19px;color:rgba(255,255,255,.22)}.wst i.on{color:#ffd04a;text-shadow:0 2px 0 #7a4f0a}
+.wdone{position:absolute;z-index:1;left:12px;bottom:14px;transform:rotate(-7deg);border:3px solid #8ee26f;color:#8ee26f;font-family:"Lilita One";font-size:14px;padding:0 7px;border-radius:6px;background:rgba(10,20,5,.55);letter-spacing:.5px;text-transform:uppercase}
+.wboss{position:absolute;z-index:2;right:12px;bottom:-22px;width:62px;height:62px;border-radius:50%;border:3px solid #ff6a4a;background:radial-gradient(circle at 50% 40%,#fff3dc,#c9a77d 70%,#8a6a4f);box-shadow:0 4px 0 rgba(0,0,0,.4),0 0 0 3px #3a140c}
+.wboss img{width:100%;height:100%;object-fit:contain;border-radius:50%}
+.wboss em{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);font-style:normal;font-size:10.5px;font-weight:900;background:#c8382c;color:#fff;border-radius:6px;padding:0 6px;border:2px solid #3a140c;text-transform:uppercase}
+.wlockc{position:absolute;z-index:2;inset:0;display:grid;place-items:center}.wlockc svg{width:70px;height:70px;filter:drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+.winfo{padding:8px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}
+.winfo h3{margin:0;padding-right:66px;font-family:"Lilita One";font-weight:400;font-size:24px;line-height:1.05;color:#fff3dc;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.winfo .sub{color:var(--dim);font-size:13px;font-weight:700;margin-top:-3px}
+.wl small{display:block;font-size:10.5px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:#c9a77d;margin-bottom:2px}
+.wfoes,.wnewi{display:flex;gap:4px;flex-wrap:wrap}
+.wfoes span{width:32px;height:32px;border-radius:50%;border:2px solid var(--ec);background:radial-gradient(circle at 50% 40%,#fff3dc,#c9a77d 70%,#8a6a4f);overflow:hidden}.wfoes img{width:100%;height:100%;object-fit:contain}
+.wnewi span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#6a4a32,#2a170b);border:2px solid #ffd04a}.wnewi svg{width:24px;height:24px}
+.wrec{font-size:12px;font-weight:800;color:var(--dim)}.wrec b{color:#ffd04a}
+.wgo{margin-top:auto;display:block;text-align:center;font-family:"Lilita One";font-size:20px;padding:8px 10px;border-radius:12px;color:#fff;background:linear-gradient(180deg,#7cd05a,#3f9a2e);border:2px solid #1e4a12;box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 4px 0 #1e4a12;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+.wc.done .wgo{background:linear-gradient(180deg,#e0aa4e,#a8701e);border-color:#5a3a0a;box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 4px 0 #5a3a0a}
+.wc.locked{cursor:not-allowed;box-shadow:0 0 0 2px #3a2a1e,0 10px 24px rgba(0,0,0,.5)}.wc.locked .wart{filter:grayscale(1) brightness(.4)}.wc.locked .winfo{opacity:.75}
+.wc.locked .wgo{background:#3a2a1e;border-color:#24150c;box-shadow:none;color:#a08a70}
+.wlk{margin:4px 0;font-size:13px;font-weight:800;color:#ffb08a}.wlk svg{width:16px;height:16px;vertical-align:-3px}
+.wrail{position:relative;height:22px;margin:0 16px;background:repeating-linear-gradient(90deg,#5a3a26 0 6px,transparent 6px 16px) center/100% 8px no-repeat}
+.wrail:before{content:"";position:absolute;left:0;right:0;top:5px;height:3px;background:#8b929c;box-shadow:0 9px 0 #8b929c}
+.wdots{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;gap:22px}
+.wdots i{width:14px;height:14px;border-radius:50%;background:#3a2a1e;border:3px solid #24150c;transition:transform .2s}.wdots i.ok{background:#ffd04a}.wdots i.on{transform:scale(1.4);box-shadow:0 0 0 3px rgba(255,208,74,.35)}
+@media (max-width:1180px){.wrow{padding:14px calc(50vw - 135px) 18px}}
+@media (max-width:600px){.wc{flex-basis:min(300px,80vw);height:auto;max-height:100%}.wrow{padding:10px 10vw 14px}.wtop h2{font-size:21px;white-space:nowrap}.wtop{padding:0 10px;gap:8px}.wtop .btn{padding:6px 10px}.wsts{font-size:14px;padding:4px 9px}}
+@media (max-height:500px){.wc{height:100%}.wtop{margin-bottom:0}.wtop h2{font-size:22px}.wc{flex-basis:250px}.wart{aspect-ratio:16/7}.winfo{padding:4px 11px 9px;gap:3px}.winfo h3{font-size:19px}.wl small{display:none}.wfoes span{width:26px;height:26px}.wnewi span{width:28px;height:28px}.wnewi svg{width:19px;height:19px}.wgo{font-size:16px;padding:5px}.wrow{padding-top:6px;padding-bottom:8px}.wboss{width:48px;height:48px;bottom:-14px}.wrail{height:16px}}
 </style>
 </head>
 <body>
@@ -626,6 +673,7 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
 <div id="intro"><span class="pin"></span><small>Procura-se</small><img class="por" alt=""><div class="disp"></div><p></p><span class="stamp">Novo</span></div>
 <div id="nums"></div>
 <div id="stags"></div>
+<div id="rfoc"></div>
 <div id="ring" class="hidden"></div>
 <div id="sta" class="hidden"><div id="staBar"><div id="staInfo" class="panel"></div><button id="bGo" class="btn">Partir</button></div></div>
 <div id="rdet" class="panel hidden"></div>
@@ -646,7 +694,7 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
   <li>Em cada <b>estação</b>: torres, vagões, ferramentas e a escolha do caminho.</li>
   <li>Chegue ao fim da linha sem deixar o carrinho ser destruído.</li></ul></div>
 </div>
-<div id="worlds" class="ov hidden"><div class="wbox panel"><h2>Escolha o mundo</h2><div class="wgrid" id="wgrid"></div><button id="bWBack" class="btn sec">Voltar</button></div></div>
+<div id="worlds" class="hidden"><div class="wtop"><button id="bWBack" class="btn sec sm">◀ Voltar</button><h2>Escolha o destino</h2><span id="wStars" class="wsts"></span></div><div class="wrow" id="wgrid"></div><div class="wrail"><div class="wdots" id="wdots"></div></div></div>
 <div id="ofc" class="ov hidden"><div class="obox panel fr"><div class="ohead"><h2>Oficina</h2><span id="pepTxt"></span></div>
  <div class="tabs" id="otabs"><button data-o="up">Melhorias</button><button data-o="skin">Pinturas</button><button data-o="ach">Conquistas</button></div>
  <div class="obody" id="obody"></div><div class="ofoot"><button id="bOBack" class="btn sec">Voltar</button></div></div></div>
