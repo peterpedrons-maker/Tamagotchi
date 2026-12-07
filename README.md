@@ -1,1 +1,19 @@
 # Tamagotchi
+
+Jogos feitos no navegador, sem instalação. Cada pasta é um jogo independente.
+
+| Jogo | Pasta | O que é |
+|---|---|---|
+| **Fim da Linha** | [`fimdalinha/`](fimdalinha/) | Tower defense em 3D isométrico (Three.js): o carrinho de ouro anda sozinho no trilho, você monta torres e se reforça nas estações. |
+| **Lanterna** | [`lanterna/`](lanterna/) | RPG de ação em pixel art com esqueleto animado, combos, habilidades e chefe final. |
+| **Pesca** | [`pesca/`](pesca/) | Primeiro protótipo, um RPG de pescaria. |
+
+## Jogar
+
+Com o GitHub Pages ligado no branch `main`, os jogos ficam em:
+
+- https://peterpedrons-maker.github.io/Tamagotchi/fimdalinha/
+- https://peterpedrons-maker.github.io/Tamagotchi/lanterna/
+- https://peterpedrons-maker.github.io/Tamagotchi/pesca/
+
+Para rodar localmente, abra o `index.html` de cada pasta no navegador (o Fim da Linha baixa o Three.js de um CDN, então precisa de internet).
