@@ -1560,7 +1560,7 @@ function auInit(){if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();retur
   AU.rev=c.createConvolver();AU.rev.buffer=ir;const rvo=c.createGain();rvo.gain.value=.6;AU.rev.connect(rvo).connect(comp);
   AU.sfxG=c.createGain();AU.sfxG.gain.value=AU.vol.s;AU.sfxG.connect(comp);
   AU.ambG=c.createGain();AU.ambG.gain.value=AU.vol.s*.85;AU.ambG.connect(comp);const as=c.createGain();as.gain.value=.12;AU.ambG.connect(as).connect(AU.rev);
-  AU.musG=c.createGain();AU.musG.gain.value=AU.vol.m*.55;AU.musG.connect(comp);const ms=c.createGain();ms.gain.value=.32;AU.musG.connect(ms).connect(AU.rev);
+  AU.musT=c.createGain();AU.musT.gain.value=AU.vol.m*.62;AU.musT.connect(comp);AU.musG=c.createGain();AU.musG.gain.value=AU.vol.m*.55;AU.musG.connect(comp);const ms=c.createGain();ms.gain.value=.32;AU.musG.connect(ms).connect(AU.rev);
   AU.flameG=c.createGain();AU.flameG.gain.value=0;AU.flameG.connect(AU.sfxG);
   musInit();auRender();smpLoadAll();setTimeout(realFxLoad,200)}catch(e){console.warn(e);AU.ctx=null}}
 /* renderiza tudo aos poucos, sem travar o jogo */
@@ -1571,7 +1571,7 @@ function auRender(){const q=['click','tab','coin','gun','pop','clack','chug','hi
    if(k!=='flame'){g.gain.value=0;g.connect(AU.ambG);AU.amb[k]=g}s.connect(g);s.start(c.currentTime+R(0,.1))})];
  let i=0;const step=()=>{const t0=performance.now();while(i<jobs.length&&performance.now()-t0<12){try{jobs[i]()}catch(e){console.warn(e)}i++}if(i<jobs.length)setTimeout(step,0)};step()}
 function auMute(on){AU.on=on;if(AU.master)AU.master.gain.setTargetAtTime(on?.9:0,AU.ctx.currentTime,.05)}
-function auVol(m,s){AU.vol.m=m;AU.vol.s=s;if(AU.ctx){const t=AU.ctx.currentTime;AU.musG.gain.setTargetAtTime(m*.55,t,.05);AU.sfxG.gain.setTargetAtTime(s,t,.05);AU.ambG.gain.setTargetAtTime(s*.85,t,.05)}}
+function auVol(m,s){AU.vol.m=m;AU.vol.s=s;if(AU.ctx){const t=AU.ctx.currentTime;AU.musG.gain.setTargetAtTime(m*.55,t,.05);AU.musT.gain.setTargetAtTime(m*.62,t,.05);AU.sfxG.gain.setTargetAtTime(s,t,.05);AU.ambG.gain.setTargetAtTime(s*.85,t,.05)}}
 /* níveis de ambiente (0..1), chamados a cada quadro */
 function auAmb(lv){if(!AU.ctx)return;const t=AU.ctx.currentTime;for(const k in lv){const g=AU.amb[k];if(!g)continue;const v=clamp(lv[k],0,1)*AMBV[k];if(Math.abs((AU.ambLv[k]??-1)-v)<.004)continue;AU.ambLv[k]=v;g.gain.setTargetAtTime(v,t,.35)}}
 const _ap=new THREE.Vector3();
@@ -1626,8 +1626,8 @@ async function smpGet(k){for(const base of['snd/','https://peterpedrons-maker.gi
  const st=k==='drums'?M.o:[...Array(M.n[2])].map((_,i)=>i*M.s),on=st.map((s0,i)=>{const a=Math.round(s0*sr),e=Math.min(d.length,Math.round((k==='drums'?(M.o[i+1]??b.duration):s0+M.s)*sr));let pk=0;for(let j=a;j<e;j++)pk=Math.max(pk,Math.abs(d[j]));
   const th=pk*.02;for(let j=a;j<e;j++)if(Math.abs(d[j])>th)return Math.max(a,j-8)/sr;return s0+.04});
  SMP.b[k]=b;SMP.on[k]=on;SMP.ok[k]=true;return}catch(e){}}}
-async function smpLoadAll(){if(SMP.q)return;SMP.q=true;const S=SONGS[MUS.song],first=['drums','bass',...Object.values(S.real).flatMap(v=>typeof v==='string'?[v]:Object.values(v))];
- const all=[...first,...Object.keys(SMPM)].filter((v,i,a)=>a.indexOf(v)===i&&SMPM[v]);for(const k of all)await smpGet(k)}
+async function smpLoadAll(){if(SMP.q)return;SMP.q=true;const L=SONGS.map(S=>S.real.lead.action);
+ const all=['drums','str','harp','brs',...L].filter((v,i,a)=>a.indexOf(v)===i&&SMPM[v]);for(const k of all)await smpGet(k)}
 /* toca uma nota amostrada; devolve false se o instrumento ainda não chegou */
 function sN(k,m,t,vol,bus,dur,rel=.12,pan=0){if(!SMP.ok[k])return false;const c=AU.ctx,M=SMPM[k],[lo,st,n]=M.n,i=clamp(Math.round((m-lo)/st),0,n-1),rate=Math.pow(2,(m-lo-i*st)/12);
  const s=c.createBufferSource(),g=c.createGain();s.buffer=SMP.b[k];s.playbackRate.value=rate;const off=SMP.on[k][i],len=(i*M.s+M.s-.02)-off;
@@ -1684,27 +1684,33 @@ const SONGS=[
   dr:{calm:{taiko:'o.......o.......'},action:{taiko:'x.....x.x.......',kick:'x.......x.......',snare:'....x.......x...',hat:'..o...o...o...o.'},boss:{taiko:'x..x..x.x..x.xx.',kick:'x...x...x...x...',snare:'....x.......x...',timp:'x...............'}},
   A:mel('4 - - - 3 - 2 - | 1 - - - 0 - - . | 3 - - - 4 - 3 - | 2 - - - - - . .'),B:mel('7 - - - 6 - 4 - | 5 - - - 4 - - . | 3 - - 4 2 - - - | 0 - - - - - . .')}];
 const DRV={tomf:.55,timp:.6,kick:.9,snare:.5,brush:.4,hat:.22,ohat:.25,shaker:.22,sleigh:.3,block:.35,block2:.35,tom:.55,taiko:.8,clap:.4,crash:.35};
-const MUS={on:false,song:0,mode:'calm',step:0,nextT:0,lay:{},timer:0};
-const MODEG={calm:{pad:1,arp:.55,bass:.55,drum:.5,lead:.4},action:{pad:.8,arp:.65,bass:.85,drum:.75,lead:.55},boss:{pad:.75,arp:.75,bass:.95,drum:.9,lead:.7},off:{pad:0,arp:0,bass:0,drum:0,lead:0}};
-function musInit(){const c=AU.ctx;for(const k of['pad','arp','bass','drum','lead']){const g=c.createGain();g.gain.value=0;g.connect(AU.musG);MUS.lay[k]=g}
- MUS.on=true;MUS.nextT=c.currentTime+.3;MUS.timer=setInterval(musTick,25);musApply()}
-function musSong(i){if(i===MUS.song&&MUS.on)return;MUS.song=i;MUS.step=0;if(AU.ctx)MUS.nextT=AU.ctx.currentTime+.15}
-function musMode(mode){if(MUS.mode===mode)return;MUS.mode=mode;musApply()}
-function musApply(){if(!AU.ctx||!MUS.on)return;const G2=MODEG[MUS.mode],t=AU.ctx.currentTime;for(const k in MUS.lay)MUS.lay[k].gain.setTargetAtTime(G2[k],t,MUS.mode==='calm'?1:.4)}
+/* música gravada (OpenGameArt, CC0/CC-BY): faixas em streaming com crossfade */
+const MUS={on:false,song:0,mode:'calm',title:false};
+const TRK={title:{v:.85},w0c:{},w0a:{v:.85},w1c:{},w1a:{v:.8},w2c:{},w2a:{v:.85},w3c:{xf:.3},w3a:{xf:.3},w4c:{},w4a:{},w4b:{v:.85},boss:{v:.85}};
+const WMUS=[{calm:'w0c',action:'w0a',boss:'boss'},{calm:'w1c',action:'w1a',boss:'boss'},{calm:'w2c',action:'w2a',boss:'boss'},{calm:'w3c',action:'w3a',boss:'boss'},{calm:'w4c',action:'w4a',boss:'w4b'}];
+const DK=[];let dkCur=-1;const trkPos={};
+function musInit(){const c=AU.ctx;for(let i=0;i<3;i++){const el=new Audio();el.preload='auto';el.loop=false;const g=c.createGain();g.gain.value=0;
+  try{c.createMediaElementSource(el).connect(g)}catch(e){console.warn(e)}g.connect(AU.musT);const d={el,g,k:null,stopAt:0,looping:0};
+  el.addEventListener('ended',()=>{if(d.k&&DK[dkCur]===d){d.el.currentTime=0;d.el.play().catch(()=>{})}});DK.push(d)}
+ MUS.on=true;trkTick();setInterval(trkTick,100);
+ document.addEventListener('visibilitychange',()=>{const d=DK[dkCur];if(!d||!d.k)return;if(document.hidden)d.el.pause();else d.el.play().catch(()=>{})})}
+function musSong(i){MUS.title=false;MUS.song=i}
+function musTitle(){MUS.title=true}
+function musMode(mode){MUS.mode=mode}
+function trkWant(){if(!MUS.on||MUS.mode==='off')return null;if(MUS.title)return'title';const w=WMUS[MUS.song]||WMUS[0];return w[MUS.mode]||w.calm}
+function trkPlay(k,fi,from){const c=AU.ctx;let i=DK.findIndex((d,j)=>j!==dkCur&&!d.k&&!d.stopAt);if(i<0)i=DK.findIndex((d,j)=>j!==dkCur&&!d.k);if(i<0)return;const d=DK[i];
+ d.k=k;d.looping=0;d.stopAt=0;const url='snd/music/'+k+'.mp3';if(!d.el.src.endsWith(url))d.el.src=url;try{d.el.currentTime=from||0}catch(e){}d.el.play().catch(()=>{});
+ const t=c.currentTime;d.g.gain.cancelScheduledValues(t);d.g.gain.setValueAtTime(0,t);d.g.gain.linearRampToValueAtTime(TRK[k].v||1,t+fi);dkCur=i}
+function trkStop(d,fo){if(!d||!d.k)return;const t=AU.ctx.currentTime;trkPos[d.k]=d.el.currentTime;d.g.gain.cancelScheduledValues(t);d.g.gain.setValueAtTime(d.g.gain.value,t);d.g.gain.linearRampToValueAtTime(0,t+fo);d.k=null;d.stopAt=performance.now()+fo*1000+150}
+function trkTick(){if(!AU.ctx||!DK.length)return;const now=performance.now();for(const d of DK)if(!d.k&&d.stopAt&&now>d.stopAt){d.el.pause();d.stopAt=0}
+ if(document.hidden)return;const w=trkWant(),cur=DK[dkCur];
+ if(!cur||cur.k!==w){const hard=w==='boss'||w==='w4b'||!w;trkStop(cur,hard?.9:2.4);dkCur=-1;if(w){let from=0;if(/c$|title/.test(w)){from=trkPos[w]||0;const du=TRK[w].du;if(du&&from>du-12)from=0}trkPlay(w,hard?.5:2.6,from)}return}
+ const e=cur.el,du=e.duration,xf=TRK[w].xf??4;if(du&&isFinite(du)){TRK[w].du=du;if(!cur.looping&&e.currentTime>du-xf-.06){cur.looping=1;trkStop(cur,xf);dkCur=-1;trkPlay(w,xf,0)}}}
+/* destrava os elementos de áudio no primeiro toque (iOS) */
+let trkUnl=0;function trkUnlock(){if(trkUnl||!DK.length)return;trkUnl=1;for(const d of DK)if(!d.k){const p=d.el.play();if(p)p.then(()=>{if(!d.k)d.el.pause()}).catch(()=>{})}}
+addEventListener('pointerdown',()=>{auInit();trkUnlock()},{capture:true});
 function sdeg(S,d){const sc=SCALES[S.scale],o=Math.floor(d/7),i=((d%7)+7)%7;return S.root+sc[i]+12*o}
-function musTick(){const c=AU.ctx;if(!c||c.state!=='running'||!DRB.kick)return;if(MUS.nextT<c.currentTime-.25)MUS.nextT=c.currentTime+.05;
- const S=SONGS[MUS.song],sp=60/(S.bpm*(MUS.mode==='boss'?1.07:1))/4;
- while(MUS.nextT<c.currentTime+.15){musStep(S,MUS.step,MUS.nextT,sp);MUS.nextT+=sp;MUS.step++}}
-function musStep(S,step,t,sp){const mode=MUS.mode;if(mode==='off')return;const L=MUS.lay,s=step%16,bar=Math.floor(step/16),bi=bar%8,cyc=Math.floor(bar/8),am=mode==='calm'?'calm':'action',RL=S.real;
- const deg=S.prog[bi],ch=[deg,deg+2,deg+4].map(d=>sdeg(S,d)),ext=[ch[0],ch[1],ch[2],ch[0]+12,ch[1]+12,ch[2]+12];
- if(s===0){const pn=ch.map(m=>m+12);if(SMP.ok[RL.pad])pn.forEach((m,k)=>sN(RL.pad,m,t+k*.03,.13,L.pad,sp*16+.2,.9,[-.35,0,.35][k]));else padC(S.pad,pn,t,sp*16,L.pad)}
- if(s===0&&bi===0&&mode==='boss')sD('crash',t,DRV.crash,L.drum);
- const bp=(S.bass[mode]||S.bass.action)[s];if(bp&&bp!=='.'){let m=ch[0]-12;if(bp==='5')m=ch[2]-12;else if(bp==='O')m=ch[0];else if(bp==='A')m=sdeg(S,S.prog[(bi+1)%8])-13;if(!sN('bass',m,t,.55,L.bass,sp*3.5,.08))play(inote('bass',m),t,.5,L.bass,sp*3.5)}
- const ap=(S.arp[mode]||S.arp[am])[s];if(ap&&ap!=='.'){const inst=S.arpI[am],m=ext[+ap]+12,v=mode==='calm'?.32:.26;if(!sN(RL.arp,m,t,v*1.1,L.arp,RL.arp==='harp'?0:sp*6,.15,-.25))play(inote(inst,m),t,v,L.arp,inst==='bell'?0:sp*6)}
- if(S.gtr&&S.gtr[mode]){const g=S.gtr[mode][s];if(g==='x'){if(!sN('dst',ch[0]-12,t,.26,L.arp,sp*.8,.04,.2))play(inote('chug',ch[0]-12),t,.28,L.arp)}else if(g==='X'){if(!sN('dst',ch[0]-12,t,.28,L.arp,sp*4,.15,.2))play(inote('power',ch[0]-12),t,.24,L.arp,sp*4)}}
- const dr=S.dr[mode]||S.dr.action;for(const k in dr){const ch2=dr[k][s];if(ch2==='x'||ch2==='o')sD(k,t,1.35*DRV[k]*(ch2==='o'?.55:1)*(k==='hat'||k==='shaker'?(s%4===0?1:.7):1),L.drum,1,k==='hat'||k==='shaker'||k==='sleigh'?.2:k==='block'?-.15:0)}
- const leadOn=mode==='calm'?cyc%2===1:cyc%2===0||mode==='boss';if(leadOn&&s%2===0){const ev=(bi<4?S.A:S.B),e8=(bi%4)*8+s/2;for(const e of ev)if(e.at===e8){const m=sdeg(S,e.d)+12,du=e.len*sp*2*.92,v=mode==='calm'?.11:.13;if(!sN(RL.lead[am],m,t,v*2.1,L.lead,du,.16,.1))leadN(S.lead[am],m,t,du,v,L.lead)}}}
-function musStinger(kind){if(!AU.ctx||!AU.on||!DRB.kick)return;const S=SONGS[MUS.song],t=AU.ctx.currentTime+.05,ty=S.lead.action,rl=S.real.lead.action,bus=AU.musG;
+function musStinger(kind){if(!AU.ctx||!AU.on||!DRB.kick)return;const S=SONGS[MUS.song%SONGS.length],t=AU.ctx.currentTime+.05,ty=S.lead.action,rl=S.real.lead.action,bus=AU.musG;
  const ld=(m,tt,du,v)=>{if(!sN(rl,m,tt,v*2.1,bus,du,.2))leadN(ty,m,tt,du,v,bus)};
  if(kind==='boss'){[0,.22,.44].forEach((d,k)=>sD(k<2?'taikoh':'taiko',t+d,.9,bus));sD('timp',t+.44,.7,bus);for(const d of[0,4,7])if(!sN('brs',sdeg(S,d),t+.44,.2,bus,1.1,.3))leadN('brass',sdeg(S,d),t+.44,1.1,.07,bus)}
  else if(kind==='win'){[0,2,4].forEach((d,k)=>ld(sdeg(S,d)+12,t+k*.34,k===2?1.8:.36,.1));[0,4,7].forEach(d=>{if(!sN('str',sdeg(S,d)+12,t+.68,.16,bus,1.8,.8))leadN('brass',sdeg(S,d),t+.68,1.6,.05,bus)});sD('timp',t+.68,.45,bus);[0,4,7,11].forEach((d,k)=>{if(!sN('harp',sdeg(S,d)+12,t+.75+k*.14,.22,bus))play(inote('bell',sdeg(S,d)+12),t+.75+k*.14,.2,bus)})}
@@ -3174,7 +3180,7 @@ function showTitle(){G.state='title';G.paused=false;hud(false);hideOv();closeSho
  const sv=loadSave();const bc=$('bCont');if(sv&&(sv.ns>0||sv.end&&sv.end.leg>0)){const wd=sv.end?endWorld(sv.end.leg,sv.end.seed):WORLDS[sv.wi];bc.classList.remove('hidden');bc.innerHTML=`Continuar<small>${wd.name} · ${wd.names[sv.ns]}</small>`}else bc.classList.add('hidden');
  G.end=null;setTimeout(achCheck,600);$('titlePep').innerHTML=PROF.pep||PROF.st.pepTot?pep(PROF.pep)+' pepitas':'';const rec2=loadRec();$('bEnd').classList.toggle('locked',!(rec2.w[0]&&rec2.w[0].done));$('bEnd').querySelector('small').textContent=rec2.w[0]&&rec2.w[0].done?(rec2.end?'Recorde: '+rec2.end.dist+' m':'Trilho sem fim, cada vez mais difícil'):'Conclua o Vale Dourado para liberar';
  const rec=loadRec(),stars=rec.w.reduce((a,r)=>a+(r&&r.stars||0),0);$('titleStars').innerHTML=stars?`<span class="st">★</span> ${stars} / ${WORLDS.length*3} estrelas`:'';
- clearWorld();G.wagons=1;G.ns=0;G.s=W.st[0];rebuildTrain([null,['gat',1],null]);G.focus.copy(trainCenter());musSong(W.world.music);musMode('calm')}
+ clearWorld();G.wagons=1;G.ns=0;G.s=W.st[0];rebuildTrain([null,['gat',1],null]);G.focus.copy(trainCenter());musTitle();musMode('calm')}
 function showWorlds(){const rec=loadRec(),un=rec.unlocked||1;$('title').classList.add('hidden');
  const tot=rec.w.reduce((a,r)=>a+(r&&r.stars||0),0);$('wStars').innerHTML=`<span class="st">★</span> ${tot} / ${WORLDS.length*3}`;
  $('wgrid').innerHTML=WORLDS.map((w,i)=>{const r=rec.w[i]||{},lock=i>=un,stars=r.stars||0;

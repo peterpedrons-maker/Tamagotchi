@@ -35,7 +35,23 @@ Os sons foram recortados, normalizados e convertidos para MP3.
 
 Música
 ------
-Amostras de instrumentos FluidR3 GM SoundFont (MIT). Veja snd/CREDITS.txt.
+Faixas gravadas (pasta snd/music/), todas do OpenGameArt.org:
+- title: "Spaghetti Western Theme (Orchestral)", de linxiaoma. CC-BY 4.0.
+- w0c: "Un désert", de Komiku (Loyalty Freak Music). CC0.
+- w0a: "Wasteland Caravan", de vitalezzz. CC0.
+- w1c: "Stone Road", de Tausdei. CC-BY 4.0.
+- w1a: "No Country for Old Alex", de Pro Sensory. CC0.
+- w2c: "RPG - Misty Mountains", de Hitctrl. CC-BY 3.0.
+- w2a: "Mist Covered Mountains", de Bo Jingles. CC-BY 3.0.
+- w3c, w3a: "Negev Desert" e "Negev Fight" (de "Desert Calmness and Fighting (orchestral)"), de Dizzy Crow. CC0.
+- w4c: "RPG Ambient 4 (The Dark Wood)", de Hitctrl. CC-BY 3.0.
+- w4a: "RPG - The Graveyard", de Hitctrl. CC-BY 3.0.
+- w4b: "Drums in the Deepwood", de Elyvilon. CC-BY 4.0.
+- boss: "Showdown (Battle)", de el-corleo. CC-BY 3.0.
+As faixas foram recortadas, normalizadas e convertidas para MP3 a 96 kbps.
+Licenças: https://creativecommons.org/licenses/by/3.0/ e https://creativecommons.org/licenses/by/4.0/
+
+Vinhetas curtas: amostras de instrumentos FluidR3 GM SoundFont (MIT). Veja snd/CREDITS.txt.
 
 Bibliotecas
 -----------
