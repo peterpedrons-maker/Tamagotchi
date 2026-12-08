@@ -1584,7 +1584,7 @@ function auRender(){const q=['click','tab','coin','gun','pop','clack','chug','hi
    if(k!=='flame'){g.gain.value=0;g.connect(AU.ambG);AU.amb[k]=g}s.connect(g);s.start(c.currentTime+R(0,.1))})];
  let i=0;const step=()=>{const t0=performance.now();while(i<jobs.length&&performance.now()-t0<12){try{jobs[i]()}catch(e){console.warn(e)}i++}if(i<jobs.length)setTimeout(step,0)};step()}
 /* efeitos sonoros ficam um pouco abaixo da música */
-const SFXM=.5;
+const SFXM=.42;
 function auMute(on){AU.on=on;if(AU.master)AU.master.gain.setTargetAtTime(on?.72:0,AU.ctx.currentTime,.05)}
 function auVol(m,s){AU.vol.m=m;AU.vol.s=s;if(AU.ctx){const t=AU.ctx.currentTime;AU.musG.gain.setTargetAtTime(m*.55,t,.05);AU.musT.gain.setTargetAtTime(m*.62,t,.05);AU.sfxG.gain.setTargetAtTime(s*SFXM,t,.05);AU.ambG.gain.setTargetAtTime(s*.42,t,.05)}}
 /* níveis de ambiente (0..1), chamados a cada quadro */
@@ -2762,58 +2762,60 @@ function wmItems(K,gold){const cur=(G.wmod||[])[K-1];return WMK.map(k=>{const W2
 function wmBuy(K,k){if(!G.wmod)G.wmod=[];const prev=G.wmod[K-1];if(prev===k||!spend(wmCost(k)))return;G.wmod[K-1]=k;
  if(k==='bli')G.hp+=80;if(prev==='bli')G.hp=Math.min(G.hp,hpMax());if(k==='pai')G.dyn=dynMax();wagonDress();const c=G.cars[K];if(c){sparks(c.cx,c.cy+1,c.cz,18,'#ffe08a');dust(c.cx,c.cy,c.cz,6)}sfx('clank');
  if(new Set(G.wmod.slice(0,G.wagons).filter(Boolean)).size>=3)achGive('wmod3')}
-/* ================= v16: ranking online =================
- Guarda tudo num único documento JSON público (RANK_URL). Sem URL configurada, o ranking fica só local. */
-const RANK_URL='https://jsonblob.com/api/jsonBlob/01a25393-a674-7ffe-9512-9e3c97003446';
+/* ================= ranking online (Supabase) =================
+ Tabela pública só de leitura; gravar passa por funções no banco (nome único, só o melhor recorde).
+ Sem chave configurada, o ranking fica só local. SQL em ranking/supabase.sql. */
+const RANK_URL='https://crmdmzgeeukzwyrvjpla.supabase.co';
+const RANK_KEY='';
 const RANKN=30;
+const rkOn=()=>!!(RANK_URL&&RANK_KEY);
 const rkEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const RKA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function rkNewId(){let s='';const a=new Uint32Array(8);(window.crypto||{getRandomValues:x=>x.map(()=>Math.random()*4e9)}).getRandomValues(a);for(const v of a)s+=RKA[v%RKA.length];return s}
 const rkIdOk=id=>typeof id==='string'&&/^[A-HJ-NP-Z2-9]{8}$/.test(id);
 function rkId(){let id=PROF.rid;if(!rkIdOk(id)){id=PROF.rid=rkNewId();profSave()}return id}
 const rkCode=()=>{const i=rkId();return'TREM-'+i.slice(0,4)+'-'+i.slice(4)};
-const rkKey=n=>rkClean(n).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+const rkKey=n=>rkClean(n).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'').slice(0,14);
 const rkName=()=>(PROF.rname||'').trim();
 function rkClean(n){return String(n||'').replace(/[^\p{L}\p{N} _.\-]/gu,'').trim().slice(0,14)}
-/* valida o que vem da rede: só aceita campos simples e valores plausíveis */
-function rkSane(doc){const o={names:{}};if(!doc||typeof doc!=='object')return o;
- if(doc.names&&typeof doc.names==='object')for(const[k,v]of Object.entries(doc.names)){if(/^[a-z0-9]{1,14}$/.test(k)&&v&&rkIdOk(v.id)&&typeof v.n==='string')o.names[k]={id:v.id,n:rkClean(v.n)||k}}for(const k of Object.keys(doc)){if(!/^(w[0-9]|end|d\d{4}-\d\d-\d\d)$/.test(k)||!Array.isArray(doc[k]))continue;
- o[k]=doc[k].filter(e=>e&&typeof e.n==='string'&&typeof e.id==='string'&&Number.isFinite(e.s)&&e.s>=0&&e.s<1e7).slice(0,RANKN).map(e=>({n:rkClean(e.n)||'?',id:String(e.id).slice(0,20),s:Math.round(e.s),d:[0,1,2].includes(e.d)?e.d:1,t:Number.isFinite(e.t)?Math.round(e.t):0,at:Number.isFinite(e.at)?e.at:0}))}return o}
+const BOARD_RE=/^(w[0-9]|end|d\d{4}-\d\d-\d\d)$/;
+function rkHdr(json){const h={apikey:RANK_KEY,Accept:'application/json'};if(/^eyJ/.test(RANK_KEY))h.Authorization='Bearer '+RANK_KEY;if(json)h['Content-Type']='application/json';return h}
+async function rkRpc(fn,body){const r=await fetch(RANK_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:rkHdr(true),body:JSON.stringify(body)});if(!r.ok)throw fn+' '+r.status;return r.json()}
+const rkErr=e=>typeof e==='string'?e:'sem conexão ('+((e&&e.message)||'rede')+')';
+/* valida o que vem da rede */
+function rkSane(rows){const o={};if(!Array.isArray(rows))return o;for(const e of rows){if(!e||!BOARD_RE.test(e.board)||typeof e.name!=='string'||!Number.isFinite(e.score))continue;
+  (o[e.board]=o[e.board]||[]).push({n:rkClean(e.name)||'?',id:String(e.owner||'').slice(0,40),s:Math.round(e.score),d:[0,1,2].includes(e.dif)?e.dif:1,t:Number.isFinite(e.t)?e.t:0,at:Date.parse(e.at)||0})}
+ for(const k in o){o[k].sort((a,b)=>b.s-a.s||a.at-b.at);o[k].length=Math.min(o[k].length,RANKN)}return o}
 let RKC=null,RKT=0;
-async function rkFetch(force){if(!RANK_URL)return null;if(RKC&&!force&&Date.now()-RKT<20000)return RKC;
- try{const r=await fetch(RANK_URL,{headers:{Accept:'application/json'},cache:'no-store'});if(!r.ok)throw 0;RKC=rkSane(await r.json());RKT=Date.now();return RKC}catch(e){return null}}
-/* fila local: se a rede falhar, tenta de novo depois */
+async function rkFetch(force){if(!rkOn())return null;if(RKC&&!force&&Date.now()-RKT<20000)return RKC;
+ try{const r=await fetch(RANK_URL+'/rest/v1/rk_scores?select=owner,name,board,score,dif,t,at&order=score.desc,at.asc&limit=3000',{headers:rkHdr(),cache:'no-store'});if(!r.ok)throw'leitura '+r.status;RKC=rkSane(await r.json());RKT=Date.now();return RKC}catch(e){RKS=rkErr(e);return null}}
+/* fila antiga (versões anteriores) */
 function rkQueue(){return Array.isArray(PROF.rq)?PROF.rq:(PROF.rq=[])}
-function rkSubmit(board,s,extra){if(!(s>0))return;const e={board,s:Math.round(s),d:G.daily?1:(G.dif??1),t:Math.round(G.time||0),at:Date.now(),...(extra||{})};
- const L=PROF.rloc=PROF.rloc||{};const prev=L[board];if(!prev||e.s>prev.s)L[board]={s:e.s,d:e.d,t:e.t,at:e.at};profSave();rkFlush()}
-/* reserva o apelido no documento: devolve 'ok', 'taken' ou 'off' */
-async function rkClaim(n){if(!RANK_URL)return'off';const key=rkKey(n);if(!key)return'taken';
- try{const r=await fetch(RANK_URL,{headers:{Accept:'application/json'},cache:'no-store'});if(!r.ok)throw'leitura '+r.status;const doc=rkSane(await r.json()),id=rkId(),cur=doc.names[key];
-  if(cur&&cur.id!==id)return'taken';for(const[k,v]of Object.entries(doc.names))if(v.id===id&&k!==key)delete doc.names[k];doc.names[key]={id,n};
-  for(const[b,L]of Object.entries(doc))if(Array.isArray(L))for(const x of L)if(x.id===id)x.n=n;
-  const w=await fetch(RANK_URL,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(doc)});if(!w.ok)throw'gravação '+w.status;RKC=doc;RKT=Date.now();RKS='ok';return'ok'}catch(e){RKS=typeof e==='string'?e:'sem conexão ('+((e&&e.message)||'rede')+')';return'off'}}
+function rkSubmit(board,s,extra){if(!(s>0))return;const e={s:Math.round(s),d:G.daily?1:(G.dif??1),t:Math.round(G.time||0),at:Date.now()};
+ const L=PROF.rloc=PROF.rloc||{};const prev=L[board];if(!prev||e.s>prev.s)L[board]=e;profSave();rkFlush()}
+/* reserva o apelido: devolve 'ok', 'taken' ou 'off' */
+async function rkClaim(n){if(!rkOn())return'off';const key=rkKey(n);if(!key)return'taken';
+ try{const r=await rkRpc('rk_claim',{p_secret:rkId(),p_name:n,p_key:key});if(r==='taken')return'taken';if(typeof r!=='string'||!r.startsWith('ok:'))throw'apelido inválido';PROF.rown=r.slice(3);PROF.rok2=1;profSave();RKS='ok';return'ok'}catch(e){RKS=rkErr(e);return'off'}}
 /* recupera o jogador a partir do código TREM-XXXX-XXXX */
-async function rkRestore(code){const id=String(code||'').toUpperCase().replace(/^TREM/,'').replace(/[^A-Z0-9]/g,'');if(!rkIdOk(id))return'bad';
- const doc=await rkFetch(true);if(!doc)return'off';const hit=Object.values(doc.names).find(v=>v.id===id);if(!hit)return'none';
- PROF.rid=id;PROF.rname=hit.n;PROF.rok=1;PROF.rloc=PROF.rloc||{};for(const[b,L]of Object.entries(doc))if(Array.isArray(L)){const x=L.find(e=>e.id===id);if(x&&(!PROF.rloc[b]||PROF.rloc[b].s<x.s))PROF.rloc[b]={s:x.s,d:x.d,t:x.t,at:x.at}}profSave();return'ok'}
+async function rkRestore(code){const id=String(code||'').toUpperCase().replace(/^TREM/,'').replace(/[^A-Z0-9]/g,'');if(!rkIdOk(id))return'bad';if(!rkOn())return'off';
+ let r;try{r=await rkRpc('rk_restore',{p_secret:id})}catch(e){RKS=rkErr(e);return'off'}if(!r||typeof r.name!=='string')return'none';
+ PROF.rid=id;PROF.rname=rkClean(r.name);PROF.rown=String(r.owner||'');PROF.rok2=1;PROF.rloc=PROF.rloc||{};
+ for(const x of r.scores||[])if(BOARD_RE.test(x.board)&&x.s>0&&(!PROF.rloc[x.board]||PROF.rloc[x.board].s<x.s))PROF.rloc[x.board]={s:x.s,d:x.d,t:x.t,at:Date.now()};profSave();RKC=null;return'ok'}
 let rkBusy=false,RKS='';
 /* importa recordes antigos do aparelho (feitos antes do ranking existir) */
 function rkSeed(){const L=PROF.rloc=PROF.rloc||{},rec=loadRec();(rec.w||[]).forEach((r,i)=>{if(r&&r.score>0&&(!L['w'+i]||L['w'+i].s<r.score))L['w'+i]={s:Math.round(r.score),d:r.dif??1,t:Math.round(r.time||0),at:Date.now()}});
  const e=rec.end;if(e&&e.dist>0&&(!L.end||L.end.s<e.dist))L.end={s:Math.round(e.dist),d:1,t:0,at:Date.now()};
  for(const q of rkQueue())if(q&&q.board&&q.s>0&&(!L[q.board]||L[q.board].s<q.s))L[q.board]={s:q.s,d:q.d,t:q.t,at:q.at};PROF.rq=[];return L}
-/* sincroniza: garante que os melhores recordes deste aparelho estão no placar online */
-async function rkFlush(){if(!RANK_URL||rkBusy||!rkName())return;rkBusy=true;RKS='';
- try{if(!PROF.rok){const c=await rkClaim(rkName());if(c==='taken'){PROF.rname='';profSave();RKS='Apelido já usado por outro jogador';toast('Apelido já usado','Escolha outro no Ranking',1);return}if(c!=='ok')throw RKS||'sem conexão';PROF.rok=1;profSave()}
-  const loc=rkSeed();profSave();
-  const r=await fetch(RANK_URL,{headers:{Accept:'application/json'},cache:'no-store'});if(!r.ok)throw'leitura '+r.status;const doc=rkSane(await r.json());const id=rkId(),n=rkName();let ch=false;
-  for(const[b,q]of Object.entries(loc)){if(!/^(w[0-9]|end|d\d{4}-\d\d-\d\d)$/.test(b))continue;const L=doc[b]=doc[b]||[];const i=L.findIndex(x=>x.id===id);if(i>=0){if(L[i].s>=q.s){if(L[i].n!==n){L[i].n=n;ch=true}continue}L.splice(i,1)}
-   L.push({n,id,s:q.s,d:q.d,t:q.t,at:q.at});L.sort((a,b)=>b.s-a.s||a.at-b.at);L.length=Math.min(L.length,RANKN);ch=true}
-  for(const L of Object.values(doc))if(Array.isArray(L))for(const x of L)if(x.id===id&&x.n!==n){x.n=n;ch=true}
-  const k=rkKey(n);if(!doc.names[k]||doc.names[k].id!==id||doc.names[k].n!==n){doc.names[k]={id,n};ch=true}
-  const days=Object.keys(doc).filter(k=>/^d\d/.test(k)).sort();for(const k of days.slice(0,Math.max(0,days.length-10))){delete doc[k];ch=true}
-  if(ch){const w=await fetch(RANK_URL,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(doc)});if(!w.ok)throw'gravação '+w.status}
-  RKC=doc;RKT=Date.now();RKS='ok'}catch(e){RKS=typeof e==='string'?e:'sem conexão ('+((e&&e.message)||'rede')+')'}finally{rkBusy=false}}
-function rkPos(board){if(!RKC||!RKC[board])return 0;const i=RKC[board].findIndex(x=>x.id===rkId());return i+1}
+/* sincroniza: manda os melhores recordes deste aparelho (o banco só guarda se for maior) */
+async function rkFlush(){if(!rkOn()||rkBusy||!rkName())return;rkBusy=true;RKS='';
+ try{if(!PROF.rok2){const c=await rkClaim(rkName());if(c==='taken'){PROF.rname='';profSave();RKS='Apelido já usado por outro jogador';toast('Apelido já usado','Escolha outro no Ranking',1);return}if(c!=='ok')throw RKS||'sem conexão'}
+  const loc=rkSeed();profSave();const rows=Object.entries(loc).filter(([b,q])=>BOARD_RE.test(b)&&q&&q.s>0).map(([b,q])=>({board:b,s:q.s,d:q.d??1,t:q.t||0}));
+  const r=await rkRpc('rk_submit',{p_secret:rkId(),p_rows:rows});
+  if(r==='noname'){PROF.rok2=0;profSave();const c=await rkClaim(rkName());if(c!=='ok')throw c==='taken'?'apelido já usado':RKS;await rkRpc('rk_submit',{p_secret:rkId(),p_rows:rows})}
+  else if(typeof r==='string'&&r.startsWith('ok:'))PROF.rown=r.slice(3);
+  RKC=null;RKS='ok'}catch(e){RKS=rkErr(e)}finally{rkBusy=false}}
+function rkMe(){return PROF.rown||''}
+function rkPos(board){if(!RKC||!RKC[board])return 0;const i=RKC[board].findIndex(x=>x.id===rkMe());return i+1}
 
 /* ---------- tela de ranking ---------- */
 let rkTab='w0';
@@ -2821,13 +2823,13 @@ function rkBoards(){const today='d'+dayKey();return[...WORLDS.map((w,i)=>['w'+i,
 async function showRank(){$('title').classList.add('hidden');$('rank').classList.remove('hidden');$('rkName').value=rkName();$('rkCode').textContent=rkCode();rkRender(null,true);await rkFlush();const d=await rkFetch(true);rkRender(d)}
 function rkRender(doc,loading){const B=rkBoards();if(!B.some(b=>b[0]===rkTab))rkTab='w0';
  $('rkTabs').innerHTML=B.map(([k,n])=>`<button data-rk="${k}" class="${k===rkTab?'on':''}">${rkEsc(n)}</button>`).join('');
- const unit=rkTab==='end'?' m':' pts',me=rkId(),loc=(PROF.rloc||{})[rkTab];let h='';
- if(!RANK_URL)h=`<p class="rkmsg">O ranking online ainda não está ligado. Seus recordes ficam guardados neste aparelho.</p>`;
+ const unit=rkTab==='end'?' m':' pts',me=rkMe()||'-',loc=(PROF.rloc||{})[rkTab];let h='';
+ if(!rkOn())h=`<p class="rkmsg">O ranking online ainda não está ligado. Seus recordes ficam guardados neste aparelho.</p>`;
  else if(loading&&!doc)h=`<p class="rkmsg">Carregando…</p>`;
  else if(!doc)h=`<p class="rkmsg">Sem conexão com o ranking agora. Tente de novo mais tarde.</p>`;
  else{const L=doc[rkTab]||[];h=L.length?`<ol class="rkl">${L.map((e,i)=>`<li class="${e.id===me?'me':''}"><b>${i+1}</b><span>${rkEsc(e.n)}${e.d===2?' <em class="h">Difícil</em>':e.d===0?' <em class="e">Fácil</em>':''}</span><i>${e.s.toLocaleString('pt-BR')}${unit}</i></li>`).join('')}</ol>`:`<p class="rkmsg">Ninguém marcou pontos aqui ainda. Seja o primeiro!</p>`}
- const st=!RANK_URL?'':!rkName()?'':RKS==='ok'?'<p class="rkst ok">● Conectado: seus recordes estão no placar</p>':RKS?`<p class="rkst bad">● Não foi possível enviar: ${rkEsc(RKS)} <button id="bRkRetry">Tentar de novo</button></p>`:'';
- $('rkList').innerHTML=st+h+(loc?`<p class="rkme">Seu melhor neste aparelho: <b>${loc.s.toLocaleString('pt-BR')}${unit}</b>${RANK_URL&&!rkName()?' · escolha um apelido para aparecer no ranking':''}</p>`:'')}
+ const st=!rkOn()?'':!rkName()?'':RKS==='ok'?'<p class="rkst ok">● Conectado: seus recordes estão no placar</p>':RKS?`<p class="rkst bad">● Não foi possível enviar: ${rkEsc(RKS)} <button id="bRkRetry">Tentar de novo</button></p>`:'';
+ $('rkList').innerHTML=st+h+(loc?`<p class="rkme">Seu melhor neste aparelho: <b>${loc.s.toLocaleString('pt-BR')}${unit}</b>${rkOn()&&!rkName()?' · escolha um apelido para aparecer no ranking':''}</p>`:'')}
 document.addEventListener('click',ev=>{const t=ev.target;
  if(t.closest('#bRank')){auInit();sfx('click');showRank();return}
  const tb=t.closest('#rkTabs button');if(tb){rkTab=tb.dataset.rk;sfx('click');rkRender(RKC);return}
@@ -2842,7 +2844,7 @@ document.addEventListener('click',ev=>{const t=ev.target;
 /* salva o apelido verificando se outro jogador já usa */
 async function rkSaveName(inp,done){const n=rkClean(inp.value);inp.value=n;if(n.length<2){sfx('deny');toast('Apelido curto','Use pelo menos 2 letras',1);return}
  const c=await rkClaim(n);if(c==='taken'){sfx('deny');toast('Apelido já usado','Outro jogador já escolheu esse nome',1);return}
- PROF.rname=n;PROF.rasked=1;PROF.rok=c==='ok'?1:0;profSave();sfx('buy');
+ PROF.rname=n;PROF.rasked=1;profSave();sfx('buy');
  rkFlush().then(()=>done&&done());if(done)done();toast('Apelido salvo',n,1)}
 /* na primeira vez que abre o jogo, pede o apelido */
 function rkAsk(){if(rkName()||PROF.rasked||G.state!=='title'||$('title').classList.contains('hidden'))return;const el=$('nick');if(!el)return;$('nickIn').value='';el.classList.remove('hidden')}
@@ -3781,8 +3783,8 @@ function showWorlds(){const rec=loadRec(),un=rec.unlocked||1;$('title').classLis
 function wdotSync(){const g=$('wgrid'),d=$('wdots');if(!g||!d)return;const cx=g.scrollLeft+g.clientWidth/2;let bi=0,bd=1e9;[...g.children].forEach((c,i)=>{const m=Math.abs(c.offsetLeft+c.offsetWidth/2-cx);if(m<bd){bd=m;bi=i}});[...d.children].forEach((e,i)=>e.classList.toggle('on',i===bi))}
 async function pickWorld(wi){auInit();sfx('click');$('worlds').classList.add('hidden');if(wi===0)tutStart();await startFrom(null,wi);banner(WORLDS[wi].name,WORLDS[wi].sub)}
 function rkOverLine(){const el=$('overTxt');if(!el)return;const sc=G.end?'':` Pontuação: ${(G.overScore||0).toLocaleString('pt-BR')}.`;let st='';
- if(RANK_URL)st=!rkName()?' Escolha um apelido no Ranking para entrar no placar online.':RKS==='ok'?' Enviada ao ranking online.':RKS?' Ranking: não foi possível enviar ('+RKS+').':' Enviando ao ranking…';el.textContent+=sc+st;
- if(RANK_URL&&rkName()&&!RKS&&!G._rkW){G._rkW=1;setTimeout(()=>{G._rkW=0;if(!$('over').classList.contains('hidden')){showOver()}},2500)}}
+ if(rkOn())st=!rkName()?' Escolha um apelido no Ranking para entrar no placar online.':RKS==='ok'?' Enviada ao ranking online.':RKS?' Ranking: não foi possível enviar ('+RKS+').':' Enviando ao ranking…';el.textContent+=sc+st;
+ if(rkOn()&&rkName()&&!RKS&&!G._rkW){G._rkW=1;setTimeout(()=>{G._rkW=0;if(!$('over').classList.contains('hidden')){showOver()}},2500)}}
 function showOver(){const cp=G.cp,pr=G.pepRun?` Você ganhou ${G.pepRun} pepitas para a Oficina.`:'';if(G.end){const r=G.endRes||{dist:Math.round(endDist())};$('overTxt').textContent=`A Expedição percorreu ${r.dist} m e chegou ao trecho ${G.end.leg+1}.${r.newRec?' Novo recorde!':r.prev?' Recorde: '+r.prev+' m.':''}${pr}`}else $('overTxt').textContent=`Você chegou a ${Math.round(G.s/TL*100)}% do caminho e derrotou ${G.kills} inimigos.${pr}`;rkOverLine();$('bRetry').textContent='Tentar de novo em '+W.names[cp?cp.ns:0];$('over').classList.remove('hidden')}
 function showWin(){const r=G.lastRes||{stars:1,score:0},w=WORLDS[G.wi];hud(false);
  if(r.day){$('winTitle').textContent='Desafio do dia concluído!';$('winTxt').textContent=w.name+' · '+(G.mods||[]).map(k=>MODS[k].n).join(' · ');
