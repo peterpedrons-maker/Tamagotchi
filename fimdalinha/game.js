@@ -2183,13 +2183,17 @@ function arrive(){const i=G.ns;
 function depart(){if(G.state!=='station')return;tutEv('depart');closeShop();saveCP();G.dmgWave=0;G.ns++;G.state='play';G.evFired=[];G.spawnT=2.5;G.sel=-1;G.risk=false;G.fork=W.det[G.ns]?{d:W.det[G.ns],st:0}:null;W.dOn=null;G.detSt=0;genEvents();
  for(const k in G.tcd)G.tcd[k]=0;musMode('action');
  sfx('whistle');sfx('hiss');banner('Onda '+G.ns+' de '+NWAVES,'Rumo a '+W.names[G.ns]+(G.fork?' · há uma bifurcação no caminho':''))}
-function trainDestroyed(){G.state='over';forkShow(false);G.overT=0;if(G.end){G.endRes=endRecord();pepGive(Math.floor(endDist()/250))}achCheck();profSave();musMode('off');musStinger('lose');for(const c of G.cars){setTimeout(()=>{explosion(c.cx,c.cy,c.cz,3.5,true);sfx('boom')},c.k*260)}
+function trainDestroyed(){G.state='over';forkShow(false);G.overT=0;if(G.end){G.endRes=endRecord();pepGive(Math.floor(endDist()/250))}else{G.overScore=Math.round(G.kills*10+(G.goldTotal||0)+clamp(G.s/TL,0,1)*400);rkSubmit(G.daily?'d'+dayKey():'w'+G.wi,G.overScore)}achCheck();profSave();musMode('off');musStinger('lose');for(const c of G.cars){setTimeout(()=>{explosion(c.cx,c.cy,c.cz,3.5,true);sfx('boom')},c.k*260)}
  setTimeout(()=>showOver(),1700)}
 function victory(){if(G.daily){dayVictory();return}G.state='win';for(const e of G.enemies)if(!e.dead){e.state='flee';e.fleeT=0}clearEvents();sfx('bell');setTimeout(()=>sfx('whistle'),700);G.fwT=0;musMode('calm');musStinger('win');
  const fr=finishRecord();rkSubmit('w'+G.wi,fr.score);pepGive(6+4*fr.stars+3*G.wi+(fr.first?10:0));achCheck();try{const s=loadSave();if(s&&s.wi===G.wi)localStorage.removeItem(SAVEK)}catch(e){}setTimeout(showWin,2200)}
 
 /* ---------- câmera e luz ---------- */
-const CAMDIR=new THREE.Vector3(-Math.cos(38*Math.PI/180)*Math.SQRT1_2,Math.sin(38*Math.PI/180),Math.cos(38*Math.PI/180)*Math.SQRT1_2);
+const CAMDIR0=new THREE.Vector3(-Math.cos(38*Math.PI/180)*Math.SQRT1_2,Math.sin(38*Math.PI/180),Math.cos(38*Math.PI/180)*Math.SQRT1_2);
+const CAMDIR=CAMDIR0.clone(),CAMHL=[CAMH[0],CAMH[1]],_cdT=new THREE.Vector3();
+/* na estação a câmera gira para ver o trem de lado (fica mais fácil tocar nas peças) */
+function camDirTick(dt){if(G.state==='station'&&G.cars.length>1&&PROF.sidecam!==0){const a=G.cars[0],b=G.cars[G.cars.length-1];let dx=a.cx-b.cx,dz=a.cz-b.cz,l=Math.hypot(dx,dz);if(l<.5){dx=a.fx;dz=a.fz;l=Math.hypot(dx,dz)||1}let nx=-dz/l,nz=dx/l;if(nx*CAMH[0]+nz*CAMH[1]<0){nx=-nx;nz=-nz}const P=24*Math.PI/180;_cdT.set(nx*Math.cos(P),Math.sin(P),nz*Math.cos(P))}else _cdT.copy(CAMDIR0);
+ CAMDIR.lerp(_cdT,damp(2.4,dt)).normalize();const h=Math.hypot(CAMDIR.x,CAMDIR.z)||1;CAMHL[0]=CAMDIR.x/h;CAMHL[1]=CAMDIR.z/h}
 const SUNOFF=new THREE.Vector3(-18,42,-26);
 for(const k of BKEYS){const L=BIOMES[k].light;BIOMES[k].LC={fog:new THREE.Color(L.fog),sky:new THREE.Color(L.sky),gnd:new THREE.Color(L.gnd),sun:new THREE.Color(L.sun)}}
 const _cf=new THREE.Color();
@@ -2229,7 +2233,7 @@ function updCamera(dt){let tgt;
  else{const c=G.cars[0];tgt=V3(c.cx+c.fx*5.5,c.cy,c.cz+c.fz*5.5);G.zoomT=1;if(G.state==='play'||G.state==='over')G.zoomT=playView(tgt)}
  G.focus.lerp(tgt,damp(G.state==='play'?5:2.5,dt));
  G.zoom=lerp(G.zoom,G.zoomT*G.userZoom,damp(3,dt));if(Math.abs(camera.zoom-G.zoom)>1e-4){camera.zoom=G.zoom;camera.updateProjectionMatrix()}
- camera.position.copy(G.focus).addScaledVector(CAMDIR,120);camera.lookAt(G.focus);
+ camDirTick(dt);camera.position.copy(G.focus).addScaledVector(CAMDIR,120);camera.lookAt(G.focus);
  sun.position.copy(G.focus).add(SUNOFF);sun.target.position.copy(G.focus);sun.target.updateMatrixWorld();
  {const hw=(camera.right-camera.left)/2/camera.zoom,hh=(camera.top-camera.bottom)/2/camera.zoom,ext=Math.min(80,Math.max(hw,hh*1.45)*1.12+6),SC=sun.shadow.camera;
   if(Math.abs(SC.right-ext)>ext*.06){SC.left=SC.bottom=-ext;SC.right=SC.top=ext;SC.updateProjectionMatrix()}}
@@ -2794,7 +2798,7 @@ function rkSeed(){const L=PROF.rloc=PROF.rloc||{},rec=loadRec();(rec.w||[]).forE
  const e=rec.end;if(e&&e.dist>0&&(!L.end||L.end.s<e.dist))L.end={s:Math.round(e.dist),d:1,t:0,at:Date.now()};
  for(const q of rkQueue())if(q&&q.board&&q.s>0&&(!L[q.board]||L[q.board].s<q.s))L[q.board]={s:q.s,d:q.d,t:q.t,at:q.at};PROF.rq=[];return L}
 /* sincroniza: garante que os melhores recordes deste aparelho estão no placar online */
-async function rkFlush(){if(!RANK_URL||rkBusy||!rkName())return;rkBusy=true;
+async function rkFlush(){if(!RANK_URL||rkBusy||!rkName())return;rkBusy=true;RKS='';
  try{if(!PROF.rok){const c=await rkClaim(rkName());if(c==='taken'){PROF.rname='';profSave();RKS='Apelido já usado por outro jogador';toast('Apelido já usado','Escolha outro no Ranking',1);return}if(c!=='ok')throw RKS||'sem conexão';PROF.rok=1;profSave()}
   const loc=rkSeed();profSave();
   const r=await fetch(RANK_URL,{headers:{Accept:'application/json'},cache:'no-store'});if(!r.ok)throw'leitura '+r.status;const doc=rkSane(await r.json());const id=rkId(),n=rkName();let ch=false;
@@ -3608,22 +3612,27 @@ const eqIc=k=>k[0]==='c'&&k.length===2&&G.wmod&&G.wmod[+k[1]-1]?WMOD[G.wmod[+k[1
 function eqCan(k,gold){if(k[0]==='c'&&k.length===2)return!(G.wmod&&G.wmod[+k[1]-1])&&gold>=wmCost('pai');if(k==='tool')return toolItems(gold).some(it=>!it.dis);if(k==='armor')return!eqInfo('rep',gold).dis||!eqInfo('armor',gold).dis;const q=eqInfo(k,gold);return!q.dis}
 function eqPos(k,v){const c0=G.cars[0];if(!c0)return false;
  if(k==='far'){c0.lamp.getWorldPosition(v);v.y+=.9;v.x+=c0.fx*.6;v.z+=c0.fz*.6;return true}
- if(k==='lamp'){const c=G.cars[1];if(!c)return false;v.set(c.cx+CAMH[0]*1.7,c.cy+.6,c.cz+CAMH[1]*1.7);return true}
- if(k==='armor'){v.set(c0.cx+CAMH[0]*1.7+c0.fx*.9,c0.cy+.6,c0.cz+CAMH[1]*1.7+c0.fz*.9);return true}
- if(k==='tool'){v.set(c0.cx+CAMH[0]*1.7-c0.fx*1.1,c0.cy+.6,c0.cz+CAMH[1]*1.7-c0.fz*1.1);return true}
+ if(k==='lamp'){const c=G.cars[1];if(!c)return false;v.set(c.cx+CAMHL[0]*1.7,c.cy+.6,c.cz+CAMHL[1]*1.7);return true}
+ if(k==='armor'){v.set(c0.cx+CAMHL[0]*1.7+c0.fx*.9,c0.cy+.6,c0.cz+CAMHL[1]*1.7+c0.fz*.9);return true}
+ if(k==='tool'){v.set(c0.cx+CAMHL[0]*1.7-c0.fx*1.1,c0.cy+.6,c0.cz+CAMHL[1]*1.7-c0.fz*1.1);return true}
  if(k==='wagon'){const lc=G.cars[G.cars.length-1],p=tpos(sBack(G.s,lc.off+4.4),{});v.set(p.x,p.y+1.1,p.z);return true}
- if(k[0]==='c'&&k.length===2){const c=G.cars[+k[1]];if(!c)return false;v.set(c.cx-CAMH[0]*1.5,c.cy+.9,c.cz-CAMH[1]*1.5);return true}return false}
+ if(k[0]==='c'&&k.length===2){const c=G.cars[+k[1]];if(!c)return false;v.set(c.cx-CAMHL[0]*1.5,c.cy+.9,c.cz-CAMHL[1]*1.5);return true}return false}
 const carOf=()=>{if(ringE)return ringE[0]==='c'&&ringE.length===2?G.cars[+ringE[1]]:ringE==='lamp'?G.cars[1]:ringE==='wagon'?G.cars[G.cars.length-1]:G.cars[0];const sl=G.slots[ringI];return sl?G.cars.find(c=>c.slots.includes(sl)):null};
 function stagsUpdate(){const c=$('stags');if(ringI>=0||ringE)ringPos();if(G.state!=='station'||!c.firstChild){if(c.firstChild)c.innerHTML='';return}
  const W0=innerWidth,H0=innerHeight,ppu=W0*camera.zoom/(camera.right-camera.left),ts=clamp(ppu*1.25,34,48);
  if(Math.abs((c._ts||0)-ts)>.5){c._ts=ts;c.style.setProperty('--ts',ts.toFixed(1)+'px')}
  const sb=$('staBar').getBoundingClientRect();if(sb.height){const v=(H0-sb.top+8).toFixed(0)+'px';if(c._rdb!==v){c._rdb=v;document.documentElement.style.setProperty('--rdb',v)}}
  const blk=['staBar','rdet'].map(id=>$(id)).filter(e=>e&&!e.classList.contains('hidden')&&e.offsetParent!==null).map(e=>e.getBoundingClientRect());
- const open=ringI>=0||ringE;
+ const open=ringI>=0||ringE,P=[];
  for(const b of c.children){if(b.dataset.e){if(!eqPos(b.dataset.e,_v)){b.style.display='none';continue}}else{const sl=G.slots[+b.dataset.i];if(!sl){b.style.display='none';continue}sl.anchor.getWorldPosition(_v);_v.y+=sl.tur?1.5:.6}_v.project(camera);
   const x=(_v.x+1)/2*W0,y=(1-_v.y)/2*H0,me=open&&(b.dataset.e?b.dataset.e===ringE:+b.dataset.i===ringI);
   const hid=me||x<14||x>W0-14||y<14||y>H0-14||blk.some(r=>x>r.left-12&&x<r.right+12&&y>r.top-12&&y<r.bottom+12);
-  b.style.display=hid?'none':'';b.classList.toggle('dim',!!open);if(!hid){b.style.left=x.toFixed(1)+'px';b.style.top=y.toFixed(1)+'px'}}}
+  b.style.display=hid?'none':'';b.classList.toggle('dim',!!open);if(!hid){const eq=!!b.dataset.e,sp=W0<H0?ts*.5:0;P.push({b,x,y:y+(eq?sp:-sp),eq})}}
+ /* afasta ícones que se encostam (equipamentos descem, torres sobem) */
+ const md=ts*1.08;for(let it=0;it<8;it++){let mv=false;for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],q=P[j];let dx=q.x-a.x,dy=q.y-a.y;const d=Math.hypot(dx,dy);if(d>=md)continue;mv=true;
+  if(d<.5){dx=0;dy=a.eq===q.eq?1:(q.eq?1:-1)}else{dx/=d;dy/=d}if(a.eq!==q.eq){const s=q.eq?1:-1;dy=Math.abs(dy)*s+.6*s;const m=Math.hypot(dx,dy);dx/=m;dy/=m}
+  const push=(md-d)/2+.5;a.x-=dx*push;a.y-=dy*push;q.x+=dx*push;q.y+=dy*push}if(!mv)break}
+ for(const o of P){o.b.style.left=o.x.toFixed(1)+'px';o.b.style.top=o.y.toFixed(1)+'px'}}
 /* menu circular sobre o lugar do trem: 1º toque mostra os detalhes, 2º toque confirma */
 let ringI=-1,ringE=null,ringPick=-1,ringItems=[];const AIMN={near:'Ameaça',strong:'Forte',air:'Voadores'};
 const AIMD={near:'Atira no inimigo mais perto do trem.',strong:'Atira no inimigo com mais vida.',air:'Prefere os voadores.'};
@@ -3751,7 +3760,10 @@ function showWorlds(){const rec=loadRec(),un=rec.unlocked||1;$('title').classLis
  requestAnimationFrame(()=>{const g=$('wgrid'),c=g.children[Math.min(un,WORLDS.length)-1];if(c&&g.scrollWidth>g.clientWidth+4)g.scrollLeft=c.offsetLeft-(g.clientWidth-c.offsetWidth)/2;wdotSync()})}
 function wdotSync(){const g=$('wgrid'),d=$('wdots');if(!g||!d)return;const cx=g.scrollLeft+g.clientWidth/2;let bi=0,bd=1e9;[...g.children].forEach((c,i)=>{const m=Math.abs(c.offsetLeft+c.offsetWidth/2-cx);if(m<bd){bd=m;bi=i}});[...d.children].forEach((e,i)=>e.classList.toggle('on',i===bi))}
 async function pickWorld(wi){auInit();sfx('click');$('worlds').classList.add('hidden');if(wi===0)tutStart();await startFrom(null,wi);banner(WORLDS[wi].name,WORLDS[wi].sub)}
-function showOver(){const cp=G.cp,pr=G.pepRun?` Você ganhou ${G.pepRun} pepitas para a Oficina.`:'';if(G.end){const r=G.endRes||{dist:Math.round(endDist())};$('overTxt').textContent=`A Expedição percorreu ${r.dist} m e chegou ao trecho ${G.end.leg+1}.${r.newRec?' Novo recorde!':r.prev?' Recorde: '+r.prev+' m.':''}${pr}`}else $('overTxt').textContent=`Você chegou a ${Math.round(G.s/TL*100)}% do caminho e derrotou ${G.kills} inimigos.${pr}`;$('bRetry').textContent='Tentar de novo em '+W.names[cp?cp.ns:0];$('over').classList.remove('hidden')}
+function rkOverLine(){const el=$('overTxt');if(!el)return;const sc=G.end?'':` Pontuação: ${(G.overScore||0).toLocaleString('pt-BR')}.`;let st='';
+ if(RANK_URL)st=!rkName()?' Escolha um apelido no Ranking para entrar no placar online.':RKS==='ok'?' Enviada ao ranking online.':RKS?' Ranking: não foi possível enviar ('+RKS+').':' Enviando ao ranking…';el.textContent+=sc+st;
+ if(RANK_URL&&rkName()&&!RKS&&!G._rkW){G._rkW=1;setTimeout(()=>{G._rkW=0;if(!$('over').classList.contains('hidden')){showOver()}},2500)}}
+function showOver(){const cp=G.cp,pr=G.pepRun?` Você ganhou ${G.pepRun} pepitas para a Oficina.`:'';if(G.end){const r=G.endRes||{dist:Math.round(endDist())};$('overTxt').textContent=`A Expedição percorreu ${r.dist} m e chegou ao trecho ${G.end.leg+1}.${r.newRec?' Novo recorde!':r.prev?' Recorde: '+r.prev+' m.':''}${pr}`}else $('overTxt').textContent=`Você chegou a ${Math.round(G.s/TL*100)}% do caminho e derrotou ${G.kills} inimigos.${pr}`;rkOverLine();$('bRetry').textContent='Tentar de novo em '+W.names[cp?cp.ns:0];$('over').classList.remove('hidden')}
 function showWin(){const r=G.lastRes||{stars:1,score:0},w=WORLDS[G.wi];hud(false);
  if(r.day){$('winTitle').textContent='Desafio do dia concluído!';$('winTxt').textContent=w.name+' · '+(G.mods||[]).map(k=>MODS[k].n).join(' · ');
   $('winStars').innerHTML=[0,1,2].map(k=>`<i data-k="${k}">★</i>`).join('');
