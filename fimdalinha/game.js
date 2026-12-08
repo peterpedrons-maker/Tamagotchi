@@ -1573,7 +1573,7 @@ function auInit(){if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();retur
   AU.rev=c.createConvolver();AU.rev.buffer=ir;const rvo=c.createGain();rvo.gain.value=.6;AU.rev.connect(rvo).connect(comp);
   AU.sfxG=c.createGain();AU.sfxG.gain.value=AU.vol.s*SFXM;AU.sfxG.connect(comp);
   AU.ambG=c.createGain();AU.ambG.gain.value=AU.vol.s*.42;AU.ambG.connect(comp);const as=c.createGain();as.gain.value=.12;AU.ambG.connect(as).connect(AU.rev);
-  AU.musT=c.createGain();AU.musT.gain.value=AU.vol.m*.74;AU.musT.connect(comp);AU.musG=c.createGain();AU.musG.gain.value=AU.vol.m*.55;AU.musG.connect(comp);const ms=c.createGain();ms.gain.value=.32;AU.musG.connect(ms).connect(AU.rev);
+  AU.musT=c.createGain();AU.musT.gain.value=AU.vol.m*.62;AU.musT.connect(comp);AU.musG=c.createGain();AU.musG.gain.value=AU.vol.m*.55;AU.musG.connect(comp);const ms=c.createGain();ms.gain.value=.32;AU.musG.connect(ms).connect(AU.rev);
   AU.flameG=c.createGain();AU.flameG.gain.value=0;AU.flameG.connect(AU.sfxG);
   musInit();auRender();smpLoadAll();setTimeout(realFxLoad,200)}catch(e){console.warn(e);AU.ctx=null}}
 /* renderiza tudo aos poucos, sem travar o jogo */
@@ -1586,7 +1586,7 @@ function auRender(){const q=['click','tab','coin','gun','pop','clack','chug','hi
 /* efeitos sonoros ficam um pouco abaixo da música */
 const SFXM=.5;
 function auMute(on){AU.on=on;if(AU.master)AU.master.gain.setTargetAtTime(on?.72:0,AU.ctx.currentTime,.05)}
-function auVol(m,s){AU.vol.m=m;AU.vol.s=s;if(AU.ctx){const t=AU.ctx.currentTime;AU.musG.gain.setTargetAtTime(m*.55,t,.05);AU.musT.gain.setTargetAtTime(m*.74,t,.05);AU.sfxG.gain.setTargetAtTime(s*SFXM,t,.05);AU.ambG.gain.setTargetAtTime(s*.42,t,.05)}}
+function auVol(m,s){AU.vol.m=m;AU.vol.s=s;if(AU.ctx){const t=AU.ctx.currentTime;AU.musG.gain.setTargetAtTime(m*.55,t,.05);AU.musT.gain.setTargetAtTime(m*.62,t,.05);AU.sfxG.gain.setTargetAtTime(s*SFXM,t,.05);AU.ambG.gain.setTargetAtTime(s*.42,t,.05)}}
 /* níveis de ambiente (0..1), chamados a cada quadro */
 function auAmb(lv){if(!AU.ctx)return;const t=AU.ctx.currentTime;for(const k in lv){const g=AU.amb[k];if(!g)continue;const v=clamp(lv[k],0,1)*AMBV[k];if(Math.abs((AU.ambLv[k]??-1)-v)<.004)continue;AU.ambLv[k]=v;g.gain.setTargetAtTime(v,t,.35)}}
 const _ap=new THREE.Vector3();
@@ -1699,10 +1699,10 @@ const SONGS=[
   dr:{calm:{taiko:'o.......o.......'},action:{taiko:'x.....x.x.......',kick:'x.......x.......',snare:'....x.......x...',hat:'..o...o...o...o.'},boss:{taiko:'x..x..x.x..x.xx.',kick:'x...x...x...x...',snare:'....x.......x...',timp:'x...............'}},
   A:mel('4 - - - 3 - 2 - | 1 - - - 0 - - . | 3 - - - 4 - 3 - | 2 - - - - - . .'),B:mel('7 - - - 6 - 4 - | 5 - - - 4 - - . | 3 - - 4 2 - - - | 0 - - - - - . .')}];
 const DRV={tomf:.55,timp:.6,kick:.9,snare:.5,brush:.4,hat:.22,ohat:.25,shaker:.22,sleigh:.3,block:.35,block2:.35,tom:.55,taiko:.8,clap:.4,crash:.35};
-/* música gravada (OpenGameArt, CC0/CC-BY): trilha ambiente com toque mecânico/steampunk, em streaming com crossfade */
+/* música gravada (OpenGameArt, CC0/CC-BY): faixas em streaming com crossfade */
 const MUS={on:false,song:0,mode:'calm',title:false};
-const TRK={title:{},w0c:{},w0a:{xf:5},w1c:{},w1a:{xf:5},w2c:{},w2a:{},w3c:{xf:6},w3a:{},w4c:{},w4a:{},boss:{v:.9}};
-const WMUS=[{calm:'w0c',action:'w0a',boss:'boss'},{calm:'w1c',action:'w1a',boss:'boss'},{calm:'w2c',action:'w2a',boss:'boss'},{calm:'w3c',action:'w3a',boss:'boss'},{calm:'w4c',action:'w4a',boss:'boss'}];
+const TRK={title:{v:.85},w0c:{},w0a:{v:.85},w1c:{},w1a:{v:.8},w2c:{},w2a:{v:.85},w3c:{xf:.3},w3a:{xf:.3},w4c:{},w4a:{},w4b:{v:.85},boss:{v:.85}};
+const WMUS=[{calm:'w0c',action:'w0a',boss:'boss'},{calm:'w1c',action:'w1a',boss:'boss'},{calm:'w2c',action:'w2a',boss:'boss'},{calm:'w3c',action:'w3a',boss:'boss'},{calm:'w4c',action:'w4a',boss:'w4b'}];
 const DK=[];let dkCur=-1;const trkPos={};
 function musInit(){const c=AU.ctx;for(let i=0;i<3;i++){const el=new Audio();el.preload='auto';el.loop=false;const g=c.createGain();g.gain.value=0;
   try{c.createMediaElementSource(el).connect(g)}catch(e){console.warn(e)}g.connect(AU.musT);const d={el,g,k:null,stopAt:0,looping:0};
@@ -1719,7 +1719,7 @@ function trkPlay(k,fi,from){const c=AU.ctx;let i=DK.findIndex((d,j)=>j!==dkCur&&
 function trkStop(d,fo){if(!d||!d.k)return;const t=AU.ctx.currentTime;trkPos[d.k]=d.el.currentTime;d.g.gain.cancelScheduledValues(t);d.g.gain.setValueAtTime(d.g.gain.value,t);d.g.gain.linearRampToValueAtTime(0,t+fo);d.k=null;d.stopAt=performance.now()+fo*1000+150}
 function trkTick(){if(!AU.ctx||!DK.length)return;const now=performance.now();for(const d of DK)if(!d.k&&d.stopAt&&now>d.stopAt){d.el.pause();d.stopAt=0}
  if(document.hidden)return;const w=trkWant(),cur=DK[dkCur];
- if(!cur||cur.k!==w){const hard=w==='boss'||!w;trkStop(cur,hard?.9:2.4);dkCur=-1;if(w){let from=0;if(/c$|title/.test(w)){from=trkPos[w]||0;const du=TRK[w].du;if(du&&from>du-12)from=0}trkPlay(w,hard?.5:2.6,from)}return}
+ if(!cur||cur.k!==w){const hard=w==='boss'||w==='w4b'||!w;trkStop(cur,hard?.9:2.4);dkCur=-1;if(w){let from=0;if(/c$|title/.test(w)){from=trkPos[w]||0;const du=TRK[w].du;if(du&&from>du-12)from=0}trkPlay(w,hard?.5:2.6,from)}return}
  const e=cur.el,du=e.duration,xf=TRK[w].xf??4;if(du&&isFinite(du)){TRK[w].du=du;if(!cur.looping&&e.currentTime>du-xf-.06){cur.looping=1;trkStop(cur,xf);dkCur=-1;trkPlay(w,xf,0)}}}
 /* destrava os elementos de áudio no primeiro toque (iOS) */
 let trkUnl=0;function trkUnlock(){if(trkUnl||!DK.length)return;trkUnl=1;for(const d of DK)if(!d.k){const p=d.el.play();if(p)p.then(()=>{if(!d.k)d.el.pause()}).catch(()=>{})}}
