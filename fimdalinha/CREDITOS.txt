@@ -35,20 +35,20 @@ Os sons foram recortados, normalizados e convertidos para MP3.
 
 Música
 ------
-Faixas gravadas (pasta snd/music/), todas do OpenGameArt.org:
-- title: "Spaghetti Western Theme (Orchestral)", de linxiaoma. CC-BY 4.0.
-- w0c: "Un désert", de Komiku (Loyalty Freak Music). CC0.
-- w0a: "Wasteland Caravan", de vitalezzz. CC0.
-- w1c: "Stone Road", de Tausdei. CC-BY 4.0.
-- w1a: "No Country for Old Alex", de Pro Sensory. CC0.
-- w2c: "RPG - Misty Mountains", de Hitctrl. CC-BY 3.0.
-- w2a: "Mist Covered Mountains", de Bo Jingles. CC-BY 3.0.
-- w3c, w3a: "Negev Desert" e "Negev Fight" (de "Desert Calmness and Fighting (orchestral)"), de Dizzy Crow. CC0.
-- w4c: "RPG Ambient 4 (The Dark Wood)", de Hitctrl. CC-BY 3.0.
-- w4a: "RPG - The Graveyard", de Hitctrl. CC-BY 3.0.
-- w4b: "Drums in the Deepwood", de Elyvilon. CC-BY 4.0.
-- boss: "Showdown (Battle)", de el-corleo. CC-BY 3.0.
-As faixas foram recortadas, normalizadas e convertidas para MP3 a 96 kbps.
+Faixas gravadas (pasta snd/music/), todas do OpenGameArt.org. Trilha ambiente com toque mecânico/steampunk:
+- title: "The Workshop", de croolbitstudios. CC-BY 4.0.
+- w0c: "HitCtrl - Searching Within (Ambient)", de Hitctrl. CC-BY 3.0.
+- w0a: "10 Mysteries of The Mechanical Prince", de Magnesus (tkucza). CC-BY 3.0.
+- w1c: "Desert Wasteland", de tcarisland. CC-BY 4.0.
+- w1a: "Iron wasteland", de Alexandr Zhelanov. CC-BY 4.0.
+- w2c: "Long Winter", de Indieteur. CC0.
+- w2a: "Chill Arctic Ambient Theme", de Wolfgang_. CC-BY 4.0.
+- w3c: "Deep Humidity", de TinyWorlds. CC0.
+- w3a: "Heart of Machine", de Alexandr Zhelanov. CC-BY 3.0.
+- w4c: "Dark Forest Theme", de cynicmusic. CC0.
+- w4a: "Ghosts in the Machine", de Ruskerdax. CC0.
+- boss: "Menacing Otherworld", de Ruskerdax. CC0.
+As faixas foram recortadas, normalizadas e convertidas para MP3 a 96 kbps. "The Workshop" junta a introdução e duas repetições do trecho em loop.
 Licenças: https://creativecommons.org/licenses/by/3.0/ e https://creativecommons.org/licenses/by/4.0/
 
 Vinhetas curtas: amostras de instrumentos FluidR3 GM SoundFont (MIT). Veja snd/CREDITS.txt.
