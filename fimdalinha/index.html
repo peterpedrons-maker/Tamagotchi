@@ -674,6 +674,16 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
 .dym div{background:rgba(0,0,0,.25);border-radius:10px;padding:6px 10px;margin:5px 0}.dym b{display:block;color:#ffd04a}.dym span{font-size:13px;font-weight:700}
 .dyt{display:flex;align-items:center;gap:6px;margin:8px 0}.dyt small{font-weight:800;color:#f0dcc0;margin-right:4px}.dyt svg{width:34px;height:34px}
 .dyr{font-size:13px;font-weight:800;text-align:center;margin:6px 0 10px}
+
+#rank .box{max-width:440px;width:calc(100% - 24px)}
+.rkn{display:flex;gap:8px;margin:4px 0 10px}.rkn input{flex:1;min-width:0;font:800 16px Nunito,sans-serif;padding:8px 12px;border-radius:10px;border:2px solid #8a5a14;background:#fff3dc;color:#2a1608}
+.rkt{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.rkt::-webkit-scrollbar{display:none}
+.rkt button{flex:none;font:900 13px Nunito,sans-serif;color:#fff3dc;background:rgba(28,15,7,.6);border:2px solid #8a5a14;border-radius:16px;padding:4px 11px;cursor:pointer}.rkt button.on{background:#b8862a;border-color:#ffe2a8}
+#rkList{max-height:min(46vh,420px);overflow-y:auto;margin:6px 0 10px}
+.rkl{list-style:none;margin:0;padding:0}.rkl li{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:10px;font-weight:800}.rkl li:nth-child(odd){background:rgba(0,0,0,.2)}
+.rkl li b{width:26px;text-align:center;color:#ffd04a;font-size:16px}.rkl li:nth-child(1) b{color:#ffe46a}.rkl li span{flex:1;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rkl li i{font-style:normal;color:#ffe2a8}
+.rkl li.me{background:rgba(255,208,74,.25)!important;outline:2px solid #ffd04a}.rkl em{font-style:normal;font-size:10.5px;border-radius:6px;padding:0 5px;vertical-align:1px}.rkl em.h{background:#a8321e}.rkl em.e{background:#3e8a32}
+.rkmsg{text-align:center;font-weight:800;opacity:.85;padding:14px 6px}.rkme{text-align:center;font-size:13px;font-weight:800;margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -707,7 +717,7 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
  <div class="stack"><button id="bStart" class="btn">Jogar</button><button id="bCont" class="btn sec hidden"></button>
   <div class="row2t"><button id="bEnd" class="btn sec">Expedição<small>Trilho sem fim</small></button><button id="bDay" class="btn sec">Desafio do dia<small>3 ondas, regras novas todo dia</small></button></div>
   <div class="row2t"><button id="bOfc" class="btn sec">Oficina<small id="titlePep"></small></button></div></div>
- <div class="row2t sm"><button id="bHow" class="btn sec sm">Como jogar</button><button id="bGfx2" class="btn sec sm">Gráficos: Alto</button></div>
+ <div class="row2t sm"><button id="bRank" class="btn sec sm">Ranking</button><button id="bHow" class="btn sec sm">Como jogar</button><button id="bGfx2" class="btn sec sm">Gráficos: Alto</button></div>
  <p id="fsTip" class="hidden">Para jogar em tela cheia no iPhone: toque em Compartilhar e depois em <b>Adicionar à Tela de Início</b>.</p>
  <div id="how" class="panel fr"><ul>
   <li>O carrinho anda sozinho pelo trilho e as <b>torres atiram sozinhas</b>.</li>
@@ -721,6 +731,7 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
  <div class="tabs" id="otabs"><button data-o="up">Melhorias</button><button data-o="skin">Pinturas</button><button data-o="ach">Conquistas</button></div>
  <div class="obody" id="obody"></div><div class="ofoot"><button id="bOBack" class="btn sec">Voltar</button></div></div></div>
 <div id="day" class="ov hidden"><div class="box panel fr"><h2>Desafio do dia</h2><div id="dayBody"></div><div class="stack"><button id="bDayGo" class="btn">Partir ▶</button><button id="bDayBack" class="btn sec">Voltar</button></div></div></div>
+<div id="rank" class="ov hidden"><div class="box panel fr"><h2>Ranking</h2><div class="rkn"><input id="rkName" maxlength="14" placeholder="Seu apelido" aria-label="Seu apelido" autocomplete="off"><button id="bRkSave" class="btn sm">Salvar</button></div><div id="rkTabs" class="rkt"></div><div id="rkList"></div><div class="stack"><button id="bRkBack" class="btn sec">Voltar</button></div></div></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="coach" class="panel hidden" role="status"><span class="face"></span><p></p><button id="bSkip" class="btn sec sm">Pular</button></div>
 <div id="pause" class="ov hidden"><div class="box panel fr"><h2>Pausa</h2><p>O carrinho espera por você.</p><div class="vols"><label>Música <input type="range" id="vMus" min="0" max="100" aria-label="Volume da música"></label><label>Efeitos <input type="range" id="vSfx" min="0" max="100" aria-label="Volume dos efeitos"></label></div><div class="stack"><button id="bResume" class="btn">Continuar</button><button id="bGfx" class="btn sec">Efeitos visuais</button><button id="bQuit" class="btn sec">Voltar ao início</button></div></div></div>

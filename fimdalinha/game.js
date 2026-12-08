@@ -140,9 +140,10 @@ const WORLDS=[
   names:['Forja Antiga','Saída Sombria','Charco Negro','Ilha dos Sapos','Clareira Morta','Casa da Bruxa'],stK:'town',finK:'town',feat:[{k:'lake',a:1,f0:.3,f1:.8},{k:'lake',a:3,f0:.2,f1:.65}],boss:'witch',unlockT:[],unlockK:['flr'],music:4},
 ];
 
+const TRKN=100;
 function genTrack(wd){
  srand(wd.seed);const ctrl=[];let x=-40,z=0,a=0,da=0;
- for(let i=0;i<64;i++){ctrl.push(new THREE.Vector3(x,0,z));da=da*.55+rnd(-wd.twist,wd.twist);a=clamp(a+da,-1.05,1.05)*.88;x+=Math.cos(a)*31;z+=Math.sin(a)*31}
+ for(let i=0;i<TRKN;i++){ctrl.push(new THREE.Vector3(x,0,z));da=da*.55+rnd(-wd.twist,wd.twist);a=clamp(a+da,-1.05,1.05)*.88;x+=Math.cos(a)*31;z+=Math.sin(a)*31}
  const cv=new THREE.CatmullRomCurve3(ctrl,false,'centripetal');cv.arcLengthDivisions=8000;
  TL=cv.getLength()-20;TN=Math.ceil(TL/.5);TDS=TL/TN;const pts=cv.getSpacedPoints(Math.ceil((TL+20)/TDS));
  TX=new Float32Array(TN+1);TZ=new Float32Array(TN+1);TY=new Float32Array(TN+1);TAX=new Float32Array(TN+1);TAZ=new Float32Array(TN+1);TCU=new Float32Array(TN+1);
@@ -1800,10 +1801,10 @@ const DYN_RANGE=24,DYN_RECH=7,NWAVES=5;
 const G={state:'loading',wi:0,s:0,v:0,vMax:6.6,ns:1,hp:210,gold:0,armor:0,dynLv:0,dyn:3,dynCd:0,wagons:1,cars:[],slots:[],enemies:[],proj:[],time:0,kills:0,goldTotal:0,
  tl:{rep:0,ovr:0,frz:0,air:0,flr:0},tcd:{rep:0,ovr:0,frz:0,air:0,flr:0},tcdMax:{rep:1,ovr:1,frz:1,air:1,flr:1},ovrT:0,risk:false,fork:null,events:[],block:null,
  seen:{},evFired:[],spawnT:0,clock:0,userZoom:1,boss:null,cp:null,zoom:1,zoomT:1,focus:V3(),dist:0,clack:0,smokeT:0,sel:-1,hitT:0,overT:0,camS:0,mouse:{x:0,y:0,in:false},npcs:[]};
-const hpMax=()=>Math.round((120+90*G.wagons+45*G.armor)*(1+.08*PU('hp'))*modV('hpm')),dynMax=()=>modA('nodyn')?0:3+G.dynLv+PU('dyn'),dynDmg=()=>80*(1+.3*G.dynLv)*(1+.12*PU('dyn'));
+const hpMax=()=>Math.round((120+90*G.wagons+45*G.armor+80*wmN('bli'))*(1+.08*PU('hp'))*modV('hpm')),dynMax=()=>modA('nodyn')?0:3+G.dynLv+PU('dyn')+2*wmN('pai'),dynDmg=()=>80*(1+.3*G.dynLv)*(1+.12*PU('dyn'))*(1+.2*wmN('pai'));
 const ARMOR_COST=[90,140,200],WAGON_COST=[220,380];
 const onDet=()=>!!(W.dOn&&G.state==='play'&&G.s>W.dOn.A-8&&G.s-trainLen()<W.dOn.B+4);
-const goldMul=()=>GOLDM[G.wi]*difV('gold')*(1+.06*PU('loot'))*endGold(),dmgMul=()=>1+(DMGM0[G.wi]-1)*wRamp();
+const goldMul=()=>GOLDM[G.wi]*difV('gold')*(1+.12*wmN('cof'))*(1+.06*PU('loot'))*endGold(),dmgMul=()=>1+(DMGM0[G.wi]-1)*wRamp();
 
 /* ---------- carrinho ---------- */
 function rebuildTrain(turrets){
@@ -1813,7 +1814,7 @@ function rebuildTrain(turrets){
  G.slots=G.cars.flatMap(c=>c.slots);
  const lc=G.cars[G.cars.length-1];if(lc.tail)lc.tail.visible=true;ltDress();
  (turrets||[]).forEach((t,i)=>{if(t&&G.slots[i])setTurret(G.slots[i],t[0],t[1],t[2])});
- placeTrain(0)}
+ wagonDress();placeTrain(0)}
 function setTurret(sl,type,lvl,prio){const keep=prio||(sl.tur&&sl.tur.prio)||'near';if(sl.tur)sl.anchor.remove(sl.tur.model.g);
  if(!type){sl.tur=null;return}const m=buildTurret(type,lvl);sl.anchor.add(m.g);sl.tur={type,lvl,prio:keep,cd:R(0,.3),yawW:sl.car.yaw||0,model:m,target:null,retT:0,rec:0,spin:0}}
 const _fa=new THREE.Vector3(),_fb=new THREE.Vector3(),_bx=new THREE.Vector3(),_by=new THREE.Vector3(),_bz=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0),_qr=new THREE.Quaternion();
@@ -1979,7 +1980,7 @@ function dropCrate(x,y,z){const m=new THREE.Group();m.add(mesh(EG.crate),mesh(EG
  G.proj.push({kind:'crate',m,x0:x,y0:y,z0:z,x1:tx,y1:heightAt(tx,tz)+.4,z1:tz,t:0,T:2.2,h:0})}
 
 /* ---------- dano no carrinho ---------- */
-function hurtTrain(dmg,c){if(G.state!=='play')return;dmg=Math.round(dmg*difV('dmg'));G.hp-=dmg;G.dmgWave=(G.dmgWave||0)+dmg;c=c||G.cars[0];c.flash=.09;popNum(c.cx,c.cy+2.2,c.cz,'-'+dmg,'bad');sfx('hit',.06,c.cx,c.cz);G.hitT=.35;
+function hurtTrain(dmg,c){if(G.state!=='play')return;dmg=Math.round(dmg*difV('dmg')*(c&&c.k>0&&G.wmod&&G.wmod[c.k-1]==='bli'?.75:1));G.hp-=dmg;G.dmgWave=(G.dmgWave||0)+dmg;c=c||G.cars[0];c.flash=.09;popNum(c.cx,c.cy+2.2,c.cz,'-'+dmg,'bad');sfx('hit',.06,c.cx,c.cz);G.hitT=.35;
  if(G.hp<=0){G.hp=0;trainDestroyed()}}
 
 /* ---------- torres ---------- */
@@ -2095,7 +2096,7 @@ function forkPick(risk){const F=G.fork;if(!F||F.st!==1)return;F.st=2;forkShow(fa
 /* ---------- eventos no trilho ---------- */
 const ROCKNAME={prairie:'Deslizamento',canyon:'Desabamento',mine:'Desabamento',snow:'Avalanche',lava:'Rochas vulcânicas',swamp:'Árvores caídas'};
 function genEvents(){const a=W.st[G.ns-1],b=W.st[G.ns],L=b-a,boss=G.ns===NWAVES,ev=[];
- const dt0=W.det[G.ns];const nC=Math.random()<.4?2:1;for(let k=0;k<nC;k++){let s=a+L*R(.12,.82);if(dt0&&s>dt0.A-10&&s<dt0.B+10)s=s<(dt0.A+dt0.B)/2?dt0.A-25:dt0.B+25;ev.push({kind:'chest',s})}
+ const dt0=W.det[G.ns];const nC=Math.random()<.45?3:2;for(let k=0;k<nC;k++){let s=a+L*R(.12,.82);if(dt0&&s>dt0.A-10&&s<dt0.B+10)s=s<(dt0.A+dt0.B)/2?dt0.A-25:dt0.B+25;ev.push({kind:'chest',s})}
  if(!boss&&G.ns>=2)ev.push({kind:Math.random()<.6?'rocks':'ambush',s:a+L*R(.35,.68)});
  if(Math.random()<.55)ev.push({kind:'balloon',s:a+L*R(.2,.7)});
  specialEvents(ev,a,b,L,boss);
@@ -2147,7 +2148,7 @@ function updTrain(dt){
 
 /* ---------- salvar, recordes ---------- */
 const SAVEK='fimdalinha.v2',RECK='fimdalinha.rec.v2';
-function snapshot(){return{lf:G.lf||0,ll:G.ll||0,wi:G.wi,ns:G.ns,gold:Math.round(G.gold),hp:G.hp,armor:G.armor,dynLv:G.dynLv,wagons:G.wagons,turrets:G.slots.map(s=>s.tur?[s.tur.type,s.tur.lvl,s.tur.prio]:null),tl:{...G.tl},kills:G.kills,time:G.time,goldTotal:Math.round(G.goldTotal),bossKilled:G.bossKilled||0,end:G.end?{...G.end}:null,pst:G.pst||0,dif:G.dif??1,daily:G.daily||null,mods:G.mods||null}}
+function snapshot(){return{lf:G.lf||0,ll:G.ll||0,wi:G.wi,ns:G.ns,gold:Math.round(G.gold),hp:G.hp,armor:G.armor,dynLv:G.dynLv,wagons:G.wagons,turrets:G.slots.map(s=>s.tur?[s.tur.type,s.tur.lvl,s.tur.prio]:null),tl:{...G.tl},kills:G.kills,time:G.time,goldTotal:Math.round(G.goldTotal),bossKilled:G.bossKilled||0,end:G.end?{...G.end}:null,pst:G.pst||0,dif:G.dif??1,daily:G.daily||null,mods:G.mods||null,wm:(G.wmod||[]).slice()}}
 function saveCP(){G.cp=snapshot();if(G.daily)return;try{localStorage.setItem(SAVEK,JSON.stringify(G.cp))}catch(e){}}
 function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVEK));return s&&s.wi>=0&&s.wi<WORLDS.length?s:null}catch(e){return null}}
 function loadRec(){try{const r=JSON.parse(localStorage.getItem(RECK));if(r&&Array.isArray(r.w))return r}catch(e){}return{unlocked:1,w:[]}}
@@ -2163,7 +2164,7 @@ function clearWorld(){clearMarks();poolClear();G.sub=null;G.slowT=0;G.turFrz=0;s
 function newCP(wi){return{wi,ns:0,gold:START_GOLD[wi]+35*PU('gold'),hp:null,armor:0,dynLv:0,wagons:1,turrets:[null,['gat',1,'near'],null],tl:{rep:0,ovr:0,frz:0,air:0,flr:0},lf:0,ll:0,kills:0,time:0,goldTotal:0,bossKilled:0,dif:difNow()}}
 async function startFrom(cp,wi=0){if(!cp){cp=newCP(wi);PROF.st.runs++;profSave()}hideOv();$('title').classList.add('hidden');
  const wd=cp.end?endWorld(cp.end.leg,cp.end.seed):null;if(W.key!==(wd?wd.key:cp.wi))await loadWorld(cp.wi,wd);clearWorld();
- G.end=cp.end?{...cp.end}:null;G.pst=cp.pst||0;G.dif=cp.dif??1;G.daily=cp.daily||null;G.mods=cp.mods||[];G.dmgWave=0;if(cp.ns===0&&(!cp.end||cp.end.leg===0))G.pepRun=0;
+ G.end=cp.end?{...cp.end}:null;G.pst=cp.pst||0;G.dif=cp.dif??1;G.daily=cp.daily||null;G.mods=cp.mods||[];G.wmod=(cp.wm||[]).slice();G.dmgWave=0;if(cp.ns===0&&(!cp.end||cp.end.leg===0))G.pepRun=0;
  Object.assign(G,{lf:cp.lf||0,ll:cp.ll||0,wi:cp.wi,ns:cp.ns,gold:cp.gold,armor:cp.armor,dynLv:cp.dynLv,wagons:cp.wagons,kills:cp.kills,time:cp.time,goldTotal:cp.goldTotal,bossKilled:cp.bossKilled||0,v:0,seen:{},evFired:[],
   tl:{rep:0,ovr:0,frz:0,air:0,flr:0,...(cp.tl||{})},tcd:{rep:0,ovr:0,frz:0,air:0,flr:0},flrT:0,ovrT:0,risk:false,fork:null,paused:false,detSt:0});W.dOn=null;forkShow(false);
  for(let w=1;w<=cp.ns;w++)for(const t of wavePreview(cp.wi,w))G.seen[t]=1;
@@ -2185,7 +2186,7 @@ function depart(){if(G.state!=='station')return;tutEv('depart');closeShop();save
 function trainDestroyed(){G.state='over';forkShow(false);G.overT=0;if(G.end){G.endRes=endRecord();pepGive(Math.floor(endDist()/250))}achCheck();profSave();musMode('off');musStinger('lose');for(const c of G.cars){setTimeout(()=>{explosion(c.cx,c.cy,c.cz,3.5,true);sfx('boom')},c.k*260)}
  setTimeout(()=>showOver(),1700)}
 function victory(){if(G.daily){dayVictory();return}G.state='win';for(const e of G.enemies)if(!e.dead){e.state='flee';e.fleeT=0}clearEvents();sfx('bell');setTimeout(()=>sfx('whistle'),700);G.fwT=0;musMode('calm');musStinger('win');
- const fr=finishRecord();pepGive(6+4*fr.stars+3*G.wi+(fr.first?10:0));achCheck();try{const s=loadSave();if(s&&s.wi===G.wi)localStorage.removeItem(SAVEK)}catch(e){}setTimeout(showWin,2200)}
+ const fr=finishRecord();rkSubmit('w'+G.wi,fr.score);pepGive(6+4*fr.stars+3*G.wi+(fr.first?10:0));achCheck();try{const s=loadSave();if(s&&s.wi===G.wi)localStorage.removeItem(SAVEK)}catch(e){}setTimeout(showWin,2200)}
 
 /* ---------- câmera e luz ---------- */
 const CAMDIR=new THREE.Vector3(-Math.cos(38*Math.PI/180)*Math.SQRT1_2,Math.sin(38*Math.PI/180),Math.cos(38*Math.PI/180)*Math.SQRT1_2);
@@ -2213,7 +2214,8 @@ function playView(tc){_v.set(1,0,0).applyQuaternion(camera.quaternion);_v2.set(0
  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const L=trainLen(),q={},F=G.fork&&G.fork.st===1?G.fork.d:null;
  const add=(p,h)=>{const dx=p.x-tc.x,dy=p.y+h-tc.y,dz=p.z-tc.z,a=dx*_v.x+dy*_v.y+dz*_v.z,b=dx*_v2.x+dy*_v2.y+dz*_v2.z;if(a<x0)x0=a;if(a>x1)x1=a;if(b<y0)y0=b;if(b>y1)y1=b};
  const dg=G.enemies.find(e=>e.type==='digger'&&!e.dead&&e.s>G.s&&e.s-G.s<56);let kA=F?Math.max(-30,Math.min(-8,G.s-(F.A+8))):-8;if(dg)kA=Math.min(kA,Math.max(-30,G.s-dg.s-2));
- for(let k=kA;k<=L+1;k+=k<-8?3:1){const p=tpos(sBack(G.s,k),q);for(const h of[-.3,3.4])add(p,h)}
+ const rd=G.sub&&G.sub.type==='raider'&&!G.sub.dead&&G.sub.state!=='flee'?G.sub:null,rg=rd?G.s-rd.cs:0,kB=rd&&rg<L+30?Math.max(L+1,rg+4):L+1;
+ for(let k=kA;k<=kB;k+=k<-8||k>L+1?3:1){const p=tpos(sBack(G.s,k),q);for(const h of[-.3,3.4])add(p,h)}
  if(F&&F.A-G.s<24)for(let s2=F.A;s2<=F.A+10;s2+=2)add(dpos(F,s2,q),1);
  const W0=innerWidth,H0=innerHeight,mob=Math.min(W0,H0)<600,fk=$('fork'),fr=fk&&!fk.classList.contains('hidden')?fk.getBoundingClientRect():null,top=Math.max(mob?88:96,fr&&fr.top<H0*.4?fr.bottom+8:0),bot=mob?(W0<H0?150:96):110,side=W0<H0?14:mob?120:150;
  const fw=Math.max(80,W0-2*side),fh=Math.max(80,H0-top-bot),bw=x1-x0+4,bh=y1-y0+4,cw=camera.right-camera.left,ch=camera.top-camera.bottom;
@@ -2445,7 +2447,7 @@ function foe2Init(e,o){const d=e.d,t=e.type;e.x2=1;
   mark(e.x,e.z,2.4,2.4,'#c98a4a',()=>{});warn('Algo cava debaixo do trilho!');sfx('crumble',0,e.x,e.z);return true}
  if(t==='totem'){let ok=0;for(let k=0;k<6&&!ok;k++){const s=G.s+R(38,56),lat=(Math.random()<.5?-1:1)*R(5,8.5);if(s>W.st[G.ns]-20||detNear(s))continue;place(s,lat);if(!blockedAt(e.x,e.z))ok=1}
   if(!ok)return false;if(e.m.ring)e.m.ring.scale.setScalar(9);e.state='static';e.face=R(0,TAU);e.m.root.rotation.y=e.face;e.m.root.position.y-=2.4;e.rise=0;dust(e.x,e.y,e.z,12,'#8a6a4a',3);return true}
- if(t==='cart'||t==='raider'){if(onDet()||G.v<1)return false;e.side=o.side||(Math.random()<.5?-1:1);e.lat=e.side*(t==='raider'?R(8.5,10):R(5.5,7));e.cs=G.s-trainLen()-R(14,22);e.car=Math.random()*G.cars.length|0;e.along=R(-1,1);e.cv=G.v;place(e.cs,e.lat);e.state='cart';return true}
+ if(t==='cart'||t==='raider'){if(onDet()||G.v<1)return false;e.side=o.side||(Math.random()<.5?-1:1);e.lat=t==='raider'?0:e.side*R(5.5,7);e.cs=G.s-trainLen()-(t==='raider'?48:R(14,22));if(t==='raider'){e.car=G.cars.length-1;e.along=0;e.cv=G.v;place(e.cs,0);e.state='cart';return true}e.car=Math.random()*G.cars.length|0;e.along=R(-1,1);e.cv=G.v;place(e.cs,e.lat);e.state='cart';return true}
  if(t==='sabot'){const ks=G.cars.map((c,k)=>k).filter(k=>G.cars[k].slots.some(s=>s.tur&&!s.jam));if(ks.length)e.car=pick(ks);e.slotLat=.9;return true}
  if(t==='ghost'){ghostMats(e.m);e.lit=false;return true}
  return true}
@@ -2469,9 +2471,9 @@ function foe2Pre(e,dt){const d=e.d,m=e.m,t=e.type;
   const R2=81;for(const o of G.enemies){if(o===e||o.dead||o.d.boss||o.type==='totem'||o.d.stat)continue;const dx=o.x-e.x,dz=o.z-e.z;if(dx*dx+dz*dz<R2)o.shd=.3}
   if(tposS(e)<G.s-trainLen()-25)e.remove=true;return true}
  if(t==='cart'||t==='raider'){if(e.frz>0){e.frz-=dt;e.cv=0;m.root.position.set(e.x,e.y,e.z);return true}
-  const c=G.cars[Math.min(e.car,G.cars.length-1)],des=sBack(G.s,c.off)+e.along;let v;
+  const c=G.cars[Math.min(e.car,G.cars.length-1)],des=t==='raider'?sBack(G.s,trainLen())-(e.mad?6.5:8.5):sBack(G.s,c.off)+e.along;let v;
   if(e.state==='flee'){v=Math.max(0,G.v-6);e.fleeT=(e.fleeT||0)+dt;if(e.fleeT>3)e.remove=true}else{const gap=des-e.cs;v=G.v+clamp(gap*1.1,-5,7.5)*(e.stun>0?.2:1)*(1-e.slow*.5)}
-  e.cv+=(v-e.cv)*damp(3,dt);e.cs+=Math.max(0,e.cv)*dt;const p=tpos(e.cs,{}),ox=e.x,oz=e.z;e.x=p.x-p.tz*e.lat;e.z=p.z+p.tx*e.lat;e.y=Math.max(heightAt(e.x,e.z),typeof WATERY==='number'?WATERY:-99);
+  e.cv+=(v-e.cv)*damp(3,dt);e.cs+=Math.max(0,e.cv)*dt;const p=tpos(e.cs,{}),ox=e.x,oz=e.z;e.x=p.x-p.tz*e.lat;e.z=p.z+p.tx*e.lat;e.y=t==='raider'?p.y+RAILY:Math.max(heightAt(e.x,e.z),typeof WATERY==='number'?WATERY:-99);
   e.vx=(e.x-ox)/dt;e.vz=(e.z-oz)/dt;e.face=Math.atan2(p.tx,p.tz);m.root.position.set(e.x,e.y,e.z);m.root.rotation.y=lerp(m.root.rotation.y,m.root.rotation.y+angDiff(m.root.rotation.y,e.face),damp(10,dt));
   if(e.cv>2&&Math.random()<dt*10)dust(e.x-p.tx*.9,e.y,e.z-p.tz*.9,1,'#b9a080',1);
   if(e.state!=='flee'&&Math.abs(des-e.cs)<6&&e.stun<=0){e.atkT-=dt;if(e.atkT<=0){e.atkT=d.rate*(e.rateM||1)*R(.85,1.15);e.swing=1;e.atkN++;enemyThrow(e,t==='raider'?'boulder':'rock')}}
@@ -2643,7 +2645,7 @@ const modV=k=>{let v=1;if(G.mods)for(const m of G.mods){const q=MODS[m]&&MODS[m]
 const modA=k=>{let v=0;if(G.mods)for(const m of G.mods){const q=MODS[m]&&MODS[m][k];if(q!=null)v+=q}return v};
 const difV=k=>(G.daily?1:(DIFF[G.dif??1]||DIFF[1])[k])*modV(k);
 const difNow=()=>PROF.dif??1;
-Object.assign(ETYPES,{raider:{name:'Trem Saqueador',hp:950,spd:0,dmg:12,rate:2.6,gold:120,r:2,sc:1,x2:1,throwK:'barrel',desc:'Trem pirata num trilho paralelo: dispara canhões e solta saqueadores.'}});ECOL0.raider='#5a2a22';
+Object.assign(ETYPES,{raider:{name:'Trem Saqueador',hp:950,spd:0,dmg:12,rate:2.6,gold:120,r:2,sc:1,x2:1,throwK:'barrel',desc:'Trem pirata que vem pelo mesmo trilho, atrás de vocês: dispara canhões e solta saqueadores.'}});ECOL0.raider='#5a2a22';
 
 /* ---------- seletor de dificuldade na tela de mundos ---------- */
 function difRender(){const el=$('wdif');if(!el)return;const d=difNow();
@@ -2656,7 +2658,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('#wdif button')
 /* ---------- eventos especiais da viagem ---------- */
 function specialEvents(ev,a,b,L,boss){if(boss)return;
  const st=modA('storm')>0,rd=modA('raid')>0;
- const pS=st?1:G.ns>=2?.2:0,pR=rd?1:G.ns>=2&&(G.wi>=1||G.end)?.18:0;
+ const pS=st?1:G.ns>=2?.28:0,pR=rd?1:G.ns>=2&&(G.wi>=1||G.end)?.26:0;
  const r=Math.random();
  if(st||r<pS)ev.push({kind:'storm',s:a+L*R(.12,.3),len:L*R(.32,.42)});
  if(rd||(!st&&r>=pS&&r<pS+pR))ev.push({kind:'raider',s:a+L*R(.45,.62)})}
@@ -2674,7 +2676,7 @@ function evTick2(ev,dt){
  if(ev.kind==='raider'){if(G.s<ev.s)return;if(G.sub||G.boss||G.state!=='play'){if(G.s>ev.s+120)ev.done=1;return}
   const e=spawnEnemy('raider',{side:Math.random()<.5?-1:1,noElite:1});if(!e){if(G.s>ev.s+120)ev.done=1;return}ev.done=1;
   e.sub={t:'raider',n:'Trem Saqueador',ab:'raid',k:1};e.subT=5;e.d=Object.assign({},e.d);G.sub=e;showBoss(true,'Trem Saqueador',e);
-  banner('Trem Saqueador!','Um trem pirata corre ao seu lado. Derrube-o e fique com o ouro!');sfx('whistle');sfx('warn')}}
+  banner('Trem Saqueador!','Um trem pirata vem atrás de vocês. Derrube-o e fique com o ouro!');sfx('whistle');sfx('warn')}}
 /* golpes do Trem Saqueador (chamado pelo subTick) */
 function raidAb(e,S,marks){e.abN=(e.abN||0)+1;
  if(e.abN%2){warn('Trem Saqueador: canhonaço!');marks(e.mad?4:3,2.4,'#ff8a3a',1.4,(x,y,z)=>{explosion(x,y+.3,z,2.3,false);sfx('boom',.1,x,z)});sfx('cannon',0,e.x,e.z);
@@ -2723,8 +2725,81 @@ function dayVictory(){G.state='win';for(const e of G.enemies)if(!e.dead){e.state
  const D=PROF.day=PROF.day||{},k=G.daily;D.best=D.best||{};const prev=D.best[k]||0,first=!prev;D.best[k]=Math.max(prev,score);
  const ks=Object.keys(D.best).sort();if(ks.length>20)for(const q of ks.slice(0,ks.length-20))delete D.best[q];
  if(first){const y=new Date(Date.now()-864e5),yk=y.getFullYear()+'-'+String(y.getMonth()+1).padStart(2,'0')+'-'+String(y.getDate()).padStart(2,'0');D.streak=D.last===yk?(D.streak||0)+1:1;D.last=k;D.n=(D.n||0)+1}
- profSave();if(first)pepGive(12+3*stars+Math.min(10,2*(D.streak-1)));if(D.n>=3)achGive('day3');achCheck();
+ profSave();rkSubmit('d'+k,score);if(first)pepGive(12+3*stars+Math.min(10,2*(D.streak-1)));if(D.n>=3)achGive('day3');achCheck();
  G.lastRes={stars,score,hpP,first,newScore:score>prev,day:1,streak:D.streak||1};setTimeout(showWin,2200)}
+/* ================= v16: vagões especiais (um módulo de carga por vagão) ================= */
+const WMOD={
+ ofc:{n:'Vagão-Oficina',ic:'wrench',cost:220,d:'Um mecânico a bordo conserta o trem aos poucos durante a viagem.',st:[['Conserto','0,5% da vida/s']]},
+ cof:{n:'Vagão-Cofre',ic:'wcof',cost:240,d:'Cofre reforçado: mais ouro de inimigos, baús e estações.',st:[['Ouro','+12%']]},
+ pai:{n:'Vagão-Paiol',ic:'dyn',cost:200,d:'Paiol de explosivos: mais dinamite e explosões mais fortes.',st:[['Dinamite','+2 cargas'],['Explosão','+20%']]},
+ bli:{n:'Vagão-Blindado',ic:'armor',cost:230,d:'Chapas grossas: mais vida máxima e o vagão leva menos dano.',st:[['Vida máx.','+80'],['Dano no vagão','-25%']]}};
+const WMK=Object.keys(WMOD);
+const wmN=k=>(G.wmod||[]).filter((m,i)=>m===k&&i<G.wagons).length;
+const wmCost=k=>Math.round(WMOD[k].cost*discM());
+/* conserto contínuo do Vagão-Oficina */
+function wagonTick(dt){const n=wmN('ofc');if(!n||G.state!=='play')return;const mx=hpMax();if(G.hp>=mx)return;G.hp=Math.min(mx,G.hp+mx*.005*n*dt);
+ if(Math.random()<dt*1.5)for(let i=0;i<G.wmod.length;i++)if(G.wmod[i]==='ofc'&&G.cars[i+1]){const c=G.cars[i+1];sparks(c.cx+R(-.3,.3),c.cy+1.1,c.cz+R(-.3,.3),3,'#bff0a8')}}
+/* peças do módulo sobre o vagão */
+function wagonDress(){for(let i=1;i<G.cars.length;i++){const c=G.cars[i],k=(G.wmod||[])[i-1];if(c.wm){c.g.remove(c.wm);c.wm=null}if(!k)continue;
+ const y=c.slots[0]?c.slots[0].anchor.position.y:1.2,a=[],PI=Math.PI;
+ if(k==='ofc')a.push(P(BOX(.62,.34,.4),'#c8382c',0,y+.17,0),P(BOX(.64,.06,.42),'#8a2018',0,y+.36,0),P(BOX(.2,.05,.06),'#2b2e35',0,y+.42,0),P(CYL(.04,.04,.9,6),'#5a5f68',.18,y+.75,-.1),P(BOX(.5,.05,.05),'#5a5f68',.0,y+1.18,-.1,0,0,-.35),P(BOX(.08,.22,.08),'#c8901a',-.22,y+1.02,-.1));
+ if(k==='cof')a.push(P(BOX(.62,.6,.52),'#5a6470',0,y+.3,0),P(BOX(.66,.06,.56),'#3a4048',0,y+.62,0),P(CYL(.11,.11,.05,12),'#ffd04a',0,y+.34,.28,PI/2),P(BOX(.04,.16,.04),'#ffd04a',.18,y+.34,.27),P(BOX(.5,.04,.04),'#3a4048',0,y+.08,.27));
+ if(k==='pai')a.push(P(CYL(.16,.16,.42,10),'#b8382a',-.19,y+.21,-.1),P(CYL(.16,.16,.42,10),'#b8382a',.19,y+.21,-.1),P(CYL(.16,.16,.42,10),'#b8382a',0,y+.21,.18),P(TOR(.16,.025),'#2b2e35',-.19,y+.36,-.1,PI/2),P(TOR(.16,.025),'#2b2e35',.19,y+.36,-.1,PI/2),P(TOR(.16,.025),'#2b2e35',0,y+.36,.18,PI/2),P(BOX(.06,.14,.06),'#efe6d2',0,y+.49,.18));
+ if(k==='bli')for(const z of[-.82,.82]){a.push(P(BOX(3.3,.62,.08),'#5a6470',0,y-.38,z));for(let q=0;q<6;q++)a.push(P(SPH(.04,5,4),'#c8ccd2',-1.4+q*.56,y-.14,z+(z>0?.05:-.05)))}
+ const m=mesh(M(a),MAT.ch,true,true);c.g.add(m);c.wm=m}}
+/* opções do marcador de carga */
+function wmItems(K,gold){const cur=(G.wmod||[])[K-1];return WMK.map(k=>{const W2=WMOD[k],c=wmCost(k),on=cur===k;
+ return{a:'wmod',d:`data-m="${k}" data-k="${K}"`,ic:ICON[W2.ic],lb:on?'Ativo':coin(c),dis:on||gold<c,tt:W2.n,cls:on?'aim':'up',
+  det:{n:W2.n,ic:ICON[W2.ic],desc:W2.d,st:W2.st,note:on?'Este é o módulo instalado neste vagão.':cur?'Instalar troca o módulo atual ('+WMOD[cur].n+').':'Cada vagão leva um módulo de carga.',btn:on?'Instalado':'Instalar '+coin(c)}}})}
+function wmBuy(K,k){if(!G.wmod)G.wmod=[];const prev=G.wmod[K-1];if(prev===k||!spend(wmCost(k)))return;G.wmod[K-1]=k;
+ if(k==='bli')G.hp+=80;if(prev==='bli')G.hp=Math.min(G.hp,hpMax());if(k==='pai')G.dyn=dynMax();wagonDress();const c=G.cars[K];if(c){sparks(c.cx,c.cy+1,c.cz,18,'#ffe08a');dust(c.cx,c.cy,c.cz,6)}sfx('clank');
+ if(new Set(G.wmod.slice(0,G.wagons).filter(Boolean)).size>=3)achGive('wmod3')}
+/* ================= v16: ranking online =================
+ Guarda tudo num único documento JSON público (RANK_URL). Sem URL configurada, o ranking fica só local. */
+const RANK_URL='';
+const RANKN=30;
+const rkEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function rkId(){let id=PROF.rid;if(!id){id=PROF.rid=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);profSave()}return id}
+const rkName=()=>(PROF.rname||'').trim();
+function rkClean(n){return String(n||'').replace(/[^\p{L}\p{N} _.\-]/gu,'').trim().slice(0,14)}
+/* valida o que vem da rede: só aceita campos simples e valores plausíveis */
+function rkSane(doc){const o={};if(!doc||typeof doc!=='object')return o;for(const k of Object.keys(doc)){if(!/^(w[0-9]|end|d\d{4}-\d\d-\d\d)$/.test(k)||!Array.isArray(doc[k]))continue;
+ o[k]=doc[k].filter(e=>e&&typeof e.n==='string'&&typeof e.id==='string'&&Number.isFinite(e.s)&&e.s>=0&&e.s<1e7).slice(0,RANKN).map(e=>({n:rkClean(e.n)||'?',id:String(e.id).slice(0,20),s:Math.round(e.s),d:[0,1,2].includes(e.d)?e.d:1,t:Number.isFinite(e.t)?Math.round(e.t):0,at:Number.isFinite(e.at)?e.at:0}))}return o}
+let RKC=null,RKT=0;
+async function rkFetch(force){if(!RANK_URL)return null;if(RKC&&!force&&Date.now()-RKT<20000)return RKC;
+ try{const r=await fetch(RANK_URL,{headers:{Accept:'application/json'},cache:'no-store'});if(!r.ok)throw 0;RKC=rkSane(await r.json());RKT=Date.now();return RKC}catch(e){return null}}
+/* fila local: se a rede falhar, tenta de novo depois */
+function rkQueue(){return Array.isArray(PROF.rq)?PROF.rq:(PROF.rq=[])}
+function rkSubmit(board,s,extra){if(!(s>0))return;const e={board,s:Math.round(s),d:G.daily?1:(G.dif??1),t:Math.round(G.time||0),at:Date.now(),...(extra||{})};
+ const L=PROF.rloc=PROF.rloc||{};const prev=L[board];if(!prev||e.s>prev.s)L[board]={s:e.s,d:e.d,t:e.t,at:e.at};rkQueue().push(e);if(PROF.rq.length>20)PROF.rq.splice(0,PROF.rq.length-20);profSave();rkFlush()}
+let rkBusy=false;
+async function rkFlush(){if(!RANK_URL||rkBusy||!rkName()||!rkQueue().length)return;rkBusy=true;
+ try{const r=await fetch(RANK_URL,{headers:{Accept:'application/json'},cache:'no-store'});if(!r.ok)throw 0;const doc=rkSane(await r.json());const id=rkId(),n=rkName();
+  for(const q of PROF.rq){const L=doc[q.board]=doc[q.board]||[];const i=L.findIndex(x=>x.id===id);if(i>=0){if(L[i].s>=q.s){L[i].n=n;continue}L.splice(i,1)}L.push({n,id,s:q.s,d:q.d,t:q.t,at:q.at});L.sort((a,b)=>b.s-a.s||a.at-b.at);L.length=Math.min(L.length,RANKN)}
+  for(const L of Object.values(doc))for(const x of L)if(x.id===id)x.n=n;
+  const days=Object.keys(doc).filter(k=>k[0]==='d').sort();for(const k of days.slice(0,Math.max(0,days.length-10)))delete doc[k];
+  const w=await fetch(RANK_URL,{method:'PUT',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(doc)});if(!w.ok)throw 0;
+  PROF.rq=[];profSave();RKC=doc;RKT=Date.now()}catch(e){}rkBusy=false}
+function rkPos(board){if(!RKC||!RKC[board])return 0;const i=RKC[board].findIndex(x=>x.id===rkId());return i+1}
+
+/* ---------- tela de ranking ---------- */
+let rkTab='w0';
+function rkBoards(){const today='d'+dayKey();return[...WORLDS.map((w,i)=>['w'+i,w.name]),['end','Expedição'],[today,'Desafio de hoje']]}
+async function showRank(){$('title').classList.add('hidden');$('rank').classList.remove('hidden');$('rkName').value=rkName();rkRender(null,true);const d=await rkFetch(true);rkRender(d)}
+function rkRender(doc,loading){const B=rkBoards();if(!B.some(b=>b[0]===rkTab))rkTab='w0';
+ $('rkTabs').innerHTML=B.map(([k,n])=>`<button data-rk="${k}" class="${k===rkTab?'on':''}">${rkEsc(n)}</button>`).join('');
+ const unit=rkTab==='end'?' m':' pts',me=rkId(),loc=(PROF.rloc||{})[rkTab];let h='';
+ if(!RANK_URL)h=`<p class="rkmsg">O ranking online ainda não está ligado. Seus recordes ficam guardados neste aparelho.</p>`;
+ else if(loading&&!doc)h=`<p class="rkmsg">Carregando…</p>`;
+ else if(!doc)h=`<p class="rkmsg">Sem conexão com o ranking agora. Tente de novo mais tarde.</p>`;
+ else{const L=doc[rkTab]||[];h=L.length?`<ol class="rkl">${L.map((e,i)=>`<li class="${e.id===me?'me':''}"><b>${i+1}</b><span>${rkEsc(e.n)}${e.d===2?' <em class="h">Difícil</em>':e.d===0?' <em class="e">Fácil</em>':''}</span><i>${e.s.toLocaleString('pt-BR')}${unit}</i></li>`).join('')}</ol>`:`<p class="rkmsg">Ninguém marcou pontos aqui ainda. Seja o primeiro!</p>`}
+ $('rkList').innerHTML=h+(loc?`<p class="rkme">Seu melhor neste aparelho: <b>${loc.s.toLocaleString('pt-BR')}${unit}</b>${RANK_URL&&!rkName()?' · escolha um apelido para aparecer no ranking':''}</p>`:'')}
+document.addEventListener('click',ev=>{const t=ev.target;
+ if(t.closest('#bRank')){auInit();sfx('click');showRank();return}
+ const tb=t.closest('#rkTabs button');if(tb){rkTab=tb.dataset.rk;sfx('click');rkRender(RKC);return}
+ if(t.closest('#bRkSave')){const n=rkClean($('rkName').value);$('rkName').value=n;if(!n){sfx('deny');return}PROF.rname=n;profSave();sfx('buy');
+  for(const[k,v]of Object.entries(PROF.rloc||{}))if(!rkQueue().some(q=>q.board===k))PROF.rq.push({board:k,...v});profSave();rkFlush().then(()=>rkRender(RKC));toast('Apelido salvo',n,1);return}
+ if(t.closest('#bRkBack')){sfx('click');$('rank').classList.add('hidden');$('title').classList.remove('hidden')}});
 /* ================= esqueletos: personagens com ossos e pele (SkinnedMesh) =================
    cada tipo tem um esqueleto (THREE.Bone) e um corpo desenhado em volta dele; a pele segue os ossos
    com pesos suaves nas juntas (joelho, cotovelo, coluna, cauda, asas). A pose é calculada a cada quadro. */
@@ -3234,6 +3309,7 @@ GIC.morA=["#ffcf7a",["M17.34 17.38v34.08C37.24 85.91 61.4 120.5 95.03 151c6.97 2
 GIC.morB=["#ff6a3a",["M108.938 32.188c-16.757.062-32.684 5.93-45.907 15.375c-33.85 24.18-50.405 74.845-18.686 117.968C69.32 199.486 58.5 243.86 32.656 268.907L45.5 282.344c31.974-30.99 45.087-85.642 14-127.906c-25.943-35.27-12.438-72.78 14.03-91.688c13.236-9.452 29.788-13.753 46.126-10.53c15.666 3.088 31.67 13.164 46.063 34.593l-59.095 34.218l24.125 41.876c-49.458 63.36-58.507 153.055-15.906 227.063c55.97 97.234 179.88 130.564 276.75 74.468s130.002-180.39 74.03-277.625c-42.52-73.87-124.233-110.863-203.53-99.782L237.906 45l-56.03 32.47c-16.75-25.338-37.47-39.752-58.688-43.94a72.4 72.4 0 0 0-14.25-1.342m147.625 95.03c93.497 43.5 111.52 101.61 74.718 169.25c33.92-18.19 48.58-45.006 34.314-83.968c32.75 21.997 50.043 65.77 49.312 113c-.972 62.85-33.36 102.228-74.562 119.03c8.57-13.104 13.687-29.526 13.687-47.374c0-40.277-25.984-73.374-59.217-77.156c13.385 8.105 22.312 22.803 22.312 39.594c0 25.546-20.703 46.25-46.25 46.25c-21.17 0-39.004-14.218-44.5-33.625a90.3 90.3 0 0 0-3.5 24.936c0 16.41 4.325 31.624 11.688 44.157c-39.222-18.57-69.606-57.46-70.875-115.813c-.993-45.67 16.568-75.766 56.718-97.75c-15.158 28.373-9.246 61.335 6.906 75.125c-10.62-69.398 94.788-106.956 29.25-175.594v-.06z"]];ICON.morB=gi("morB");
 ACHI.spec3=ICON.balA;
 ACHI.hard1=gi('skull');ACHI.day3=gi('train');
+ICON.wcof=gi('gold');ICON.wcargo=gi('loot');ACHI.wmod3=ICON.wcof;
 /* ---------- retratos 3D dos inimigos para as janelas ---------- */
 const PORT={};let _pr=null;
 function enemyPortrait(t){if(PORT[t])return PORT[t];if(!renderer||!ETYPES[t])return'';
@@ -3295,6 +3371,7 @@ const ACH=[
  {id:'full3',name:'Fortaleza sobre trilhos',desc:'Tenha 5 torres no nível 3',pep:20},
  {id:'hard1',name:'Mestre dos trilhos',desc:'Vença um mundo no Difícil',pep:30},
  {id:'day3',name:'Freguês do trilho',desc:'Complete 3 desafios do dia',pep:25},
+ {id:'wmod3',name:'Comboio completo',desc:'Tenha 3 vagões especiais diferentes ao mesmo tempo',pep:20},
  {id:'spec3',name:'Especialista',desc:'Tenha 3 torres especializadas ao mesmo tempo',pep:25},
  {id:'k500',name:'Limpa-trilhos',desc:'Derrote 500 inimigos',pep:12},
  {id:'k3000',name:'Lenda da ferrovia',desc:'Derrote 3.000 inimigos',pep:35},
@@ -3356,7 +3433,7 @@ function endLegDone(){const E=G.end,leg=E.leg;G.state='win';for(const e of G.ene
  const cp=snapshot();cp.ns=0;cp.end={leg:leg+1,seed:E.seed,dist0:d};cp.wi=endWorld(leg+1,E.seed).theme;cp.hp=Math.min(G.hp+Math.round(hpMax()*.25),hpMax());cp.pst=0;
  try{localStorage.setItem(SAVEK,JSON.stringify(cp))}catch(e){}
  setTimeout(async()=>{if(G.state!=='win')return;await startFrom(cp);banner('Trecho '+(leg+2),WORLDS[cp.wi].sub)},3200)}
-function endRecord(){const rec=loadRec(),r=rec.end||{},d=Math.round(endDist()),res={dist:d,leg:G.end.leg,newRec:d>(r.dist||0),prev:r.dist||0};
+function endRecord(){const rec=loadRec(),r=rec.end||{},d=Math.round(endDist());rkSubmit('end',d);const res={dist:d,leg:G.end.leg,newRec:d>(r.dist||0),prev:r.dist||0};
  rec.end={dist:Math.max(d,r.dist||0),leg:Math.max(G.end.leg+1,r.leg||0),kills:Math.max(G.kills,r.kills||0)};saveRec(rec);PROF.st.maxDist=Math.max(PROF.st.maxDist,d);profSave();return res}
 
 /* ---------- tutorial guiado (primeira viagem) ---------- */
@@ -3485,17 +3562,20 @@ function closeShop(){ringClose();document.body.classList.remove('shopping');$('s
 /* marcadores sobre os lugares do trem */
 function stagsRender(gold){const c=$('stags');c.innerHTML=G.slots.map((s,i)=>{const t=s.tur,up=t&&(t.lvl<3?gold>=upCost(t.type,t.lvl):t.lvl===3&&gold>=specCost(t.type));
   return`<button data-i="${i}" class="${t?'t':'e'}${i===ringI&&!ringE?' on':''}" aria-label="Lugar ${i+1}">${t?ICON[t.type]+`<span class="pp">${'<i></i>'.repeat(Math.min(3,t.lvl))}${t.lvl>3?`<i class="sp s${t.lvl-3}"></i>`:''}</span>${up?'<em>▲</em>':''}`:'<b>+</b>'}</button>`}).join('')
- +eqTags().map(k=>{const can=eqCan(k,gold);return`<button data-e="${k}" class="eq${ringE===k?' on':''}${k==='tool'?' tl':''}" aria-label="${EQN[k]}">${ICON[EQI[k]]}${can?'<em>▲</em>':''}</button>`}).join('')}
+ +eqTags().map(k=>{const can=eqCan(k,gold);return`<button data-e="${k}" class="eq${ringE===k?' on':''}${k==='tool'?' tl':''}${k[0]==='c'?' cg':''}" aria-label="${EQN[k]}">${ICON[eqIc(k)]}${can?'<em>▲</em>':''}</button>`}).join('')}
 const EQN={far:'Farol',lamp:'Lampiões',armor:'Oficina',wagon:'Vagão',tool:'Ferramentas'},EQI={far:'far',lamp:'lamp',armor:'wrench',wagon:'wagon',tool:'toolbox'};
-const eqTags=()=>['far',...(G.cars[1]?['lamp']:[]),'armor','tool',...(G.wagons<3?['wagon']:[])];
-function eqCan(k,gold){if(k==='tool')return toolItems(gold).some(it=>!it.dis);if(k==='armor')return!eqInfo('rep',gold).dis||!eqInfo('armor',gold).dis;const q=eqInfo(k,gold);return!q.dis}
+const eqTags=()=>['far',...(G.cars[1]?['lamp']:[]),'armor','tool',...(G.wagons<3?['wagon']:[]),...G.cars.slice(1).map((c,i)=>'c'+(i+1))];
+for(const k of['c1','c2','c3']){EQN[k]='Carga do vagão '+k[1];EQI[k]='wcargo'}
+const eqIc=k=>k[0]==='c'&&k.length===2&&G.wmod&&G.wmod[+k[1]-1]?WMOD[G.wmod[+k[1]-1]].ic:EQI[k];
+function eqCan(k,gold){if(k[0]==='c'&&k.length===2)return!(G.wmod&&G.wmod[+k[1]-1])&&gold>=wmCost('pai');if(k==='tool')return toolItems(gold).some(it=>!it.dis);if(k==='armor')return!eqInfo('rep',gold).dis||!eqInfo('armor',gold).dis;const q=eqInfo(k,gold);return!q.dis}
 function eqPos(k,v){const c0=G.cars[0];if(!c0)return false;
  if(k==='far'){c0.lamp.getWorldPosition(v);v.y+=.9;v.x+=c0.fx*.6;v.z+=c0.fz*.6;return true}
  if(k==='lamp'){const c=G.cars[1];if(!c)return false;v.set(c.cx+CAMH[0]*1.7,c.cy+.6,c.cz+CAMH[1]*1.7);return true}
  if(k==='armor'){v.set(c0.cx+CAMH[0]*1.7+c0.fx*.9,c0.cy+.6,c0.cz+CAMH[1]*1.7+c0.fz*.9);return true}
  if(k==='tool'){v.set(c0.cx+CAMH[0]*1.7-c0.fx*1.1,c0.cy+.6,c0.cz+CAMH[1]*1.7-c0.fz*1.1);return true}
- if(k==='wagon'){const lc=G.cars[G.cars.length-1],p=tpos(sBack(G.s,lc.off+4.4),{});v.set(p.x,p.y+1.1,p.z);return true}return false}
-const carOf=()=>{if(ringE)return ringE==='lamp'?G.cars[1]:ringE==='wagon'?G.cars[G.cars.length-1]:G.cars[0];const sl=G.slots[ringI];return sl?G.cars.find(c=>c.slots.includes(sl)):null};
+ if(k==='wagon'){const lc=G.cars[G.cars.length-1],p=tpos(sBack(G.s,lc.off+4.4),{});v.set(p.x,p.y+1.1,p.z);return true}
+ if(k[0]==='c'&&k.length===2){const c=G.cars[+k[1]];if(!c)return false;v.set(c.cx-CAMH[0]*1.5,c.cy+.9,c.cz-CAMH[1]*1.5);return true}return false}
+const carOf=()=>{if(ringE)return ringE[0]==='c'&&ringE.length===2?G.cars[+ringE[1]]:ringE==='lamp'?G.cars[1]:ringE==='wagon'?G.cars[G.cars.length-1]:G.cars[0];const sl=G.slots[ringI];return sl?G.cars.find(c=>c.slots.includes(sl)):null};
 function stagsUpdate(){const c=$('stags');if(ringI>=0||ringE)ringPos();if(G.state!=='station'||!c.firstChild){if(c.firstChild)c.innerHTML='';return}
  const W0=innerWidth,H0=innerHeight,ppu=W0*camera.zoom/(camera.right-camera.left),ts=clamp(ppu*1.25,34,48);
  if(Math.abs((c._ts||0)-ts)>.5){c._ts=ts;c.style.setProperty('--ts',ts.toFixed(1)+'px')}
@@ -3517,11 +3597,12 @@ function toolItems(gold){const av=availK(avW());return TOOLK.filter(k=>av.includ
   det:{n:T.name,ic:ICON[k],lv,max,desc:T.desc,st:[[lv?'Agora':'Compra',lv?toolInfo(k,lv):toolInfo(k,1),!mx&&lv?toolInfo(k,lv+1):null]],btn:mx?'Nível máximo':(lv?'Melhorar ':'Comprar ')+coin(cost),note:k==='dyn'?'':'Use na viagem pelos botões ao lado da dinamite (teclas 2 a 5).'}}})}
 function eqDet(q){return{n:q.n,ic:q.ic,lv:q.lv,max:q.max,desc:q.desc,st:q.st,btn:q.btn,note:q.note}}
 function ringBuild(gold){const sl=G.slots[ringI],items=[];let mid,nm;
- if(ringE){const k=ringE;mid=ICON[EQI[k]];nm=EQN[k];
+ if(ringE){const k=ringE;mid=ICON[eqIc(k)];nm=EQN[k];
   if(k==='far'||k==='lamp'){const q=eqInfo(k,gold);nm=q.n+' · Nv '+q.lv;items.push({a:k,ic:ICON.up,lb:q.lv>=3?'Máx.':coin(q.cost),dis:q.dis,tt:'Melhorar',cls:'up',det:eqDet(q)});
    const b=eqInfo('beam',gold);items.push({a:'none',ic:ICON.beam,lb:b.lv?'Nv '+b.lv:ICON.lock,dis:true,tt:b.n,cls:'aim',det:eqDet(b)})}
   else if(k==='armor'){const r2=eqInfo('rep',gold),q=eqInfo('armor',gold);items.push({a:'rep',ic:ICON.wrench,lb:r2.cost>0?coin(r2.cost):'Cheio',dis:r2.dis,tt:'Consertar',cls:'up',det:eqDet(r2)},{a:'armor',ic:ICON.armor,lb:q.lv>=3?'Máx.':coin(q.cost),dis:q.dis,tt:'Blindagem',det:eqDet(q)})}
   else if(k==='tool'){items.push(...toolItems(gold));nm='Ferramentas'}
+  else if(k[0]==='c'&&k.length===2){items.push(...wmItems(+k[1],gold));const cur=G.wmod&&G.wmod[+k[1]-1];nm=cur?WMOD[cur].n:'Vagão '+k[1]+' · escolha a carga'}
   else{const q=eqInfo('wagon',gold);items.push({a:'wagon',ic:ICON.wagon,lb:coin(q.cost),dis:q.dis,tt:'Engatar vagão',cls:'up',det:eqDet(q)})}}
  else if(!sl.tur){for(const k of availT(avW())){const T=TTYPES[k],s1=tstats(k,1);items.push({a:'buy',d:`data-t="${k}"`,ic:ICON[k],lb:coin(tCost(k)),dis:gold<tCost(k),tt:T.name,t:k,
    det:{n:T.name,ic:ICON[k],desc:T.desc,st:[['Dano/s',s1.dps],['Alcance',s1.range],...s1.ex],btn:'Comprar '+coin(tCost(k))}})}mid='<b>+</b>';nm='Construir torre'}
@@ -3560,6 +3641,7 @@ function ringDo(it){if(!it||it.dis)return;const sl=G.slots[ringI],a=it.a;
  else if(a==='sell'){if(sl&&sl.tur){G.gold+=sellValue(sl.tur);setTurret(sl,null);sfx('buy');ringClose()}}
  else if(a==='prio'){if(sl&&sl.tur){sl.tur.prio=it.d.match(/"(\w+)"/)[1];sfx('click')}}
  else if(a==='wagon'){if(G.wagons<3&&spend(WAGON_COST[G.wagons-1])){const ts=G.slots.map(s=>s.tur?[s.tur.type,s.tur.lvl,s.tur.prio]:null);G.wagons++;G.hp+=90;rebuildTrain(ts);const c=G.cars[G.cars.length-1];dust(c.cx,c.cy,c.cz,10);ringClose()}}
+ else if(a==='wmod'){const m=it.d.match(/data-m="(\w+)" data-k="(\d)"/);if(m)wmBuy(+m[2],m[1])}
  else if(a==='far'||a==='lamp'){ltBuy(a)}
  else if(a==='rep'){const c=Math.ceil((hpMax()-G.hp)*.6);if(c>0&&spend(c)){G.hp=hpMax();sfx('repair');for(const cc of G.cars)sparks(cc.cx,cc.cy+1,cc.cz,10,'#bff0a8')}}
  else if(a==='armor'){if(G.armor<3&&spend(ARMOR_COST[G.armor])){G.armor++;G.hp+=45;sfx('clank')}}
@@ -3604,10 +3686,10 @@ function spend(c){if(G.gold<c){sfx('deny');return false}G.gold-=c;sfx('buy');ret
 function popTurret(sl){sl.anchor.getWorldPosition(_v);sparks(_v.x,_v.y+.6,_v.z,12,'#ffe08a');sl.tur.model.g.scale.setScalar(.2);sl.tur.pop=0}
 
 /* ---------- telas ---------- */
-function hideOv(){['pause','over','win','worlds','ofc','day'].forEach(i=>$(i).classList.add('hidden'))}
+function hideOv(){['pause','over','win','worlds','ofc','day','rank'].forEach(i=>$(i).classList.add('hidden'))}
 function showTitle(){G.state='title';G.paused=false;hud(false);hideOv();closeShop();$('title').classList.remove('hidden');
  const sv=loadSave();const bc=$('bCont');if(sv&&(sv.ns>0||sv.end&&sv.end.leg>0)){const wd=sv.end?endWorld(sv.end.leg,sv.end.seed):WORLDS[sv.wi];bc.classList.remove('hidden');bc.innerHTML=`Continuar<small>${wd.name} · ${wd.names[sv.ns]}</small>`}else bc.classList.add('hidden');
- G.end=null;G.daily=null;G.mods=[];dayTitle();setTimeout(achCheck,600);$('titlePep').innerHTML=PROF.pep||PROF.st.pepTot?pep(PROF.pep)+' pepitas':'';const rec2=loadRec();$('bEnd').classList.toggle('locked',!(rec2.w[0]&&rec2.w[0].done));$('bEnd').querySelector('small').textContent=rec2.w[0]&&rec2.w[0].done?(rec2.end?'Recorde: '+rec2.end.dist+' m':'Trilho sem fim, cada vez mais difícil'):'Conclua o Vale Dourado para liberar';
+ setTimeout(rkFlush,1500);G.end=null;G.daily=null;G.mods=[];G.wmod=[];dayTitle();setTimeout(achCheck,600);$('titlePep').innerHTML=PROF.pep||PROF.st.pepTot?pep(PROF.pep)+' pepitas':'';const rec2=loadRec();$('bEnd').classList.toggle('locked',!(rec2.w[0]&&rec2.w[0].done));$('bEnd').querySelector('small').textContent=rec2.w[0]&&rec2.w[0].done?(rec2.end?'Recorde: '+rec2.end.dist+' m':'Trilho sem fim, cada vez mais difícil'):'Conclua o Vale Dourado para liberar';
  const rec=loadRec(),stars=rec.w.reduce((a,r)=>a+(r&&r.stars||0),0);$('titleStars').innerHTML=stars?`<span class="st">★</span> ${stars} / ${WORLDS.length*3} estrelas`:'';
  clearWorld();G.wagons=1;G.ns=0;G.s=W.st[0];rebuildTrain([null,['gat',1],null]);G.focus.copy(trainCenter());musTitle();musMode('calm')}
 function showWorlds(){const rec=loadRec(),un=rec.unlocked||1;$('title').classList.add('hidden');
@@ -3706,7 +3788,7 @@ function ambient(dt){if(!G.bio)return;const b=bioAt(G.focusS||0),f=G.focus;const
  n=dt*9*b.mine;while(Math.random()<n){n--;const x=rx(),z=rz();PF.emit(x,heightAt(x,z)+R(1,4),z,R(-.3,.3),R(.1,.5),R(-.3,.3),R(2.5,4),R(.06,.1),0,pick(['#7ff0ff','#b38cff']),{drag:.2})}
  n=dt*6*b.canyon*(.5+ENV.cur.dust*1.5);while(Math.random()<n){n--;const x=rx(),z=rz();PF.emit(x,heightAt(x,z)+R(.5,3),z,R(1,2.5),R(-.1,.3),R(-.5,.5),R(2,3.5),R(.06,.1),0,'#f3d6a8',{drag:.1})}
  dayAmbient(dt,b,rx,rz)}
-function update(dt){G.clock+=dt;if(G.state==='play')G.time+=dt;
+function update(dt){G.clock+=dt;if(G.state==='play'){G.time+=dt;wagonTick(dt)}
  updTrain(dt);if(G.state==='play'){updWaves(dt);updEvents(dt);updFeat(dt)}else if(G.events.length)updEvents(dt);
  for(const e of G.enemies)updEnemy(e,dt);
  for(let i=G.enemies.length-1;i>=0;i--){const e=G.enemies[i];if(e.remove){scene.remove(e.m.root);if(e.hpb)scene.remove(e.hpb);if(G.boss===e){G.boss=null;showBoss(false)}if(G.sub===e){G.sub=null;if(!G.boss)showBoss(false)}if(e.sl){e.sl.jam=null;e.sl=null}if(G.block===e)G.block=null;G.enemies.splice(i,1)}
