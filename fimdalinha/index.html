@@ -661,6 +661,19 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
 @media (max-width:1180px){.wrow{padding:14px calc(50vw - 135px) 18px}}
 @media (max-width:600px){.wc{flex-basis:min(300px,80vw);height:auto;max-height:100%}.wrow{padding:10px 10vw 14px}.wtop h2{font-size:21px;white-space:nowrap}.wtop{padding:0 10px;gap:8px}.wtop .btn{padding:6px 10px}.wsts{font-size:14px;padding:4px 9px}}
 @media (max-height:500px){.wc{height:100%}.wtop{margin-bottom:0}.wtop h2{font-size:22px}.wc{flex-basis:250px}.wart{aspect-ratio:16/7}.winfo{padding:4px 11px 9px;gap:3px}.winfo h3{font-size:19px}.wl small{display:none}.wfoes span{width:26px;height:26px}.wnewi span{width:28px;height:28px}.wnewi svg{width:19px;height:19px}.wgo{font-size:16px;padding:5px}.wrow{padding-top:6px;padding-bottom:8px}.wboss{width:48px;height:48px;bottom:-14px}.wrail{height:16px}}
+
+.wdif{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:4px 10px 6px}
+.wdif button{font:900 14px Nunito,sans-serif;color:#fff3dc;background:rgba(28,15,7,.72);border:2px solid #8a5a14;border-radius:18px;padding:4px 14px;cursor:pointer}
+.wdif button.on.d0{background:#3e8a32;border-color:#bff0a8}.wdif button.on.d1{background:#b8862a;border-color:#ffe2a8}.wdif button.on.d2{background:#a8321e;border-color:#ffb08a}
+.wdif span{flex-basis:100%;text-align:center;font-weight:800;font-size:12px;color:#f0dcc0;text-shadow:0 1px 2px #000}
+#bDay.locked,#bEnd.locked{opacity:.6}
+#day .box{max-width:420px;text-align:left}#day h2{text-align:center}
+.dyw{display:flex;gap:10px;align-items:center;background:linear-gradient(135deg,var(--c2),rgba(0,0,0,.3));border-radius:12px;padding:8px;margin-bottom:8px}
+.dyw .wart{width:96px;height:60px;border-radius:8px;background-size:cover;background-position:center;flex:none;border:2px solid var(--c1)}
+.dyw b{display:block;font-size:18px;color:var(--c1)}.dyw small{font-weight:800;color:#f0dcc0}
+.dym div{background:rgba(0,0,0,.25);border-radius:10px;padding:6px 10px;margin:5px 0}.dym b{display:block;color:#ffd04a}.dym span{font-size:13px;font-weight:700}
+.dyt{display:flex;align-items:center;gap:6px;margin:8px 0}.dyt small{font-weight:800;color:#f0dcc0;margin-right:4px}.dyt svg{width:34px;height:34px}
+.dyr{font-size:13px;font-weight:800;text-align:center;margin:6px 0 10px}
 </style>
 </head>
 <body>
@@ -689,23 +702,25 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
 
 <div id="title" class="hidden">
  <div id="logo">Fim da<span>Linha</span></div>
- <p class="lead">Leve o carrinho de ouro por quatro mundos até o fim do trilho. Monte torres, segure as hordas e aproveite cada estação para se reforçar.</p>
+ <p class="lead">Leve o carrinho de ouro por cinco mundos até o fim do trilho. Monte torres, segure as hordas e aproveite cada estação para se reforçar.</p>
  <div id="titleStars"></div>
  <div class="stack"><button id="bStart" class="btn">Jogar</button><button id="bCont" class="btn sec hidden"></button>
-  <div class="row2t"><button id="bEnd" class="btn sec">Expedição<small>Trilho sem fim</small></button><button id="bOfc" class="btn sec">Oficina<small id="titlePep"></small></button></div></div>
+  <div class="row2t"><button id="bEnd" class="btn sec">Expedição<small>Trilho sem fim</small></button><button id="bDay" class="btn sec">Desafio do dia<small>3 ondas, regras novas todo dia</small></button></div>
+  <div class="row2t"><button id="bOfc" class="btn sec">Oficina<small id="titlePep"></small></button></div></div>
  <div class="row2t sm"><button id="bHow" class="btn sec sm">Como jogar</button><button id="bGfx2" class="btn sec sm">Gráficos: Alto</button></div>
  <p id="fsTip" class="hidden">Para jogar em tela cheia no iPhone: toque em Compartilhar e depois em <b>Adicionar à Tela de Início</b>.</p>
  <div id="how" class="panel fr"><ul>
   <li>O carrinho anda sozinho pelo trilho e as <b>torres atiram sozinhas</b>.</li>
   <li><b>Clique ou toque no chão</b> para lançar dinamite (no teclado, <b>Espaço</b> mira no cursor).</li>
-  <li>Use <b>ferramentas</b> (teclas 1 a 5): reparo, sobrecarga, pulso gélido e bombardeio.</li>
+  <li>Use <b>ferramentas</b> (teclas 1 a 6): reparo, sobrecarga, pulso gélido, bombardeio e sinalizador.</li>
   <li>Em cada <b>estação</b>: torres, vagões, ferramentas e a escolha do caminho.</li>
   <li>Chegue ao fim da linha sem deixar o carrinho ser destruído.</li></ul></div>
 </div>
-<div id="worlds" class="hidden"><div class="wtop"><button id="bWBack" class="btn sec sm">◀ Voltar</button><h2>Escolha o destino</h2><span id="wStars" class="wsts"></span></div><div class="wrow" id="wgrid"></div><div class="wrail"><div class="wdots" id="wdots"></div></div></div>
+<div id="worlds" class="hidden"><div class="wtop"><button id="bWBack" class="btn sec sm">◀ Voltar</button><h2>Escolha o destino</h2><span id="wStars" class="wsts"></span></div><div class="wdif" id="wdif"></div><div class="wrow" id="wgrid"></div><div class="wrail"><div class="wdots" id="wdots"></div></div></div>
 <div id="ofc" class="ov hidden"><div class="obox panel fr"><div class="ohead"><h2>Oficina</h2><span id="pepTxt"></span></div>
  <div class="tabs" id="otabs"><button data-o="up">Melhorias</button><button data-o="skin">Pinturas</button><button data-o="ach">Conquistas</button></div>
  <div class="obody" id="obody"></div><div class="ofoot"><button id="bOBack" class="btn sec">Voltar</button></div></div></div>
+<div id="day" class="ov hidden"><div class="box panel fr"><h2>Desafio do dia</h2><div id="dayBody"></div><div class="stack"><button id="bDayGo" class="btn">Partir ▶</button><button id="bDayBack" class="btn sec">Voltar</button></div></div></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="coach" class="panel hidden" role="status"><span class="face"></span><p></p><button id="bSkip" class="btn sec sm">Pular</button></div>
 <div id="pause" class="ov hidden"><div class="box panel fr"><h2>Pausa</h2><p>O carrinho espera por você.</p><div class="vols"><label>Música <input type="range" id="vMus" min="0" max="100" aria-label="Volume da música"></label><label>Efeitos <input type="range" id="vSfx" min="0" max="100" aria-label="Volume dos efeitos"></label></div><div class="stack"><button id="bResume" class="btn">Continuar</button><button id="bGfx" class="btn sec">Efeitos visuais</button><button id="bQuit" class="btn sec">Voltar ao início</button></div></div></div>
