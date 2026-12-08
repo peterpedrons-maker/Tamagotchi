@@ -2765,8 +2765,8 @@ function wmBuy(K,k){if(!G.wmod)G.wmod=[];const prev=G.wmod[K-1];if(prev===k||!sp
 /* ================= ranking online (Supabase) =================
  Tabela pública só de leitura; gravar passa por funções no banco (nome único, só o melhor recorde).
  Sem chave configurada, o ranking fica só local. SQL em ranking/supabase.sql. */
-const RANK_URL='https://crmdmzgeeukzwyrvjpla.supabase.co';
-const RANK_KEY='';
+const RANK_URL='https://iziptedefdrcrzurcrlt.supabase.co';
+const RANK_KEY='sb_publishable_ew6EP4VOrapEc6mD21BH7A_TDeLXA92';
 const RANKN=30;
 const rkOn=()=>!!(RANK_URL&&RANK_KEY);
 const rkEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
