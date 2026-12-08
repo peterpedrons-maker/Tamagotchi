@@ -1567,13 +1567,13 @@ const AMBV={wind:.55,rain:.5,lava:.45,cave:.4,roll:.32,flame:1};
 function mkBuf(chs){const c=AU.ctx,b=c.createBuffer(chs.length,chs[0].length,SRT);chs.forEach((d,i)=>b.getChannelData(i).set(d));return b}
 function auInit(){if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();return}
  try{const Ctx=window.AudioContext||window.webkitAudioContext;AU.ctx=new Ctx();const c=AU.ctx;SRT=c.sampleRate;
-  AU.master=c.createGain();AU.master.gain.value=AU.on?.9:0;AU.master.connect(c.destination);
+  AU.master=c.createGain();AU.master.gain.value=AU.on?.72:0;AU.master.connect(c.destination);
   const comp=c.createDynamicsCompressor();comp.threshold.value=-14;comp.knee.value=10;comp.ratio.value=3.5;comp.attack.value=.003;comp.release.value=.2;comp.connect(AU.master);
   const len=SRT*2.6|0,ir=c.createBuffer(2,len,SRT);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch),lp=new BQ('lp',6000);for(let i=0;i<len;i++){const t=i/len;d[i]=lp.p(Math.random()*2-1)*Math.pow(1-t,3.2)*(i<SRT*.01?i/(SRT*.01):1)}}
   AU.rev=c.createConvolver();AU.rev.buffer=ir;const rvo=c.createGain();rvo.gain.value=.6;AU.rev.connect(rvo).connect(comp);
-  AU.sfxG=c.createGain();AU.sfxG.gain.value=AU.vol.s;AU.sfxG.connect(comp);
-  AU.ambG=c.createGain();AU.ambG.gain.value=AU.vol.s*.85;AU.ambG.connect(comp);const as=c.createGain();as.gain.value=.12;AU.ambG.connect(as).connect(AU.rev);
-  AU.musT=c.createGain();AU.musT.gain.value=AU.vol.m*.62;AU.musT.connect(comp);AU.musG=c.createGain();AU.musG.gain.value=AU.vol.m*.55;AU.musG.connect(comp);const ms=c.createGain();ms.gain.value=.32;AU.musG.connect(ms).connect(AU.rev);
+  AU.sfxG=c.createGain();AU.sfxG.gain.value=AU.vol.s*SFXM;AU.sfxG.connect(comp);
+  AU.ambG=c.createGain();AU.ambG.gain.value=AU.vol.s*.42;AU.ambG.connect(comp);const as=c.createGain();as.gain.value=.12;AU.ambG.connect(as).connect(AU.rev);
+  AU.musT=c.createGain();AU.musT.gain.value=AU.vol.m*.74;AU.musT.connect(comp);AU.musG=c.createGain();AU.musG.gain.value=AU.vol.m*.55;AU.musG.connect(comp);const ms=c.createGain();ms.gain.value=.32;AU.musG.connect(ms).connect(AU.rev);
   AU.flameG=c.createGain();AU.flameG.gain.value=0;AU.flameG.connect(AU.sfxG);
   musInit();auRender();smpLoadAll();setTimeout(realFxLoad,200)}catch(e){console.warn(e);AU.ctx=null}}
 /* renderiza tudo aos poucos, sem travar o jogo */
@@ -1583,8 +1583,10 @@ function auRender(){const q=['click','tab','coin','gun','pop','clack','chug','hi
   ...Object.keys(AMB).map(k=>()=>{const b=mkBuf([AMB[k](),AMB[k]()]);const c=AU.ctx,s=c.createBufferSource(),g=k==='flame'?AU.flameG:c.createGain();s.buffer=b;s.loop=true;
    if(k!=='flame'){g.gain.value=0;g.connect(AU.ambG);AU.amb[k]=g}s.connect(g);s.start(c.currentTime+R(0,.1))})];
  let i=0;const step=()=>{const t0=performance.now();while(i<jobs.length&&performance.now()-t0<12){try{jobs[i]()}catch(e){console.warn(e)}i++}if(i<jobs.length)setTimeout(step,0)};step()}
-function auMute(on){AU.on=on;if(AU.master)AU.master.gain.setTargetAtTime(on?.9:0,AU.ctx.currentTime,.05)}
-function auVol(m,s){AU.vol.m=m;AU.vol.s=s;if(AU.ctx){const t=AU.ctx.currentTime;AU.musG.gain.setTargetAtTime(m*.55,t,.05);AU.musT.gain.setTargetAtTime(m*.62,t,.05);AU.sfxG.gain.setTargetAtTime(s,t,.05);AU.ambG.gain.setTargetAtTime(s*.85,t,.05)}}
+/* efeitos sonoros ficam um pouco abaixo da música */
+const SFXM=.5;
+function auMute(on){AU.on=on;if(AU.master)AU.master.gain.setTargetAtTime(on?.72:0,AU.ctx.currentTime,.05)}
+function auVol(m,s){AU.vol.m=m;AU.vol.s=s;if(AU.ctx){const t=AU.ctx.currentTime;AU.musG.gain.setTargetAtTime(m*.55,t,.05);AU.musT.gain.setTargetAtTime(m*.74,t,.05);AU.sfxG.gain.setTargetAtTime(s*SFXM,t,.05);AU.ambG.gain.setTargetAtTime(s*.42,t,.05)}}
 /* níveis de ambiente (0..1), chamados a cada quadro */
 function auAmb(lv){if(!AU.ctx)return;const t=AU.ctx.currentTime;for(const k in lv){const g=AU.amb[k];if(!g)continue;const v=clamp(lv[k],0,1)*AMBV[k];if(Math.abs((AU.ambLv[k]??-1)-v)<.004)continue;AU.ambLv[k]=v;g.gain.setTargetAtTime(v,t,.35)}}
 const _ap=new THREE.Vector3();
