@@ -2759,11 +2759,17 @@ function wmBuy(K,k){if(!G.wmod)G.wmod=[];const prev=G.wmod[K-1];if(prev===k||!sp
 const RANK_URL='';
 const RANKN=30;
 const rkEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function rkId(){let id=PROF.rid;if(!id){id=PROF.rid=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);profSave()}return id}
+const RKA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function rkNewId(){let s='';const a=new Uint32Array(8);(window.crypto||{getRandomValues:x=>x.map(()=>Math.random()*4e9)}).getRandomValues(a);for(const v of a)s+=RKA[v%RKA.length];return s}
+const rkIdOk=id=>typeof id==='string'&&/^[A-HJ-NP-Z2-9]{8}$/.test(id);
+function rkId(){let id=PROF.rid;if(!rkIdOk(id)){id=PROF.rid=rkNewId();profSave()}return id}
+const rkCode=()=>{const i=rkId();return'TREM-'+i.slice(0,4)+'-'+i.slice(4)};
+const rkKey=n=>rkClean(n).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
 const rkName=()=>(PROF.rname||'').trim();
 function rkClean(n){return String(n||'').replace(/[^\p{L}\p{N} _.\-]/gu,'').trim().slice(0,14)}
 /* valida o que vem da rede: só aceita campos simples e valores plausíveis */
-function rkSane(doc){const o={};if(!doc||typeof doc!=='object')return o;for(const k of Object.keys(doc)){if(!/^(w[0-9]|end|d\d{4}-\d\d-\d\d)$/.test(k)||!Array.isArray(doc[k]))continue;
+function rkSane(doc){const o={names:{}};if(!doc||typeof doc!=='object')return o;
+ if(doc.names&&typeof doc.names==='object')for(const[k,v]of Object.entries(doc.names)){if(/^[a-z0-9]{1,14}$/.test(k)&&v&&rkIdOk(v.id)&&typeof v.n==='string')o.names[k]={id:v.id,n:rkClean(v.n)||k}}for(const k of Object.keys(doc)){if(!/^(w[0-9]|end|d\d{4}-\d\d-\d\d)$/.test(k)||!Array.isArray(doc[k]))continue;
  o[k]=doc[k].filter(e=>e&&typeof e.n==='string'&&typeof e.id==='string'&&Number.isFinite(e.s)&&e.s>=0&&e.s<1e7).slice(0,RANKN).map(e=>({n:rkClean(e.n)||'?',id:String(e.id).slice(0,20),s:Math.round(e.s),d:[0,1,2].includes(e.d)?e.d:1,t:Number.isFinite(e.t)?Math.round(e.t):0,at:Number.isFinite(e.at)?e.at:0}))}return o}
 let RKC=null,RKT=0;
 async function rkFetch(force){if(!RANK_URL)return null;if(RKC&&!force&&Date.now()-RKT<20000)return RKC;
@@ -2772,12 +2778,22 @@ async function rkFetch(force){if(!RANK_URL)return null;if(RKC&&!force&&Date.now(
 function rkQueue(){return Array.isArray(PROF.rq)?PROF.rq:(PROF.rq=[])}
 function rkSubmit(board,s,extra){if(!(s>0))return;const e={board,s:Math.round(s),d:G.daily?1:(G.dif??1),t:Math.round(G.time||0),at:Date.now(),...(extra||{})};
  const L=PROF.rloc=PROF.rloc||{};const prev=L[board];if(!prev||e.s>prev.s)L[board]={s:e.s,d:e.d,t:e.t,at:e.at};rkQueue().push(e);if(PROF.rq.length>20)PROF.rq.splice(0,PROF.rq.length-20);profSave();rkFlush()}
+/* reserva o apelido no documento: devolve 'ok', 'taken' ou 'off' */
+async function rkClaim(n){if(!RANK_URL)return'off';const key=rkKey(n);if(!key)return'taken';
+ try{const r=await fetch(RANK_URL,{headers:{Accept:'application/json'},cache:'no-store'});if(!r.ok)throw 0;const doc=rkSane(await r.json()),id=rkId(),cur=doc.names[key];
+  if(cur&&cur.id!==id)return'taken';for(const[k,v]of Object.entries(doc.names))if(v.id===id&&k!==key)delete doc.names[k];doc.names[key]={id,n};
+  for(const[b,L]of Object.entries(doc))if(Array.isArray(L))for(const x of L)if(x.id===id)x.n=n;
+  const w=await fetch(RANK_URL,{method:'PUT',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(doc)});if(!w.ok)throw 0;RKC=doc;RKT=Date.now();return'ok'}catch(e){return'off'}}
+/* recupera o jogador a partir do código TREM-XXXX-XXXX */
+async function rkRestore(code){const id=String(code||'').toUpperCase().replace(/^TREM/,'').replace(/[^A-Z0-9]/g,'');if(!rkIdOk(id))return'bad';
+ const doc=await rkFetch(true);if(!doc)return'off';const hit=Object.values(doc.names).find(v=>v.id===id);if(!hit)return'none';
+ PROF.rid=id;PROF.rname=hit.n;PROF.rok=1;PROF.rloc=PROF.rloc||{};for(const[b,L]of Object.entries(doc))if(Array.isArray(L)){const x=L.find(e=>e.id===id);if(x&&(!PROF.rloc[b]||PROF.rloc[b].s<x.s))PROF.rloc[b]={s:x.s,d:x.d,t:x.t,at:x.at}}profSave();return'ok'}
 let rkBusy=false;
-async function rkFlush(){if(!RANK_URL||rkBusy||!rkName()||!rkQueue().length)return;rkBusy=true;
+async function rkFlush(){if(!RANK_URL||rkBusy||!rkName()||!rkQueue().length)return;if(!PROF.rok){const c=await rkClaim(rkName());if(c==='taken'){PROF.rname='';profSave();toast('Apelido já usado','Escolha outro no Ranking',1);return}if(c!=='ok')return;PROF.rok=1;profSave()}rkBusy=true;
  try{const r=await fetch(RANK_URL,{headers:{Accept:'application/json'},cache:'no-store'});if(!r.ok)throw 0;const doc=rkSane(await r.json());const id=rkId(),n=rkName();
   for(const q of PROF.rq){const L=doc[q.board]=doc[q.board]||[];const i=L.findIndex(x=>x.id===id);if(i>=0){if(L[i].s>=q.s){L[i].n=n;continue}L.splice(i,1)}L.push({n,id,s:q.s,d:q.d,t:q.t,at:q.at});L.sort((a,b)=>b.s-a.s||a.at-b.at);L.length=Math.min(L.length,RANKN)}
-  for(const L of Object.values(doc))for(const x of L)if(x.id===id)x.n=n;
-  const days=Object.keys(doc).filter(k=>k[0]==='d').sort();for(const k of days.slice(0,Math.max(0,days.length-10)))delete doc[k];
+  for(const L of Object.values(doc))if(Array.isArray(L))for(const x of L)if(x.id===id)x.n=n;
+  doc.names[rkKey(n)]={id,n};const days=Object.keys(doc).filter(k=>/^d\d/.test(k)).sort();for(const k of days.slice(0,Math.max(0,days.length-10)))delete doc[k];
   const w=await fetch(RANK_URL,{method:'PUT',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(doc)});if(!w.ok)throw 0;
   PROF.rq=[];profSave();RKC=doc;RKT=Date.now()}catch(e){}rkBusy=false}
 function rkPos(board){if(!RKC||!RKC[board])return 0;const i=RKC[board].findIndex(x=>x.id===rkId());return i+1}
@@ -2785,7 +2801,7 @@ function rkPos(board){if(!RKC||!RKC[board])return 0;const i=RKC[board].findIndex
 /* ---------- tela de ranking ---------- */
 let rkTab='w0';
 function rkBoards(){const today='d'+dayKey();return[...WORLDS.map((w,i)=>['w'+i,w.name]),['end','Expedição'],[today,'Desafio de hoje']]}
-async function showRank(){$('title').classList.add('hidden');$('rank').classList.remove('hidden');$('rkName').value=rkName();rkRender(null,true);const d=await rkFetch(true);rkRender(d)}
+async function showRank(){$('title').classList.add('hidden');$('rank').classList.remove('hidden');$('rkName').value=rkName();$('rkCode').textContent=rkCode();rkRender(null,true);const d=await rkFetch(true);rkRender(d)}
 function rkRender(doc,loading){const B=rkBoards();if(!B.some(b=>b[0]===rkTab))rkTab='w0';
  $('rkTabs').innerHTML=B.map(([k,n])=>`<button data-rk="${k}" class="${k===rkTab?'on':''}">${rkEsc(n)}</button>`).join('');
  const unit=rkTab==='end'?' m':' pts',me=rkId(),loc=(PROF.rloc||{})[rkTab];let h='';
@@ -2797,9 +2813,20 @@ function rkRender(doc,loading){const B=rkBoards();if(!B.some(b=>b[0]===rkTab))rk
 document.addEventListener('click',ev=>{const t=ev.target;
  if(t.closest('#bRank')){auInit();sfx('click');showRank();return}
  const tb=t.closest('#rkTabs button');if(tb){rkTab=tb.dataset.rk;sfx('click');rkRender(RKC);return}
- if(t.closest('#bRkSave')){const n=rkClean($('rkName').value);$('rkName').value=n;if(!n){sfx('deny');return}PROF.rname=n;profSave();sfx('buy');
-  for(const[k,v]of Object.entries(PROF.rloc||{}))if(!rkQueue().some(q=>q.board===k))PROF.rq.push({board:k,...v});profSave();rkFlush().then(()=>rkRender(RKC));toast('Apelido salvo',n,1);return}
+ if(t.closest('#bRkSave')){rkSaveName($('rkName'),()=>rkRender(RKC));return}
+ if(t.closest('#bNickOk')){rkSaveName($('nickIn'),()=>$('nick').classList.add('hidden'));return}
+ if(t.closest('#bNickLater')){PROF.rasked=1;profSave();sfx('click');$('nick').classList.add('hidden');return}
+ if(t.closest('#bRkRest')){const c=prompt('Digite seu código de recuperação (TREM-XXXX-XXXX):');if(!c)return;rkRestore(c).then(r=>{if(r==='ok'){toast('Jogador recuperado',rkName(),1);$('rkName').value=rkName();$('rkCode').textContent=rkCode();rkRender(RKC)}else toast('Não deu certo',r==='off'?'Sem conexão com o ranking':r==='none'?'Código não encontrado':'Código inválido',1)});return}
+ if(t.closest('#rkCode')){try{navigator.clipboard.writeText(rkCode());toast('Código copiado',rkCode(),1)}catch(e){}return}
  if(t.closest('#bRkBack')){sfx('click');$('rank').classList.add('hidden');$('title').classList.remove('hidden')}});
+
+/* salva o apelido verificando se outro jogador já usa */
+async function rkSaveName(inp,done){const n=rkClean(inp.value);inp.value=n;if(n.length<2){sfx('deny');toast('Apelido curto','Use pelo menos 2 letras',1);return}
+ const c=await rkClaim(n);if(c==='taken'){sfx('deny');toast('Apelido já usado','Outro jogador já escolheu esse nome',1);return}
+ PROF.rname=n;PROF.rasked=1;PROF.rok=c==='ok'?1:0;profSave();sfx('buy');
+ for(const[k,v]of Object.entries(PROF.rloc||{}))if(!rkQueue().some(q=>q.board===k))PROF.rq.push({board:k,...v});profSave();rkFlush().then(()=>done&&done());if(done)done();toast('Apelido salvo',n,1)}
+/* na primeira vez que abre o jogo, pede o apelido */
+function rkAsk(){if(rkName()||PROF.rasked||G.state!=='title'||$('title').classList.contains('hidden'))return;const el=$('nick');if(!el)return;$('nickIn').value='';el.classList.remove('hidden')}
 /* ================= esqueletos: personagens com ossos e pele (SkinnedMesh) =================
    cada tipo tem um esqueleto (THREE.Bone) e um corpo desenhado em volta dele; a pele segue os ossos
    com pesos suaves nas juntas (joelho, cotovelo, coluna, cauda, asas). A pose é calculada a cada quadro. */
@@ -3686,10 +3713,10 @@ function spend(c){if(G.gold<c){sfx('deny');return false}G.gold-=c;sfx('buy');ret
 function popTurret(sl){sl.anchor.getWorldPosition(_v);sparks(_v.x,_v.y+.6,_v.z,12,'#ffe08a');sl.tur.model.g.scale.setScalar(.2);sl.tur.pop=0}
 
 /* ---------- telas ---------- */
-function hideOv(){['pause','over','win','worlds','ofc','day','rank'].forEach(i=>$(i).classList.add('hidden'))}
+function hideOv(){['pause','over','win','worlds','ofc','day','rank','nick'].forEach(i=>$(i).classList.add('hidden'))}
 function showTitle(){G.state='title';G.paused=false;hud(false);hideOv();closeShop();$('title').classList.remove('hidden');
  const sv=loadSave();const bc=$('bCont');if(sv&&(sv.ns>0||sv.end&&sv.end.leg>0)){const wd=sv.end?endWorld(sv.end.leg,sv.end.seed):WORLDS[sv.wi];bc.classList.remove('hidden');bc.innerHTML=`Continuar<small>${wd.name} · ${wd.names[sv.ns]}</small>`}else bc.classList.add('hidden');
- setTimeout(rkFlush,1500);G.end=null;G.daily=null;G.mods=[];G.wmod=[];dayTitle();setTimeout(achCheck,600);$('titlePep').innerHTML=PROF.pep||PROF.st.pepTot?pep(PROF.pep)+' pepitas':'';const rec2=loadRec();$('bEnd').classList.toggle('locked',!(rec2.w[0]&&rec2.w[0].done));$('bEnd').querySelector('small').textContent=rec2.w[0]&&rec2.w[0].done?(rec2.end?'Recorde: '+rec2.end.dist+' m':'Trilho sem fim, cada vez mais difícil'):'Conclua o Vale Dourado para liberar';
+ setTimeout(rkFlush,1500);setTimeout(rkAsk,900);G.end=null;G.daily=null;G.mods=[];G.wmod=[];dayTitle();setTimeout(achCheck,600);$('titlePep').innerHTML=PROF.pep||PROF.st.pepTot?pep(PROF.pep)+' pepitas':'';const rec2=loadRec();$('bEnd').classList.toggle('locked',!(rec2.w[0]&&rec2.w[0].done));$('bEnd').querySelector('small').textContent=rec2.w[0]&&rec2.w[0].done?(rec2.end?'Recorde: '+rec2.end.dist+' m':'Trilho sem fim, cada vez mais difícil'):'Conclua o Vale Dourado para liberar';
  const rec=loadRec(),stars=rec.w.reduce((a,r)=>a+(r&&r.stars||0),0);$('titleStars').innerHTML=stars?`<span class="st">★</span> ${stars} / ${WORLDS.length*3} estrelas`:'';
  clearWorld();G.wagons=1;G.ns=0;G.s=W.st[0];rebuildTrain([null,['gat',1],null]);G.focus.copy(trainCenter());musTitle();musMode('calm')}
 function showWorlds(){const rec=loadRec(),un=rec.unlocked||1;$('title').classList.add('hidden');
