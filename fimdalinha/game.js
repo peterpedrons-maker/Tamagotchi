@@ -2190,9 +2190,9 @@ function victory(){if(G.daily){dayVictory();return}G.state='win';for(const e of 
 
 /* ---------- câmera e luz ---------- */
 const CAMDIR0=new THREE.Vector3(-Math.cos(38*Math.PI/180)*Math.SQRT1_2,Math.sin(38*Math.PI/180),Math.cos(38*Math.PI/180)*Math.SQRT1_2);
-const CAMDIR=CAMDIR0.clone(),CAMHL=[CAMH[0],CAMH[1]],_cdT=new THREE.Vector3();
+var selCar=-1;const CAMDIR=CAMDIR0.clone(),CAMHL=[CAMH[0],CAMH[1]],_cdT=new THREE.Vector3();
 /* na estação a câmera gira para ver o trem de lado (fica mais fácil tocar nas peças) */
-function camDirTick(dt){if(G.state==='station'&&G.cars.length>1&&PROF.sidecam!==0){const a=G.cars[0],b=G.cars[G.cars.length-1];let dx=a.cx-b.cx,dz=a.cz-b.cz,l=Math.hypot(dx,dz);if(l<.5){dx=a.fx;dz=a.fz;l=Math.hypot(dx,dz)||1}let nx=-dz/l,nz=dx/l;if(nx*CAMH[0]+nz*CAMH[1]<0){nx=-nx;nz=-nz}const P=24*Math.PI/180;_cdT.set(nx*Math.cos(P),Math.sin(P),nz*Math.cos(P))}else _cdT.copy(CAMDIR0);
+function camDirTick(dt){if(G.state==='station'&&G.cars.length>1&&PROF.sidecam!==0){const a=G.cars[0],b=G.cars[G.cars.length-1];let dx=a.cx-b.cx,dz=a.cz-b.cz,l=Math.hypot(dx,dz);if(l<.5){dx=a.fx;dz=a.fz;l=Math.hypot(dx,dz)||1}let nx=-dz/l,nz=dx/l;if(nx*CAMH[0]+nz*CAMH[1]<0){nx=-nx;nz=-nz}let P=22*Math.PI/180;if(selCar<0&&ringI<0&&!ringE){G.orbT=(G.orbT||0)+dt;const y=Math.sin(G.orbT*.33)*.7,cy=Math.cos(y),sy=Math.sin(y),ox=nx;nx=ox*cy-nz*sy;nz=ox*sy+nz*cy;P=30*Math.PI/180}_cdT.set(nx*Math.cos(P),Math.sin(P),nz*Math.cos(P))}else _cdT.copy(CAMDIR0);
  CAMDIR.lerp(_cdT,damp(2.4,dt)).normalize();const h=Math.hypot(CAMDIR.x,CAMDIR.z)||1;CAMHL[0]=CAMDIR.x/h;CAMHL[1]=CAMDIR.z/h}
 const SUNOFF=new THREE.Vector3(-18,42,-26);
 for(const k of BKEYS){const L=BIOMES[k].light;BIOMES[k].LC={fog:new THREE.Color(L.fog),sky:new THREE.Color(L.sky),gnd:new THREE.Color(L.gnd),sun:new THREE.Color(L.sun)}}
@@ -2206,8 +2206,10 @@ function stationView(tc){_v.set(1,0,0).applyQuaternion(camera.quaternion);_v2.se
   if(a<x0)x0=a;if(a>x1)x1=a;if(b<y0)y0=b;if(b>y1)y1=b}}
  const W0=innerWidth,H0=innerHeight;let fx0=0,fx1=W0,fy0=0,fy1=H0;
  for(const id of['hpBox','topBtns','coach']){const e=$(id);if(!e||e.classList.contains('hidden'))continue;const r=e.getBoundingClientRect();if(!r.height)continue;if(r.bottom<H0*.4&&r.left<W0*.75)fy0=Math.max(fy0,r.bottom+6);else if(r.top>H0*.5&&id==='coach')fy1=Math.min(fy1,r.top-6)}
- for(const id of['staBar','rdet']){const sh=$(id);if(!sh||sh.classList.contains('hidden'))continue;const r=sh.getBoundingClientRect();if(!r.height)continue;if(r.left>W0*.55&&r.top<H0*.5)fx1=Math.min(fx1,r.left-6);else fy1=Math.min(fy1,r.top-6)}
+ for(const id of['staBar','rdet','clist']){const sh=$(id);if(!sh||sh.classList.contains('hidden'))continue;const r=sh.getBoundingClientRect();if(!r.height)continue;if(r.left>W0*.55&&r.top<H0*.5)fx1=Math.min(fx1,r.left-6);else fy1=Math.min(fy1,r.top-6)}
  const fw=Math.max(80,fx1-fx0),fh=Math.max(80,fy1-fy0);
+ if(selCar>=0&&ringI<0&&!ringE&&G.cars[selCar]){const c=G.cars[selCar];_v3.set(c.cx,c.cy+1.2,c.cz);const cw=camera.right-camera.left,len=selCar===0?6.8:5.4,want=Math.min(fw*.82,fh*1.5),z=clamp(want*cw/(W0*len),.9,3.6),ppu=W0*z*G.userZoom/cw,a=(_v3.x-tc.x)*_v.x+(_v3.y-tc.y)*_v.y+(_v3.z-tc.z)*_v.z,b=(_v3.x-tc.x)*_v2.x+(_v3.y-tc.y)*_v2.y+(_v3.z-tc.z)*_v2.z;
+  tc.addScaledVector(_v,a-((fx0+fx1)/2-W0/2)/ppu).addScaledVector(_v2,b-(H0/2-(fy0+fy1)/2)/ppu);return z}
  if((ringI>=0||ringE)&&tokPos(_v3)){const cw=camera.right-camera.left,z=clamp(Math.min(fh/6,fw/7.5)*cw/W0,1.3,4.2),ppu=W0*z*G.userZoom/cw,a=(_v3.x-tc.x)*_v.x+(_v3.y-tc.y)*_v.y+(_v3.z-tc.z)*_v.z,b=(_v3.x-tc.x)*_v2.x+(_v3.y-tc.y)*_v2.y+(_v3.z-tc.z)*_v2.z;
   tc.addScaledVector(_v,a-((fx0+fx1)/2-W0/2)/ppu).addScaledVector(_v2,b-(H0/2-(fy0+fy1)/2)/ppu);return z}
  const bw=x1-x0+2.4,bh=y1-y0+2.6,cw=camera.right-camera.left,ch=camera.top-camera.bottom;
@@ -3350,7 +3352,7 @@ GIC.gelB=["#8fe8ff",["m253.8 15.56l-79.9 84.11l2.3 58.83l50.6 36.2l31.9 182l10.8
 GIC.morA=["#ffcf7a",["M17.34 17.38v34.08C37.24 85.91 61.4 120.5 95.03 151c6.97 24.6 23.57 43.7 46.27 53.9c-5.9-8.2-9.4-18.1-9.6-30.1c12 .1 21.9 3.7 30.1 9.6c-10.1-22.5-28.7-39-52.9-46c-40.28-36.2-66.64-78.82-89.03-121.02zm26.96 0C98.65 32.32 173.5 71.74 240.5 124.5l16.3-11.6C205.6 71.81 149.6 38.58 99.97 17.38zm110.1 0c28.4 8.14 52.8 19.57 75.3 32.83c13 21.96 34.1 36.14 58.6 40.15c-7.8-6.38-13.7-15.05-17-26.58c11.7-2.98 22.1-2.09 31.5 1.46c-15.5-19.08-37.8-30.23-63-30.76c-10.3-6.07-21-11.82-32.3-17.1zm171.3 4.96L321 71.62c-6.1 10.46-12.1 20.92-18.2 31.38c-14.6 11.2-26.3 18.7-40.6 29l39.6 22.8h.1l38.3-13.9c37.3 28.7 84.7 43.6 133.5 39.8c-21.2-44.6-57.8-78.2-101.5-96.03l-7-39.5zM194.9 148.8l-17.2 46.4c-8.6 8.4-17.2 17.1-25.7 25.7c-14.9 5.8-31.2 11.8-46.6 17.5l32.3 32.3l40.6-3.5c28.6 37.3 70.5 64 118.6 72.9c-8.9-48.5-35.6-90.5-73.1-119l3.4-40zm123.3 20l-18.2 6.6c17.1 17.7 33.5 38.1 44.3 52.6c1.1 24.4 12.1 46.1 30.6 61.3c-3.5-9.5-4.3-19.9-1.4-31.6c11.6 3.3 20.2 9.3 26.6 17.1c-4.1-25.4-19-47-42.3-59.9c-12-15.9-25.3-31.3-39.6-46.1M17.34 247.2v49.7c14.05 24.6 33.51 44.5 56.99 61c12.88 23.6 34.67 38.8 60.27 43c-7.8-6.4-13.8-15.1-17.1-26.6c11.7-3 22.2-2.1 31.6 1.5c-15-18.5-36.3-29.5-60.47-30.7c-35.62-23.9-60.18-54.2-71.29-97.9M441.3 249l-28.7 40.4c-10.5 6-20.9 12.1-31.4 18.1c-16.1 1.9-33.2 3.3-49.6 4.8l22.9 39.6l40.1 7.1c17.9 43.5 51.5 80.1 95.7 101.2c4-49.2-10.9-96.7-39.9-133.9l13.7-37.7zm-269.4 83.9l-4.6 49.3c-6.1 10.3-12.2 20.9-18.2 31.4c-13 9.6-27 19.4-40.5 28.9l39.6 22.9l38.3-13.9c37.3 28.7 84.6 43.6 133.4 39.8c-21.1-44.7-57.7-78.3-101.4-96.1l-7-39.5z"]];ICON.morA=gi("morA");
 GIC.morB=["#ff6a3a",["M108.938 32.188c-16.757.062-32.684 5.93-45.907 15.375c-33.85 24.18-50.405 74.845-18.686 117.968C69.32 199.486 58.5 243.86 32.656 268.907L45.5 282.344c31.974-30.99 45.087-85.642 14-127.906c-25.943-35.27-12.438-72.78 14.03-91.688c13.236-9.452 29.788-13.753 46.126-10.53c15.666 3.088 31.67 13.164 46.063 34.593l-59.095 34.218l24.125 41.876c-49.458 63.36-58.507 153.055-15.906 227.063c55.97 97.234 179.88 130.564 276.75 74.468s130.002-180.39 74.03-277.625c-42.52-73.87-124.233-110.863-203.53-99.782L237.906 45l-56.03 32.47c-16.75-25.338-37.47-39.752-58.688-43.94a72.4 72.4 0 0 0-14.25-1.342m147.625 95.03c93.497 43.5 111.52 101.61 74.718 169.25c33.92-18.19 48.58-45.006 34.314-83.968c32.75 21.997 50.043 65.77 49.312 113c-.972 62.85-33.36 102.228-74.562 119.03c8.57-13.104 13.687-29.526 13.687-47.374c0-40.277-25.984-73.374-59.217-77.156c13.385 8.105 22.312 22.803 22.312 39.594c0 25.546-20.703 46.25-46.25 46.25c-21.17 0-39.004-14.218-44.5-33.625a90.3 90.3 0 0 0-3.5 24.936c0 16.41 4.325 31.624 11.688 44.157c-39.222-18.57-69.606-57.46-70.875-115.813c-.993-45.67 16.568-75.766 56.718-97.75c-15.158 28.373-9.246 61.335 6.906 75.125c-10.62-69.398 94.788-106.956 29.25-175.594v-.06z"]];ICON.morB=gi("morB");
 ACHI.spec3=ICON.balA;
-ACHI.hard1=gi('skull');ACHI.day3=gi('train');
+ACHI.hard1=gi('skull');ACHI.day3=gi('train');ICON.loco=ACHI.day3;
 ICON.wcof=gi('gold');ICON.wcargo=gi('loot');ACHI.wmod3=ICON.wcof;
 /* ---------- retratos 3D dos inimigos para as janelas ---------- */
 const PORT={};let _pr=null;
@@ -3479,16 +3481,16 @@ function endRecord(){const rec=loadRec(),r=rec.end||{},d=Math.round(endDist());r
  rec.end={dist:Math.max(d,r.dist||0),leg:Math.max(G.end.leg+1,r.leg||0),kills:Math.max(G.kills,r.kills||0)};saveRec(rec);PROF.st.maxDist=Math.max(PROF.st.maxDist,d);profSave();return res}
 
 /* ---------- tutorial guiado (primeira viagem) ---------- */
-const TUTS=[{t:'Toque num <b>+</b> verde no trem. Escolha uma torre e <b>toque nela de novo</b> para comprar.',on:'station',done:'buy'},
+const TUTS=[{t:'Toque num <b>vagão</b> e escolha um <b>lugar vazio</b>. Depois toque numa torre e <b>de novo</b> para comprar.',on:'station',done:'buy'},
  {t:'Ótimo! Quando estiver pronto, toque em <b>Partir</b>.',on:'station',done:'depart'},
  {t:'As torres atiram sozinhas. <b>Clique ou toque no chão</b> para lançar dinamite nos inimigos!',on:'play',done:'dyn'},
- {t:'Cada estação dá ouro. Toque nas <b>fichas do trem</b>: torres, farol, oficina, ferramentas e vagões.',on:'station',done:'depart'}];
+ {t:'Cada estação dá ouro. Toque na <b>locomotiva</b> e nos <b>vagões</b> para ver tudo que dá para melhorar.',on:'station',done:'depart'}];
 const TUT={step:-1,t:0};
 function tutStart(){if(PROF.tut)return;TUT.step=0;TUT.t=0}
 function tutEnd(){TUT.step=-1;PROF.tut=1;profSave();$('coach').classList.add('hidden');document.querySelectorAll('.tutp').forEach(e=>e.classList.remove('tutp'))}
 function tutEv(ev){const S=TUTS[TUT.step];if(!S||S.done!==ev||G.state!==S.on&&ev!=='depart')return;TUT.step++;TUT.t=0;if(TUT.step>=TUTS.length){tutEnd();toast('Tutorial concluído','Ganhe pepitas e gaste na Oficina');return}tutMark()}
 function tutMark(){document.querySelectorAll('.tutp').forEach(e=>e.classList.remove('tutp'));const S=TUTS[TUT.step];if(!S||G.state!==S.on)return;
- if(S.done==='buy'){if(ringI>=0&&!ringE){const pk=ringItems[ringPick];if(pk&&pk.a==='buy'&&!pk.dis)document.querySelectorAll('#rdet .btn').forEach(e=>e.classList.add('tutp'));else document.querySelectorAll('#ring .ri:not(.no)').forEach(e=>e.classList.add('tutp'))}else document.querySelectorAll('#stags button.e').forEach(e=>e.classList.add('tutp'))}
+ if(S.done==='buy'){if(ringI>=0&&!ringE){const pk=ringItems[ringPick];if(pk&&pk.a==='buy'&&!pk.dis)document.querySelectorAll('#rdet .btn').forEach(e=>e.classList.add('tutp'));else document.querySelectorAll('#ring .ri:not(.no)').forEach(e=>e.classList.add('tutp'))}else document.querySelectorAll(selCar<0?'#stags button.car.hasE':'#clist .row.e').forEach(e=>e.classList.add('tutp'))}
  else if(S.done==='depart'){const b=$('bGo');if(b)b.classList.add('tutp')}}
 function tutTick(dt){const c=$('coach');if(TUT.step<0){if(!c.classList.contains('hidden'))c.classList.add('hidden');return}const S=TUTS[TUT.step],vis=G.state===S.on&&!G.paused;
  if(vis){TUT.t+=dt;if(S.done==='dyn'&&TUT.t>22){tutEv('dyn');return}const p=c.querySelector('p');if(p._s!==TUT.step){p._s=TUT.step;p.innerHTML=S.t;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop')}}
@@ -3599,10 +3601,26 @@ function showBoss(on,name,who){const bb=$('bossBar');bb.classList.toggle('hidden
 /* ---------- loja ---------- */
 let shopInfo={};
 /* ---------- estação: tudo pelas fichas sobre o trem ---------- */
-function openShop(i,bonus,fresh,rep){document.body.classList.add('shopping');shopInfo={i,bonus,fresh,rep};G.sel=-1;ringClose();$('sta').classList.remove('hidden');renderShop()}
-function closeShop(){ringClose();document.body.classList.remove('shopping');$('sta').classList.add('hidden');G.sel=-1;$('stags').innerHTML=''}
+function openShop(i,bonus,fresh,rep){document.body.classList.add('shopping');selCar=-1;shopInfo={i,bonus,fresh,rep};G.sel=-1;ringClose();$('sta').classList.remove('hidden');renderShop()}
+function closeShop(){selCar=-1;$('clist').classList.add('hidden');ringClose();document.body.classList.remove('shopping');$('sta').classList.add('hidden');G.sel=-1;$('stags').innerHTML=''}
+/* ---------- estação por vagão: fichas na vitrine, lista ao lado do vagão escolhido ---------- */
+const carName=k=>k===0?'Locomotiva':'Vagão '+k;
+function carKeys(k){const c=G.cars[k];if(!c)return[];const r=[];G.slots.forEach((s,i)=>{if(c.slots.includes(s))r.push({i})});
+ if(k===0)r.push({e:'far'},{e:'armor'},{e:'tool'});if(k===1)r.push({e:'lamp'});if(k>0)r.push({e:'c'+k});if(k===G.cars.length-1&&G.wagons<3)r.push({e:'wagon'});return r}
+function rowInfo(o,gold){if(o.i!=null){const t=G.slots[o.i].tur;if(!t)return{ic:'<b class="pl">+</b>',n:'Lugar vazio',sub:'Construir uma torre',up:availT(avW()).some(k=>gold>=tCost(k)),e:1};
+  return{ic:ICON[t.type],n:specName(t),sub:t.lvl>3?'Especializada':'Nível '+t.lvl+(t.lvl===3?' · pode especializar':''),up:t.lvl<3?gold>=upCost(t.type,t.lvl):t.lvl===3&&gold>=specCost(t.type)}}
+ const k=o.e;let n=EQN[k],sub='';if(k==='far'||k==='lamp')sub='Nível '+eqInfo(k,gold).lv;else if(k==='armor'){n='Oficina';sub='Consertar e blindar'}else if(k==='tool')sub='Dinamite e ferramentas';else if(k==='wagon'){n='Novo vagão';sub='Mais 2 lugares para torres'}else{const cur=G.wmod&&G.wmod[+k[1]-1];n='Carga especial';sub=cur?WMOD[cur].n:'Escolha a carga'}
+ return{ic:ICON[eqIc(k)],n,sub,up:eqCan(k,gold)}}
+let clRows=[];
+function clistRender(gold){const el=$('clist');if(!el)return;const on=G.state==='station'&&selCar>=0&&ringI<0&&!ringE&&G.cars[selCar];if(!on){el.classList.add('hidden');return}
+ clRows=carKeys(selCar);const N=G.cars.length;
+ el.innerHTML=`<div class="clh"><button data-cl="prev" aria-label="Anterior"${N<2?' disabled':''}>‹</button><b>${carName(selCar)}</b><button data-cl="next" aria-label="Próximo"${N<2?' disabled':''}>›</button><button class="x" data-cl="close" aria-label="Fechar">✕</button></div><div class="clr">`
+  +clRows.map((o,j)=>{const r=rowInfo(o,gold);return`<button class="row${r.e?' e':''}" data-j="${j}">${r.ic}<span><b>${r.n}</b><i>${r.sub}</i></span>${r.up?'<em>▲</em>':''}</button>`}).join('')+`</div>`;el.classList.remove('hidden')}
+function carSel(k){const N=G.cars.length;selCar=k<0?-1:((k%N)+N)%N;ringClose();sfx('click');renderShop()}
 /* marcadores sobre os lugares do trem */
-function stagsRender(gold){const c=$('stags');c.innerHTML=G.slots.map((s,i)=>{const t=s.tur,up=t&&(t.lvl<3?gold>=upCost(t.type,t.lvl):t.lvl===3&&gold>=specCost(t.type));
+function stagsRender(gold){const c=$('stags');if(selCar>=0){c.innerHTML='<i hidden></i>';return}
+ c.innerHTML=G.cars.map((car,k)=>{const R=carKeys(k).map(o=>rowInfo(o,gold));return`<button data-car="${k}" class="car${R.some(r=>r.e)?' hasE':''}${R.some(r=>r.up)?' can':''}" aria-label="${carName(k)}">${ICON[k?'wagon':'loco']}<span>${carName(k)}</span>${R.some(r=>r.up)?'<em>▲</em>':''}</button>`}).join('');return;
+ c.innerHTML=G.slots.map((s,i)=>{const t=s.tur,up=t&&(t.lvl<3?gold>=upCost(t.type,t.lvl):t.lvl===3&&gold>=specCost(t.type));
   return`<button data-i="${i}" class="${t?'t':'e'}${i===ringI&&!ringE?' on':''}" aria-label="Lugar ${i+1}">${t?ICON[t.type]+`<span class="pp">${'<i></i>'.repeat(Math.min(3,t.lvl))}${t.lvl>3?`<i class="sp s${t.lvl-3}"></i>`:''}</span>${up?'<em>▲</em>':''}`:'<b>+</b>'}</button>`}).join('')
  +eqTags().map(k=>{const can=eqCan(k,gold);return`<button data-e="${k}" class="eq${ringE===k?' on':''}${k==='tool'?' tl':''}${k[0]==='c'?' cg':''}" aria-label="${EQN[k]}">${ICON[eqIc(k)]}${can?'<em>▲</em>':''}</button>`}).join('')}
 const EQN={far:'Farol',lamp:'Lampiões',armor:'Oficina',wagon:'Vagão',tool:'Ferramentas'},EQI={far:'far',lamp:'lamp',armor:'wrench',wagon:'wagon',tool:'toolbox'};
@@ -3624,20 +3642,20 @@ function stagsUpdate(){const c=$('stags');if(ringI>=0||ringE)ringPos();if(G.stat
  const sb=$('staBar').getBoundingClientRect();if(sb.height){const v=(H0-sb.top+8).toFixed(0)+'px';if(c._rdb!==v){c._rdb=v;document.documentElement.style.setProperty('--rdb',v)}}
  const blk=['staBar','rdet'].map(id=>$(id)).filter(e=>e&&!e.classList.contains('hidden')&&e.offsetParent!==null).map(e=>e.getBoundingClientRect());
  const open=ringI>=0||ringE,P=[];
- for(const b of c.children){if(b.dataset.e){if(!eqPos(b.dataset.e,_v)){b.style.display='none';continue}}else{const sl=G.slots[+b.dataset.i];if(!sl){b.style.display='none';continue}sl.anchor.getWorldPosition(_v);_v.y+=sl.tur?1.5:.6}_v.project(camera);
+ for(const b of c.children){if(b.dataset.car!=null){const cr=G.cars[+b.dataset.car];if(!cr){b.style.display='none';continue}_v.set(cr.cx,cr.cy+3.7,cr.cz)}else if(b.dataset.e){if(!eqPos(b.dataset.e,_v)){b.style.display='none';continue}}else{const sl=G.slots[+b.dataset.i];if(!sl){b.style.display='none';continue}sl.anchor.getWorldPosition(_v);_v.y+=sl.tur?1.5:.6}_v.project(camera);
   const x=(_v.x+1)/2*W0,y=(1-_v.y)/2*H0,me=open&&(b.dataset.e?b.dataset.e===ringE:+b.dataset.i===ringI);
   const hid=me||x<14||x>W0-14||y<14||y>H0-14||blk.some(r=>x>r.left-12&&x<r.right+12&&y>r.top-12&&y<r.bottom+12);
-  b.style.display=hid?'none':'';b.classList.toggle('dim',!!open);if(!hid){const eq=!!b.dataset.e,sp=W0<H0?ts*.5:0;P.push({b,x,y:y+(eq?sp:-sp),eq})}}
+  b.style.display=hid?'none':'';b.classList.toggle('dim',!!open);if(!hid){const eq=!!b.dataset.e,car=b.dataset.car!=null,sp=W0<H0&&!car?ts*.5:0;P.push({b,x,y:y+(eq?sp:-sp),eq,car})}}
  /* afasta ícones que se encostam (equipamentos descem, torres sobem) */
- const md=ts*1.08;for(let it=0;it<8;it++){let mv=false;for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],q=P[j];let dx=q.x-a.x,dy=q.y-a.y;const d=Math.hypot(dx,dy);if(d>=md)continue;mv=true;
+ const md=ts*1.08;for(let it=0;it<8;it++){let mv=false;for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],q=P[j];let dx=q.x-a.x,dy=q.y-a.y;const d=Math.hypot(dx,dy),md2=a.car||q.car?Math.max(md,78):md;if(d>=md2)continue;mv=true;
   if(d<.5){dx=0;dy=a.eq===q.eq?1:(q.eq?1:-1)}else{dx/=d;dy/=d}if(a.eq!==q.eq){const s=q.eq?1:-1;dy=Math.abs(dy)*s+.6*s;const m=Math.hypot(dx,dy);dx/=m;dy/=m}
-  const push=(md-d)/2+.5;a.x-=dx*push;a.y-=dy*push;q.x+=dx*push;q.y+=dy*push}if(!mv)break}
+  const push=(md2-d)/2+.5;a.x-=dx*push;a.y-=dy*push;q.x+=dx*push;q.y+=dy*push}if(!mv)break}
  for(const o of P){o.b.style.left=o.x.toFixed(1)+'px';o.b.style.top=o.y.toFixed(1)+'px'}}
 /* menu circular sobre o lugar do trem: 1º toque mostra os detalhes, 2º toque confirma */
 let ringI=-1,ringE=null,ringPick=-1,ringItems=[];const AIMN={near:'Ameaça',strong:'Forte',air:'Voadores'};
 const AIMD={near:'Atira no inimigo mais perto do trem.',strong:'Atira no inimigo com mais vida.',air:'Prefere os voadores.'};
 const AIMSVG='<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="12" fill="none" stroke="#ffd04a" stroke-width="3.5"/><circle cx="20" cy="20" r="3.5" fill="#ff6a4a"/><path d="M20 3v9M20 28v9M3 20h9M28 20h9" stroke="#fff3dc" stroke-width="3.5" stroke-linecap="round"/></svg>';
-function ringClose(){ringPick=-1;ringItems=[];$('rdet').classList.add('hidden');$('rfoc').classList.remove('on');if(ringI<0&&!ringE&&!$('ring').firstChild)return;ringI=-1;ringE=null;G.sel=-1;const r=$('ring');r.classList.add('hidden');r.innerHTML=''}
+function ringClose(){ringPick=-1;ringItems=[];$('rdet').classList.add('hidden');$('rfoc').classList.remove('on');if(ringI<0&&!ringE&&!$('ring').firstChild)return;ringI=-1;ringE=null;G.sel=-1;const r=$('ring');r.classList.add('hidden');r.innerHTML='';clistRender(Math.floor(G.gold))}
 function toolItems(gold){const av=availK(avW());return TOOLK.filter(k=>av.includes(k)).map(k=>{const T=TOOLS[k];
  const lv=k==='dyn'?G.dynLv+1:G.tl[k],max=k==='dyn'?3:2,cost=k==='dyn'?(G.dynLv<2?T.cost[G.dynLv]:0):(lv<2?T.cost[lv]:0),mx=lv>=max;
  return{a:'tool',d:`data-k="${k}"`,ic:ICON[k],lb:mx?'Máx.':coin(cost),dis:mx||gold<cost,cls:mx||!lv?'':'up',tt:T.name,lv,max,
@@ -3721,7 +3739,7 @@ function renderShop(){const i=G.ns,gold=Math.floor(G.gold),n=i+1,types=wavePrevi
  const tip=TIPS[G.wi][Math.min(i,4)];
  $('staInfo').innerHTML=`${info}<div class="nx"><small>Próxima: <b>${W.names[n]||''}</b> · ${dist} m${W.det[n]?' · <span class="fk">bifurcação</span>':''}</small><div class="chips">${types.map(t=>`<span class="chip${t===boss?' boss':''}" title="${ETYPES[t].name}" style="--ec:${ECOL[t]||'#fff'}">${porImg(t)||`<i style="background:${ECOL[t]||'#fff'}"></i>`}</span>`).join('')}</div></div><p class="tp"><b>Mecânico:</b> ${tip}</p>`;
  $('bGo').innerHTML=`Partir <span>▶</span>`;
- stagsRender(gold);if(ringI>=0||ringE)ringRender();if(TUT.step>=0)tutMark()}
+ stagsRender(gold);if(ringI>=0||ringE)ringRender();clistRender(gold);if(TUT.step>=0)tutMark()}
 /* cartão da bifurcação durante a viagem */
 function forkShow(on){const f=$('fork');if(!f)return;if(!on){f.classList.add('hidden');return}
  f.innerHTML=`<div class="ft">Bifurcação à frente!</div><div class="fb"><button data-r="0"><svg viewBox="0 0 80 30"><path d="M4 22H76" stroke="#c9ced6" stroke-width="5" stroke-linecap="round"/><path d="M4 22H76" stroke="#5a3a26" stroke-width="1.6" stroke-dasharray="2 4"/><path d="M66 14l10 8-10 8" fill="none" stroke="#fff3dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Seguir reto</b><small>Viagem normal</small></button>
@@ -3801,7 +3819,14 @@ function bindInput(){
   if(k==='m')setMute(!AU.on);
   if(k==='enter'&&G.state==='station'&&!G.paused)depart();if(k==='enter'&&G.state==='title'&&!$('title').classList.contains('hidden'))$('bStart').click()});
  $('bDyn').addEventListener('click',()=>{auInit();autoDyn()});
+ $('clist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||G.state!=='station')return;auInit();const a=b.dataset.cl;
+  if(a==='prev')return carSel(selCar-1);if(a==='next')return carSel(selCar+1);if(a==='close')return carSel(-1);
+  const o=clRows[+b.dataset.j];if(!o)return;ringPick=-1;ringClose();if(o.e)ringE=o.e;else{G.sel=o.i;ringI=o.i}sfx('click');renderShop()});
+ addEventListener('keydown',e=>{if(G.state!=='station'||G.paused||e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){if(ringI>=0||ringE)return;e.preventDefault();carSel(selCar<0?0:selCar+(e.key==='ArrowRight'?1:-1))}
+  else if(e.key==='Escape'&&selCar>=0&&ringI<0&&!ringE)carSel(-1)});
  $('stags').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||G.state!=='station')return;auInit();ringPick=-1;
+  if(b.dataset.car!=null)return carSel(+b.dataset.car);
   if(b.dataset.e){const k=b.dataset.e;if(ringE===k){ringClose();sfx('click');renderShop();return}ringClose();ringE=k;sfx('click');renderShop();return}
   const i=+b.dataset.i;if(ringI===i){ringClose();sfx('click');renderShop();return}ringClose();G.sel=i;ringI=i;sfx('click');renderShop()});
  $('ring').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||(ringI<0&&!ringE))return;if(b.dataset.a==='close'){ringClose();sfx('click');renderShop();return}if(b.dataset.k2!=null)ringTap(+b.dataset.k2)});

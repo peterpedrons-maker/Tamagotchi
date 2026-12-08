@@ -688,6 +688,27 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
 .rkc{font-size:12.5px;font-weight:800;text-align:center;margin:-2px 0 8px;opacity:.95}.rkc #rkCode{font:900 13px monospace;letter-spacing:1px;color:#ffe2a8;background:rgba(0,0,0,.35);border:1px dashed #c8901a;border-radius:6px;padding:2px 7px;cursor:pointer}
 .rkc .lnk{background:none;border:0;color:#9fd8ff;text-decoration:underline;font:800 12.5px Nunito,sans-serif;cursor:pointer;margin-left:6px}
 #nick .box{max-width:380px}
+
+#clist{position:fixed;z-index:46;left:50%;bottom:var(--rdb,96px);transform:translateX(-50%);width:min(400px,calc(100vw - 16px));padding:8px 10px 10px;animation:rpop .18s ease-out}
+#clist .clh{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+#clist .clh b{flex:1;text-align:center;font-family:"Lilita One";font-weight:400;font-size:21px;color:#ffd04a;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+#clist .clh button{width:40px;height:40px;border-radius:11px;border:2px solid #a07a4f;background:rgba(36,21,12,.8);color:#ffd04a;font-size:24px;line-height:1;cursor:pointer;font-family:"Lilita One"}
+#clist .clh button:disabled{opacity:.35}#clist .clh .x{border:0;background:none;color:var(--dim);font-size:18px;width:30px}
+#clist .clr{display:flex;flex-direction:column;gap:6px}
+#clist .row{display:flex;align-items:center;gap:11px;padding:6px 10px;min-height:52px;border-radius:12px;border:2px solid #a07a4f;background:rgba(36,21,12,.72);color:#fff3dc;cursor:pointer;text-align:left;font:inherit;animation:rpop .2s ease-out both}
+#clist .row:hover{border-color:#ffd04a;background:rgba(60,36,18,.85)}
+#clist .row svg{width:36px;height:36px;flex:none}
+#clist .row span{display:flex;flex-direction:column;flex:1;min-width:0}
+#clist .row span b{font-size:15px;font-weight:900}#clist .row span i{font-style:normal;font-size:12px;color:var(--dim);font-weight:700}
+#clist .row em{flex:none;background:#5cbf4a;color:#fff;border-radius:50%;width:24px;height:24px;display:grid;place-items:center;font-style:normal;font-size:12px;border:2px solid #24150c}
+#clist .row.e{border-style:dashed;border-color:#7cd05a}
+#clist .row .pl{width:36px;text-align:center;font-family:"Lilita One";font-weight:400;font-size:32px;color:#7cd05a;flex:none}
+#stags button.car{width:auto;height:auto;min-width:70px;padding:6px 10px 5px;border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:1px;background:rgba(36,21,12,.9);border:3px solid #ffd04a;animation:none}
+#stags button.car svg{width:30px;height:30px}
+#stags button.car span{font-family:Nunito,sans-serif;font-weight:900;font-size:12px;color:#fff3dc;white-space:nowrap}
+#stags button.car.can{animation:tpulse 1.8s ease-in-out infinite}
+@media (min-width:761px) and (min-height:501px){#clist{left:auto;right:14px;top:100px;bottom:auto;transform:none;width:330px}}
+@media (max-height:500px){#clist{left:auto;right:8px;top:58px;bottom:auto;transform:none;width:270px;max-height:calc(100vh - 140px);overflow:auto}#clist .row{min-height:44px}}
 </style>
 </head>
 <body>
@@ -712,6 +733,7 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
 <div id="ring" class="hidden"></div>
 <div id="sta" class="hidden"><div id="staBar"><div id="staInfo" class="panel"></div><button id="bGo" class="btn">Partir</button></div></div>
 <div id="rdet" class="panel hidden"></div>
+<div id="clist" class="panel hidden"></div>
 <div id="fork" class="panel hidden"></div>
 
 <div id="title" class="hidden">
@@ -745,6 +767,6 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="gltf.js"></script>
-<script src="game.js?v=0beb6c10"></script>
+<script src="game.js?v=ca379f99"></script>
 </body>
 </html>
