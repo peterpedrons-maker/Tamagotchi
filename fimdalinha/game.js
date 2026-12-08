@@ -2756,7 +2756,7 @@ function wmBuy(K,k){if(!G.wmod)G.wmod=[];const prev=G.wmod[K-1];if(prev===k||!sp
  if(new Set(G.wmod.slice(0,G.wagons).filter(Boolean)).size>=3)achGive('wmod3')}
 /* ================= v16: ranking online =================
  Guarda tudo num único documento JSON público (RANK_URL). Sem URL configurada, o ranking fica só local. */
-const RANK_URL='';
+const RANK_URL='https://jsonblob.com/api/jsonBlob/01a25393-a674-7ffe-9512-9e3c97003446';
 const RANKN=30;
 const rkEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const RKA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
