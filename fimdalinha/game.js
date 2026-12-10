@@ -2185,7 +2185,11 @@ function arrive(){const i=G.ns;
 function depart(){if(G.state!=='station')return;tutEv('depart');closeShop();saveCP();G.dmgWave=0;G.ns++;G.state='play';G.evFired=[];G.spawnT=2.5;G.sel=-1;G.risk=false;G.fork=W.det[G.ns]?{d:W.det[G.ns],st:0}:null;W.dOn=null;G.detSt=0;genEvents();
  for(const k in G.tcd)G.tcd[k]=0;musMode('action');
  sfx('whistle');sfx('hiss');banner('Onda '+G.ns+' de '+NWAVES,'Rumo a '+W.names[G.ns]+(G.fork?' · há uma bifurcação no caminho':''))}
-function trainDestroyed(){G.state='over';forkShow(false);G.overT=0;if(G.end){G.endRes=endRecord();pepGive(Math.floor(endDist()/250))}else{G.overScore=Math.round(G.kills*10+(G.goldTotal||0)+clamp(G.s/TL,0,1)*400);rkSubmit(G.daily?'d'+dayKey():'w'+G.wi,G.overScore)}achCheck();profSave();musMode('off');musStinger('lose');for(const c of G.cars){setTimeout(()=>{explosion(c.cx,c.cy,c.cz,3.5,true);sfx('boom')},c.k*260)}
+/* ao perder, parte do ouro ganho no trecho fica guardada para a próxima tentativa */
+const KEEP_GOLD=.5;
+function keepGold(){G.keptGold=0;const cp=G.cp;if(!cp)return;const earned=Math.max(0,Math.round((G.goldTotal||0)-(cp.goldTotal||0)));const k=Math.round(earned*KEEP_GOLD);if(k<=0)return;
+ cp.gold=(cp.gold||0)+k;G.keptGold=k;if(!G.daily)try{localStorage.setItem(SAVEK,JSON.stringify(cp))}catch(e){}}
+function trainDestroyed(){G.state='over';forkShow(false);G.overT=0;keepGold();if(G.end){G.endRes=endRecord();pepGive(Math.floor(endDist()/250))}else{G.overScore=Math.round(G.kills*10+(G.goldTotal||0)+clamp(G.s/TL,0,1)*400);rkSubmit(G.daily?'d'+dayKey():'w'+G.wi,G.overScore)}achCheck();profSave();musMode('off');musStinger('lose');for(const c of G.cars){setTimeout(()=>{explosion(c.cx,c.cy,c.cz,3.5,true);sfx('boom')},c.k*260)}
  setTimeout(()=>showOver(),1700)}
 function victory(){if(G.daily){dayVictory();return}G.state='win';for(const e of G.enemies)if(!e.dead){e.state='flee';e.fleeT=0}clearEvents();sfx('bell');setTimeout(()=>sfx('whistle'),700);G.fwT=0;musMode('calm');musStinger('win');
  const fr=finishRecord();rkSubmit('w'+G.wi,fr.score);pepGive(6+4*fr.stars+3*G.wi+(fr.first?10:0));achCheck();try{const s=loadSave();if(s&&s.wi===G.wi)localStorage.removeItem(SAVEK)}catch(e){}setTimeout(showWin,2200)}
@@ -3785,7 +3789,7 @@ async function pickWorld(wi){auInit();sfx('click');$('worlds').classList.add('hi
 function rkOverLine(){const el=$('overTxt');if(!el)return;const sc=G.end?'':` Pontuação: ${(G.overScore||0).toLocaleString('pt-BR')}.`;let st='';
  if(rkOn())st=!rkName()?' Escolha um apelido no Ranking para entrar no placar online.':RKS==='ok'?' Enviada ao ranking online.':RKS?' Ranking: não foi possível enviar ('+RKS+').':' Enviando ao ranking…';el.textContent+=sc+st;
  if(rkOn()&&rkName()&&!RKS&&!G._rkW){G._rkW=1;setTimeout(()=>{G._rkW=0;if(!$('over').classList.contains('hidden')){showOver()}},2500)}}
-function showOver(){const cp=G.cp,pr=G.pepRun?` Você ganhou ${G.pepRun} pepitas para a Oficina.`:'';if(G.end){const r=G.endRes||{dist:Math.round(endDist())};$('overTxt').textContent=`A Expedição percorreu ${r.dist} m e chegou ao trecho ${G.end.leg+1}.${r.newRec?' Novo recorde!':r.prev?' Recorde: '+r.prev+' m.':''}${pr}`}else $('overTxt').textContent=`Você chegou a ${Math.round(G.s/TL*100)}% do caminho e derrotou ${G.kills} inimigos.${pr}`;rkOverLine();$('bRetry').textContent='Tentar de novo em '+W.names[cp?cp.ns:0];$('over').classList.remove('hidden')}
+function showOver(){const cp=G.cp,pr=G.pepRun?` Você ganhou ${G.pepRun} pepitas para a Oficina.`:'';if(G.end){const r=G.endRes||{dist:Math.round(endDist())};$('overTxt').textContent=`A Expedição percorreu ${r.dist} m e chegou ao trecho ${G.end.leg+1}.${r.newRec?' Novo recorde!':r.prev?' Recorde: '+r.prev+' m.':''}${pr}`}else $('overTxt').textContent=`Você chegou a ${Math.round(G.s/TL*100)}% do caminho e derrotou ${G.kills} inimigos.${pr}`;rkOverLine();if(G.keptGold>0)$('overTxt').textContent+=` Você guardou ${G.keptGold} de ouro para a próxima tentativa.`;$('bRetry').textContent='Tentar de novo em '+W.names[cp?cp.ns:0];$('over').classList.remove('hidden')}
 function showWin(){const r=G.lastRes||{stars:1,score:0},w=WORLDS[G.wi];hud(false);
  if(r.day){$('winTitle').textContent='Desafio do dia concluído!';$('winTxt').textContent=w.name+' · '+(G.mods||[]).map(k=>MODS[k].n).join(' · ');
   $('winStars').innerHTML=[0,1,2].map(k=>`<i data-k="${k}">★</i>`).join('');
