@@ -94,7 +94,7 @@ const $=id=>document.getElementById(id);
 /* ================= mundo: biomas, trilho, terreno, cenário, estações ================= */
 const W={st:[],names:[],chunks:[],cells:[],stationObjs:[],root:null,world:null,wi:-1};
 let TN,TL,TDS,TX,TZ,TY,TAX,TAZ,TCU;
-const TS=1.4,RAILY=.38*TS,WATERY=-2.35;
+const TS=1.75,RAILY=.38*TS,WATERY=-2.35;
 const CAMH=[-Math.SQRT1_2,Math.SQRT1_2];   // direção horizontal (alvo → câmera)
 const hex=h=>{const c=new THREE.Color(h);return[c.r,c.g,c.b]};
 const mix3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
@@ -919,6 +919,52 @@ function topAt(geo,x,z,r=.25){const p=geo.attributes.position;let y=-1e9;for(let
   const d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(d)<1e-9)continue;const l1=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/d,l2=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/d,l3=1-l1-l2;
   if(l1>=-1e-4&&l2>=-1e-4&&l3>=-1e-4)y=Math.max(y,l1*p.getY(a)+l2*p.getY(b)+l3*p.getY(c))}
  return y>-1e8?y:1.6}
+
+/* ---------- detalhes extras do trem (limpa-trilhos, sino, bielas, ferragens) ---------- */
+const KBR='#c8901a',KI='#2b2e35',KI2='#3a3f48';
+function locoDetGeo(K){if(K.det)return K.det;const PI=Math.PI,L=[],F=K.front;
+ /* limpa-trilhos */
+ L.push(P(BOX(.12,.12,1.3),'#8a2a22',F+.02,.5,0),P(BOX(.08,.07,1.1),KI,F+.42,.07,0));
+ for(let z=-.5;z<=.51;z+=.2)L.push(P(BOX(.52,.05,.05),KI2,F+.22,.28,z,0,0,-.78));
+ L.push(P(BOX(.1,.08,1.3),KBR,F+.02,.58,0));
+ /* cilindros dos pistões */
+ for(const z of[-.74,.74])L.push(P(CYL(.16,.16,.5,12),KI2,F-.45,.42,z,0,0,PI/2),P(CYL(.18,.18,.05,12),KBR,F-.2,.42,z,0,0,PI/2),P(CYL(.18,.18,.05,12),KBR,F-.7,.42,z,0,0,PI/2),P(BOX(.36,.05,.05),'#9aa0a8',F-.95,.42,z));
+ /* domo, sino e apito */
+ L.push(P(CYL(.16,.2,.2,12),KBR,.72,2.04,0),P(SPH(.16,12,8),KBR,.72,2.14,0,0,0,0,1,.6,1));
+ L.push(P(BOX(.05,.2,.05),KI,.38,2.04,-.12),P(BOX(.05,.2,.05),KI,.38,2.04,.12),P(BOX(.05,.05,.3),KI,.38,2.15,0),P(CYL(.06,.13,.15,10),KBR,.38,2.03,0));
+ /* corrimãos ao longo da caldeira */
+ for(const z of[-.66,.66]){L.push(P(BOX(1.2,.03,.03),KBR,.88,1.62,z));for(const x of[.35,.88,1.42])L.push(P(BOX(.03,.1,.03),KBR,x,1.57,z))}
+ /* faixas de latão na caldeira */
+ for(const x of[.42,1.0,1.38])L.push(P(BOX(.05,.04,1.2),KBR,x,1.96,0));
+ /* caixa do farol */
+ L.push(P(BOX(.26,.3,.34),KI2,F-.08,K.lampY,0),P(BOX(.3,.05,.38),KBR,F-.08,K.lampY+.17,0));
+ /* engate traseiro e degraus da cabine */
+ L.push(P(BOX(.26,.12,.14),KI,-1.97,.42,0),P(CYL(.05,.05,.1,8),KBR,-2.08,.42,0,0,0,PI/2));
+ for(const z of[-.86,.86])L.push(P(BOX(.3,.04,.16),KI,-1.55,.42,z),P(BOX(.3,.04,.16),KI,-1.55,.18,z),P(BOX(.03,.5,.03),KBR,-1.88,1.2,z*.97),P(BOX(.03,.5,.03),KBR,-.14,1.2,z*.97));
+ /* molas sobre as rodas */
+ for(const z of[-.66,.66])for(const x of[-.98,-.13])L.push(P(BOX(.42,.06,.08),KI,x,.86,z),P(BOX(.3,.05,.08),KI,x,.8,z));
+ return K.det=M(L)}
+function crewGeo(){if(crewGeo.g)return crewGeo.g;const L=[];
+ L.push(P(BOX(.26,.3,.2),'#3d5a8a',0,0,0),P(SPH(.11,10,8),'#e8b48a',0,.25,0),P(CYL(.12,.12,.06,10),'#2b2e35',0,.36,0),P(CYL(.08,.11,.07,10),'#2b2e35',0,.4,0),P(BOX(.24,.04,.05),'#d24b3c',0,.14,.0));
+ return crewGeo.g=M(L)}
+function wagonDetGeo(K){if(K.det)return K.det;const PI=Math.PI,L=[],x0=K.bb.min.x,x1=K.bb.max.x,zs=K.bb.max.z,yt=K.top;
+ for(const z of[-zs-.015,zs+.015]){for(const x of[-1.25,-.42,.42,1.25]){L.push(P(BOX(.07,yt-.62,.02),KI,x,(yt+.62)/2,z));for(const y of[.8,1.2,1.6])L.push(P(BOX(.04,.04,.03),KBR,x,y,z))}
+  L.push(P(BOX(x1-x0-.3,.05,.025),KBR,0,yt-.06,z),P(BOX(x1-x0-.3,.05,.025),KI,0,.66,z));
+  for(const x of[-.85,.85])L.push(P(BOX(.5,.06,.07),KI,x,.6,z*.8),P(BOX(.36,.05,.07),KI,x,.54,z*.8),P(BOX(.06,.2,.07),KI2,x-.27,.52,z*.8),P(BOX(.06,.2,.07),KI2,x+.27,.52,z*.8))}
+ /* engates nas duas pontas */
+ for(const [x,sg] of[[x0,-1],[x1,1]])L.push(P(BOX(.22,.12,.14),KI,x+sg*.06,.42,0),P(CYL(.05,.05,.1,8),KBR,x+sg*.17,.42,0,0,0,PI/2));
+ /* roda de freio e escada */
+ L.push(P(CYL(.025,.025,.5,6),KI,x1+.04,1.4,-.45),P(TOR(.12,.02,4,14),KBR,x1+.06,1.62,-.45,0,PI/2,0));
+ for(const z of[.42,.72])L.push(P(BOX(.03,1.0,.03),KI,x0-.03,1.2,z));for(let y=.85;y<1.7;y+=.2)L.push(P(BOX(.03,.03,.3),KI,x0-.03,y,.57));
+ return K.det=M(L)}
+function rodSet(g,K){/* bielas animadas: ligam as rodas motrizes e o pistão */
+ const dr=K.wheels.filter(w=>w.r>.3).sort((a,b)=>a.p.x-b.p.x);if(dr.length<2)return null;const xa=dr[0].p.x,xb=dr[dr.length-1].p.x,yc=dr[0].p.y,F=K.front;
+ const cg=M([P(BOX(xb-xa+.16,.06,.04),'#9aa0a8',0,0,0)]),mg=M([P(BOX(1,.07,.04),'#b8bec6',.5,0,0),P(CYL(.05,.05,.06,8),KBR,0,0,0,Math.PI/2,0,0)]);
+ const S=[];for(const sd of[-1,1]){const c=mesh(cg),m=mesh(mg);c.castShadow=m.castShadow=false;g.add(c,m);S.push({c,m,sd})}
+ const rc=.17,xh=F-.95;
+ return th=>{for(const s of S){const a=th+(s.sd>0?Math.PI/2:0),dx=Math.cos(a)*rc,dy=Math.sin(a)*rc,z=s.sd*.8;
+  s.c.position.set((xa+xb)/2+dx,yc+dy,z);const px=xb+dx,py=yc+dy,ddx=xh-px,ddy=.42-py;s.m.position.set(px,py,z+s.sd*.04);s.m.rotation.z=Math.atan2(ddy,ddx);s.m.scale.x=Math.hypot(ddx,ddy)}}}
+
 const _kc={};
 function kLoco(){const sk=skinC(),key='L'+sk.join();
  if(!_kc[key]){const v=SKINS.findIndex(s=>s.c[0]===sk[0]);const nm=['train-locomotive-b','train-locomotive-a','train-locomotive-c'][Math.max(0,v)%3];_kc[key]=kCar(nm,_paintMap(sk));const K=_kc[key];
@@ -931,8 +977,10 @@ function kLoco(){const sk=skinC(),key='L'+sk.join();
  const cyl=[new THREE.Object3D(),new THREE.Object3D()];cyl[0].position.set(K.front-.4,.35,.75);cyl[1].position.set(K.front-.4,.35,-.75);g.add(...cyl);
  /* maquinista na cabine */
  const slots=[mkSlot(g,K.roofX,K.roofY+.04,0)];
+ g.add(mesh(locoDetGeo(K),MAT.ch,true,false));const rods=rodSet(g,K);
+ for(const z of[-.8,.8]){const cr=mesh(crewGeo(),MAT.ch,true,false);cr.position.set(-1.0,1.42,z);cr.rotation.x=z>0?-.25:.25;g.add(cr)}
  const plat=mesh(M([P(CYL(.5,.55,.08,16),'#3b3f46',0,0,0),P(TOR(.5,.03,4,20),'#c8901a',0,.04,0,Math.PI/2,0,0)]));plat.position.set(K.roofX,K.roofY+.02,0);g.add(plat);
- let t=0,rev=0;function anim(dist,dt){t+=dt;const v=G.v||0,rv=Math.floor(dist/1.35);if(rv!==rev){rev=rv;if(v>.2&&v<9&&G.state==='play'&&Math.random()<.85){const o=cyl[rv&1];o.getWorldPosition(_v);const c=G.cars[0];
+ let t=0,rev=0;function anim(dist,dt){t+=dt;if(rods)rods(wheels[0].rotation.z);const v=G.v||0,rv=Math.floor(dist/1.35);if(rv!==rev){rev=rv;if(v>.2&&v<9&&G.state==='play'&&Math.random()<.85){const o=cyl[rv&1];o.getWorldPosition(_v);const c=G.cars[0];
    SSM.emit(_v.x,_v.y,_v.z,(c?c.nx:0)*(rv&1?-1:1)*R(.6,1.4)+R(-.3,.3),R(.2,.7),(c?c.nz:0)*(rv&1?-1:1)*R(.6,1.4)+R(-.3,.3),R(.5,.8),R(.25,.35),R(.9,1.3),'#f4f2ee',.55,{drag:2.2,grav:-.6,fin:.1})}}}
  return{g,body,wheels,slots,len:3.8,half:1.95,chim,lamp:lens,anim,cyl,dA:wheels[0]}}
 function kWagon(){const sk=skinC(),key='W'+sk.join();
@@ -948,6 +996,7 @@ function kWagon(){const sk=skinC(),key='W'+sk.join();
  const tail=new THREE.Group();tail.position.set(K.bb.min.x-.05,y1-.35,.5);tail.visible=false;g.add(tail);
  tail.add(mesh(M([P(BOX(.16,.22,.16),'#2b2e35',0,0,0),P(BOX(.2,.03,.2),sk[5],0,.13,0)])));
  const tl=mesh(M([P(CYL(.06,.06,.03,10),'#ff3a2a',-.09,0,0,0,0,Math.PI/2)]),MAT.glow,false);tail.add(tl);const th=halo(1.6,HALOR);th.position.set(-.3,0,0);tail.add(th);
+ g.add(mesh(wagonDetGeo(K),MAT.ch,true,false));
  const slots=[mkSlot(g,1.05,y1+.13,0),mkSlot(g,-1.05,y1+.13,0)];
  return{g,body,wheels,slots,len:3.8,half:1.9,tail}}
 
@@ -1740,12 +1789,12 @@ async function realFxLoad(){const c=AU.ctx;if(!c)return;await Promise.all(Object
 /* ================= jogo ================= */
 let scene,camera,renderer,sun,hemi,spot;
 const ETYPES={
- goblin:{name:'Esqueleto',hp:28,spd:6.3,dmg:3,rate:1.1,gold:5,r:.45,sc:1,desc:'Rápido e frágil. Sempre vem em bando.'},
+ goblin:{name:'Esqueleto',hp:28,spd:6.3,dmg:3,rate:1.1,gold:5,r:.5,sc:1.25,desc:'Rápido e frágil. Sempre vem em bando.'},
  bat:{name:'Morcego',hp:16,spd:8.5,dmg:1.5,rate:.8,gold:3,r:.4,fly:1,sc:1,desc:'Voa. Canhão e morteiro não conseguem acertar.'},
  bomber:{name:'Gosma-bomba',hp:38,spd:5.4,dmg:21,rate:1,gold:7,r:.5,sc:1.05,desc:'Explode quando encosta no carrinho. Derrube de longe!'},
  thrower:{name:'Ciclope',hp:42,spd:5,dmg:5,rate:2.4,gold:8,r:.45,sc:1,far:10.5,desc:'Fica longe e atira pedras.'},
  shield:{name:'Casco-duro',hp:62,spd:4.7,dmg:4,rate:1.3,gold:11,r:.55,sc:1.05,res:{gat:.4},desc:'Carapaça grossa: a metralhadora quase não faz efeito. Use balista, canhão ou fogo.'},
- wolf:{name:'Lobo',hp:34,spd:9.2,dmg:3,rate:.8,gold:6,r:.5,sc:1,desc:'Corre muito e ataca em matilha.'},
+ wolf:{name:'Lobo',hp:34,spd:9.2,dmg:3,rate:.8,gold:6,r:.55,sc:1.25,desc:'Corre muito e ataca em matilha.'},
  salam:{name:'Diabrete',hp:70,spd:5.8,dmg:5,rate:1,gold:10,r:.55,sc:1.1,res:{fla:0},fireImm:1,desc:'Nasceu na lava: fogo não faz nada contra ele.'},
  mole:{name:'Raiz-viva',hp:70,spd:6.6,dmg:4,rate:1,gold:10,r:.6,sc:1,desc:'Anda por baixo da terra. Só dá para acertar quando brota.'},
  brute:{name:'Brutamontes',hp:240,spd:3.6,dmg:14,rate:1.7,gold:25,r:.95,sc:1,desc:'Lento, enorme e muito resistente.'},
@@ -2145,7 +2194,7 @@ function updTrain(dt){
   for(const k in G.tcd)if(G.tcd[k]>0)G.tcd[k]=Math.max(0,G.tcd[k]-dt);if(G.ovrT>0)G.ovrT-=dt;if(G.flrT>0)flrTick(dt)}
  else if(G.state!=='over')G.v=Math.max(0,G.v-6*dt);
  G.dist+=G.v*dt;G.clack+=G.v*dt;if(G.clack>3.4){G.clack=0;if(G.v>1)sfx('clack')}
- G.smokeT-=dt;if(G.smokeT<=0&&G.cars[0]&&G.state!=='over'){G.smokeT=G.v>.5?.06:.22;G.cars[0].chim.getWorldPosition(_v);SSM.emit(_v.x,_v.y,_v.z,R(-.3,.3)-G.cars[0].fx*G.v*.4,R(1.6,2.6),R(-.3,.3)-G.cars[0].fz*G.v*.4,R(1.6,2.4),R(.55,.75),R(2.2,3.2),pick(['#f6f3ee','#e4e0da','#d4cfc8']),.62,{drag:1.1,grav:-.5,fin:.1})}
+ G.smokeT-=dt;if(G.smokeT<=0&&G.cars[0]&&G.state!=='over'){G.smokeT=G.v>.5?.05:.2;{const c=G.cars[0],q=tpos(G.s,{});if(G.state==='play'&&G.v>5&&Math.abs(q.cu||0)>.02&&Math.random()<.5){const sd=Math.sign(q.cu)||1;sparks(c.cx+c.nx*sd*.9*TS,c.cy+.15,c.cz+c.nz*sd*.9*TS,2,'#ffd27a')}}G.cars[0].chim.getWorldPosition(_v);SSM.emit(_v.x,_v.y,_v.z,R(-.3,.3)-G.cars[0].fx*G.v*.4,R(1.6,2.6),R(-.3,.3)-G.cars[0].fz*G.v*.4,R(1.6,2.4),R(.55,.75)*TS,R(2.2,3.2)*TS,pick(['#f6f3ee','#e4e0da','#d4cfc8']),.62,{drag:1.1,grav:-.5,fin:.1})}
  placeTrain(dt)}
 
 /* ---------- salvar, recordes ---------- */
