@@ -3987,13 +3987,22 @@ const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement,
  fsApp=()=>matchMedia('(display-mode: fullscreen),(display-mode: standalone)').matches||navigator.standalone===true,
  fsTouch=()=>matchMedia('(pointer: coarse)').matches;
 let fsUserOff=false;try{fsUserOff=localStorage.getItem('fimdalinha.fs')==='0'}catch(e){}
-function fsEnter(){const e=document.documentElement;try{const r=e.requestFullscreen?e.requestFullscreen({navigationUI:'hide'}):e.webkitRequestFullscreen&&e.webkitRequestFullscreen();if(r&&r.catch)r.catch(()=>{})}catch(err){}}
+function fsEnter(){const e=document.documentElement;try{const r=e.requestFullscreen?e.requestFullscreen({navigationUI:'hide'}):e.webkitRequestFullscreen&&e.webkitRequestFullscreen();if(r&&r.then)r.then(rotLock,()=>{});else rotLock()}catch(err){}}
+/* celular: travar deitado (Android em tela cheia) e pedir para girar quando estiver em pé */
+function rotLock(){try{if(fsTouch()&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}
+let rotSkip=false;try{rotSkip=sessionStorage.getItem('fimdalinha.rot')==='1'}catch(e){}
+function rotCheck(){const el=$('rotate');if(!el)return;const show=fsTouch()&&innerHeight>innerWidth*1.1&&!rotSkip;el.classList.toggle('hidden',!show)}
+function rotInit(){const el=$('rotate');if(!el)return;const canLock=fsCan()&&!fsApp()&&!!(screen.orientation&&screen.orientation.lock);
+ $('bRotGo').classList.toggle('hidden',!canLock);$('rotIos').classList.toggle('hidden',canLock);
+ $('bRotGo').onclick=()=>{auInit();sfx('click');fsUserOff=false;fsEnter()};
+ $('bRotSkip').onclick=()=>{auInit();sfx('click');rotSkip=true;try{sessionStorage.setItem('fimdalinha.rot','1')}catch(e){}rotCheck()};
+ addEventListener('resize',rotCheck);addEventListener('orientationchange',()=>setTimeout(rotCheck,200));rotCheck()}
 function fsExit(){try{const r=document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen&&document.webkitExitFullscreen();if(r&&r.catch)r.catch(()=>{})}catch(err){}}
 function fsToggle(){auInit();sfx('click');if(fsEl()){fsExit();fsUserOff=true}else{fsEnter();fsUserOff=false}try{localStorage.setItem('fimdalinha.fs',fsUserOff?'0':'1')}catch(e){}}
 /* no celular, entra em tela cheia no primeiro toque em Jogar/Continuar/Expedição */
 function fsAuto(){if(fsTouch()&&fsCan()&&!fsApp()&&!fsEl()&&!fsUserOff)fsEnter()}
 function fsSync(){const b=$('bFs');if(b){b.innerHTML=fsEl()?FS_OFF:FS_ON;b.setAttribute('aria-label',fsEl()?'Sair da tela cheia':'Tela cheia')}setTimeout(resize,60);setTimeout(resize,400)}
-function fsInit(){const b=$('bFs');if(!fsCan()||fsApp())b.classList.add('hidden');b.onclick=fsToggle;fsSync();
+function fsInit(){rotInit();const b=$('bFs');if(!fsCan()||fsApp())b.classList.add('hidden');b.onclick=fsToggle;fsSync();
  document.addEventListener('fullscreenchange',fsSync);document.addEventListener('webkitfullscreenchange',fsSync);
  for(const id of['bStart','bCont','bEnd'])$(id).addEventListener('click',fsAuto,true);
  const ios=/iPhone|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1&&!fsCan());

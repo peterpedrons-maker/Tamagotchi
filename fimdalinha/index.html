@@ -709,6 +709,14 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
 #stags button.car.can{animation:tpulse 1.8s ease-in-out infinite}
 @media (min-width:761px) and (min-height:501px){#clist{left:auto;right:14px;top:100px;bottom:auto;transform:none;width:330px}}
 @media (max-height:500px){#clist{left:auto;right:8px;top:58px;bottom:auto;transform:none;width:270px;max-height:calc(100vh - 140px);overflow:auto}#clist .row{min-height:44px}}
+
+/* tela "gire o celular" */
+#rotate{z-index:60}#rotate .box{max-width:340px;text-align:center}#rotate p.small{font-size:13px;opacity:.85}
+#rotate .stack{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.rphone{width:54px;height:90px;margin:4px auto 10px;border:5px solid #f6e7c8;border-radius:10px;position:relative;animation:rphone 2.4s ease-in-out infinite}
+.rphone i{position:absolute;left:50%;bottom:4px;width:10px;height:4px;margin-left:-5px;border-radius:2px;background:#f6e7c8}
+@keyframes rphone{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (max-height:500px){#intro{width:min(170px,30vw);top:64px;bottom:auto;padding:12px 10px 8px}#intro .por{width:60px;height:60px;margin:4px auto 2px}#intro small{font-size:14px}#intro .disp{font-size:17px}#intro p{font-size:11.5px;line-height:1.25}#intro .stamp{top:30px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -758,6 +766,7 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
  <div class="obody" id="obody"></div><div class="ofoot"><button id="bOBack" class="btn sec">Voltar</button></div></div></div>
 <div id="day" class="ov hidden"><div class="box panel fr"><h2>Desafio do dia</h2><div id="dayBody"></div><div class="stack"><button id="bDayGo" class="btn">Partir ▶</button><button id="bDayBack" class="btn sec">Voltar</button></div></div></div>
 <div id="rank" class="ov hidden"><div class="box panel fr"><h2>Ranking</h2><div class="rkn"><input id="rkName" maxlength="14" placeholder="Seu apelido" aria-label="Seu apelido" autocomplete="off"><button id="bRkSave" class="btn sm">Salvar</button></div><div class="rkc">Seu código: <button id="rkCode" title="Copiar"></button><button id="bRkRest" class="lnk">Já tenho um código</button></div><div id="rkTabs" class="rkt"></div><div id="rkList"></div><div class="stack"><button id="bRkBack" class="btn sec">Voltar</button></div></div></div>
+<div id="rotate" class="ov hidden"><div class="box panel fr"><div class="rphone"><i></i></div><h2>Gire o celular</h2><p>O jogo fica bem melhor deitado: o trem e os inimigos aparecem maiores.</p><p id="rotIos" class="hidden small">Se a tela não girar, desligue a trava de rotação do celular.</p><div class="stack"><button id="bRotGo" class="btn">Jogar deitado</button><button id="bRotSkip" class="btn sec">Jogar assim mesmo</button></div></div></div>
 <div id="nick" class="ov hidden"><div class="box panel fr"><h2>Seu nome</h2><p>Como você quer aparecer no ranking? Cada apelido é de um jogador só.</p><div class="rkn"><input id="nickIn" maxlength="14" placeholder="Seu apelido" aria-label="Seu apelido" autocomplete="off"></div><div class="stack"><button id="bNickOk" class="btn">Salvar</button><button id="bNickLater" class="btn sec">Depois</button></div></div></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="coach" class="panel hidden" role="status"><span class="face"></span><p></p><button id="bSkip" class="btn sec sm">Pular</button></div>
@@ -767,6 +776,6 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="gltf.js"></script>
-<script src="game.js?v=23289dfc"></script>
+<script src="game.js?v=cf26b9a4"></script>
 </body>
 </html>
