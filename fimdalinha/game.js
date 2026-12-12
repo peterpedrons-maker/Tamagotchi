@@ -62,6 +62,16 @@ vec3 trainLight(vec3 p,vec3 n){float a=0.;
 const GLSL_N=`float hsh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hsh(i),hsh(i+vec2(1.,0.)),f.x),mix(hsh(i+vec2(0.,1.)),hsh(i+vec2(1.,1.)),f.x),f.y);}
 float cloudSh(vec2 p){p=p*.016+uCloudOff;float n=vn2(p)*.6+vn2(p*2.13+7.1)*.3+vn2(p*4.7-3.3)*.1;return smoothstep(.47,.7,n);}`;
+/* textura pintada à mão, sem imagens: madeira com veios e tábuas, metal escovado, pintura com manchas */
+const GLSL_TEX=`{vec3 dc=diffuseColor.rgb;float mx=max(max(dc.r,dc.g),dc.b),mn=min(min(dc.r,dc.g),dc.b),st=(mx-mn)/max(mx,.001);vec3 lp=vLPos;
+ float wood=smoothstep(.22,.4,st)*step(dc.b,dc.g)*step(dc.g,dc.r)*(1.-smoothstep(.62,.8,mx))*smoothstep(.06,.14,mx);
+ float met=1.-smoothstep(.1,.22,st);
+ float mot=vn2(lp.xz*2.1+lp.y*1.3)*.6+vn2(lp.xz*7.3-lp.y*4.1)*.4;
+ float gr=vn2(vec2(lp.x*1.6+lp.z*.3,(lp.y+lp.z*.4)*26.))*.65+vn2(vec2(lp.x*.5,lp.y*60.))*.35;
+ float pl=smoothstep(.9,.97,fract((lp.y+lp.z*.15)*3.1));
+ float br=vn2(vec2(lp.x*34.+lp.z*34.,lp.y*2.5));
+ float f=mix(mix(.94+mot*.11,.93+br*.11,met),(.84+gr*.24)*(1.-pl*.28),wood);
+ gl_FragColor.rgb*=f;}`;
 const SWAY=k=>`{vec4 ip=vec4(0.,0.,0.,1.);
 #ifdef USE_INSTANCING
 ip=instanceMatrix*ip;
@@ -69,14 +79,15 @@ ip=instanceMatrix*ip;
 float hh=max(0.,position.y);float ph=ip.x*.13+ip.z*.11;float sw=(sin(uTime*1.6+ph)*.65+sin(uTime*2.9+ph*1.7)*.3)*uWind;
 float kk=${k===2?'hh*.9':'hh*hh*.035'};transformed.x+=sw*kk;transformed.z+=sw*kk*.6;}`;
 function patchMat(m,o={}){m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,ENVU);
- sh.vertexShader='uniform float uTime;uniform float uWind;varying vec3 vWPos;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ sh.vertexShader='uniform float uTime;uniform float uWind;varying vec3 vWPos;varying vec3 vLPos;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 ${o.sway?SWAY(o.sway):''}
 {vec4 wp=vec4(transformed,1.);
 #ifdef USE_INSTANCING
 wp=instanceMatrix*wp;
 #endif
-vWPos=(modelMatrix*wp).xyz;}`);
- sh.fragmentShader='uniform float uTime;uniform float uCloud;uniform float uLit;uniform vec2 uCloudOff;varying vec3 vWPos;\n'+GLSL_N+'\n'+GLSL_TL+'\n'+sh.fragmentShader.replace('#include <output_fragment>',`#include <output_fragment>
+vWPos=(modelMatrix*wp).xyz;vLPos=position;}`);
+ sh.fragmentShader='uniform float uTime;uniform float uCloud;uniform float uLit;uniform vec2 uCloudOff;varying vec3 vWPos;varying vec3 vLPos;\n'+GLSL_N+'\n'+GLSL_TL+'\n'+sh.fragmentShader.replace('#include <output_fragment>',`#include <output_fragment>
+${o.notex?'':GLSL_TEX}
 gl_FragColor.rgb*=1.-uCloud*cloudSh(vWPos.xz);
 if(uTLk>.001)gl_FragColor.rgb+=diffuseColor.rgb*trainLight(vWPos,inverseTransformDirection(normal,viewMatrix))*uTLk;${o.rim?`
 gl_FragColor.rgb+=vec3(1.,.95,.86)*pow(1.-clamp(normal.z,0.,1.),2.4)*.32*uLit;`:''}`)};
@@ -3562,14 +3573,17 @@ function postInit(){try{const r=renderer,gl2=r.capabilities.isWebGL2;
  POST.quad=new THREE.Mesh(g,null);POST.quad.frustumCulled=false;POST.scene.add(POST.quad);
  const opt={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false};
  POST.rt=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat});if(gl2)POST.rt.samples=4;
+ if(gl2||r.extensions.has('WEBGL_depth_texture')){POST.rt.depthTexture=new THREE.DepthTexture(4,4);POST.rt.depthTexture.type=THREE.UnsignedIntType;}
  POST.h1=new THREE.WebGLRenderTarget(4,4,opt);POST.h2=new THREE.WebGLRenderTarget(4,4,opt);POST.q1=new THREE.WebGLRenderTarget(4,4,opt);POST.q2=new THREE.WebGLRenderTarget(4,4,opt);
  POST.blur=new THREE.ShaderMaterial({uniforms:{t:{value:null},d:{value:new THREE.Vector2()}},vertexShader:FSV,depthTest:false,depthWrite:false,
   fragmentShader:'uniform sampler2D t;uniform vec2 d;varying vec2 vUv;void main(){vec3 c=texture2D(t,vUv).rgb*.227027;c+=(texture2D(t,vUv+d*1.384615).rgb+texture2D(t,vUv-d*1.384615).rgb)*.316216;c+=(texture2D(t,vUv+d*3.230769).rgb+texture2D(t,vUv-d*3.230769).rgb)*.070270;gl_FragColor=vec4(c,1.);}'});
  POST.copy=new THREE.ShaderMaterial({uniforms:{t:{value:null}},vertexShader:FSV,depthTest:false,depthWrite:false,fragmentShader:'uniform sampler2D t;varying vec2 vUv;void main(){gl_FragColor=vec4(texture2D(t,vUv).rgb,1.);}'});
  POST.comp=new THREE.ShaderMaterial({uniforms:{tS:{value:null},tB:{value:null},tC:{value:null},fy:{value:.5},band:{value:.2},tilt:{value:1},bloom:{value:.5},thr:{value:.72},
-   warm:{value:1},sat:{value:1.12},vig:{value:.36},haze:{value:new THREE.Color('#ffe6c4')},hazeK:{value:.12},night:{value:0},time:{value:0},asp:{value:1},hq:{value:1}},
+   warm:{value:1},sat:{value:1.12},vig:{value:.36},haze:{value:new THREE.Color('#ffe6c4')},hazeK:{value:.12},night:{value:0},time:{value:0},asp:{value:1},hq:{value:1},tD:{value:null},px:{value:new THREE.Vector2(1,1)},ink:{value:1},drng:{value:419}},
   vertexShader:FSV,depthTest:false,depthWrite:false,fragmentShader:`
-uniform sampler2D tS,tB,tC;uniform float fy,band,tilt,bloom,thr,warm,sat,vig,hazeK,night,time,asp,hq;uniform vec3 haze;varying vec2 vUv;
+uniform sampler2D tS,tB,tC,tD;uniform float fy,band,tilt,bloom,thr,warm,sat,vig,hazeK,night,time,asp,hq,ink,drng;uniform vec2 px;uniform vec3 haze;varying vec2 vUv;
+float dz(vec2 o){return texture2D(tD,vUv+o*px).r*drng;}
+float vnp(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5),b=fract(sin(dot(i+vec2(1,0),vec2(127.1,311.7)))*43758.5),c=fract(sin(dot(i+vec2(0,1),vec2(127.1,311.7)))*43758.5),d=fract(sin(dot(i+vec2(1,1),vec2(127.1,311.7)))*43758.5);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
 float h12(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){vec3 s=texture2D(tS,vUv).rgb,b=texture2D(tB,vUv).rgb,c=texture2D(tC,vUv).rgb;
  /* tilt-shift: faixa nítida no centro de interesse, bordas como maquete */
@@ -3586,13 +3600,22 @@ void main(){vec3 s=texture2D(tS,vUv).rgb,b=texture2D(tB,vUv).rgb,c=texture2D(tC,
  col=mix(col,col*vec3(1.07,1.0,.88),smoothstep(.45,1.,L)*.5*warm);
  col=mix(vec3(L),col,sat);
  col=clamp(col,0.,1.);col=col*col*(3.-2.*col)*.32+col*.68;
+ /* identidade: nanquim e papel (contorno de tinta, hachuras nas sombras, fibra do papel) */
+ if(ink>.01){float c0=dz(vec2(0.));if(c0<drng*.999){
+  float l1=abs(dz(vec2(1.,0.))+dz(vec2(-1.,0.))-2.*c0),l2=abs(dz(vec2(0.,1.))+dz(vec2(0.,-1.))-2.*c0),l3=abs(dz(vec2(1.,1.))+dz(vec2(-1.,-1.))-2.*c0),l4=abs(dz(vec2(1.,-1.))+dz(vec2(-1.,1.))-2.*c0);
+  float e=smoothstep(.10,.45,max(max(l1,l2),max(l3,l4)));e*=1.-smoothstep(.55,1.,k)*.6;
+  col=mix(col,col*vec3(.22,.15,.11),e*.85*ink);}
+  vec2 fp=gl_FragCoord.xy;float Lh=dot(col,vec3(.299,.587,.114));
+  float h1=smoothstep(.55,.8,abs(fract((fp.x+fp.y)/5.)-.5)*2.),h2=smoothstep(.55,.8,abs(fract((fp.x-fp.y)/5.)-.5)*2.);
+  float hz=(1.-smoothstep(.12,.34,Lh))*h1*.16+(1.-smoothstep(.04,.18,Lh))*h2*.14;col*=1.-hz*ink*(1.-k*.7);
+  float fib=vnp(fp*vec2(.9,.06))*.5+vnp(fp*.35)*.5;col*=mix(1.,.955+fib*.08,ink);}
  /* vinheta */
  vec2 q=vUv-.5;q.x*=asp;float v=1.-vig*smoothstep(.35,1.05,length(q)*1.25);col*=v;
  col+=(h12(vUv*vec2(1733.,977.)+time)-.5)*.012;
  gl_FragColor=vec4(col,1.);}`});
  POST.ok=true;postSize()}catch(e){console.warn('post off',e);POST.ok=false}}
 function postSize(){if(!POST.ok)return;const r=renderer,pr=r.getPixelRatio(),w=Math.max(4,Math.round(innerWidth*pr)),h=Math.max(4,Math.round(innerHeight*pr));
- POST.rt.setSize(w,h);POST.h1.setSize(w>>1,h>>1);POST.h2.setSize(w>>1,h>>1);POST.q1.setSize(w>>2,h>>2);POST.q2.setSize(w>>2,h>>2);POST.comp.uniforms.asp.value=w/h}
+ POST.rt.setSize(w,h);if(POST.rt.depthTexture){POST.rt.depthTexture.image.width=w;POST.rt.depthTexture.image.height=h}POST.h1.setSize(w>>1,h>>1);POST.h2.setSize(w>>1,h>>1);POST.q1.setSize(w>>2,h>>2);POST.q2.setSize(w>>2,h>>2);POST.comp.uniforms.asp.value=w/h}
 function pass(mat,tgt){POST.quad.material=mat;renderer.setRenderTarget(tgt);renderer.render(POST.scene,POST.cam)}
 function blurPass(src,a,b,sc){const U=POST.blur.uniforms;U.t.value=src.texture;U.d.value.set(sc/a.width,0);pass(POST.blur,a);U.t.value=a.texture;U.d.value.set(0,sc/a.height);pass(POST.blur,b)}
 function postRender(dt){const r=renderer;
@@ -3600,7 +3623,7 @@ function postRender(dt){const r=renderer;
  r.setRenderTarget(POST.rt);r.render(scene,camera);
  POST.copy.uniforms.t.value=POST.rt.texture;pass(POST.copy,POST.h1);blurPass(POST.h1,POST.h2,POST.h1,1.6);
  if(POST.q>1){POST.copy.uniforms.t.value=POST.h1.texture;pass(POST.copy,POST.q1);blurPass(POST.q1,POST.q2,POST.q1,2.2);blurPass(POST.q1,POST.q2,POST.q1,3.2)}
- const U=POST.comp.uniforms;U.tS.value=POST.rt.texture;U.tB.value=POST.h1.texture;U.tC.value=(POST.q>1?POST.q1:POST.h1).texture;U.hq.value=POST.q>1?1:0;
+ const U=POST.comp.uniforms;U.tS.value=POST.rt.texture;U.tD.value=POST.rt.depthTexture;U.ink.value=POST.rt.depthTexture?1:0;U.px.value.set(Math.max(1,renderer.getPixelRatio()*.8)/POST.rt.width,Math.max(1,renderer.getPixelRatio()*.8)/POST.rt.height);U.drng.value=camera.far-camera.near;U.tB.value=POST.h1.texture;U.tC.value=(POST.q>1?POST.q1:POST.h1).texture;U.hq.value=POST.q>1?1:0;
  /* foco: onde está o trem na tela */
  let fy=.5;if(G.cars&&G.cars[0]&&G.state!=='title'){const c=trainCenter();_v.set(c.x,c.y+1,c.z).project(camera);fy=clamp((_v.y+1)/2,.15,.85)}
  POST.fy=lerp(POST.fy,fy,Math.min(1,dt*4));U.fy.value=POST.fy;
