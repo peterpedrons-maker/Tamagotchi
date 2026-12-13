@@ -5,6 +5,7 @@ import { CAR_LEN, makeTrain, type Train } from "./railway";
 import { setTextureTime } from "./pixel";
 import { Sfx, type Track as Song } from "./sfx";
 import { makeSky } from "./sky";
+import { canPromptInstall, isInstalled, isIOS, onInstallChange, promptInstall } from "../install";
 import { loadRetro, RetroFilter, saveRetro } from "./retro";
 import { DECK_H, LANES, TRAIN_TRACKS, Track, VIADUCT_LAT } from "./track";
 import { loadBest, loadUnlocked, PALETTES, type Palette, routeFraction, routeStations, saveBest, saveUnlocked, STAGES, type Stage } from "./stages";
@@ -18,7 +19,7 @@ import { loadBest, loadUnlocked, PALETTES, type Palette, routeFraction, routeSta
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.9 · fases";
+const VERSION = "0.9.1 · app";
 
 /** Stations along the route ribbon: position, kanji, name. */
 const STATIONS = routeStations();
@@ -290,6 +291,7 @@ export class Game {
     this.resize();
     window.addEventListener("resize", () => this.resize());
     this.showTitle();
+    onInstallChange(() => this.renderInstall());
 
     let last = performance.now();
     const loop = (now: number) => {
@@ -555,10 +557,27 @@ export class Game {
         <li>Ultrapasse com calma, aproveite a paisagem e entregue a carga</li>
       </ul>
       <div class="cta">TOQUE PARA COMEÇAR</div>
+      <div class="install-slot"></div>
       ${this.wallet ? `<div class="rec">CARTEIRA ${yen(this.wallet)}</div>` : ""}
       <div class="version">versão ${VERSION}</div>
       </div>`;
     this.hud.wallet.innerHTML = `<span class="jp">財布</span> CARTEIRA ${yen(this.wallet)}`;
+    this.renderInstall();
+  }
+
+  /** Title screen: an install button (Chrome) or a hint for Safari on the iPhone. */
+  private renderInstall(): void {
+    const slot = this.hud.overlayBody.querySelector<HTMLElement>(".install-slot");
+    if (!slot || this.state !== "title") return;
+    if (isInstalled()) slot.innerHTML = "";
+    else if (canPromptInstall()) {
+      slot.innerHTML = `<button class="install-btn">📲 INSTALAR O JOGO</button>`;
+      const b = slot.querySelector("button")!;
+      b.addEventListener("pointerdown", (e) => e.stopPropagation());
+      b.addEventListener("click", () => void promptInstall());
+    } else if (isIOS()) {
+      slot.innerHTML = `<div class="install-hint">Para instalar no iPhone: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b></div>`;
+    } else slot.innerHTML = "";
   }
 
   /** The Tōkaidō map: one card per stage, locked ones greyed out. */

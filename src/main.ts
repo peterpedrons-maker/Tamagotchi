@@ -1,13 +1,12 @@
 import "./style.css";
+import "./install";
 import { loadAssets } from "./game/assets";
 import { Game } from "./game/Game";
 
-// Forces an immediate update check against any old service worker still
-// controlling this origin from a previous version of the game (see sw.js).
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.getRegistrations().then((regs) => {
-    for (const reg of regs) reg.update();
-  });
+// The installed game's service worker (network first, offline fallback).
+// Registering it also replaces any old worker left on this path.
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}app-sw.js`).catch(() => {});
 }
 
 const root = document.getElementById("game-root")!;

@@ -910,3 +910,29 @@ body {
   transform: translateY(3px);
   box-shadow: 0 1px 0 #15161a;
 }
+
+/* ---------- install ---------- */
+
+.install-btn {
+  margin-top: 12px;
+  font-family: var(--display);
+  font-size: 13px;
+  padding: 8px 16px;
+  border: 2px solid #15161a;
+  border-radius: 999px;
+  color: #fff;
+  background: linear-gradient(#2f9a5c, #1d7a46);
+  box-shadow: 0 3px 0 #15161a;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.install-hint {
+  margin: 10px auto 0;
+  max-width: 300px;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
+}

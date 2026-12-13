@@ -19,6 +19,11 @@ Terminar uma etapa libera a próxima; o progresso, os recordes e a carteira fica
 no navegador. À noite acendem os postes, as janelas, as lanternas dos carros e os faróis
 do caminhão.
 
+Dá para instalar como app (manifesto, ícones e o service worker `public/app-sw.js`,
+que busca sempre a versão nova e guarda uma cópia para jogar sem internet). No Android,
+use o botão "INSTALAR O JOGO" da tela de título; no iPhone, Compartilhar → Adicionar à
+Tela de Início.
+
 Como no jogo do PS1, o caminhão segue a faixa
 sozinho: você só troca de faixa (toque à esquerda/direita, deslize ou use as setas) e
 escolhe a marcha (deslize para cima/baixo ou setas ↑/↓). Ultrapassar rende um extra,
