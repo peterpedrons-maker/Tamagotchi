@@ -2382,7 +2382,7 @@ function killEnemy(e,src){e.dead=true;e.state='dying';e.dieT=0;e.vy=8;const c=G.
  if(e.type==='balloon'){e.vy=0;sfx('balloon',0,e.x,e.z);sparks(e.x,e.y,e.z,14,'#ffd23f');dropCrate(e.x,e.y-2.5,e.z);return}
  if(e.d.stat){sfx('crumble',0,e.x,e.z);for(let k=0;k<5;k++)dust(e.x+R(-1.5,1.5),e.y,e.z+R(-1.5,1.5),6,'#a9a39a',4);explosion(e.x,e.y,e.z,2.5,false);
   coinBurst(e.x,e.y+1,e.z,e.d.gold*goldMul());if(G.block===e){G.block=null;warn('Caminho livre!')}return}
- G.kills++;PROF.st.kills++;if(src==='dyn')PROF.st.dynK++;sfx('pop',.03,e.x,e.z);dust(e.x,e.y,e.z,e.d.boss?30:6,e.type==='bat'?'#8a6ab8':'#c9b08a',e.d.boss?6:2.5);sparks(e.x,e.y+1,e.z,6,'#ffe08a');
+ G.kills++;PROF.st.kills++;if(G.ob){G.ob.kill++;const ks=src==='burn'||src==='flb'?'fla':src;if(ks&&TTYPES[ks])G.ob.kt[ks]=(G.ob.kt[ks]||0)+1;if(e.elite)G.ob.elite++;if(e.sub){if(e.type==='raider')G.ob.raid++;else G.ob.sub++}}if(src==='dyn')PROF.st.dynK++;sfx('pop',.03,e.x,e.z);dust(e.x,e.y,e.z,e.d.boss?30:6,e.type==='bat'?'#8a6ab8':'#c9b08a',e.d.boss?6:2.5);sparks(e.x,e.y+1,e.z,6,'#ffe08a');
  coinBurst(e.x,e.y+1,e.z,e.d.gold*goldMul()*(e.elite?4:1)*(e.gm||1),e.d.boss?20:e.elite?12:6);if(e.elite){PROF.st.elite++;explosion(e.x,e.y+1,e.z,2,false);popNum(e.x,e.y+3,e.z,'Elite!','big')}
  if(e.d.boss){G.bossKilled=1;G.boss=null;PROF.st.boss++;pepGive(8+2*G.wi,'Chefe derrotado');showBoss(false);explosion(e.x,e.y+3,e.z,5,true);sfx('boom');banner(e.d.name+' caiu!','O caminho até a estação está livre');musMode('action')}}
 function collectCoin(v){G.gold+=v;G.goldTotal+=v;sfx('coin',.14,undefined,undefined,.8);bumpGold()}
@@ -2485,7 +2485,7 @@ function land(p){const x=p.x1,z=p.z1,y=p.y1;if(p.kind==='fx')return;
   if(best){hurtTrain(p.dmg,best);sparks(x,y,z,6,'#fff1c0')}dust(x,y-.5,z,p.kind==='boulder'?10:4,'#9a948a',p.kind==='boulder'?4:2);if(p.kind==='boulder'){fxRing(x,y-.8,z,3,'#ffffff',.4);sfx('slam',.2,x,z)}}}
 function throwDyn(px,pz){if(G.state!=='play'||G.dyn<1){if(G.state==='play')sfx('deny',.2);return}
  const L=locoTop();let dx=px-L.x,dz=pz-L.z,d=Math.hypot(dx,dz);if(d>DYN_RANGE){px=L.x+dx/d*DYN_RANGE;pz=L.z+dz/d*DYN_RANGE;d=DYN_RANGE}
- G.dyn--;tutEv('dyn');const T=.5+d/42,m=mesh(EG.dyn);scene.add(m);G.proj.push({kind:'dyn',m,x0:L.x,y0:L.y,z0:L.z,x1:px,y1:heightAt(px,pz)+.1,z1:pz,t:0,T,h:2.5+d*.12});sfx('throw')}
+ G.dyn--;if(G.ob)G.ob.dyn++;tutEv('dyn');const T=.5+d/42,m=mesh(EG.dyn);scene.add(m);G.proj.push({kind:'dyn',m,x0:L.x,y0:L.y,z0:L.z,x1:px,y1:heightAt(px,pz)+.1,z1:pz,t:0,T,h:2.5+d*.12});sfx('throw')}
 function autoDyn(){if(G.state!=='play')return;let best=null,bd=1e9;const L=locoTop();for(const e of G.enemies){if(!targetable(e)||e.type==='balloon')continue;const d=Math.hypot(e.x-L.x,e.z-L.z)-(e.state==='att'?6:0)-(e.d.stat&&G.v<.5?8:0);if(d<bd&&d<DYN_RANGE){bd=d;best=e}}
  if(best)throwDyn(best.x+best.vx*.5,best.z+best.vz*.5);else sfx('deny',.2)}
 
@@ -2540,7 +2540,7 @@ function clearEvents(){G.stormOn=false;for(const ev of G.events)if(ev.m)scene.re
 
 /* ---------- ondas ---------- */
 function updWaves(dt){const wv=WAVESETS[G.wi][G.ns];if(!wv)return;const a=W.st[G.ns-1],b=W.st[G.ns];const f=(G.s-a)/(b-a);if(G.s>b-28)return;
- if(!G.evFired.sub){G.evFired.sub=1;G.subAt=(G.ns===1&&G.wi>0||G.ns===3)&&Math.random()<.3?R(.4,.65):0}if(G.subAt&&f>=G.subAt){G.subAt=0;spawnSub(Math.random()*2|0)}
+ if(!G.evFired.sub){G.evFired.sub=1;G.subAt=ctForce('sub')?R(.3,.5):(G.ns===1&&G.wi>0||G.ns===3)&&Math.random()<.3?R(.4,.65):0}if(G.subAt&&f>=G.subAt){const fz=ctForce('sub');G.subAt=0;spawnSub(Math.random()*2|0);if(fz&&!G.sub&&f<.85)G.subAt=f+.05}
  wv.ev.forEach((ev,k)=>{if(!G.evFired[k]&&f>=ev[0]){G.evFired[k]=1;const side=Math.random()<.5?-1:1;
   if(ev[1]==='ELITE'){const e=spawnEnemy(ev[2],{side,noElite:1});if(e){makeElite(e);warn('Elite: '+ETYPES[ev[2]].name+'!')}return}
   if(ev[1]==='SUB'){spawnSub(ev[2]);return}
@@ -2568,12 +2568,12 @@ function updTrain(dt){
 
 /* ---------- salvar, recordes ---------- */
 const SAVEK='fimdalinha.v2',RECK='fimdalinha.rec.v2';
-function snapshot(){return{lf:G.lf||0,ll:G.ll||0,wi:G.wi,ns:G.ns,gold:Math.round(G.gold),hp:G.hp,armor:G.armor,dynLv:G.dynLv,wagons:G.wagons,turrets:G.slots.map(s=>s.tur?[s.tur.type,s.tur.lvl,s.tur.prio]:null),tl:{...G.tl},kills:G.kills,time:G.time,goldTotal:Math.round(G.goldTotal),bossKilled:G.bossKilled||0,end:G.end?{...G.end}:null,pst:G.pst||0,dif:G.dif??1,daily:G.daily||null,mods:G.mods||null,wm:(G.wmod||[]).slice()}}
+function snapshot(){return{lf:G.lf||0,ll:G.ll||0,wi:G.wi,ns:G.ns,gold:Math.round(G.gold),hp:G.hp,armor:G.armor,dynLv:G.dynLv,wagons:G.wagons,turrets:G.slots.map(s=>s.tur?[s.tur.type,s.tur.lvl,s.tur.prio]:null),tl:{...G.tl},kills:G.kills,time:G.time,goldTotal:Math.round(G.goldTotal),bossKilled:G.bossKilled||0,end:G.end?{...G.end}:null,pst:G.pst||0,dif:G.dif??1,daily:G.daily||null,mods:G.mods||null,wm:(G.wmod||[]).slice(),ct:G.ct?{k:G.ct.k,k0:G.ct.k0,t0:G.ct.t0,ob:JSON.parse(JSON.stringify(G.ob))}:null}}
 function saveCP(){G.cp=snapshot();if(G.daily)return;try{localStorage.setItem(SAVEK,JSON.stringify(G.cp))}catch(e){}}
 function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVEK));return s&&s.wi>=0&&s.wi<WORLDS.length?s:null}catch(e){return null}}
-function loadRec(){try{const r=JSON.parse(localStorage.getItem(RECK));if(r&&Array.isArray(r.w))return r}catch(e){}return{unlocked:1,w:[]}}
+function loadRec(){try{const r=JSON.parse(localStorage.getItem(RECK));if(r&&Array.isArray(r.w)){if(!r.ct){r.ct=[];r.w.forEach((w,i)=>{if(w&&w.done){r.ct[i]=[1,1,1];w.stars=3}});saveRec(r)}return r}}catch(e){}return{unlocked:1,w:[],ct:[]}}
 function saveRec(r){try{localStorage.setItem(RECK,JSON.stringify(r))}catch(e){}}
-function finishRecord(){const hpP=clamp(G.hp/hpMax(),0,1);const stars=1+(hpP>=.4?1:0)+(hpP>=.75?1:0);const score=Math.round(G.kills*10+G.goldTotal+hpP*600+(G.bossKilled?800:0));
+function finishRecord(){const hpP=clamp(G.hp/hpMax(),0,1);const stars=G.ct?ctStarsW(loadRec(),G.wi):1+(hpP>=.4?1:0)+(hpP>=.75?1:0);const score=Math.round(G.kills*10+G.goldTotal+hpP*600+(G.bossKilled?800:0));
  const rec=loadRec(),r=rec.w[G.wi]||{};const res={stars,score,time:G.time,kills:G.kills,hpP,newScore:score>(r.score||0),newStars:stars>(r.stars||0),newTime:!r.time||G.time<r.time,first:!r.done,prev:r};
  if((G.dif??1)===2)achGive('hard1');rec.w[G.wi]={dif:Math.max(r.dif??-1,G.dif??1),stars:Math.max(stars,r.stars||0),score:Math.max(score,r.score||0),time:r.time?Math.min(r.time,G.time):G.time,kills:Math.max(G.kills,r.kills||0),done:1};
  rec.unlocked=Math.max(rec.unlocked||1,Math.min(WORLDS.length,G.wi+2));saveRec(rec);G.lastRes=res;return res}
@@ -2586,14 +2586,17 @@ async function startFrom(cp,wi=0){if(!cp){cp=newCP(wi);PROF.st.runs++;profSave()
  const wd=cp.end?endWorld(cp.end.leg,cp.end.seed):null;if(W.key!==(wd?wd.key:cp.wi))await loadWorld(cp.wi,wd);clearWorld();
  G.end=cp.end?{...cp.end}:null;G.pst=cp.pst||0;G.dif=cp.dif??1;G.daily=cp.daily||null;G.mods=cp.mods||[];G.wmod=(cp.wm||[]).slice();G.dmgWave=0;if(cp.ns===0&&(!cp.end||cp.end.leg===0))G.pepRun=0;
  Object.assign(G,{lf:cp.lf||0,ll:cp.ll||0,wi:cp.wi,ns:cp.ns,gold:cp.gold,armor:cp.armor,dynLv:cp.dynLv,wagons:cp.wagons,kills:cp.kills,time:cp.time,goldTotal:cp.goldTotal,bossKilled:cp.bossKilled||0,v:0,seen:{},evFired:[],
-  tl:{rep:0,ovr:0,frz:0,air:0,flr:0,...(cp.tl||{})},tcd:{rep:0,ovr:0,frz:0,air:0,flr:0},flrT:0,ovrT:0,risk:false,fork:null,paused:false,detSt:0});W.dOn=null;forkShow(false);
+  tl:{rep:0,ovr:0,frz:0,air:0,flr:0,...(cp.tl||{})},tcd:{rep:0,ovr:0,frz:0,air:0,flr:0},flrT:0,ovrT:0,risk:false,fork:null,paused:false,detSt:0});
+ G.ct=cp.ct?{k:cp.ct.k,k0:cp.ct.k0||0,t0:cp.ct.t0||0}:null;G.ob=cp.ct&&cp.ct.ob?JSON.parse(JSON.stringify(cp.ct.ob)):obFresh();G.obSeen={};G.ctRes=null;W.dOn=null;forkShow(false);
  for(let w=1;w<=cp.ns;w++)for(const t of wavePreview(cp.wi,w))G.seen[t]=1;
  G.s=W.st[cp.ns];envPick(cp.ns,true);rebuildTrain(cp.turrets);G.hp=cp.hp??hpMax();G.dyn=dynMax();G.dynCd=0;G.cp=cp;
  musSong(W.world.music);musMode('calm');
  G.focus.copy(trainCenter());G.state='station';openShop(cp.ns,0,true);hud(true)}
 function trainCenter(){const p=tpos(sBack(G.s,trainLen()/2),{});return V3(p.x,p.y,p.z)}
 function arrive(){const i=G.ns;
+ if(G.ct&&i>0&&!(G.dmgWave>0))G.ob.clean++;
  if(i>(G.pst||0)){G.pst=i;pepGive(3+G.wi)}if(i>0&&!(G.dmgWave>0))achGive('nohit');G.dmgWave=0;
+ if(G.ct&&i===CSEG[G.ct.k][1]){ctDone(i===W.st.length-1);return}
  if(i===W.st.length-1){if(G.end)endLegDone();else victory();return}achCheck();
  envPick(i);
  G.state='station';for(const e of G.enemies){if(!e.dead){e.state='flee';e.fleeT=0;if(e.hpb){scene.remove(e.hpb);e.hpb=null}if(e.m.mound){e.m.mound.visible=false;e.m.body.visible=true}}}
@@ -2607,7 +2610,7 @@ function depart(){if(G.state!=='station')return;tutEv('depart');closeShop();save
 const KEEP_GOLD=.5;
 function keepGold(){G.keptGold=0;const cp=G.cp;if(!cp)return;const earned=Math.max(0,Math.round((G.goldTotal||0)-(cp.goldTotal||0)));const k=Math.round(earned*KEEP_GOLD);if(k<=0)return;
  cp.gold=(cp.gold||0)+k;G.keptGold=k;if(!G.daily)try{localStorage.setItem(SAVEK,JSON.stringify(cp))}catch(e){}}
-function trainDestroyed(){G.state='over';forkShow(false);G.overT=0;keepGold();if(G.end){G.endRes=endRecord();pepGive(Math.floor(endDist()/250))}else{G.overScore=Math.round(G.kills*10+(G.goldTotal||0)+clamp(G.s/TL,0,1)*400);rkSubmit(G.daily?'d'+dayKey():'w'+G.wi,G.overScore)}achCheck();profSave();musMode('off');musStinger('lose');for(const c of G.cars){setTimeout(()=>{explosion(c.cx,c.cy,c.cz,3.5,true);sfx('boom')},c.k*260)}
+function trainDestroyed(){G.state='over';if(G.ct){G.ob.fail=1;if(G.cp&&G.cp.ct&&G.cp.ct.ob)G.cp.ct.ob.fail=1}forkShow(false);G.overT=0;keepGold();if(G.end){G.endRes=endRecord();pepGive(Math.floor(endDist()/250))}else{G.overScore=Math.round(G.kills*10+(G.goldTotal||0)+clamp(G.s/TL,0,1)*400);rkSubmit(G.daily?'d'+dayKey():'w'+G.wi,G.overScore)}achCheck();profSave();musMode('off');musStinger('lose');for(const c of G.cars){setTimeout(()=>{explosion(c.cx,c.cy,c.cz,3.5,true);sfx('boom')},c.k*260)}
  setTimeout(()=>showOver(),1700)}
 function victory(){if(G.daily){dayVictory();return}G.state='win';for(const e of G.enemies)if(!e.dead){e.state='flee';e.fleeT=0}clearEvents();sfx('bell');setTimeout(()=>sfx('whistle'),700);G.fwT=0;musMode('calm');musStinger('win');
  const fr=finishRecord();rkSubmit('w'+G.wi,fr.score);pepGive(6+4*fr.stars+3*G.wi+(fr.first?10:0));achCheck();try{const s=loadSave();if(s&&s.wi===G.wi)localStorage.removeItem(SAVEK)}catch(e){}setTimeout(showWin,2200)}
@@ -3088,6 +3091,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('#wdif button')
 
 /* ---------- eventos especiais da viagem ---------- */
 function specialEvents(ev,a,b,L,boss){if(boss)return;
+ if(ctForce('raid')){ev.push({kind:'raider',s:a+L*R(.35,.5)});return}
  const st=modA('storm')>0,rd=modA('raid')>0;
  const pS=st?1:G.ns>=2?.28:0,pR=rd?1:G.ns>=2&&(G.wi>=1||G.end)?.26:0;
  const r=Math.random();
@@ -3271,6 +3275,144 @@ async function rkSaveName(inp,done){const n=rkClean(inp.value);inp.value=n;if(n.
  rkFlush().then(()=>done&&done());if(done)done();toast('Apelido salvo',n,1)}
 /* na primeira vez que abre o jogo, pede o apelido */
 function rkAsk(){if(rkName()||PROF.rasked||G.state!=='title'||$('title').classList.contains('hidden'))return;const el=$('nick');if(!el)return;$('nickIn').value='';el.classList.remove('hidden')}
+/* ================= contratos (campanha) =================
+   cada mundo tem 3 contratos: estações 0→2, 2→4 e 4→5 (chefe).
+   cada contrato tem o objetivo principal (chegar) e 2 objetivos bônus; cada objetivo vale uma estrela. */
+const CSEG=[[0,2],[2,4],[4,5]],CTK='fimdalinha.ctcp';
+const CONTRACTS=[
+ [{n:'Primeira carga',tx:'A Mina Velha encheu o primeiro vagão de ouro. Leve a carga até a Lagoa Azul antes que os goblins do vale descubram. É a sua primeira viagem pela Companhia: monte as torres com cuidado.',ob:[{k:'kill',v:60},{k:'build',t:'can'}]},
+  {n:'O moinho sitiado',tx:'O Moinho Alto pediu socorro: um subchefe está atacando quem passa pelos trilhos. Atravesse o vale, derrube o bandido e entregue os mantimentos em Pedra Rubra.',ob:[{k:'sub',leg:3},{k:'hp',v:60}]},
+  {n:'A coroa do vale',tx:'O Cervo Rei fechou o caminho para o Posto Poeira e não deixa nenhum trem passar. Derrube o rei do vale e abra a rota para o desfiladeiro.',ob:[{k:'dyn',v:4},{k:'kt',t:'fla',v:25}]}],
+ [{n:'Raios no cânion',tx:'Chegou a nova Bobina Tesla! Teste a arma nos cânions até a Garganta Seca. Cuidado nas pontes estreitas: os inimigos sobem pelos dois lados.',ob:[{k:'kt',t:'tes',v:30},{k:'clean',v:1}]},
+  {n:'Piratas do trilho',tx:'Um Trem Saqueador foi visto perto da Mesa Partida. Ele ataca por trás e rouba as cargas. Derrote os piratas e chegue à Boca da Mina com o cofre cheio.',ob:[{k:'raid',leg:3},{k:'gold',v:400}]},
+  {n:'O gigante de espinhos',tx:'O Cacto Colossal brotou na entrada da Galeria Funda e os mineiros estão presos lá dentro. Abra caminho e leve o ouro até a galeria.',ob:[{k:'hp',v:60},{k:'kt',t:'bal',v:25}]}],
+ [{n:'Neve na linha',tx:'A nevasca cobriu os trilhos da serra. Use o novo Congelador para segurar as feras do gelo até o Lago Branco.',ob:[{k:'kt',t:'gel',v:30},{k:'dyn',v:3}]},
+  {n:'Uivos no passo',tx:'Os lobos das montanhas seguem o cheiro da carga, e o líder da matilha espera no Passo do Vento. Atravesse o passo e chegue ao Pinheiral.',ob:[{k:'sub',leg:3},{k:'clean',v:1}]},
+  {n:'O velho da montanha',tx:'Dizem que o Yeti Ancião acorda quando ouve o apito de um trem. Ele acordou. Proteja a carga até a Vila Nevada.',ob:[{k:'hp',v:50},{k:'kill',v:150}]}],
+ [{n:'Fogo de cima',tx:'A Forja Antiga mandou um Morteiro para o seu trem. Nas galerias escuras os ataques vêm de longe. Chegue ao Veio de Cristal.',ob:[{k:'kt',t:'mor',v:30},{k:'hp',v:70}]},
+  {n:'Ponte de basalto',tx:'Piratas armaram uma emboscada na Ponte de Basalto. O Trem Saqueador quer a sua carga antes que ela chegue ao Lago de Fogo.',ob:[{k:'raid',leg:3},{k:'dyn',v:3}]},
+  {n:'O coração em brasa',tx:'O Dragão de Magma despertou no fundo do lago de lava. A Forja Antiga precisa deste ouro para acender os fornos. Não falhe.',ob:[{k:'hp',v:50},{k:'nofail'}]}],
+ [{n:'Névoa no charco',tx:'Ninguém volta do Pântano Assombrado. Leve luz e coragem: alguns inimigos só aparecem perto dos lampiões. Chegue ao Charco Negro.',ob:[{k:'clean',v:1},{k:'kill',v:100}]},
+  {n:'O rei dos sapos',tx:'Um sapo gigante governa as ilhas do pântano e cobra pedágio em ouro. Derrote o subchefe e chegue à Clareira Morta sem gastar a carga.',ob:[{k:'sub',leg:3},{k:'gold',v:500}]},
+  {n:'Fim da linha',tx:'A Bruxa do Brejo guarda o último trecho do trilho. Derrote-a e entregue o ouro na Casa da Bruxa: este é o fim da linha.',ob:[{k:'hp',v:50},{k:'dyn',v:3}]}]];
+
+const CTFEM={gat:1,tes:1,bal:1};
+function ctArt(t){return(CTFEM[t]?'a ':'o ')+TTYPES[t].name}
+function ctArt1(t){return(CTFEM[t]?'uma ':'um ')+TTYPES[t].name}
+function obFresh(){return{kill:0,kt:{},dyn:0,clean:0,sub:0,raid:0,elite:0,fail:0}}
+function ctDef(wi,k){return(CONTRACTS[wi]||[])[k]}
+function ctMain(wi,k){const w=WORLDS[wi],[a,b]=CSEG[k];return k===2?`Derrote ${ETYPES[w.boss].name} e chegue a ${w.names[b]}`:`Leve a carga até ${w.names[b]}`}
+function obText(o){switch(o.k){
+ case'kill':return`Derrote ${o.v} inimigos`;
+ case'kt':return`Derrote ${o.v} inimigos com ${ctArt(o.t)}`;
+ case'build':return`Tenha ${ctArt1(o.t)} no trem ao chegar`;
+ case'hp':return`Chegue com ${o.v}% de vida ou mais`;
+ case'dyn':return`Use no máximo ${o.v} dinamites`;
+ case'clean':return o.v>1?`Faça ${o.v} trechos sem levar dano`:'Faça um trecho inteiro sem levar dano';
+ case'sub':return'Derrote o subchefe';
+ case'raid':return'Derrote o Trem Saqueador';
+ case'gold':return`Chegue com ${o.v} de ouro ou mais`;
+ case'nofail':return'Não perca nenhuma vez';}return''}
+/* estado de um objetivo agora: ok (cumprido agora), bad (não dá mais), p (progresso em texto) */
+function obState(o,ob){ob=ob||G.ob||obFresh();switch(o.k){
+ case'kill':return{ok:ob.kill>=o.v,p:Math.min(ob.kill,o.v)+'/'+o.v};
+ case'kt':{const n=ob.kt[o.t]||0;return{ok:n>=o.v,p:Math.min(n,o.v)+'/'+o.v}}
+ case'build':{const has=(G.slots||[]).some(s=>s.tur&&s.tur.type===o.t);return{ok:has,live:1,p:has?'no trem':'falta'}}
+ case'hp':{const p=Math.round(clamp(G.hp/hpMax(),0,1)*100);return{ok:p>=o.v,live:1,p:p+'%'}}
+ case'dyn':return{ok:ob.dyn<=o.v,bad:ob.dyn>o.v,p:ob.dyn+'/'+o.v}
+ case'clean':return{ok:ob.clean>=o.v,p:Math.min(ob.clean,o.v)+'/'+o.v};
+ case'sub':case'raid':{const ok=ob[o.k]>0,gone=!ok&&o.leg&&(G.ns>o.leg||G.ns===o.leg&&G.state!=='play');return{ok,bad:gone,p:ok?'feito':gone?'fugiu':''}}
+ case'gold':{const g=Math.floor(G.gold);return{ok:g>=o.v,live:1,p:g+'/'+o.v}}
+ case'nofail':return{ok:!ob.fail,bad:!!ob.fail,p:''};}return{ok:false}}
+/* o contrato pede um subchefe / Trem Saqueador neste trecho */
+function ctForce(kind){if(!G.ct)return false;const d=ctDef(G.wi,G.ct.k);return!!(d&&d.ob.some(o=>o.k===kind&&o.leg===G.ns&&!(G.ob&&G.ob[kind]>0)))}
+
+/* ---------- recordes dos contratos ---------- */
+function ctRec(rec,wi){rec.ct=rec.ct||[];rec.ct[wi]=rec.ct[wi]||[0,0,0];return rec.ct[wi]}
+function popc(m){return(m&1)+(m>>1&1)+(m>>2&1)}
+function ctStarsW(rec,wi){return((rec.ct||[])[wi]||[]).reduce((a,m)=>a+popc(m||0),0)}
+function ctStarsAll(rec){return WORLDS.reduce((a,w,i)=>a+ctStarsW(rec,i),0)}
+function ctOpen(rec,wi,k){if(wi>=(rec.unlocked||1))return false;return k===0||!!(ctRec(rec,wi)[k-1]&1)}
+function ctSnapLoad(wi,k){try{const s=JSON.parse(localStorage.getItem(CTK))||{};return s[wi+':'+k]||null}catch(e){return null}}
+function ctSnapSave(wi,k,cp){try{const s=JSON.parse(localStorage.getItem(CTK))||{};s[wi+':'+k]=cp;localStorage.setItem(CTK,JSON.stringify(s))}catch(e){}}
+/* trem padrão para quem já tinha concluído o mundo antes dos contratos */
+function ctSynth(wi,k){const cp=newCP(wi),a=CSEG[k][0];cp.ns=a;cp.gold=Math.round(START_GOLD[wi]+[0,520,1050][k]);cp.wagons=k?2:1;
+ cp.turrets=k?[['can',1,'near'],['gat',2,'near'],['gat',1,'near'],['gat',1,'near'],null,null]:cp.turrets;cp.pst=a;return cp}
+
+async function startContract(wi,k){auInit();sfx('click');hideOv();$('worlds').classList.add('hidden');
+ let cp=k===0?newCP(wi):(ctSnapLoad(wi,k)||ctSynth(wi,k));cp=JSON.parse(JSON.stringify(cp));
+ cp.hp=null;cp.dif=difNow();cp.ct={k,ob:obFresh(),k0:cp.kills||0,t0:cp.time||0};cp.end=null;cp.daily=null;
+ PROF.st.runs++;profSave();G.pepRun=0;if(wi===0&&k===0)tutStart();
+ await startFrom(cp,wi);const d=ctDef(wi,k);banner(d.n,WORLDS[wi].names[CSEG[k][0]]+' → '+WORLDS[wi].names[CSEG[k][1]])}
+
+/* chegou ao destino do contrato */
+function ctDone(final){const wi=G.wi,k=G.ct.k,d=ctDef(wi,k);G.state='win';
+ for(const e of G.enemies)if(!e.dead){e.state='flee';e.fleeT=0}clearEvents();sfx('bell');setTimeout(()=>sfx('whistle'),700);G.fwT=0;musMode('calm');musStinger('win');
+ const st=[{t:ctMain(wi,k),ok:true},...d.ob.map(o=>({t:obText(o),ok:!!obState(o).ok}))];
+ const mask=st.reduce((m,s,i)=>m|(s.ok?1<<i:0),0);const rec=loadRec(),R0=ctRec(rec,wi),prev=R0[k]||0,nm=prev|mask;R0[k]=nm;
+ const first=!(prev&1),run=popc(mask),fresh=popc(nm&~prev);
+ if(!final){const s=snapshot();s.ct=null;ctSnapSave(wi,k+1,s)}
+ rec.w[wi]=rec.w[wi]||{};rec.w[wi].stars=ctStarsW(rec,wi);saveRec(rec);
+ const pep0=G.pepRun||0;pepGive(2+wi+2*run+(first?4:0)+3*fresh);
+ let fr=null;if(final){fr=finishRecord();rkSubmit('w'+wi,fr.score);if(fr.first)pepGive(10)}
+ achCheck();try{localStorage.removeItem(SAVEK)}catch(e){}
+ G.ctRes={wi,k,st,mask,prev,first,run,fresh,final,fr,pep:(G.pepRun||0)-pep0,pepAll:G.pepRun||0,kills:G.kills-(G.ct.k0||0),time:G.time-(G.ct.t0||0),hpP:clamp(G.hp/hpMax(),0,1)};
+ setTimeout(ctWinShow,2000)}
+
+/* ---------- HUD dos objetivos ---------- */
+let objHtml='';
+function objHud(){const el=$('objs');if(!el)return;const fk=$('fork');el.classList.toggle('fk',!!fk&&!fk.classList.contains('hidden'));if(!G.ct||(G.state!=='play'&&G.state!=='station')){if(objHtml){objHtml='';el.innerHTML='';el.classList.add('hidden')}return}
+ const d=ctDef(G.wi,G.ct.k);let h=`<div class="oh">${d.n}</div>`;
+ for(const o of d.ob){const s=obState(o);h+=`<div class="or ${s.bad?'bad':s.ok?(s.live?'okl':'ok'):''}"><i>${s.bad?'✕':s.ok?'✓':'★'}</i><span>${obText(o)}</span>${s.p?`<b>${s.p}</b>`:''}</div>`}
+ if(h!==objHtml){const was=objHtml;objHtml=h;el.innerHTML=h;el.classList.remove('hidden');
+  /* aviso quando um objetivo é cumprido ou perdido durante a viagem */
+  if(was&&G.state==='play')for(const o of d.ob){const s=obState(o),key=o.k+(o.t||'');G.obSeen=G.obSeen||{};const pv=G.obSeen[key];const now=s.bad?'bad':s.ok&&!s.live?'ok':'';if(now&&pv!==now){G.obSeen[key]=now;toast(now==='ok'?'Objetivo cumprido!':'Objetivo perdido',obText(o));sfx(now==='ok'?'star':'deny',.4)}}}}
+
+/* ---------- mapa da rota (contratos de um mundo) + telegrama ---------- */
+let cmW=0,cmK=0;
+function showRoute(wi,k){const rec=loadRec();cmW=wi;if(k==null){k=0;for(let i=0;i<3;i++)if(ctOpen(rec,wi,i))k=i;for(let i=0;i<3;i++)if(ctOpen(rec,wi,i)&&!(ctRec(rec,wi)[i]&1)){k=i;break}}cmK=k;
+ $('worlds').classList.add('hidden');$('title').classList.add('hidden');routeRender();$('cmap').classList.remove('hidden')}
+function routeRender(){const rec=loadRec(),wi=cmW,w=WORLDS[wi],R0=ctRec(rec,wi);
+ $('cmT').textContent=w.name;$('cmSub').textContent='Mundo '+(wi+1)+' · '+w.sub;$('cmStars').innerHTML=`<span class="st">★</span> ${ctStarsW(rec,wi)} / 9`;
+ $('cmRail').innerHTML=[0,1,2].map(k=>{const d=ctDef(wi,k),open=ctOpen(rec,wi,k),m=R0[k]||0,[a,b]=CSEG[k];
+  return`<button class="cc${open?'':' locked'}${k===cmK?' on':''}${m&1?' done':''}" data-k="${k}" ${open?'':'disabled'} style="--c1:${w.col};--c2:${w.col2}">
+   <span class="cn">${k===2?porImg(w.boss):k+1}</span><span class="ct"><b>${d.n}</b><small>${w.names[a]} → ${w.names[b]}</small></span>
+   <span class="cs">${open?[0,1,2].map(i=>`<i class="${m>>i&1?'on':''}">★</i>`).join(''):ICON.lock}</span></button>`}).join('');
+ const k=cmK,d=ctDef(wi,k),m=R0[k]||0,[a,b]=CSEG[k];
+ const fl=[];for(let x=a+1;x<=b;x++)fl.push(...wavePreview(wi,x));const foes=[...new Set(fl)].filter(t=>ETYPES[t]&&!ETYPES[t].boss&&t!=='balloon'&&t!=='rocks').slice(0,7);
+ const obs=[ctMain(wi,k),...d.ob.map(obText)];
+ const rw=2+wi+2*3+((m&1)?0:4)+3*popc(7&~m);
+ $('cmTel').innerHTML=`<div class="tg-h"><span>Telegrama</span><span>Cia. Fim da Linha</span></div>
+  <div class="tg-n">Contrato ${k+1} de 3${k===2?' · Chefe':''}<b>${d.n}</b></div><p class="tg-tx">${d.tx}</p>
+  <div class="tg-l">Objetivos</div><ul class="tg-o">${obs.map((t,i)=>`<li class="${m>>i&1?'on':''}"><i>★</i>${t}</li>`).join('')}</ul>
+  <div class="tg-f"><div><div class="tg-l">Inimigos</div><div class="tg-e">${k===2?`<span class="bs" title="${ETYPES[w.boss].name}">${porImg(w.boss)}</span>`:''}${foes.map(t=>`<span title="${ETYPES[t].name}">${porImg(t)}</span>`).join('')}</div></div>
+  <div class="tg-r"><div class="tg-l">Recompensa</div><b>até ${pep(rw)}</b><small>pepitas</small></div></div>`;
+ $('bCmGo').textContent=m&1?'Jogar de novo ▶':'Aceitar contrato ▶'}
+
+/* ---------- resultado do contrato ---------- */
+function ctWinShow(){const r=G.ctRes;if(!r)return;const w=WORLDS[r.wi],d=ctDef(r.wi,r.k);hud(false);
+ $('ctwT').textContent=r.final?(r.wi===WORLDS.length-1?'Fim da linha!':w.name+' concluído!'):'Contrato cumprido!';
+ $('ctwS').textContent=r.final&&r.wi===WORLDS.length-1?'O ouro chegou à Casa da Bruxa. Você venceu todos os mundos!':d.n+' · '+w.names[CSEG[r.k][1]];
+ $('ctwStars').innerHTML=[0,1,2].map(i=>`<i>★</i>`).join('');
+ $('ctwObj').innerHTML=r.st.map((s,i)=>`<li class="${s.ok?'ok':'no'}"><i>${s.ok?'✓':'✕'}</i><span>${s.t}</span>${i>0&&s.ok&&!(r.prev>>i&1)?'<em>novo</em>':''}</li>`).join('');
+ $('ctwStats').innerHTML=`<div><b>${r.kills}</b><small>inimigos</small></div><div><b>${Math.round(r.hpP*100)}%</b><small>vida</small></div><div><b>${fmtT(r.time)}</b><small>tempo</small></div><div><b>+${r.pep}</b><small>pepitas</small></div>`;
+ const bd=[];if(r.first&&!r.final)bd.push('Próximo contrato liberado!');if(r.final&&r.fr&&r.fr.first&&r.wi<WORLDS.length-1)bd.push('Mundo '+(r.wi+2)+' liberado: '+WORLDS[r.wi+1].name);if(r.final&&r.fr&&!r.fr.first&&r.fr.newScore)bd.push('Nova pontuação recorde: '+r.fr.score);
+ $('ctwBadge').innerHTML=bd.map(b=>`<span>${b}</span>`).join('');
+ const nx=$('bCtNext');if(r.final){nx.textContent=r.wi<WORLDS.length-1?'Próximo mundo ▶':'Mapa dos mundos';}else nx.textContent='Próximo contrato ▶';
+ $('ctw').classList.remove('hidden');
+ const lis=[...$('ctwObj').children],sts=[...$('ctwStars').children];let n=0;
+ lis.forEach((li,i)=>setTimeout(()=>{li.classList.add('in');if(r.st[i].ok){sts[n]&&sts[n].classList.add('on');n++;sfx('star')}else sfx('close',.5)},450+i*520));
+ if(r.final&&r.fr&&r.fr.newScore&&!r.fr.first)setTimeout(()=>sfx('record'),2200)}
+function ctNext(){const r=G.ctRes;$('ctw').classList.add('hidden');if(!r){showTitle();return}
+ if(!r.final){showTitle();showRoute(r.wi,r.k+1);return}
+ showTitle();if(r.wi<WORLDS.length-1)showRoute(r.wi+1,0);else showWorlds()}
+function ctMap(){const r=G.ctRes;$('ctw').classList.add('hidden');showTitle();showRoute(r?r.wi:cmW)}
+
+function ctBind(){
+ $('cmRail').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b||b.disabled)return;cmK=+b.dataset.k;sfx('click');routeRender()});
+ $('bCmGo').onclick=()=>{$('cmap').classList.add('hidden');startContract(cmW,cmK)};
+ $('bCmBack').onclick=()=>{sfx('close');$('cmap').classList.add('hidden');showWorlds()};
+ $('bCtNext').onclick=ctNext;$('bCtMap').onclick=ctMap}
 /* ================= esqueletos: personagens com ossos e pele (SkinnedMesh) =================
    cada tipo tem um esqueleto (THREE.Bone) e um corpo desenhado em volta dele; a pele segue os ossos
    com pesos suaves nas juntas (joelho, cotovelo, coluna, cauda, asas). A pose é calculada a cada quadro. */
@@ -3835,8 +3977,8 @@ const ACH=[
  {id:'w4',name:'Coração de ferro',desc:'Conclua o Coração da Montanha',pep:16},
  {id:'w5',name:'Luz no brejo',desc:'Conclua o Pântano Assombrado',pep:18},
  {id:'all',name:'Fim da linha',desc:'Conclua os quatro mundos (libera Ouro maciço)',pep:30},
- {id:'s3',name:'Viagem perfeita',desc:'Ganhe 3 estrelas em um mundo',pep:12},
- {id:'s12',name:'Constelação',desc:'Junte as 12 estrelas',pep:40},
+ {id:'s3',name:'Viagem perfeita',desc:'Ganhe as 9 estrelas de um mundo',pep:12},
+ {id:'s12',name:'Constelação',desc:'Junte 30 estrelas',pep:40},
  {id:'nohit',name:'Sem um arranhão',desc:'Chegue a uma estação sem levar dano',pep:10},
  {id:'rich',name:'Cofre cheio',desc:'Tenha 1.500 de ouro de uma vez',pep:12},
  {id:'full3',name:'Fortaleza sobre trilhos',desc:'Tenha 5 torres no nível 3',pep:20},
@@ -3859,7 +4001,7 @@ function achGive(id){if(PROF.ach[id])return;const a=ACH.find(x=>x.id===id);if(!a
  const sk=SKINS.find(s=>s.ach===id);if(sk&&!PROF.skins.includes(sk.id))PROF.skins.push(sk.id);profSave();toast('Conquista: '+a.name,'+'+a.pep+' pepitas'+(sk?' · pintura '+sk.name:''),1,ACHI[id]);sfx('record')}
 function achCheck(){const s=PROF.st,rec=loadRec(),w=rec.w||[];
  for(let i=0;i<WORLDS.length;i++)if(w[i]&&w[i].done)achGive('w'+(i+1));if([0,1,2,3].every(i=>w[i]&&w[i].done))achGive('all');
- if(w.some(r=>r&&r.stars>=3))achGive('s3');if(w.reduce((a,r)=>a+(r&&r.stars||0),0)>=12)achGive('s12');
+ {const rc=loadRec();if(WORLDS.some((x,i)=>ctStarsW(rc,i)>=9))achGive('s3');if(ctStarsAll(rc)>=30)achGive('s12')}
  if(s.kills>=500)achGive('k500');if(s.kills>=3000)achGive('k3000');if(s.dynK>=50)achGive('dyn50');if(s.elite>=10)achGive('elite10');if(s.boss>=5)achGive('boss5');
  if(s.maxLeg>=1)achGive('leg1');if(s.maxLeg>=4)achGive('leg5');if(s.maxDist>=5000)achGive('d5k');
  if(G.state==='play'||G.state==='station'){if(G.gold>=1500)achGive('rich');if(G.slots.filter(sl=>sl.tur&&sl.tur.lvl>=3).length>=5)achGive('full3')}}
@@ -4033,7 +4175,7 @@ function hud(on){$('hud').classList.toggle('hidden',!on);if(!on)forkShow(false);
  if(on){const rl=$('routeLine');rl.querySelectorAll('.rdot').forEach(d=>d.remove());W.st.forEach((s,i)=>{const d=document.createElement('i');d.className='rdot'+(i===W.st.length-1?' end':'');d.style.left=(s/TL*100)+'%';d.dataset.i=i;rl.appendChild(d)});buildTools()}}
 function buildTools(){const tb=$('tools');tb.innerHTML=TOOLK.slice(1).filter(k=>G.tl[k]>0).map(k=>`<button class="tool" data-k="${k}" aria-label="${TOOLS[k].name}">${ICON[k]}<i class="key">${TOOLK.indexOf(k)+1}</i></button>`).join('')}
 let _goldShown=-1,_hpShown=-1;
-function hudUpdate(){
+function hudUpdate(){objHud();
  const g=Math.floor(G.gold);if(g!==_goldShown){_goldShown=g;$('gold').textContent=g}
  const mx=hpMax(),f=G.hp/mx;if(G.hp!==_hpShown){_hpShown=G.hp;$('hpFill').style.width=(f*100)+'%';$('hpFill').style.background=f>.5?'linear-gradient(180deg,#8ee26f,#4fae3c)':f>.25?'linear-gradient(180deg,#ffd45a,#e0a02a)':'linear-gradient(180deg,#ff7a5a,#c8382c)';$('hpTxt').textContent=Math.ceil(G.hp)+' / '+mx}
  if(G.hitT>0){G.hitT-=1/60;$('hpBox').classList.add('hit')}else $('hpBox').classList.remove('hit');
@@ -4206,16 +4348,16 @@ function locoFx(){const c=G.cars[0];if(c)fxUpgrade(c.cx,c.cy+2.5,c.cz)}
 function popTurret(sl,k){sl.anchor.getWorldPosition(_v);sparks(_v.x,_v.y+.6,_v.z,12,'#ffe08a');if(k==='up')fxUpgrade(_v.x,_v.y+1.2,_v.z);else if(k==='buy')fxBuild(_v.x,_v.y+.8,_v.z);sl.tur.model.g.scale.setScalar(.2);sl.tur.pop=0}
 
 /* ---------- telas ---------- */
-function hideOv(){['pause','over','win','worlds','ofc','day','rank','nick'].forEach(i=>$(i).classList.add('hidden'))}
+function hideOv(){['pause','over','win','worlds','ofc','day','rank','nick','cmap','ctw'].forEach(i=>$(i).classList.add('hidden'))}
 function showTitle(){G.state='title';G.paused=false;hud(false);hideOv();closeShop();$('title').classList.remove('hidden');
  const sv=loadSave();const bc=$('bCont');if(sv&&(sv.ns>0||sv.end&&sv.end.leg>0)){const wd=sv.end?endWorld(sv.end.leg,sv.end.seed):WORLDS[sv.wi];bc.classList.remove('hidden');bc.innerHTML=`Continuar<small>${wd.name} · ${wd.names[sv.ns]}</small>`}else bc.classList.add('hidden');
  setTimeout(rkFlush,1500);setTimeout(rkAsk,900);G.end=null;G.daily=null;G.mods=[];G.wmod=[];dayTitle();setTimeout(achCheck,600);$('titlePep').innerHTML=PROF.pep||PROF.st.pepTot?pep(PROF.pep)+' pepitas':'';const rec2=loadRec();$('bEnd').classList.toggle('locked',!(rec2.w[0]&&rec2.w[0].done));$('bEnd').querySelector('small').textContent=rec2.w[0]&&rec2.w[0].done?(rec2.end?'Recorde: '+rec2.end.dist+' m':'Trilho sem fim, cada vez mais difícil'):'Conclua o Vale Dourado para liberar';
- const rec=loadRec(),stars=rec.w.reduce((a,r)=>a+(r&&r.stars||0),0);$('titleStars').innerHTML=stars?`<span class="st">★</span> ${stars} / ${WORLDS.length*3} estrelas`:'';
+ const rec=loadRec(),stars=ctStarsAll(rec);$('titleStars').innerHTML=stars?`<span class="st">★</span> ${stars} / ${WORLDS.length*9} estrelas`:'';
  clearWorld();G.wagons=1;G.ns=0;G.s=W.st[0];rebuildTrain([null,['gat',1],null]);G.focus.copy(trainCenter());musTitle();musMode('calm')}
 function showWorlds(){const rec=loadRec(),un=rec.unlocked||1;$('title').classList.add('hidden');
- const tot=rec.w.reduce((a,r)=>a+(r&&r.stars||0),0);$('wStars').innerHTML=`<span class="st">★</span> ${tot} / ${WORLDS.length*3}`;
- $('wgrid').innerHTML=WORLDS.map((w,i)=>{const r=rec.w[i]||{},lock=i>=un,stars=r.stars||0;
-  const st=[0,1,2].map(k=>`<i class="${k<stars?'on':''}">★</i>`).join('');
+ const tot=ctStarsAll(rec);$('wStars').innerHTML=`<span class="st">★</span> ${tot} / ${WORLDS.length*9}`;
+ $('wgrid').innerHTML=WORLDS.map((w,i)=>{const r=rec.w[i]||{},lock=i>=un,stars=ctStarsW(rec,i),cm=ctRec(rec,i);
+  const st=`<i class="on">★</i><em>${stars}/9</em>`;
   const foes=[...new Set([1,2,3,4,5].flatMap(n=>wavePreview(i,n)))].filter(t=>t!==w.boss&&!ETYPES[t].boss&&t!=='balloon'&&t!=='rocks').slice(0,6);
   const news=[...w.unlockT.map(t=>[ICON[t],TTYPES[t].name]),...w.unlockK.map(k=>[ICON[k],TOOLS[k].name])];
   return`<button class="wc${lock?' locked':''}${r.done?' done':''}" data-w="${i}" ${lock?'disabled':''} style="--c1:${w.col};--c2:${w.col2};animation-delay:${i*70}ms">
@@ -4226,7 +4368,7 @@ function showWorlds(){const rec=loadRec(),un=rec.unlocked||1;$('title').classLis
     <div class="wl"><small>Inimigos</small><div class="wfoes">${foes.map(t=>`<span title="${ETYPES[t].name}" style="--ec:${ECOL[t]||'#fff'}">${porImg(t)}</span>`).join('')}</div></div>
     <div class="wl"><small>${i===0?'Para começar':'Libera'}</small><div class="wnewi">${news.map(([ic,n])=>`<span title="${n}">${ic}</span>`).join('')}</div></div>
     <span class="wrec">${r.done?`Recorde <b>${r.score}</b> pts · ${fmtT(r.time)}`:'Ainda não concluído'}</span>`}
-    <span class="wgo">${lock?'Bloqueado':r.done?'Jogar de novo ▶':'Partir ▶'}</span></div></button>`}).join('');
+    <span class="wct">${lock?'':[0,1,2].map(k=>`<i class="${cm[k]&1?'ok':ctOpen(rec,i,k)?'op':''}"></i>`).join('')}</span><span class="wgo">${lock?'Bloqueado':'Contratos ▶'}</span></div></button>`}).join('');
  $('wdots').innerHTML=WORLDS.map((w,i)=>`<i class="${i<un?'ok':''}"></i>`).join('');
  difRender();$('worlds').classList.remove('hidden');
  /* no celular, abre já no último mundo liberado */
@@ -4289,7 +4431,7 @@ function bindInput(){
  $('fork').addEventListener('click',e=>{const b=e.target.closest('button[data-r]');if(!b||G.state!=='play'||G.paused)return;auInit();forkPick(b.dataset.r==='1')});
  $('bGo').addEventListener('click',()=>{auInit();if(G.state==='station')depart()});
  $('tools').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){auInit();useTool(b.dataset.k)}});
- $('wgrid').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b&&!b.disabled)pickWorld(+b.dataset.w)});
+ $('wgrid').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b&&!b.disabled){auInit();sfx('click');showRoute(+b.dataset.w)}});
  $('wgrid').addEventListener('scroll',wdotSync,{passive:true});
  $('bWBack').onclick=()=>{$('worlds').classList.add('hidden');$('title').classList.remove('hidden')};
  $('bPause').onclick=togglePause;$('bResume').onclick=togglePause;
@@ -4371,7 +4513,7 @@ async function init(){
  const ret=new THREE.RingGeometry(4.45,4.75,48);ret.rotateX(-Math.PI/2);reticle=new THREE.Mesh(ret,new THREE.MeshBasicMaterial({color:0xfff3dc,transparent:true,opacity:.8,depthTest:false}));reticle.renderOrder=6;scene.add(reticle);
  let muted=false;try{muted=localStorage.getItem('fimdalinha.mute')==='1';const v=JSON.parse(localStorage.getItem('fimdalinha.vol'));if(v){AU.vol.m=v.m;AU.vol.s=v.s}}catch(e){}
  AU.on=!muted;$('bMute').innerHTML=AU.on?SND_ON:SND_OFF;$('bPause').innerHTML=PAUSEI;$('bDyn').querySelector('.in').innerHTML=ICON.dyn;$('vMus').value=Math.round(AU.vol.m*100);$('vSfx').value=Math.round(AU.vol.s*100);
- bindInput();
+ bindInput();ctBind();
  const sv=loadSave(),rec=loadRec();const wi0=sv?sv.wi:Math.min(WORLDS.length-1,Math.max(0,(rec.unlocked||1)-1));
  await loadWorld(wi0);
  showTitle();G.focus.copy(trainCenter());

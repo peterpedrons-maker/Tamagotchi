@@ -732,6 +732,94 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
  .stat3{gap:6px;margin-bottom:8px}.stat3 div{padding:4px}.stat3 b{font-size:19px}.stat3 small{font-size:11px}
  #win .stack,#over .stack{flex-direction:row}#win .stack .btn,#over .stack .btn{flex:1;min-width:0}
 }
+
+/* ---------- contratos ---------- */
+#objs{position:absolute;left:12px;top:96px;width:min(270px,46vw);padding:6px 10px 7px;font-size:12.5px;font-weight:800;pointer-events:none}
+#objs .oh{font-family:"Lilita One";font-size:14px;color:var(--brass);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#objs .or{display:flex;align-items:center;gap:6px;line-height:1.15;margin:3px 0;color:var(--dim)}
+#objs .or i{flex:none;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;background:rgba(0,0,0,.35);color:#c9a46a}
+#objs .or span{flex:1;min-width:0}
+#objs .or b{flex:none;font-size:11.5px;color:var(--ink);background:rgba(0,0,0,.3);border-radius:8px;padding:0 6px}
+#objs .or.ok{color:#c8f2b4}#objs .or.ok i{background:var(--go);color:#fff}
+#objs .or.okl i{background:rgba(92,191,74,.35);color:#dfffd0}
+#objs .or.bad{color:#e59a8e;text-decoration:line-through}#objs .or.bad i{background:var(--red);color:#fff}
+#objs .or.bad b{text-decoration:none}
+body.shopping #objs{opacity:.92}
+@media (max-height:500px){#objs{top:64px;left:8px;width:min(230px,38vw);font-size:11px;padding:4px 8px 5px}#objs .oh{font-size:12.5px;margin-bottom:1px}#objs .or{margin:2px 0}#objs .or i{width:14px;height:14px;font-size:9px}#objs .or b{font-size:10.5px}}
+@media (max-width:760px) and (orientation:portrait){#objs{top:84px;width:min(250px,60vw);font-size:11.5px}}
+
+.wst em{font-style:normal;font-weight:900;font-size:15px;color:#ffe9b0;margin-left:3px}
+.wct{display:flex;gap:5px;justify-content:center;margin:2px 0 4px}
+.wct i{width:26px;height:6px;border-radius:3px;background:rgba(0,0,0,.4)}
+.wct i.op{background:#c9a46a}.wct i.ok{background:var(--go)}
+
+#cmap{z-index:61;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom))}
+.cbox{width:min(940px,100%);max-height:100%;display:flex;flex-direction:column;padding:14px 16px 16px;overflow:hidden}
+.chead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.chead .btn{flex:none;width:auto;min-width:0;padding:6px 14px}
+.ctit{flex:1;min-width:0;text-align:left}
+.ctit h2{margin:0;font-family:"Lilita One";font-weight:400;font-size:28px;line-height:1.05;color:var(--ink)}
+.ctit small{color:var(--dim);font-weight:800;font-size:13px}
+.cbody{flex:1;min-height:0;display:grid;grid-template-columns:minmax(250px,320px) 1fr;gap:14px}
+.crail{position:relative;display:flex;flex-direction:column;gap:10px;overflow:auto;padding:2px 2px 2px 0}
+.crail:before{content:"";position:absolute;left:31px;top:30px;bottom:30px;width:6px;background:repeating-linear-gradient(180deg,#6b4426 0 6px,#24150c 6px 10px);border-radius:3px}
+.cc{position:relative;display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:8px 10px 8px 6px;border-radius:12px;border:3px solid #24150c;background:linear-gradient(180deg,#5a3a24,#432a19);color:var(--ink);font:inherit;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.35);transition:transform .15s,border-color .15s}
+.cc:hover:not(:disabled){transform:translateX(3px)}
+.cc.on{border-color:var(--brass);background:linear-gradient(180deg,#6f4a2c,#523320);box-shadow:0 0 0 2px rgba(240,185,58,.35),0 3px 0 rgba(0,0,0,.35)}
+.cc.locked{opacity:.5;cursor:default}
+.cn{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-family:"Lilita One";font-size:26px;color:#fff;background:radial-gradient(circle at 40% 35%,var(--c1),var(--c2));border:3px solid #24150c;box-shadow:inset 0 2px 0 rgba(255,255,255,.3);overflow:hidden;z-index:1}
+.cn img{width:100%;height:100%;object-fit:contain;background:radial-gradient(circle at 50% 40%,#fff3dc,#c9a77d 70%,#8a6a4f)}
+.cc.done .cn{box-shadow:0 0 0 3px var(--go),inset 0 2px 0 rgba(255,255,255,.3)}
+.ct{flex:1;min-width:0;display:flex;flex-direction:column}
+.ct b{font-family:"Lilita One";font-weight:400;font-size:17px;line-height:1.1}
+.ct small{color:var(--dim);font-size:11.5px;font-weight:800}
+.cs{flex:none;display:flex;gap:1px}
+.cs i{font-style:normal;font-size:17px;color:rgba(0,0,0,.45)}
+.cs i.on{color:#ffd04a;text-shadow:0 1px 0 #7a4f0a}
+.cs svg{width:20px;height:20px}
+.ccol{display:flex;flex-direction:column;gap:10px;min-height:0}
+.ccol .btn{flex:none}
+.tele{flex:1;min-height:0;overflow:auto;background:linear-gradient(180deg,#f6ead0,#ead7b0);color:#3a2416;border-radius:6px;border:2px solid #24150c;box-shadow:inset 0 0 30px rgba(140,90,40,.25),0 3px 0 rgba(0,0,0,.35);padding:0 16px 12px;text-align:left;position:relative}
+.tele:after{content:"";position:absolute;right:14px;top:40px;width:74px;height:74px;border-radius:50%;border:3px double rgba(180,50,40,.45);transform:rotate(-14deg);background:radial-gradient(circle,transparent 52%,rgba(180,50,40,.1) 53%)}
+.tg-h{display:flex;justify-content:space-between;margin:0 -16px 8px;padding:6px 16px;background:#3a2416;color:#f6ead0;font-family:"Lilita One";letter-spacing:.12em;text-transform:uppercase;font-size:13px}
+.tg-n{font-size:13px;font-weight:800;color:#7a5236}
+.tg-n b{font-family:"Lilita One";font-weight:400;font-size:21px;color:#3a2416;display:block;line-height:1.1}
+.tele p.tg-tx{color:#2e1c10;opacity:1;text-align:left}
+.tg-tx{font-family:"Courier New",ui-monospace,monospace;font-weight:700;font-size:14.5px;line-height:1.4;margin:6px 0 10px;padding-right:62px}
+.tg-l{font-family:"Lilita One";font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#9a3a2a;margin:2px 0 4px}
+.tg-o{list-style:none;margin:0 0 10px;padding:0}
+.tg-o li{display:flex;gap:7px;align-items:flex-start;font-weight:800;font-size:14px;line-height:1.25;margin:3px 0}
+.tg-o li i{font-style:normal;color:#c9b089;font-size:16px;line-height:1}
+.tg-o li.on i{color:#e8a40c;text-shadow:0 1px 0 #7a4f0a}
+.tg-f{display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.tg-e{display:flex;gap:4px;flex-wrap:wrap}
+.tg-e span{width:34px;height:34px;border-radius:50%;border:2px solid #7a5236;background:radial-gradient(circle at 50% 40%,#fffaf0,#d9bd8c);overflow:hidden}
+.tg-e span.bs{border-color:#c0392b;width:40px;height:40px}
+.tg-e img{width:100%;height:100%;object-fit:contain}
+.tg-r{text-align:right}.tg-r b{display:block}.tg-r .pep{color:#9a5a08;font-size:20px}.tg-r small{font-weight:800;color:#7a5236}
+@media (max-width:700px) and (orientation:portrait){.cbody{grid-template-columns:1fr;overflow:auto}.crail{overflow:visible}.tele{overflow:visible}.ctit h2{font-size:23px}}
+@media (max-height:500px){.cbox{padding:8px 12px 10px}.chead{margin-bottom:6px}.ctit h2{font-size:21px}.ctit small{font-size:11px}.cbody{grid-template-columns:minmax(220px,260px) 1fr;gap:10px}
+ .crail{gap:6px}.crail:before{left:25px}.cc{padding:5px 8px 5px 4px}.cn{width:40px;height:40px;font-size:20px}.ct b{font-size:14.5px}.ct small{font-size:10.5px}.cs i{font-size:14px}
+ .tele{padding:0 12px 8px}.tg-h{margin:0 -12px 5px;padding:4px 12px;font-size:11px}.tg-tx{font-size:12.5px;margin:3px 0 6px;line-height:1.3}.tg-o li{font-size:12.5px;margin:2px 0}.tg-n b{font-size:17px}.tele:after{width:56px;height:56px;top:32px}.ccol{gap:6px}.ccol .btn{min-height:40px;font-size:17px}}
+
+#ctw .box{width:min(520px,100%)}
+.cwo{list-style:none;margin:0 0 12px;padding:0;text-align:left}
+.cwo li{display:flex;align-items:center;gap:9px;padding:6px 10px;margin:4px 0;border-radius:10px;background:rgba(0,0,0,.22);font-weight:800;font-size:14.5px;opacity:.15;transform:translateX(-10px);transition:opacity .3s,transform .3s}
+.cwo li.in{opacity:1;transform:none}
+.cwo li i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;color:#fff;background:#6b4426}
+.cwo li.ok.in i{background:var(--go);animation:ckpop .35s cubic-bezier(.2,1.6,.4,1)}
+.cwo li.no{color:#d8b59a}.cwo li.no.in i{background:var(--red)}
+.cwo li span{flex:1}
+.cwo li em{font-style:normal;font-size:11px;font-weight:900;background:var(--brass);color:#3a2416;border-radius:8px;padding:1px 7px}
+@keyframes ckpop{0%{transform:scale(.3)}100%{transform:scale(1)}}
+#ctwBadge{display:flex;flex-direction:column;gap:4px;margin:0 0 12px}
+#ctwBadge:empty{display:none}
+#ctwBadge span{background:var(--go2);border:2px solid #1f4a18;border-radius:10px;padding:4px 10px;font-weight:900;font-size:13.5px}
+@media (max-height:560px){.cwo{margin:0 0 6px}.cwo li{padding:3px 8px;margin:2px 0;font-size:12.5px}.cwo li i{width:18px;height:18px;font-size:11px}#ctw .stars i{font-size:34px}#ctw .stars{margin:0 0 4px}#ctwBadge{flex-direction:row;flex-wrap:wrap;margin:0 0 6px}#ctwBadge span{font-size:12px;padding:2px 8px}#ctw .stack{flex-direction:row}#ctw .stack .btn{flex:1;min-width:0}}
+
+@media (max-height:500px){.cbody{grid-template-columns:200px 1fr}.ct small{display:none}.cs i{font-size:12px}.tele:after{display:none}.tg-tx{padding-right:0;font-size:11.5px;line-height:1.22}.tg-n{font-size:11px}.tg-n b{display:inline;margin-left:6px}.tg-o{margin:0 0 4px}.tg-l{font-size:11px;margin:0 0 2px}.tg-e span{width:28px;height:28px}.tg-e span.bs{width:32px;height:32px}.tg-r .pep{font-size:17px}.chead .btn{padding:4px 10px;min-height:34px;font-size:14px}}
+@media (max-height:420px){#ctwS{display:none}#ctw .box{padding-top:16px}#ctw .stat3{margin:0 0 8px;gap:6px}#ctw .stat3 div{padding:3px 2px}#ctw .stat3 b{font-size:17px}#ctw .stat3 small{font-size:10.5px}#ctw .stars i{font-size:28px}#ctw .stack .btn{min-height:38px;font-size:16px}}
+@media (max-height:500px),(max-width:760px){#objs.fk{display:none}}
 </style>
 </head>
 <body>
@@ -745,6 +833,7 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
  <button id="bDyn" aria-label="Dinamite"><div class="in"><svg viewBox="0 0 40 40"><g transform="rotate(-30 20 20)"><rect x="9" y="15" width="22" height="10" rx="2" fill="#d8402f" stroke="#5a1a12" stroke-width="2"/><rect x="13" y="15" width="3" height="10" fill="#f1e6c8"/><rect x="24" y="15" width="3" height="10" fill="#f1e6c8"/><path d="M31 20 q5 -2 5 -7" stroke="#2b2e35" stroke-width="2" fill="none"/><circle cx="36" cy="12" r="3" fill="#ffd04a"/></g></svg></div><div id="dynPips"></div><i class="key">1</i></button>
  <div id="tools"></div>
  <div id="dynHint">Clique no chão ou aperte <b>Espaço</b> para lançar dinamite</div>
+ <div id="objs" class="panel hidden"></div>
  <div id="bossBar" class="panel hidden"><img id="bossPor" alt=""><div class="disp" id="bossName">Chefe</div><div class="bar"><i id="bossFill"></i></div></div>
 </div>
 <div id="banner"><div class="t"></div><div class="s"></div></div>
@@ -776,6 +865,10 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
   <li>Chegue ao fim da linha sem deixar o carrinho ser destruído.</li></ul></div>
 </div>
 <div id="worlds" class="hidden"><div class="wtop"><button id="bWBack" class="btn sec sm">◀ Voltar</button><h2>Escolha o destino</h2><span id="wStars" class="wsts"></span></div><div class="wdif" id="wdif"></div><div class="wrow" id="wgrid"></div><div class="wrail"><div class="wdots" id="wdots"></div></div></div>
+<div id="cmap" class="ov hidden"><div class="cbox panel fr">
+ <div class="chead"><button id="bCmBack" class="btn sec sm">◀ Mundos</button><div class="ctit"><h2 id="cmT"></h2><small id="cmSub"></small></div><span id="cmStars" class="wsts"></span></div>
+ <div class="cbody"><div class="crail" id="cmRail"></div><div class="ccol"><div class="tele" id="cmTel"></div><button id="bCmGo" class="btn">Aceitar contrato ▶</button></div></div></div></div>
+<div id="ctw" class="ov hidden"><div class="box panel fr"><h2 id="ctwT">Contrato cumprido!</h2><p id="ctwS"></p><div class="stars" id="ctwStars"></div><ul class="cwo" id="ctwObj"></ul><div id="ctwBadge"></div><div class="stat3 stat4" id="ctwStats"></div><div class="stack"><button id="bCtNext" class="btn">Próximo contrato ▶</button><button id="bCtMap" class="btn sec">Mapa da rota</button></div></div></div>
 <div id="ofc" class="ov hidden"><div class="obox panel fr"><div class="ohead"><h2>Oficina</h2><span id="pepTxt"></span></div>
  <div class="tabs" id="otabs"><button data-o="up">Melhorias</button><button data-o="skin">Pinturas</button><button data-o="ach">Conquistas</button></div>
  <div class="obody" id="obody"></div><div class="ofoot"><button id="bOBack" class="btn sec">Voltar</button></div></div></div>
@@ -791,6 +884,6 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="gltf.js"></script>
-<script src="game.js?v=41ac0036"></script>
+<script src="game.js?v=15ec3b0a"></script>
 </body>
 </html>
