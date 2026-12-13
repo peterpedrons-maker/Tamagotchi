@@ -1983,7 +1983,7 @@ const SONGS=[
 const DRV={tomf:.55,timp:.6,kick:.9,snare:.5,brush:.4,hat:.22,ohat:.25,shaker:.22,sleigh:.3,block:.35,block2:.35,tom:.55,taiko:.8,clap:.4,crash:.35};
 /* música gravada (OpenGameArt, CC0/CC-BY): faixas em streaming com crossfade */
 const MUS={on:false,song:0,mode:'calm',title:false};
-const TRK={title:{v:.85},w0c:{},w0a:{v:.85},w1c:{},w1a:{v:.8},w2c:{},w2a:{v:.85},w3c:{xf:.3},w3a:{xf:.3},w4c:{},w4a:{},w4b:{v:.85},boss:{v:.85}};
+const TRK={title:{v:.85},w0c:{},w0a:{v:.85},w1c:{},w1a:{v:.85},w2c:{},w2a:{v:.85},w3c:{xf:2},w3a:{xf:3},w4c:{xf:2},w4a:{v:.9},w4b:{v:.85},boss:{v:.85}};
 const WMUS=[{calm:'w0c',action:'w0a',boss:'boss'},{calm:'w1c',action:'w1a',boss:'boss'},{calm:'w2c',action:'w2a',boss:'boss'},{calm:'w3c',action:'w3a',boss:'boss'},{calm:'w4c',action:'w4a',boss:'w4b'}];
 const DK=[];let dkCur=-1;const trkPos={};
 function musInit(){const c=AU.ctx;for(let i=0;i<3;i++){const el=new Audio();el.preload='auto';el.loop=false;const g=c.createGain();g.gain.value=0;
@@ -3812,6 +3812,9 @@ void main(){vec3 s=texture2D(tS,vUv).rgb,b=texture2D(tB,vUv).rgb,c=texture2D(tC,
  /* tilt-shift: faixa nítida no centro de interesse, bordas como maquete */
  float dy=abs(vUv.y-fy),k=smoothstep(band,band+.34,dy)*tilt;k=k*k*(3.-2.*k);
  vec3 col=mix(s,mix(b,c,smoothstep(.35,1.,k)*hq),k);
+ /* exposição automática leve: cenas muito escuras ganham um pouco de luz */
+ vec3 av=texture2D(tC,vec2(.3,.3)).rgb+texture2D(tC,vec2(.7,.3)).rgb+texture2D(tC,vec2(.5,.5)).rgb+texture2D(tC,vec2(.3,.7)).rgb+texture2D(tC,vec2(.7,.7)).rgb;
+ float la=dot(av,vec3(.299,.587,.114))*.2;col*=clamp(.32/max(la,.05),1.,1.25);
  /* bloom suave e quente */
  vec3 bc=mix(b,c,.6);float l=dot(bc,vec3(.299,.587,.114));vec3 bl=bc*smoothstep(thr,thr+.35,l);
  col+=bl*bloom*vec3(1.05,.95,.82);
@@ -3822,20 +3825,20 @@ void main(){vec3 s=texture2D(tS,vUv).rgb,b=texture2D(tB,vUv).rgb,c=texture2D(tC,
  col=mix(col,col*vec3(.9,.97,1.12)+vec3(.0,.01,.03),(1.-smoothstep(.0,.45,L))*.55*warm);
  col=mix(col,col*vec3(1.07,1.0,.88),smoothstep(.45,1.,L)*.5*warm);
  col=mix(vec3(L),col,sat);
- col=clamp(col,0.,1.);col=col*col*(3.-2.*col)*.32+col*.68;
+ col=clamp(col,0.,1.);col=col*col*(3.-2.*col)*.32+col*.68;col=pow(col,vec3(.86));
  /* identidade: nanquim e papel (contorno de tinta, hachuras nas sombras, fibra do papel) */
  if(ink>.01){float c0=dz(vec2(0.));if(c0<drng*.999){
   /* oclusão de ambiente: cantos, encostas e o chão junto às coisas escurecem (sombra de contato) */
-  float ao=0.;for(int i=0;i<8;i++){float an=float(i)*.785+.39;vec2 dv=vec2(cos(an),sin(an));
-   float d1=c0-dz(dv*7.);ao+=smoothstep(.06,.5,d1)*(1.-smoothstep(1.4,3.2,d1));
-   if(hq>.5){float d2=c0-dz(dv*16.);ao+=smoothstep(.1,.8,d2)*(1.-smoothstep(2.5,5.,d2));}}
-  ao/=hq>.5?16.:8.;col*=1.-clamp(ao*1.5,0.,.55)*ink*(1.-k*.5);col=mix(col,col*vec3(.92,.94,1.06),clamp(ao*1.5,0.,1.)*.4);
+  float ao=0.;for(int i=0;i<4;i++){float an=float(i)*.785+.2;vec2 dv=vec2(cos(an),sin(an));
+   float d1=c0-.5*(dz(dv*7.)+dz(-dv*7.));ao+=smoothstep(.04,.35,d1)*(1.-smoothstep(1.4,3.2,d1));
+   if(hq>.5){float d2=c0-.5*(dz(dv*16.)+dz(-dv*16.));ao+=smoothstep(.08,.6,d2)*(1.-smoothstep(2.5,5.,d2));}}
+  ao/=hq>.5?6.:3.;col*=1.-clamp(ao*1.1,0.,.35)*ink*(1.-k*.5);col=mix(col,col*vec3(.92,.94,1.06),clamp(ao*1.2,0.,1.)*.3);
   float l1=abs(dz(vec2(1.,0.))+dz(vec2(-1.,0.))-2.*c0),l2=abs(dz(vec2(0.,1.))+dz(vec2(0.,-1.))-2.*c0),l3=abs(dz(vec2(1.,1.))+dz(vec2(-1.,-1.))-2.*c0),l4=abs(dz(vec2(1.,-1.))+dz(vec2(-1.,1.))-2.*c0);
   float e=smoothstep(.10,.45,max(max(l1,l2),max(l3,l4)));e*=1.-smoothstep(.55,1.,k)*.6;
-  col=mix(col,col*vec3(.22,.15,.11),e*.85*ink);}
+  col=mix(col,col*vec3(.3,.22,.17),e*.7*ink);}
   vec2 fp=gl_FragCoord.xy;float Lh=dot(col,vec3(.299,.587,.114));
   float h1=smoothstep(.55,.8,abs(fract((fp.x+fp.y)/5.)-.5)*2.),h2=smoothstep(.55,.8,abs(fract((fp.x-fp.y)/5.)-.5)*2.);
-  float hz=(1.-smoothstep(.12,.34,Lh))*h1*.16+(1.-smoothstep(.04,.18,Lh))*h2*.14;col*=1.-hz*ink*(1.-k*.7);
+  float hz=(1.-smoothstep(.08,.26,Lh))*h1*.11+(1.-smoothstep(.03,.13,Lh))*h2*.09;col*=1.-hz*ink*(1.-k*.7);
   float fib=vnp(fp*vec2(.9,.06))*.5+vnp(fp*.35)*.5;col*=mix(1.,.955+fib*.08,ink);}
  /* vinheta */
  vec2 q=vUv-.5;q.x*=asp;float v=1.-vig*smoothstep(.35,1.05,length(q)*1.25);col*=v;
@@ -3858,7 +3861,7 @@ function postRender(dt){const r=renderer;
  const b=G.bio||{},snow=(b.snow||0),mine=(b.mine||0),nt=typeof DAY!=='undefined'?(DAY.night||0):0;
  U.band.value=G.state==='station'?.2:G.state==='title'?.16:.24;U.tilt.value=G.state==='title'?1:.9;
  U.bloom.value=(.5+nt*.4+mine*.3)*(1-.65*snow);U.thr.value=.7+snow*.2-nt*.25;U.hazeK.value=(.13-mine*.1)*(1-nt*.7);U.warm.value=1-nt*.5;
- U.time.value=(U.time.value+dt)%10;U.vig.value=.34+nt*.12;
+ U.time.value=(U.time.value+dt)%10;U.vig.value=.2+nt*.12;
  pass(POST.comp,null)}
 /* qualidade automática: se o aparelho sofrer, simplifica */
 function postAuto(dt){if(!POST.auto||!POST.ok)return;POST.ft.push(dt);if(POST.ft.length<90)return;const a=POST.ft.reduce((x,y)=>x+y)/POST.ft.length;POST.ft.length=0;

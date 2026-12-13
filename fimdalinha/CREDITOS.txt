@@ -40,19 +40,20 @@ Música
 ------
 Faixas gravadas (pasta snd/music/), todas do OpenGameArt.org:
 - title: "Spaghetti Western Theme (Orchestral)", de linxiaoma. CC-BY 4.0.
-- w0c: "Un désert", de Komiku (Loyalty Freak Music). CC0.
-- w0a: "Wasteland Caravan", de vitalezzz. CC0.
-- w1c: "Stone Road", de Tausdei. CC-BY 4.0.
-- w1a: "No Country for Old Alex", de Pro Sensory. CC0.
-- w2c: "RPG - Misty Mountains", de Hitctrl. CC-BY 3.0.
-- w2a: "Mist Covered Mountains", de Bo Jingles. CC-BY 3.0.
-- w3c, w3a: "Negev Desert" e "Negev Fight" (de "Desert Calmness and Fighting (orchestral)"), de Dizzy Crow. CC0.
-- w4c: "RPG Ambient 4 (The Dark Wood)", de Hitctrl. CC-BY 3.0.
-- w4a: "RPG - The Graveyard", de Hitctrl. CC-BY 3.0.
+- w0c: "Beary Fishy (menu screen)", de memoraphile / You're Perfect Studio ("Gone Fishin'"). CC-BY 4.0.
+- w0a: "The Cowboy's Theme", de umplix ("Wild West Music"). CC0.
+- w1c: "Desert Settlement", de vitalezzz. CC0.
+- w1a: "Desert Theme", de umplix ("Wild West Music"). CC0.
+- w2c: "Old West Style", de tozan. CC0.
+- w2a: "A Dangerous (Although Moreso Awkward) Reunion", de bockanator ("Three Western Desert-Like Tracks"). CC-BY 3.0.
+- w3c: "Gone With the Wind", de Graciano Choc (gchoc). CC0.
+- w3a: "Tequila Starter", de Macro. CC-BY 4.0.
+- w4c: "Harmonica Solo (One Two Three Four)", de Pro Sensory. CC0.
+- w4a: "Take My Bullets", de Tausdei. CC-BY-SA 3.0.
 - w4b: "Drums in the Deepwood", de Elyvilon. CC-BY 4.0.
 - boss: "Showdown (Battle)", de el-corleo. CC-BY 3.0.
 As faixas foram recortadas, normalizadas e convertidas para MP3 a 96 kbps.
-Licenças: https://creativecommons.org/licenses/by/3.0/ e https://creativecommons.org/licenses/by/4.0/
+Licenças: https://creativecommons.org/licenses/by/3.0/, https://creativecommons.org/licenses/by/4.0/ e https://creativecommons.org/licenses/by-sa/3.0/
 
 Vinhetas curtas: amostras de instrumentos FluidR3 GM SoundFont (MIT). Veja snd/CREDITS.txt.
 
