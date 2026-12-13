@@ -30,6 +30,9 @@ Todos vêm do OpenGameArt.org e são CC0:
 - "25 CC0 bang / firework SFX", "100 CC0 SFX", "80 CC0 RPG SFX", "75 CC0 breaking / falling / hit sfx" e "40 CC0 water / splash / slime SFX", de rubberduck.
 - "Cannon fire", de Thimras.
 - "RPG Sound Pack", de artisticdude.
+- "Interface Sounds"/"51 UI sound effects" e "50 RPG sound effects", de Kenney (cliques, abas, moedas, trinco).
+- "Mechanical sounds" e "Clock wind sounds", de bmaczero (catraca de melhoria, construção, conserto).
+- O som de conserto mistura a catraca de bmaczero com o vapor de "Steam release sounds", de bart.
 
 Os sons foram recortados, normalizados e convertidos para MP3.
 
