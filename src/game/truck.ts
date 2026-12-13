@@ -448,7 +448,11 @@ export function setEnvironment(env: THREE.Texture): void {
 
 function plane(w: number, h: number, mat: THREE.Material, x: number, y: number, z: number, ry = 0, mirror = false): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(w, h);
-  if (mirror) geo.scale(-1, 1, 1);
+  if (mirror) {
+    // flip the image, not the geometry (scaling by -1 turns the face inwards)
+    const uv = geo.getAttribute("uv") as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+  }
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
   m.rotation.y = ry;

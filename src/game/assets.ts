@@ -34,6 +34,17 @@ const LIST: Record<string, string[]> = {
     ...["a", "b", "d", "f", "g", "i", "k", "skyscraper-a"].map((n) => `office-${n}`),
     ...["h", "i", "k", "o", "s"].map((n) => `factory-${n}`),
     "light-curved",
+    "train-electric-bullet-a",
+    "train-electric-bullet-b",
+    "train-electric-city-a",
+    "train-electric-city-c",
+    "boat-fishing-small",
+    "boat-sail-a",
+    "boat-tug-a",
+    "boat-tug-c",
+    "boat-house-c",
+    "ship-cargo-a",
+    "buoy-flag",
   ],
 };
 

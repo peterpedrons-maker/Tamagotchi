@@ -5,6 +5,7 @@
   --ink: #15161a;
   --display: Bungee, "Arial Black", Impact, sans-serif;
   --body: Rubik, system-ui, sans-serif;
+  --jp: "Dela Gothic One", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
 }
 
 * {
@@ -38,7 +39,7 @@ body {
   image-rendering: pixelated;
 }
 
-/* ---------- HUD (arcade style: chunky text with a hard dark outline) ---------- */
+/* ---------- HUD: a dekotora dashboard (lacquer, gold, chrome) ---------- */
 
 .hud {
   position: absolute;
@@ -51,105 +52,196 @@ body {
   text-shadow: var(--outline);
 }
 
+.jp {
+  font-family: var(--jp);
+  font-weight: 400;
+}
+
 .hud-top {
   position: absolute;
-  top: max(12px, env(safe-area-inset-top));
-  left: 16px;
-  right: 16px;
+  top: max(10px, env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
 }
 
-.hud-score .score {
-  font-size: 30px;
-  color: var(--yellow);
+/* lacquered plate with a double gold rim and a red kanji tag */
+.plate {
+  position: relative;
+  padding: 10px 12px 7px;
+  background: linear-gradient(160deg, #2b2430 0%, #120f14 55%, #241d27 100%);
+  border: 2px solid #f2c94c;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px #15161a, 0 0 0 4px #b8862b, 0 5px 0 4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  text-shadow: 0 2px 0 #000;
+}
+
+.plate-tag {
+  position: absolute;
+  top: -9px;
+  left: 10px;
+  padding: 1px 6px;
+  font-family: var(--jp);
+  font-size: 11px;
+  line-height: 1.3;
+  color: #fff6d6;
+  background: linear-gradient(#e0333a, #9b1118);
+  border: 1.5px solid #f2c94c;
+  border-radius: 4px;
+  text-shadow: none;
+}
+
+.fare .score {
+  font-size: 26px;
   line-height: 1;
+  background: linear-gradient(#fff7d1 0%, #ffd23f 45%, #e09a1a 55%, #ffe58a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 0 #000);
 }
 
-.hud-score .best {
+.fare .best {
   margin-top: 4px;
-  font-size: 12px;
-  opacity: 0.95;
-}
-
-.hud-gears {
-  display: flex;
-  align-items: center;
-  gap: 4px;
   font-size: 10px;
+  color: #e9dfc4;
 }
 
-.hud-gears .gl {
-  margin-right: 2px;
+.fare .best .jp,
+.gear-label {
+  color: #f2c94c;
 }
 
+.gearbox {
+  padding: 10px 10px 5px;
+  text-align: center;
+}
+
+.gear-row {
+  display: flex;
+  gap: 6px;
+}
+
+.gear-label {
+  margin-top: 4px;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+
+/* round signal lamps */
 .gear {
   width: 24px;
   height: 24px;
   display: grid;
   place-items: center;
   font-family: var(--display);
-  font-size: 13px;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  background: #3b3f46;
-  color: #9aa2ab;
+  font-size: 12px;
+  border-radius: 50%;
+  border: 2px solid #15161a;
+  background: radial-gradient(circle at 40% 35%, #4b4f57, #22252b 70%);
+  box-shadow: 0 0 0 2px #9aa3ad;
+  color: #8a919a;
   text-shadow: none;
 }
 
 .gear.on {
-  background: linear-gradient(#fff6c8, var(--yellow));
-  color: var(--ink);
+  background: radial-gradient(circle at 40% 35%, #fff6c8, #ffb020 60%, #c86a00);
+  color: #2a1600;
+  box-shadow: 0 0 0 2px #e9edf1, 0 0 12px 3px rgba(255, 176, 32, 0.8);
 }
 
+/* Tōkaidō ribbon */
 .hud-route {
   position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 54px);
-  left: 16px;
-  right: 16px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
+  top: calc(max(10px, env(safe-area-inset-top)) + 84px);
+  left: 30px;
+  right: 30px;
 }
 
 .hud-route .bar {
   position: relative;
-  flex: 1;
-  height: 10px;
-  border: 2px solid var(--ink);
-  background: repeating-linear-gradient(90deg, #f1f0ea 0 10px, #c9c9c2 10px 20px);
+  height: 8px;
+  border: 2px solid #15161a;
   border-radius: 6px;
+  background: repeating-linear-gradient(90deg, #f6f1e2 0 8px, #d9d2bf 8px 16px);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3);
+}
+
+.hud-route .fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 4px;
+  background: linear-gradient(#ff5a4a, #c8202a);
+}
+
+.station {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #15161a;
+}
+
+.station .jp,
+.station .pt {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-shadow: 0 1px 0 #000, 0 0 3px #000;
+}
+
+.station .jp {
+  top: 10px;
+  font-size: 10px;
+}
+
+.station .pt {
+  top: 23px;
+  font-family: var(--body);
+  font-weight: 800;
+  font-size: 7px;
+  color: #ffe58a;
 }
 
 .hud-route .marker {
   position: absolute;
-  top: 50%;
-  width: 16px;
-  height: 16px;
-  margin-left: -8px;
-  transform: translateY(-50%);
-  background: var(--red);
-  border: 2px solid var(--ink);
-  border-radius: 3px;
+  top: -18px;
+  margin-left: -17px;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.5));
+  transition: left 0.3s linear;
 }
 
+/* car-radio LCD */
 .hud-radio {
   position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 124px);
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 124px);
   left: 50%;
-  max-width: calc(100% - 32px);
+  max-width: calc(100% - 24px);
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: rgba(16, 24, 36, 0.72);
+  border: 2px solid #9aa3ad;
+  border-radius: 8px;
+  background: linear-gradient(#1b2a1d, #0d150e);
+  box-shadow: 0 0 0 2px #15161a, inset 0 0 10px rgba(124, 255, 140, 0.15);
+  color: #9dffb0;
+  font-family: var(--body);
+  font-weight: 800;
   font-size: 12px;
+  text-shadow: 0 0 6px rgba(124, 255, 140, 0.6);
   white-space: nowrap;
-  transform: translate(-50%, -6px);
+  transform: translate(-50%, 6px);
   opacity: 0;
   transition: opacity 0.4s, transform 0.4s;
   pointer-events: auto;
@@ -161,8 +253,11 @@ body {
   transform: translate(-50%, 0);
 }
 
-.hud-radio .note {
-  color: var(--yellow);
+.hud-radio .band {
+  padding: 1px 5px;
+  border: 1px solid #9dffb0;
+  border-radius: 3px;
+  font-size: 9px;
 }
 
 .hud-radio .song {
@@ -177,14 +272,25 @@ body {
 
 .hud-streak {
   position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 164px);
+  top: calc(max(10px, env(safe-area-inset-top)) + 136px);
   left: 50%;
   transform: translateX(-50%) scale(0.8);
-  font-family: var(--display);
-  font-size: 18px;
-  color: var(--yellow);
+  padding: 4px 12px;
+  font-size: 13px;
+  color: #fff;
+  background: linear-gradient(#e0333a, #9b1118);
+  border: 2px solid #f2c94c;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px #15161a, 0 4px 0 2px rgba(0, 0, 0, 0.3);
+  text-shadow: 0 2px 0 #000;
+  white-space: nowrap;
   opacity: 0;
   transition: opacity 0.2s, transform 0.2s;
+}
+
+.hud-streak b {
+  color: #ffe58a;
+  font-size: 16px;
 }
 
 .hud-streak.show {
@@ -194,51 +300,120 @@ body {
 
 .hud-bottom {
   position: absolute;
-  bottom: max(16px, env(safe-area-inset-bottom));
-  left: 16px;
-  right: 16px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 12px;
+  right: 12px;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
 }
 
-.hud-speed .num {
-  font-size: 40px;
-  line-height: 1;
+.gauge {
+  width: 112px;
+  height: 112px;
+  flex: none;
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.35));
+  text-shadow: none;
 }
 
-.hud-speed .unit {
-  margin-left: 4px;
-  font-size: 13px;
-  color: var(--yellow);
-}
-
-.hud-km {
-  flex: 1;
-  text-align: center;
-  font-size: 12px;
-  padding-bottom: 6px;
-}
-
-.horn {
-  pointer-events: auto;
+.gauge svg {
+  width: 100%;
+  height: 100%;
   font-family: var(--display);
-  font-size: 13px;
-  color: var(--ink);
-  background: linear-gradient(#fff6c8, var(--yellow));
-  border: 3px solid var(--ink);
-  border-radius: 10px;
-  padding: 10px 12px;
-  box-shadow: 0 4px 0 var(--ink);
+}
+
+.gauge .needle {
+  transition: transform 0.15s;
+}
+
+/* green Japanese expressway sign */
+.hud-km {
+  flex: 0 1 auto;
+  margin-right: auto;
+  min-width: 96px;
+  margin-bottom: 6px;
+  padding: 5px 10px 6px;
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 6px;
+  align-items: baseline;
+  justify-content: center;
+  background: #1d7a46;
+  border: 2px solid #f4f4ee;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px #15161a, 0 4px 0 2px rgba(0, 0, 0, 0.3);
+  text-shadow: none;
+  font-family: var(--body);
+  font-weight: 800;
+}
+
+.hud-km .jp {
+  font-size: 15px;
+}
+
+.hud-km .en {
+  font-size: 10px;
+}
+
+.hud-km b {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 17px;
+}
+
+.hud-km small {
+  font-size: 10px;
+}
+
+.hud-btns {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* round chrome buttons with a kanji face */
+.round-btn {
+  pointer-events: auto;
+  display: grid;
+  place-content: center;
+  gap: 1px;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid #15161a;
+  background: radial-gradient(circle at 50% 38%, #ffe58a 0 30%, #f2b51c 62%, #b8762b 100%);
+  box-shadow: 0 0 0 3px #d9dee5, 0 0 0 5px #15161a, 0 5px 0 4px rgba(0, 0, 0, 0.35);
+  color: #2a1600;
+  font-family: var(--display);
+  font-size: 8px;
   text-shadow: none;
   cursor: pointer;
   touch-action: none;
 }
 
-.horn:active {
+.round-btn .jp {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.round-btn.cam {
+  width: 50px;
+  height: 50px;
+  font-size: 7px;
+  background: radial-gradient(circle at 50% 38%, #ffffff 0 30%, #b9d9ef 62%, #5d87a8 100%);
+}
+
+.round-btn.cam .jp {
+  font-size: 11px;
+}
+
+.round-btn:active {
   transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--ink);
+  box-shadow: 0 0 0 3px #d9dee5, 0 0 0 5px #15161a, 0 2px 0 4px rgba(0, 0, 0, 0.35);
 }
 
 .popups {
@@ -480,17 +655,17 @@ body {
 
 .mute {
   position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 84px);
-  right: 16px;
+  top: calc(max(10px, env(safe-area-inset-top)) + 136px);
+  right: 12px;
   z-index: 5;
   font-family: var(--display);
-  font-size: 11px;
-  color: var(--ink);
-  background: #fff;
-  border: 3px solid var(--ink);
-  border-radius: 8px;
-  padding: 6px 8px;
-  box-shadow: 0 3px 0 var(--ink);
+  font-size: 10px;
+  color: #15161a;
+  background: linear-gradient(#ffffff, #c9d0d8);
+  border: 2px solid #15161a;
+  border-radius: 999px;
+  padding: 5px 9px;
+  box-shadow: 0 3px 0 #15161a;
   cursor: pointer;
   touch-action: none;
 }
@@ -510,15 +685,24 @@ body {
   display: none;
 }
 
-.hud-btns {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
+
+.logo-jp {
+  font-family: var(--jp);
+  font-size: clamp(22px, 7vw, 34px);
+  color: #fff6d6;
+  letter-spacing: 4px;
+  text-shadow: 0 0 0 #000, 2px 2px 0 #c8202a, 4px 4px 0 #15161a;
 }
 
-.horn.cam {
+.version {
+  margin-top: 10px;
   font-size: 11px;
-  padding: 7px 10px;
-  background: linear-gradient(#ffffff, #cfe6f5);
+  opacity: 0.7;
+}
+
+@media (orientation: landscape) {
+  .hud-radio {
+    top: calc(max(10px, env(safe-area-inset-top)) + 128px);
+    bottom: auto;
+  }
 }

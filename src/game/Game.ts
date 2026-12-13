@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { type CarSpec, makeCar, pickCarSpec } from "./models";
 import { makeTruck, setEnvironment, type TruckModel } from "./truck";
+import { CAR_LEN, makeTrain, type Train } from "./railway";
 import { setTextureTime } from "./pixel";
 import { Sfx, type Track as Song } from "./sfx";
 import { HAZE, makeSky } from "./sky";
-import { LANES, TRIP, Track } from "./track";
+import { DECK_H, LANES, TRAIN_TRACKS, TRIP, Track, VIADUCT_LAT } from "./track";
 
 /**
  * Relaxed lane driving in the spirit of the PS1 dekotora games: the truck
@@ -13,6 +14,54 @@ import { LANES, TRIP, Track } from "./track";
  * little, and every delivery pays the freight into a wallet kept for the
  * future garage.
  */
+
+/** Shown on the title screen so a stale cached page is easy to spot. */
+const VERSION = "0.7 · shinkansen";
+
+/** Stations along the route ribbon: position, kanji, name. */
+const STATIONS: [number, string, string][] = [
+  [0, "東京", "TÓQUIO"],
+  [0.3, "静岡", "SHIZUOKA"],
+  [0.47, "浜松", "HAMAMATSU"],
+  [0.66, "名古屋", "NAGOYA"],
+  [0.85, "京都", "QUIOTO"],
+  [1, "大阪", "OSAKA"],
+];
+
+const TRUCK_ICON = `<svg viewBox="0 0 40 22" width="34" height="19"><rect x="1" y="3" width="25" height="13" rx="1.5" fill="#d9dee5" stroke="#15161a" stroke-width="1.6"/><rect x="4" y="5.5" width="19" height="8" fill="#c8202a"/><circle cx="13.5" cy="9.5" r="3" fill="#ffd23f"/><path d="M26 6h7l5 5v5H26z" fill="#f4f3ee" stroke="#15161a" stroke-width="1.6"/><path d="M29 8h3.5l3 3H29z" fill="#3d6f86"/><circle cx="8" cy="17.5" r="3" fill="#15161a"/><circle cx="20" cy="17.5" r="3" fill="#15161a"/><circle cx="33" cy="17.5" r="3" fill="#15161a"/><g fill="#ffd23f"><circle cx="4" cy="2" r="1"/><circle cx="9" cy="2" r="1"/><circle cx="14" cy="2" r="1"/><circle cx="19" cy="2" r="1"/><circle cx="24" cy="2" r="1"/></g></svg>`;
+
+const GAUGE_MAX = 120;
+const GAUGE_A0 = -225 + 90; // needle drawn pointing up; 0 km/h at the lower left
+const GAUGE_SWEEP = 270;
+
+/** Chrome-ringed analogue speedometer, 0–120 km/h, with a digital readout. */
+function speedometerSvg(): string {
+  const ticks: string[] = [];
+  for (let v = 0; v <= GAUGE_MAX; v += 5) {
+    const a = ((-225 + (v / GAUGE_MAX) * GAUGE_SWEEP) * Math.PI) / 180;
+    const major = v % 20 === 0;
+    const r0 = major ? 38 : 42;
+    const c = v >= 100 ? "#ff4a3d" : "#f4efe0";
+    ticks.push(`<line x1="${60 + Math.cos(a) * r0}" y1="${60 + Math.sin(a) * r0}" x2="${60 + Math.cos(a) * 47}" y2="${60 + Math.sin(a) * 47}" stroke="${c}" stroke-width="${major ? 2.6 : 1.2}"/>`);
+    if (major) ticks.push(`<text x="${60 + Math.cos(a) * 29}" y="${60 + Math.sin(a) * 29 + 3.5}" fill="${c}" font-size="10" text-anchor="middle">${v}</text>`);
+  }
+  return `<svg viewBox="0 0 120 120">
+    <defs>
+      <linearGradient id="chr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#9aa3ad"/><stop offset=".55" stop-color="#5d6670"/><stop offset="1" stop-color="#e9edf1"/></linearGradient>
+      <radialGradient id="face" cx=".5" cy=".4" r=".65"><stop offset="0" stop-color="#2a2730"/><stop offset="1" stop-color="#0c0b0f"/></radialGradient>
+    </defs>
+    <circle cx="60" cy="60" r="58" fill="url(#chr)" stroke="#15161a" stroke-width="3"/>
+    <circle cx="60" cy="60" r="51" fill="url(#face)"/>
+    <path d="M ${60 + Math.cos((15 * Math.PI) / 180) * 47} ${60 + Math.sin((15 * Math.PI) / 180) * 47} A 47 47 0 0 0 ${60 + Math.cos((-15 * Math.PI) / 180) * 47} ${60 + Math.sin((-15 * Math.PI) / 180) * 47}" stroke="#c8202a" stroke-width="5" fill="none" opacity=".55"/>
+    ${ticks.join("")}
+    <text x="60" y="44" fill="#f2c94c" font-size="8" text-anchor="middle" class="jp">速度</text>
+    <g class="needle" transform="rotate(${GAUGE_A0} 60 60)"><path d="M58.4 62 L60 14 L61.6 62 Z" fill="#ff3b2e" stroke="#7a0d0d" stroke-width=".6"/></g>
+    <circle cx="60" cy="60" r="7" fill="url(#chr)" stroke="#15161a" stroke-width="1.5"/>
+    <rect x="38" y="76" width="44" height="20" rx="4" fill="#120f0a" stroke="#f2c94c" stroke-width="1"/>
+    <text x="60" y="91.5" fill="#ffcf4a" font-size="15" text-anchor="middle" class="num">0</text>
+    <text x="60" y="106" fill="#f4efe0" font-size="7" text-anchor="middle">km/h</text>
+  </svg>`;
+}
 
 /** Camera modes cycled by the CÂMERA button / C key. */
 const CAMERAS = [
@@ -87,6 +136,7 @@ export class Game {
   private sky: THREE.Group;
   private truck: TruckModel;
   private cars: Car[] = [];
+  private trains: Train[] = [];
   private hudEl!: HTMLElement;
   private muteBtn!: HTMLElement;
   private sfx = new Sfx();
@@ -138,6 +188,8 @@ export class Game {
   };
 
   private v1 = new THREE.Vector3();
+  private needle!: HTMLElement;
+  private routeFill!: HTMLElement;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -183,6 +235,11 @@ export class Game {
     this.scene.add(this.truck.group);
 
     for (let i = 0; i < 20; i++) this.cars.push(this.spawnCar(null));
+    // a Shinkansen overtaking on the near track, local trains coming the other way
+    this.trains = [makeTrain("bullet", 1, 1), makeTrain("local", -1, 0)];
+    this.trains[0].wait = 4;
+    this.trains[1].wait = 12;
+    for (const t of this.trains) for (const c of t.cars) this.scene.add(c);
     this.placeInitialTraffic();
 
     try {
@@ -262,17 +319,29 @@ export class Game {
     const hud = el("div", "hud", this.root);
     this.hudEl = hud;
     const top = el("div", "hud-top", hud);
-    const moneyBox = el("div", "hud-score", top);
+    // lacquered fare plate
+    const moneyBox = el("div", "plate fare", top);
+    el("span", "plate-tag", moneyBox, "運賃");
     const money = el("div", "score", moneyBox, "¥0");
     const wallet = el("div", "best", moneyBox);
-    const gearBox = el("div", "hud-gears", top);
-    el("span", "gl", gearBox, "MARCHA");
-    const gears = [0, 1, 2].map((g) => el("span", "gear", gearBox, String(g + 1)));
+    // gear lamps
+    const gearBox = el("div", "plate gearbox", top);
+    el("span", "plate-tag", gearBox, "変速");
+    const gearRow = el("div", "gear-row", gearBox);
+    const gears = [0, 1, 2].map((g) => el("span", "gear", gearRow, String(g + 1)));
+    el("div", "gear-label", gearBox, "MARCHA");
+    // the Tōkaidō route ribbon with stations and a little truck
     const route = el("div", "hud-route", hud);
-    el("span", "city", route, "TÓQUIO");
     const bar = el("div", "bar", route);
+    const fill = el("div", "fill", bar);
+    for (const [f, jp, pt] of STATIONS) {
+      const st = el("div", "station", bar);
+      st.style.left = `${f * 100}%`;
+      el("span", "jp", st, jp);
+      el("span", "pt", st, pt);
+    }
     const marker = el("div", "marker", bar);
-    el("span", "city", route, "OSAKA");
+    marker.innerHTML = TRUCK_ICON;
     const radio = el("div", "hud-radio", hud);
     radio.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
@@ -281,21 +350,28 @@ export class Game {
     });
     const streak = el("div", "hud-streak", hud);
     const bottom = el("div", "hud-bottom", hud);
-    const speedBox = el("div", "hud-speed", bottom);
-    const speed = el("span", "num", speedBox, "0");
-    el("span", "unit", speedBox, "km/h");
+    // analogue speedometer
+    const gauge = el("div", "gauge", bottom);
+    gauge.innerHTML = speedometerSvg();
+    const needle = gauge.querySelector(".needle") as SVGElement as unknown as HTMLElement;
+    const speed = gauge.querySelector(".num") as unknown as HTMLElement;
+    // green expressway distance sign
     const km = el("div", "hud-km", bottom);
     const btns = el("div", "hud-btns", bottom);
-    const cam = el("button", "horn cam", btns, "CÂMERA");
+    const cam = el("button", "round-btn cam", btns);
+    cam.innerHTML = `<span class="jp">カメラ</span><span>CÂMERA</span>`;
     cam.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
       this.cycleCamera();
     });
-    const horn = el("button", "horn", btns, "BUZINA");
+    const horn = el("button", "round-btn horn", btns);
+    horn.innerHTML = `<span class="jp">警笛</span><span>BUZINA</span>`;
     horn.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
       this.sfx.horn();
     });
+    this.needle = needle;
+    this.routeFill = fill;
     const popups = el("div", "popups", hud);
     const mute = el("button", "mute menu", this.root);
     this.muteBtn = mute;
@@ -365,6 +441,7 @@ export class Game {
     this.hudEl.classList.add("hidden");
     this.hud.overlayBody.innerHTML = `
       <div class="title-top">
+        <div class="logo-jp">デコトラ街道</div>
         <div class="logo">DEKOTORA</div>
         <div class="subtitle">Rota Lendária · Tóquio → Osaka</div>
       </div>
@@ -377,8 +454,9 @@ export class Game {
       </ul>
       <div class="cta">TOQUE PARA COMEÇAR</div>
       ${this.wallet ? `<div class="rec">CARTEIRA ${yen(this.wallet)}</div>` : ""}
+      <div class="version">versão ${VERSION}</div>
       </div>`;
-    this.hud.wallet.textContent = `CARTEIRA ${yen(this.wallet)}`;
+    this.hud.wallet.innerHTML = `<span class="jp">財布</span> CARTEIRA ${yen(this.wallet)}`;
   }
 
   private start(): void {
@@ -441,7 +519,7 @@ export class Game {
       <div class="final">${yen(this.wallet)}</div>
       <div class="rec">NA CARTEIRA · EM BREVE: OFICINA PARA ENFEITAR O CAMINHÃO</div>
       <div class="cta">TOQUE PARA UMA NOVA VIAGEM</div>`;
-    this.hud.wallet.textContent = `CARTEIRA ${yen(this.wallet)}`;
+    this.hud.wallet.innerHTML = `<span class="jp">財布</span> CARTEIRA ${yen(this.wallet)}`;
   }
 
   // --- controls -----------------------------------------------------------------
@@ -633,6 +711,36 @@ export class Game {
     }
     this.shake = Math.max(0, this.shake - dt * 1.6);
     this.updateTraffic(dt);
+    this.updateTrains(dt);
+  }
+
+  private updateTrains(dt: number): void {
+    const { track } = this;
+    for (const t of this.trains) {
+      if (!t.active) {
+        t.wait -= dt;
+        for (const c of t.cars) c.visible = false;
+        if (t.wait > 0) continue;
+        t.active = true;
+        t.s = t.dir > 0 ? this.s - 380 : this.s + 700;
+      }
+      t.s += t.dir * t.speed * dt;
+      const tail = t.s - t.dir * t.cars.length * (CAR_LEN + 0.4);
+      if ((t.dir > 0 && tail > this.s + 650) || (t.dir < 0 && t.s < this.s - 120)) {
+        t.active = false;
+        t.wait = 8 + this.rand() * 16;
+        continue;
+      }
+      const lat = VIADUCT_LAT + TRAIN_TRACKS[t.track];
+      t.cars.forEach((c, k) => {
+        const sc = t.s - t.dir * (k * (CAR_LEN + 0.4) + CAR_LEN / 2);
+        c.visible = sc > 5 && sc < TRIP + 800 && track.viaductOpen(sc);
+        if (!c.visible) return;
+        track.pos(sc, lat, c.position, DECK_H + 0.75);
+        const forward = t.dir > 0 !== Boolean(c.userData.flip);
+        c.rotation.set(Math.atan(track.slopeAt(sc)) * (forward ? 1 : -1), -track.headingAt(sc) + (forward ? Math.PI : 0), 0);
+      });
+    }
   }
 
   private updateLane(dt: number): void {
@@ -680,7 +788,7 @@ export class Game {
   private songTimer = 0;
 
   private showSong(t: Song): void {
-    this.hud.radio.innerHTML = `<span class="note">♪</span><span class="song"><b>${t.title}</b> · ${t.artist}</span><span class="skip">▶▶</span>`;
+    this.hud.radio.innerHTML = `<span class="band">FM 82.5</span><span class="note">♪</span><span class="song"><b>${t.title}</b> · ${t.artist}</span><span class="skip">▶▶</span>`;
     this.hud.radio.classList.add("show");
     window.clearTimeout(this.songTimer);
     this.songTimer = window.setTimeout(() => this.hud.radio.classList.remove("show"), 6000);
@@ -836,11 +944,14 @@ export class Game {
     this.lastHud = key;
     this.hud.money.textContent = yen(money);
     this.hud.speed.textContent = String(kmh);
-    this.hud.km.textContent = `OSAKA ${left.toFixed(1)} km`;
-    this.hud.marker.style.left = `${Math.min(100, (this.s / TRIP) * 100)}%`;
+    this.needle.setAttribute("transform", `rotate(${GAUGE_A0 + (Math.min(kmh, GAUGE_MAX) / GAUGE_MAX) * GAUGE_SWEEP} 60 60)`);
+    this.hud.km.innerHTML = `<span class="jp">大阪</span><span class="en">OSAKA</span><b>${left.toFixed(1)}<small> km</small></b>`;
+    const f = `${Math.min(100, (this.s / TRIP) * 100)}%`;
+    this.hud.marker.style.left = f;
+    this.routeFill.style.width = f;
     if (this.streak > 1) {
       this.hud.streak.classList.add("show");
-      this.hud.streak.textContent = `SEQUÊNCIA x${this.streak}`;
+      this.hud.streak.innerHTML = `<span class="jp">連続</span> SEQUÊNCIA <b>×${this.streak}</b>`;
     } else {
       this.hud.streak.classList.remove("show");
     }

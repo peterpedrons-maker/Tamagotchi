@@ -16,11 +16,14 @@ que vai pagar os enfeites da futura oficina.
   no asfalto e cromado com reflexo do céu
 - O caminhão dekotora é feito por código, com texturas pintadas no estilo PS1 (cabine,
   portas, murais, andon) e lanternas redondas com brilho
+- Viaduto do Shinkansen ao lado da rodovia (com túneis nos morros) e barcos no mar
+- HUD de painel de caminhão: velocímetro analógico, placas laqueadas, rota Tōkaidō com
+  estações, placa verde de rodovia e rádio com visor
 - Sete câmeras (botão CÂMERA ou tecla C): atrás, longe, aérea, lateral, frente, cinema e
   para-choque
 - A estrada, as casas japonesas e as montanhas são feitas por código; carros, caminhões,
   árvores, casas e prédios das cidades são modelos CC0 (Kenney e Quaternius)
-- Rádio do caminhão com músicas japonesas do OpenGameArt (CC0 / CC-BY) e efeitos
+- Rádio do caminhão com músicas japonesas do Maou-Damashii (音楽：魔王魂) e efeitos
   sonoros gravados; créditos em `public/audio/CREDITS.txt`
 
 ## Rodar localmente
@@ -43,6 +46,8 @@ npm run preview
 - Árvores, arbustos e pedras: [Ultimate Nature Pack](https://opengameart.org/content/low-poly-nature-pack-1), de Quaternius
 - Casas, prédios, fábricas e postes de luz: City Kit (Suburban, Commercial, Industrial, Roads), de [Kenney](https://kenney.nl)
 - Caminhões do trânsito: Retro Urban Kit, de [Kenney](https://kenney.nl)
+- Shinkansen e trem local no viaduto: Train Kit, de [Kenney](https://kenney.nl)
+- Barcos no mar: Watercraft Kit, de [Kenney](https://kenney.nl)
 
 Os modelos foram convertidos para GLB com as cores embutidas e simplificados (veja `public/models/CREDITS.txt`).
 

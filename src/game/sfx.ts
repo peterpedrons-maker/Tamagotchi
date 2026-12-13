@@ -11,13 +11,13 @@ export interface Track {
 }
 
 /** Menu / arrival music. */
-const MENU: Track = { file: "hot-springs-town.mp3", title: "Hot Springs Town", artist: "Kistol" };
-/** Played in turn while driving. */
+const MENU: Track = { file: "shiroi-kiro.mp3", title: "Shiroi Kiro (白い帰路)", artist: "Maou-Damashii" };
+/** Radio playlist: Japanese tracks by Maou-Damashii (music: 魔王魂). */
 const PLAYLIST: Track[] = [
-  { file: "shinrin-yoku.mp3", title: "Shinrin-Yoku", artist: "Varon Kein" },
-  { file: "kawarayu.mp3", title: "Kawarayu", artist: "Yubatake" },
-  { file: "lapsy-koto.mp3", title: "Lapsy Koto", artist: "Tozan" },
-  { file: "asian-oriental.mp3", title: "Asianoriental1", artist: "Tozan" },
+  { file: "hatsumode.mp3", title: "Hatsumōde (初詣)", artist: "Maou-Damashii" },
+  { file: "wa-no-wa.mp3", title: "Wa no Wa (和の輪)", artist: "Maou-Damashii" },
+  { file: "yuhi-no-oka.mp3", title: "Yūhi no Shizumu Oka e (夕日の沈む丘へ)", artist: "Maou-Damashii" },
+  { file: "yureru-chochin.mp3", title: "Yureru Chōchin (揺れる提灯)", artist: "Maou-Damashii" },
   MENU,
 ];
 

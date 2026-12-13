@@ -18,6 +18,7 @@ import {
   vertexMat,
 } from "./models";
 import { GeoBuilder } from "./geo";
+import { tunnelPortal, viaductDeck, viaductMast, viaductPier } from "./railway";
 import { Tile, terrainMaterial, texturedMaterial } from "./pixel";
 import { lambert } from "./materials";
 import { model } from "./assets";
@@ -28,6 +29,11 @@ export const LANE_W = 3.6;
 export const ROAD_HALF = LANE_W * 2;
 export const LANES = [-5.4, -1.8, 1.8, 5.4];
 export const RAIL_LAT = 8.7;
+/** Elevated Shinkansen viaduct on the left of the highway (centre line, deck height). */
+export const VIADUCT_LAT = -34;
+export const DECK_H = 9;
+/** The two tracks on the viaduct, relative to its centre. */
+export const TRAIN_TRACKS = [-2.2, 2.2];
 /** World length of the Tokyo → Osaka run (metres of road). */
 export const TRIP = 6000;
 const EXTRA = 900;
@@ -40,6 +46,7 @@ const BIRCH = ["BirchTree_1", "BirchTree_2"];
 const BUSHES = ["Bush_1", "Bush_2", "BushBerries_1"];
 const K_HOUSES = ["a", "c", "d", "e", "h", "i", "j", "m", "o", "s"].map((n) => `house-${n}`);
 const K_OFFICES = ["a", "b", "d", "f", "g", "i", "k", "skyscraper-a"].map((n) => `office-${n}`);
+const BOATS = ["boat-fishing-small", "boat-fishing-small", "boat-sail-a", "boat-tug-a", "boat-tug-c", "boat-house-c", "buoy-flag"];
 const K_FACTORIES = ["h", "i", "k", "o", "s"].map((n) => `factory-${n}`);
 const SAKURA = ["CommonTree_1", "CommonTree_2", "CommonTree_3"];
 /** Utility poles: every POLE_EVERY segments, POLE_LAT metres from the centre line. */
@@ -226,7 +233,7 @@ export class Track {
         this.landmarks.push({
           kind: "billboard",
           s: i * SEG,
-          lat: rand() < 0.5 ? -24 : 24,
+          lat: rand() < 0.5 ? -21 : 24,
           text: [ad[0], ad[1]],
           colors: [ad[2], ad[3]],
         });
@@ -268,6 +275,12 @@ export class Track {
     const cy = this.y[i] + (this.y[i + 1] - this.y[i]) * t;
     const cz = this.z[i] + (this.z[i + 1] - this.z[i]) * t;
     return out.set(cx + Math.cos(h) * lat, cy + height, cz + Math.sin(h) * lat);
+  }
+
+  /** False where the viaduct runs inside a hill (a tunnel). */
+  viaductOpen(s: number): boolean {
+    const i = Math.min(this.n - 2, Math.max(0, Math.floor(s / SEG)));
+    return this.groundOffset(i, VIADUCT_LAT) < DECK_H - 1.2;
   }
 
   /** Terrain height relative to the road at segment i and lateral offset lat. */
@@ -435,6 +448,12 @@ export class Track {
     };
     const pick = (names: string[]) => model(names[Math.floor(rand() * names.length)]);
     const poles: THREE.Matrix4[] = [];
+    const decks: THREE.Matrix4[] = [];
+    const piers: THREE.Matrix4[] = [];
+    const masts: THREE.Matrix4[] = [];
+    const portals: THREE.Matrix4[] = [];
+    /** Keep trees and houses out from under the viaduct. */
+    const underViaduct = (side: number, dist: number) => side < 0 && Math.abs(dist + VIADUCT_LAT) < 8;
     const wires: number[] = [];
     const tufts: THREE.Matrix4[] = [];
     const dummy = new THREE.Object3D();
@@ -461,6 +480,20 @@ export class Track {
         rails.push(dummy.matrix.clone());
         posts.push(place(s, side * RAIL_LAT));
       }
+      // Shinkansen viaduct: deck pieces, piers every 4 segments, catenary masts, tunnel portals
+      if (this.viaductOpen(s)) {
+        this.pos(s + SEG / 2, VIADUCT_LAT, dummy.position, DECK_H);
+        dummy.rotation.set(Math.atan(slope), -this.headingAt(s + SEG / 2), 0);
+        dummy.scale.set(1, 1, SEG + 0.05);
+        dummy.updateMatrix();
+        decks.push(dummy.matrix.clone());
+        const g = this.groundOffset(i, VIADUCT_LAT);
+        if (i % 4 === 0 && g < DECK_H - 1.5) piers.push(place(s, VIADUCT_LAT, 0, 1, DECK_H - g - 0.4, 1));
+        if (i % 10 === 5) masts.push(place(s, VIADUCT_LAT, 0, 1, 1, 1, DECK_H - this.groundOffset(i, VIADUCT_LAT)));
+      }
+      if (i > 0 && this.viaductOpen(s) !== this.viaductOpen(s - SEG)) {
+        portals.push(place(s, VIADUCT_LAT, 0, 1, 1, 1, DECK_H - this.groundOffset(i, VIADUCT_LAT) - 1));
+      }
       const zl = this.zoneL[i];
       const zr = this.zoneR[i];
       for (const side of [-1, 1]) {
@@ -471,6 +504,14 @@ export class Track {
           if (rand() < 0.12) {
             const sc = 2.4 + rand() * 0.8;
             addProp(pick(["PalmTree_1", "PalmTree_2"]), place(s, -(12.5 + rand() * 4.5), rand() * 6, sc, sc, sc));
+          }
+          // fishing boats, tugs and sailing boats out at sea, a cargo ship on the horizon
+          if (rand() < 0.045) {
+            const name = BOATS[Math.floor(rand() * BOATS.length)];
+            const sc = 2.1 + rand() * 0.4;
+            addProp(model(name), place(s + rand() * SEG, -(44 + rand() * 46), rand() * 6, sc, sc, sc, -0.4));
+          } else if (rand() < 0.006) {
+            addProp(model("ship-cargo-a"), place(s, -(85 + rand() * 8), Math.PI / 2 + (rand() - 0.5) * 0.3, 4, 4, 4, -0.6));
           }
           continue;
         }
@@ -485,6 +526,7 @@ export class Track {
         while (count-- > 0) {
           const dist = 13 + rand() * 80;
           const lat = side * dist;
+          if (underViaduct(side, dist)) continue;
           const shade = 0.85 + rand() * 0.25;
           const ss = s + rand() * SEG;
           if (dist > 42) {
@@ -524,10 +566,11 @@ export class Track {
           const sc = 2.3 + rand() * 0.7;
           addProp(sakuraTree(SAKURA[Math.floor(rand() * SAKURA.length)]), place(s + rand() * SEG, side * (11.5 + rand() * 4), rand() * 6, sc, sc, sc));
         }
-        const houseChance = zone === "town" ? 0.6 : zone === "fields" ? 0.07 : 0;
+        const houseChance = zone === "town" ? 0.85 : zone === "fields" ? 0.12 : 0;
         const facing = side > 0 ? -Math.PI / 2 : Math.PI / 2;
         if (i % 2 === 0 && rand() < houseChance) {
-          const lat = side * (21 + rand() * 50);
+          let lat = side * (19 + rand() * 40);
+          if (underViaduct(side, -lat)) lat = side * (46 + rand() * 25);
           const r = rand();
           const kRoof = ROOF_COLORS[Math.floor(rand() * ROOF_COLORS.length)];
           const kWall = WALL_COLORS[Math.floor(rand() * WALL_COLORS.length)];
@@ -535,11 +578,11 @@ export class Track {
             // offices and apartment blocks (Kenney City Kit), set further back
             const name = K_OFFICES[Math.floor(rand() * K_OFFICES.length)];
             const sc = 9.5 + rand() * 2;
-            addProp(kenneyBuilding(name, kRoof, kWall), place(s, side * (32 + rand() * 40), facing, sc, sc, sc), 0.92 + rand() * 0.12);
+            addProp(kenneyBuilding(name, kRoof, kWall), place(s, side * (side < 0 ? 50 + rand() * 25 : 32 + rand() * 40), facing, sc, sc, sc), 0.92 + rand() * 0.12);
           } else if (zone === "town" && r < 0.26) {
             const name = K_FACTORIES[Math.floor(rand() * K_FACTORIES.length)];
             const sc = 10 + rand() * 2;
-            addProp(kenneyBuilding(name, kRoof, kWall), place(s, side * (30 + rand() * 40), facing, sc, sc, sc), 0.92 + rand() * 0.12);
+            addProp(kenneyBuilding(name, kRoof, kWall), place(s, side * (side < 0 ? 50 + rand() * 25 : 30 + rand() * 40), facing, sc, sc, sc), 0.92 + rand() * 0.12);
           } else if (r < 0.62) {
             const name = K_HOUSES[Math.floor(rand() * K_HOUSES.length)];
             const sc = 6 + rand() * 0.8;
@@ -564,6 +607,10 @@ export class Track {
     inst(railPiece, vertexMat, rails, false);
     inst(railPost, vertexMat, posts, false);
     inst(pole, vertexMat, poles);
+    inst(viaductDeck, vertexMat, decks);
+    inst(viaductPier, vertexMat, piers);
+    inst(viaductMast, vertexMat, masts);
+    inst(tunnelPortal, vertexMat, portals);
     for (const [geo, list] of props) {
       const m = new THREE.InstancedMesh(geo, geo.userData.imported ? propMat : vertexMat, list.length);
       list.forEach((t, k) => {
