@@ -5,16 +5,19 @@ import {
   broadleaf,
   bush,
   conifer,
+  HOUSES,
   pole,
   railPiece,
   railPost,
+  sakuraTree,
   signTexture,
   unitBox,
-  unitRoof,
   vertexMat,
 } from "./models";
-import { basic, lambert } from "./materials";
+import { Tile, terrainMaterial } from "./pixel";
+import { lambert } from "./materials";
 import { model } from "./assets";
+import { mulberry32 } from "./rand";
 
 export const SEG = 5;
 export const LANE_W = 3.6;
@@ -24,14 +27,18 @@ export const RAIL_LAT = 8.7;
 /** World length of the Tokyo → Osaka run (metres of road). */
 export const TRIP = 6000;
 const EXTRA = 900;
-const CHUNK = 60; // segments per scenery chunk (300 m)
+const CHUNK = 30; // segments per scenery chunk (150 m)
 
 const PINES = ["PineTree_1", "PineTree_2", "PineTree_3"];
 const COMMON = ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_5"];
 const AUTUMN = ["CommonTree_Autumn_1", "CommonTree_Autumn_3"];
 const BIRCH = ["BirchTree_1", "BirchTree_2"];
 const BUSHES = ["Bush_1", "Bush_2", "BushBerries_1"];
-const BUILDINGS = ["House2", "House4", "House5", "Shop", "Flat", "Flat2"];
+const BUILDINGS = ["Shop", "Flat", "Flat2", "House4"];
+const SAKURA = ["CommonTree_1", "CommonTree_2", "CommonTree_3"];
+/** Utility poles: every POLE_EVERY segments, POLE_LAT metres from the centre line. */
+const POLE_EVERY = 8;
+const POLE_LAT = 14;
 
 export type Zone = "fields" | "forest" | "town" | "coast" | "mountain";
 
@@ -39,16 +46,7 @@ export type Zone = "fields" | "forest" | "town" | "coast" | "mountain";
 const COLS = [-95, -42, -18, -10.5, -8.6, -7.2, 7.2, 8.6, 10.5, 18, 42, 95];
 const NC = COLS.length;
 
-export function mulberry32(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { mulberry32 };
 
 function smoothNoise(seed: number): (x: number) => number {
   const r = mulberry32(seed);
@@ -325,6 +323,32 @@ export class Track {
     }
   }
 
+  /** Pixel tile drawn over each terrain strip (see pixel.ts). */
+  private stripTile(i: number, strip: number): Tile {
+    const left = strip < 5;
+    const zone = left ? this.zoneL[i] : this.zoneR[i];
+    if (strip === 5) return Tile.Asphalt;
+    if (strip === 4 || strip === 6) return Tile.Gravel;
+    if (zone === "coast" && left) return strip >= 2 ? Tile.Sand : Tile.Water;
+    if (strip === 3 || strip === 7 || strip === 2 || strip === 8) return zone === "fields" || zone === "town" ? Tile.Flowers : Tile.Grass;
+    switch (zone) {
+      case "fields":
+        return Tile.Rows;
+      case "mountain":
+        return strip === 0 || strip === 10 ? Tile.Gravel : Tile.Grass;
+      case "town":
+        return strip === 1 || strip === 9 ? Tile.Dirt : Tile.Flowers;
+      default:
+        return Tile.Grass;
+    }
+  }
+
+  private poleZone(i: number, side: number): boolean {
+    if (i < 0 || i >= this.n) return false;
+    const z = side < 0 ? this.zoneL[i] : this.zoneR[i];
+    return z === "town" || z === "fields";
+  }
+
   private buildChunk(i0: number, i1: number): THREE.Group {
     const group = new THREE.Group();
     const v = new THREE.Vector3();
@@ -333,6 +357,7 @@ export class Track {
     // terrain ribbon (one flat-coloured quad per segment per strip)
     const pos: number[] = [];
     const colors: number[] = [];
+    const tiles: number[] = [];
     const corner = (i: number, c: number) => {
       const h = this.h[i];
       const lat = COLS[c];
@@ -347,15 +372,22 @@ export class Track {
         // two triangles wound counter-clockwise seen from above
         pos.push(...a, ...b, ...cc, ...a, ...cc, ...d);
         col.setHex(this.stripColor(i, c));
-        for (let k = 0; k < 6; k++) colors.push(col.r, col.g, col.b);
+        const tile = this.stripTile(i, c);
+        for (let k = 0; k < 6; k++) {
+          colors.push(col.r, col.g, col.b);
+          tiles.push(tile);
+        }
       }
     }
     const tg = new THREE.BufferGeometry();
     tg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     tg.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    tg.setAttribute("tile", new THREE.Float32BufferAttribute(tiles, 1));
     tg.computeVertexNormals();
     tg.computeBoundingSphere();
-    group.add(new THREE.Mesh(tg, vertexMat));
+    const ground = new THREE.Mesh(tg, terrainMat);
+    ground.receiveShadow = true;
+    group.add(ground);
 
     // lane markings
     const lp: number[] = [];
@@ -376,7 +408,8 @@ export class Track {
     const lg = new THREE.BufferGeometry();
     lg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3));
     lg.computeBoundingSphere();
-    const lines = new THREE.Mesh(lg, basic({ color: 0xe9e9e2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const lines = new THREE.Mesh(lg, lineMat);
+    lines.receiveShadow = true;
     group.add(lines);
 
     // instanced props
@@ -390,7 +423,7 @@ export class Track {
     };
     const pick = (names: string[]) => model(names[Math.floor(rand() * names.length)]);
     const poles: THREE.Matrix4[] = [];
-    const houses: { m: THREE.Matrix4; wall: number; roof: THREE.Matrix4; roofColor: number }[] = [];
+    const wires: number[] = [];
     const flats: THREE.Matrix4[] = [];
     const dummy = new THREE.Object3D();
     dummy.rotation.order = "YXZ";
@@ -448,7 +481,7 @@ export class Track {
           let geo: THREE.BufferGeometry;
           if (zone === "forest") geo = r < 0.55 ? pick(PINES) : r < 0.9 ? pick(COMMON) : pick(AUTUMN);
           else if (zone === "mountain") geo = r < 0.75 ? pick(PINES) : r < 0.9 ? pick(BIRCH) : pick(AUTUMN);
-          else geo = r < 0.5 ? pick(COMMON) : r < 0.85 ? pick(BUSHES) : pick(BIRCH);
+          else geo = r < 0.3 ? pick(COMMON) : r < 0.5 ? sakuraTree(SAKURA[Math.floor(rand() * SAKURA.length)]) : r < 0.85 ? pick(BUSHES) : pick(BIRCH);
           const bushy = BUSHES.some((n) => model(n) === geo);
           const sc = bushy ? 1.6 + rand() * 0.8 : 2.6 + rand() * 0.9;
           addProp(geo, place(ss, lat, rand() * 6, sc, sc * (0.9 + rand() * 0.25), sc), shade);
@@ -460,48 +493,46 @@ export class Track {
         if (zone === "coast" && side > 0 && rand() < 0.04) {
           addProp(model("Rock_Moss_2"), place(s, side * (11.5 + rand() * 4), rand() * 6, 3, 2.4, 3));
         }
-        if ((zone === "town" || zone === "fields") && i % 8 === 0) poles.push(place(s, side * 14));
-        const houseChance = zone === "town" ? 0.55 : zone === "fields" ? 0.06 : 0;
-        if (i % 2 === 0 && rand() < houseChance && rand() < 0.5) {
-          // Quaternius buildings, front facing the road
-          const name = BUILDINGS[Math.floor(rand() * BUILDINGS.length)];
-          const tall = name.startsWith("Flat");
-          if (!tall || zone === "town") {
-            const sc = 5.5 + rand() * 1.2;
-            addProp(model(name), place(s, side * (24 + rand() * 50), side > 0 ? -Math.PI / 2 : Math.PI / 2, sc, sc, sc), 0.92 + rand() * 0.12);
-          }
-        } else if (i % 2 === 0 && rand() < houseChance) {
-          const lat = side * (22 + rand() * 55);
-          const w = 6 + rand() * 4;
-          const d = 6 + rand() * 3;
-          const hgt = rand() < 0.3 ? 6.4 : 3.6;
-          if (zone === "town" && rand() < 0.18) {
+        if (this.poleZone(i, side) && i % POLE_EVERY === 0) {
+          poles.push(place(s, side * POLE_LAT));
+          if (this.poleZone(i + POLE_EVERY, side)) this.addWires(wires, i, side);
+        }
+        // cherry trees lining the road in towns and fields
+        if ((zone === "town" || zone === "fields") && rand() < 0.09) {
+          const sc = 2.3 + rand() * 0.7;
+          addProp(sakuraTree(SAKURA[Math.floor(rand() * SAKURA.length)]), place(s + rand() * SEG, side * (11.5 + rand() * 4), rand() * 6, sc, sc, sc));
+        }
+        const houseChance = zone === "town" ? 0.6 : zone === "fields" ? 0.07 : 0;
+        const facing = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+        if (i % 2 === 0 && rand() < houseChance) {
+          const lat = side * (21 + rand() * 50);
+          const r = rand();
+          if (zone === "town" && r < 0.1) {
             flats.push(place(s, lat, 0, 10 + rand() * 6, 10 + rand() * 14, 9));
+          } else if (zone === "town" && r < 0.25) {
+            // shops and small blocks (Quaternius), front facing the road
+            const name = BUILDINGS[Math.floor(rand() * BUILDINGS.length)];
+            const sc = 5.5 + rand() * 1.2;
+            addProp(model(name), place(s, lat, facing, sc, sc, sc), 0.92 + rand() * 0.12);
           } else {
-            const yaw = rand() < 0.5 ? 0 : Math.PI / 2;
-            houses.push({
-              m: place(s, lat, yaw, w, hgt, d),
-              wall: [0xe8e2d2, 0xd8cdb3, 0xc9c4b8, 0xf0ece2, 0xb8a888][Math.floor(rand() * 5)],
-              roof: place(s, lat, yaw, w + 1, 2.2, d + 1, hgt),
-              roofColor: [0x3d4a5c, 0x55595f, 0x8a3b2e, 0x2f5a6b][Math.floor(rand() * 4)],
-            });
+            const geo = HOUSES[Math.floor(rand() * HOUSES.length)];
+            addProp(geo, place(s, lat, facing + (rand() < 0.2 ? Math.PI / 2 : 0), 1, 1, 1), 0.94 + rand() * 0.1);
           }
         }
       }
     }
 
-    const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Matrix4[], colorsHex?: number[]) => {
+    const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Matrix4[], cast = true) => {
       if (!mats.length) return;
       const m = new THREE.InstancedMesh(geo, mat, mats.length);
-      mats.forEach((mm, k) => {
-        m.setMatrixAt(k, mm);
-        if (colorsHex) m.setColorAt(k, col.setHex(colorsHex[k]));
-      });
+      mats.forEach((mm, k) => m.setMatrixAt(k, mm));
       m.computeBoundingSphere();
+      m.castShadow = cast;
+      m.receiveShadow = true;
       group.add(m);
     };
-    inst(railPiece, vertexMat, rails);
-    inst(railPost, vertexMat, posts);
+    inst(railPiece, vertexMat, rails, false);
+    inst(railPost, vertexMat, posts, false);
     inst(pole, vertexMat, poles);
     for (const [geo, list] of props) {
       const m = new THREE.InstancedMesh(geo, geo.userData.imported ? propMat : vertexMat, list.length);
@@ -510,11 +541,17 @@ export class Track {
         m.setColorAt(k, col.setRGB(t.c, t.c, t.c));
       });
       m.computeBoundingSphere();
+      m.castShadow = true;
+      m.receiveShadow = true;
       group.add(m);
     }
-    inst(unitBox, wallMat, houses.map((h) => h.m), houses.map((h) => h.wall));
-    inst(unitRoof, vertexMat, houses.map((h) => h.roof), houses.map((h) => h.roofColor));
     inst(unitBox, flatMat, flats);
+    if (wires.length) {
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute("position", new THREE.Float32BufferAttribute(wires, 3));
+      wg.computeBoundingSphere();
+      group.add(new THREE.LineSegments(wg, wireMat));
+    }
 
     // landmarks
     for (const lm of this.landmarks) {
@@ -522,6 +559,32 @@ export class Track {
       group.add(this.buildLandmark(lm));
     }
     return group;
+  }
+
+  /** Three sagging power lines from the pole at segment i to the next one. */
+  private addWires(out: number[], i: number, side: number): void {
+    const v = new THREE.Vector3();
+    const j = i + POLE_EVERY;
+    const lat = side * POLE_LAT;
+    const g0 = this.groundOffset(i, lat);
+    const g1 = this.groundOffset(Math.min(this.n - 2, j), lat);
+    const STEPS = 6;
+    // crossarm ends (see `pole` in models.ts): upper arm ±1.1 m at 9.0, lower ±0.7 m at 8.2
+    for (const [dx, h] of [
+      [-1.1, 8.95],
+      [1.1, 8.95],
+      [0.7, 8.15],
+    ] as const) {
+      let prev: number[] | null = null;
+      for (let k = 0; k <= STEPS; k++) {
+        const t = k / STEPS;
+        const s = (i + t * POLE_EVERY) * SEG;
+        const sag = Math.sin(t * Math.PI) * 0.9;
+        const p = this.pos(s, lat + dx, v, g0 + (g1 - g0) * t + h - sag).toArray();
+        if (prev) out.push(...prev, ...p);
+        prev = p;
+      }
+    }
   }
 
   private buildLandmark(lm: Landmark): THREE.Object3D {
@@ -570,7 +633,9 @@ export class Track {
   }
 }
 
-const wallMat = lambert({ color: 0xffffff });
+const terrainMat = terrainMaterial();
+const lineMat = lambert({ color: 0xe9e9e2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const wireMat = new THREE.LineBasicMaterial({ color: 0x2b2a28 });
 /** Imported models: simplified meshes can have flipped faces, so draw both sides. */
 const propMat = lambert({ vertexColors: true, side: THREE.DoubleSide });
 const flatMat = lambert({ map: apartmentTex });
@@ -586,6 +651,8 @@ class BuildHelper {
     for (const p of this.parts) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), lambert({ color: p.c }));
       m.position.set(p.x, p.y, p.z);
+      m.castShadow = true;
+      m.receiveShadow = true;
       this.parent.add(m);
     }
   }

@@ -3,13 +3,18 @@
 Protótipo de jogo de caminhão dekotora em 3D low-poly, inspirado em
 *Bakusou Dekotora Densetsu* (Art Truck Battle, PS1, 1998).
 
-Leve o caminhão decorado de Tóquio a Osaka: arraste o dedo (ou use as setas) para
-dirigir, passe raspando nos carros para fazer combo e não bata três vezes.
+Uma viagem tranquila de Tóquio a Osaka. Como no jogo do PS1, o caminhão segue a faixa
+sozinho: você só troca de faixa (toque à esquerda/direita, deslize ou use as setas) e
+escolhe a marcha (deslize para cima/baixo ou setas ↑/↓). Ultrapassar rende um extra,
+raspar em outro carro custa a lataria, e o frete de cada entrega vai para a carteira,
+que vai pagar os enfeites da futura oficina.
 
-- Three.js, low-poly com sombreamento facetado
-- O caminhão, a estrada e as montanhas são feitos por código; carros, árvores e prédios são modelos CC0
-- Trilha sonora composta para o jogo (shamisen, koto, shakuhachi e taiko com samples reais do
-  soundfont FluidR3) e efeitos sonoros gravados; créditos em `public/audio/CREDITS.txt`
+- Three.js, low-poly com sombras em tempo real e leve granulado de pixel
+- Chão com texturas em pixel art (grama com flores, asfalto, areia, mar, plantações)
+- O caminhão, a estrada, as casas japonesas e as montanhas são feitos por código;
+  carros, árvores e prédios são modelos CC0
+- Rádio do caminhão com músicas japonesas do OpenGameArt (CC0 / CC-BY) e efeitos
+  sonoros gravados; créditos em `public/audio/CREDITS.txt`
 
 ## Rodar localmente
 

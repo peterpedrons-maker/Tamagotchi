@@ -6,8 +6,8 @@ import { basic, canvasTexture, chrome, lambert } from "./materials";
 export const vertexMat = lambert({ vertexColors: true });
 const shadowTex = canvasTexture(32, 32, (g) => {
   const grd = g.createRadialGradient(16, 16, 2, 16, 16, 16);
-  grd.addColorStop(0, "rgba(0,0,0,0.55)");
-  grd.addColorStop(0.7, "rgba(0,0,0,0.35)");
+  grd.addColorStop(0, "rgba(0,0,0,0.38)");
+  grd.addColorStop(0.7, "rgba(0,0,0,0.22)");
   grd.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = grd;
   g.fillRect(0, 0, 32, 32);
@@ -484,4 +484,96 @@ export function billboardTexture(text: string, sub: string, bg: string, fg: stri
     g.font = "bold 9px Arial, sans-serif";
     g.fillText(sub, 48, 32);
   });
+}
+
+// ---------------------------------------------------------------------------
+// Japanese houses and sakura
+// ---------------------------------------------------------------------------
+
+/**
+ * Two-storey Japanese house: tiled gable roof with deep eaves, a ground-floor
+ * eave band, a wooden balcony on the upper floor and sliding windows.
+ * Front faces +Z; origin at ground centre.
+ */
+function japaneseHouse(wall: number, roof: number, trim: number, wide: boolean): THREE.BufferGeometry {
+  const b = new GeoBuilder();
+  const W = wide ? 9 : 7.4;
+  const D = 6.6;
+  const GLASS = 0x2b3f55;
+  const LIT = 0x5d7b96;
+  const WOOD = 0x7a4d2e;
+  // foundation, floors
+  b.box(W + 0.2, 0.45, D + 0.2, 0x8f8c84, [0, 0.22, 0]);
+  b.box(W, 2.75, D, wall, [0, 1.8, 0]);
+  b.box(W - 0.6, 2.6, D - 0.6, wall, [0, 4.55, -0.1]);
+  // ground floor eave (small tiled roof band all round)
+  b.box(W + 1.1, 0.22, D + 1.1, roof, [0, 3.18, 0]);
+  b.box(W + 0.7, 0.18, D + 0.7, 0x2a2c30, [0, 3.05, 0]);
+  // main gable roof, ridge along X, with overhang
+  b.roof(W + 1.6, D + 1.8, 1.9, roof, [0, 5.85, -0.1]);
+  b.box(W + 1.6, 0.18, D + 1.8, 0x2a2c30, [0, 5.84, -0.1]);
+  b.box(W + 1.7, 0.22, 0.36, 0x2f3236, [0, 7.78, -0.1]);
+  // ground floor: sliding door, windows with frames
+  const zf = D / 2 + 0.03;
+  b.box(1.9, 2.15, 0.06, WOOD, [-W / 2 + 1.6, 1.53, zf]);
+  b.box(0.08, 2.0, 0.08, 0x3a2a1c, [-W / 2 + 1.6, 1.53, zf + 0.04]);
+  b.box(2.4, 1.25, 0.06, GLASS, [W / 2 - 2.0, 1.95, zf]);
+  b.box(2.55, 0.12, 0.1, trim, [W / 2 - 2.0, 1.28, zf + 0.03]);
+  b.box(0.06, 1.25, 0.08, trim, [W / 2 - 2.0, 1.95, zf + 0.04]);
+  // upper floor: balcony door + window, wooden balcony with railing
+  const zu = (D - 0.6) / 2 - 0.1 + 0.03;
+  b.box(2.6, 1.9, 0.06, LIT, [-0.9, 4.45, zu]);
+  b.box(0.06, 1.9, 0.08, trim, [-0.9, 4.45, zu + 0.04]);
+  b.box(1.3, 1.0, 0.06, GLASS, [W / 2 - 1.5, 4.8, zu]);
+  const bw = W - 1.6;
+  b.box(bw, 0.16, 1.25, WOOD, [-0.3, 3.5, zu + 0.62]);
+  b.box(bw, 0.1, 0.1, WOOD, [-0.3, 4.42, zu + 1.2]);
+  b.box(bw, 0.1, 0.1, WOOD, [-0.3, 3.92, zu + 1.2]);
+  for (let x = -bw / 2; x <= bw / 2 + 0.01; x += bw / 6) b.box(0.08, 0.9, 0.08, WOOD, [-0.3 + x, 3.98, zu + 1.2]);
+  for (const x of [-bw / 2 - 0.3, bw / 2 - 0.3]) b.box(0.1, 0.9, 1.2, WOOD, [x, 3.98, zu + 0.62]);
+  // laundry pole and air-con unit for everyday life
+  b.box(bw * 0.8, 0.04, 0.04, 0x9aa0a6, [-0.3, 5.0, zu + 1.0]);
+  b.box(0.8, 0.55, 0.3, 0xe8e8e2, [W / 2 - 1.0, 0.75, zf + 0.15]);
+  // side windows
+  for (const x of [-W / 2 - 0.03, W / 2 + 0.03]) {
+    b.box(0.06, 1.0, 1.4, GLASS, [x, 1.95, 0.6]);
+    b.box(0.06, 0.9, 1.2, GLASS, [x * ((W - 0.6) / W), 4.7, -0.4]);
+  }
+  return b.build();
+}
+
+/** Four colour schemes of the Japanese house (walls, roof tiles, trims). */
+export const HOUSES: THREE.BufferGeometry[] = [
+  japaneseHouse(0xebe3cf, 0x3f4c5e, 0xcfc8b6, false),
+  japaneseHouse(0xd9d6cf, 0x4b4f55, 0xf2efe6, true),
+  japaneseHouse(0xd8c49c, 0x8e3f2e, 0x6b4a30, false),
+  japaneseHouse(0x9c6f4a, 0x2f5866, 0xe6dccb, true),
+];
+
+const sakuraCache = new Map<string, THREE.BufferGeometry>();
+
+/** A Quaternius broadleaf tree recoloured as a cherry tree in bloom. */
+export function sakuraTree(name: string): THREE.BufferGeometry {
+  const hit = sakuraCache.get(name);
+  if (hit) return hit;
+  const geo = model(name).clone();
+  const c = geo.getAttribute("color") as THREE.BufferAttribute;
+  const pinks = [new THREE.Color(0xf7b9cf), new THREE.Color(0xf29dbc), new THREE.Color(0xfbd3e1)];
+  for (let i = 0; i < c.count; i += 3) {
+    const r = c.getX(i);
+    const g = c.getY(i);
+    const b2 = c.getZ(i);
+    if (g > r * 1.05 && g > b2) {
+      // leaves: pick a pink per triangle so the canopy keeps its facets
+      const p = pinks[(i / 3) % 3 | 0];
+      const k = 0.85 + Math.min(0.25, g * 0.4);
+      for (let v = 0; v < 3; v++) c.setXYZ(i + v, Math.min(1, p.r * k), Math.min(1, p.g * k), Math.min(1, p.b * k));
+    } else {
+      // trunk: a bit darker and redder, like cherry bark
+      for (let v = 0; v < 3; v++) c.setXYZ(i + v, r * 0.85, g * 0.7, b2 * 0.7);
+    }
+  }
+  geo.userData.imported = true;
+  sakuraCache.set(name, geo);
+  return geo;
 }

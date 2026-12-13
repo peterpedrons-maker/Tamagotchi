@@ -1,7 +1,15 @@
-Music (drive.mp3, title.mp3, win.mp3, lose.mp3, koto.mp3)
-  Composed for this game. Rendered with the FluidR3 GM soundfont (MIT license,
-  by Frank Wen): sampled shamisen, koto, shakuhachi, taiko, strings, bass,
-  tubular bells and drum kit.
+Music (music/) — radio playlist, all from OpenGameArt.org
+- shinrin-yoku.mp3: "Shinrin-Yoku" by Varon Kein, CC-BY 4.0
+  https://opengameart.org/content/shinrin-yoku
+- kawarayu.mp3: "Kawarayu" by Yubatake, CC-BY 4.0
+  https://opengameart.org/content/kawarayu
+- hot-springs-town.mp3: "Hot Springs Town" by Kistol, CC0
+  https://opengameart.org/content/hot-springs-town
+- asian-oriental.mp3: "Asianoriental1" by Tozan, CC0
+  https://opengameart.org/content/asianoriental1
+- lapsy-koto.mp3: "Lapsy Koto" by Tozan, CC0
+  https://opengameart.org/content/lapsy-koto
+  (re-encoded to MP3 and loudness-normalised; otherwise unchanged)
 
 Sound effects
 - engine.wav: "Engine-loop heavy vehicle/tank" by Nayckron, CC-BY 3.0
