@@ -60,3 +60,9 @@ Vinhetas curtas: amostras de instrumentos FluidR3 GM SoundFont (MIT). Veja snd/C
 Bibliotecas
 -----------
 three.js (MIT). Inclui GLTFLoader e SkeletonUtils.
+
+Efeitos especiais (fx/vfx_add.webp e fx/vfx_alpha.webp)
+- "Particle Pack" de Kenney (kenney.nl), CC0 — clarões de disparo, faíscas, estrelas, raios, chamas, anéis
+  https://opengameart.org/content/particle-pack-80-sprites
+- "Smoke Particles" de Kenney (kenney.nl), CC0 — fumaça branca e preta, bolas de fogo, clarões
+  https://opengameart.org/content/smoke-particle-assets
