@@ -3,11 +3,8 @@ import { GeoBuilder } from "./geo";
 import { basic } from "./materials";
 import { pixelTexture } from "./pixel";
 import { mulberry32 } from "./rand";
+import type { Palette } from "./stages";
 
-export const HAZE = 0xcfe0ea;
-
-/** Direction the sun is drawn in (world space, fixed; the road winds around it). */
-const SUN_DIR = new THREE.Vector3(-0.42, 0.36, -1).normalize();
 
 function sunTexture(): THREE.CanvasTexture {
   return pixelTexture(32, 32, (g) => {
@@ -90,17 +87,17 @@ function backdrop(tex: THREE.Texture | undefined, radius: number, height: number
   return mesh;
 }
 
-/** Sky dome, sun, photo backdrops (with Mt. Fuji) and pixel clouds; follows the camera. */
-export function makeSky(fujiAngle = 0.9): THREE.Group {
+/** Sky dome, sun or moon, photo backdrops (with Mt. Fuji), clouds and stars, tinted for the time of day; follows the camera. */
+export function makeSky(p: Palette, fujiAngle = 0.9): THREE.Group {
   const group = new THREE.Group();
 
   // gradient dome
   const dome = new THREE.SphereGeometry(1500, 24, 16);
   const pos = dome.getAttribute("position");
   const colors = new Float32Array(pos.count * 3);
-  const top = new THREE.Color(0x3a7fd8);
-  const mid = new THREE.Color(0x8cc0ee);
-  const hor = new THREE.Color(HAZE);
+  const top = new THREE.Color(p.skyTop);
+  const mid = new THREE.Color(p.skyMid);
+  const hor = new THREE.Color(p.haze);
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const t = pos.getY(i) / 1500;
@@ -114,16 +111,40 @@ export function makeSky(fujiAngle = 0.9): THREE.Group {
   domeMesh.renderOrder = -10;
   group.add(domeMesh);
 
-  // sun
-  const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTexture(), fog: false, depthWrite: false, transparent: true }));
-  sun.position.copy(SUN_DIR).multiplyScalar(1350);
-  sun.scale.setScalar(260);
+  const rand = mulberry32(42);
+  if (p.night) {
+    // stars: square pixels of a few sizes
+    const sp: number[] = [];
+    const sc: number[] = [];
+    for (let k = 0; k < 700; k++) {
+      const a = rand() * Math.PI * 2;
+      const y = 0.08 + Math.pow(rand(), 0.7) * 0.9;
+      const r = Math.sqrt(1 - y * y);
+      sp.push(Math.cos(a) * r * 1400, y * 1400, Math.sin(a) * r * 1400);
+      const b = 0.45 + rand() * 0.55;
+      c.setRGB(b, b, b * (0.9 + rand() * 0.2));
+      sc.push(c.r, c.g, c.b);
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+    sg.setAttribute("color", new THREE.Float32BufferAttribute(sc, 3));
+    const stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false }));
+    stars.renderOrder = -9.8;
+    group.add(stars);
+  }
+
+  // sun or moon
+  const sunDir = new THREE.Vector3(...p.sunDir).normalize();
+  const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: p.night ? moonTexture() : sunTexture(), color: p.sunSprite, fog: false, depthWrite: false, transparent: true }));
+  sun.position.copy(sunDir).multiplyScalar(1350);
+  sun.scale.setScalar(p.sunSize);
   sun.renderOrder = -9.5;
   group.add(sun);
 
   // photographic backdrops (Poly Haven CC0 panoramas): far hazy mountains, Mt. Fuji, then forested hills
-  const rand = mulberry32(42);
-  group.add(backdrop(backdropTex.mountains, 1420, 325, -30, 0.6, -9.3));
+  const far = backdrop(backdropTex.mountains, 1420, 325, -30, 0.6, -9.3);
+  (far.material as THREE.MeshBasicMaterial).color.setHex(p.farTint);
+  group.add(far);
   const fuji = new GeoBuilder();
   const fa = fujiAngle;
   fuji.cone(330, 300, 12, 0x8aa3bd, [Math.sin(fa) * 1300, 120, -Math.cos(fa) * 1300]);
@@ -132,22 +153,26 @@ export function makeSky(fujiAngle = 0.9): THREE.Group {
   // aerial perspective: blend each vertex towards the haze near the ground
   const mc = mGeo.getAttribute("color") as THREE.BufferAttribute;
   const mp = mGeo.getAttribute("position") as THREE.BufferAttribute;
+  const tint = new THREE.Color(p.farTint);
   for (let i = 0; i < mc.count; i++) {
     const t = Math.min(1, Math.max(0, (mp.getY(i) + 30) / 150));
-    c.setRGB(mc.getX(i), mc.getY(i), mc.getZ(i)).lerp(hor, 0.55 * (1 - t));
+    c.setRGB(mc.getX(i), mc.getY(i), mc.getZ(i)).multiply(tint).lerp(hor, 0.55 * (1 - t));
     mc.setXYZ(i, c.r, c.g, c.b);
   }
   const mMesh = new THREE.Mesh(mGeo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
   mMesh.renderOrder = -9.2;
   group.add(mMesh);
-  group.add(backdrop(backdropTex.hills, 1000, 180, -20, 2.4, -9));
+  const near = backdrop(backdropTex.hills, 1000, 180, -20, 2.4, -9);
+  (near.material as THREE.MeshBasicMaterial).color.setHex(p.farTint).multiplyScalar(p.night ? 0.8 : 0.97);
+  group.add(near);
 
   // pixel clouds
   const cloudTex = [cloudTexture(3), cloudTexture(8), cloudTexture(15), cloudTexture(21)];
-  for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * Math.PI * 2 + rand() * 0.3;
+  const clouds = p.night ? 7 : 16;
+  for (let k = 0; k < clouds; k++) {
+    const a = (k / clouds) * Math.PI * 2 + rand() * 0.3;
     const r = 900 + rand() * 300;
-    const mat = new THREE.SpriteMaterial({ map: cloudTex[k % cloudTex.length], fog: false, depthWrite: false, transparent: true });
+    const mat = new THREE.SpriteMaterial({ map: cloudTex[k % cloudTex.length], color: p.cloudTint, fog: false, depthWrite: false, transparent: true, opacity: p.night ? 0.6 : 1 });
     const cl = new THREE.Sprite(mat);
     const sc = 170 + rand() * 150;
     cl.scale.set(sc, sc * (20 / 48), 1);
@@ -156,4 +181,23 @@ export function makeSky(fujiAngle = 0.9): THREE.Group {
     group.add(cl);
   }
   return group;
+}
+
+function moonTexture(): THREE.CanvasTexture {
+  return pixelTexture(32, 32, (g) => {
+    for (let y = 0; y < 32; y++) {
+      for (let x = 0; x < 32; x++) {
+        const d = Math.hypot(x + 0.5 - 16, y + 0.5 - 16);
+        if (d <= 7) {
+          // a few darker seas on the disc
+          const sea = Math.hypot(x - 13, y - 14) < 2.6 || Math.hypot(x - 18.5, y - 18) < 2;
+          g.fillStyle = sea ? "#d8d4c2" : "#fffbea";
+          g.fillRect(x, y, 1, 1);
+        } else if (d <= 11) {
+          g.fillStyle = `rgba(220,228,255,${0.22 - (d - 7) * 0.05})`;
+          g.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+  });
 }

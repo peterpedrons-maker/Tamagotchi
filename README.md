@@ -3,7 +3,23 @@
 Protótipo de jogo de caminhão dekotora em 3D low-poly, inspirado em
 *Bakusou Dekotora Densetsu* (Art Truck Battle, PS1, 1998).
 
-Uma viagem tranquila de Tóquio a Osaka. Como no jogo do PS1, o caminhão segue a faixa
+Uma viagem tranquila de Tóquio a Osaka pela Tōkaidō, dividida em 6 etapas
+(`src/game/stages.ts`), cada uma com paisagem, carga, horário do dia e trânsito próprios:
+
+| Etapa | Rota | Paisagem | Horário |
+| --- | --- | --- | --- |
+| 1 | Tóquio → Odawara | cidade e cerejeiras | manhã |
+| 2 | Odawara → Shizuoka | litoral de Suruga | dia |
+| 3 | Shizuoka → Hamamatsu | campos de chá | tarde |
+| 4 | Hamamatsu → Nagoya | litoral e lago Hamana | pôr do sol |
+| 5 | Nagoya → Quioto | serra de Suzuka no outono | noite |
+| 6 | Quioto → Osaka | cidade com trânsito pesado | noite |
+
+Terminar uma etapa libera a próxima; o progresso, os recordes e a carteira ficam salvos
+no navegador. À noite acendem os postes, as janelas, as lanternas dos carros e os faróis
+do caminhão.
+
+Como no jogo do PS1, o caminhão segue a faixa
 sozinho: você só troca de faixa (toque à esquerda/direita, deslize ou use as setas) e
 escolhe a marcha (deslize para cima/baixo ou setas ↑/↓). Ultrapassar rende um extra,
 raspar em outro carro custa a lataria, e o frete de cada entrega vai para a carteira,
@@ -31,23 +47,6 @@ que vai pagar os enfeites da futura oficina.
   árvores, casas e prédios das cidades são modelos CC0 (Kenney e Quaternius)
 - Rádio do caminhão com músicas japonesas do Maou-Damashii (音楽：魔王魂) e efeitos
   sonoros gravados; créditos em `public/audio/CREDITS.txt`
-
-## Mundo aberto (teste, etapa 1)
-
-Abra com `?mundo` no fim do endereço (ou pelo link na tela de título):
-https://peterpedrons-maker.github.io/Tamagotchi/dekotora/?mundo
-
-- Região de teste: Fuji (Shizuoka), com as estradas e os prédios reais do
-  OpenStreetMap em escala 1:1 (código em `src/world/`)
-- Piloto de faixa (segue a faixa, troca de faixa e vira nos cruzamentos) ou
-  direção livre com volante, acelerador, freio e ré
-- Os dados da região são gerados por `tools/build_region.py` a partir de
-  arquivos baixados do Overpass:
-  `python3 -I tools/build_region.py <pasta-osm> public/world fuji`
-
-Dados do mapa © colaboradores do OpenStreetMap, licença ODbL
-(https://www.openstreetmap.org/copyright). Os arquivos `public/world/fuji*`
-são derivados desses dados e seguem a mesma licença.
 
 ## Rodar localmente
 

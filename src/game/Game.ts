@@ -1,12 +1,13 @@
 import * as THREE from "three";
 import { type CarSpec, makeCar, pickCarSpec } from "./models";
-import { makeTruck, setEnvironment, type TruckModel } from "./truck";
+import { glowTex, makeTruck, setEnvironment, type TruckModel } from "./truck";
 import { CAR_LEN, makeTrain, type Train } from "./railway";
 import { setTextureTime } from "./pixel";
 import { Sfx, type Track as Song } from "./sfx";
-import { HAZE, makeSky } from "./sky";
+import { makeSky } from "./sky";
 import { loadRetro, RetroFilter, saveRetro } from "./retro";
-import { DECK_H, LANES, TRAIN_TRACKS, TRIP, Track, VIADUCT_LAT } from "./track";
+import { DECK_H, LANES, TRAIN_TRACKS, Track, VIADUCT_LAT } from "./track";
+import { loadBest, loadUnlocked, PALETTES, type Palette, routeFraction, routeStations, saveBest, saveUnlocked, STAGES, type Stage } from "./stages";
 
 /**
  * Relaxed lane driving in the spirit of the PS1 dekotora games: the truck
@@ -17,17 +18,10 @@ import { DECK_H, LANES, TRAIN_TRACKS, TRIP, Track, VIADUCT_LAT } from "./track";
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.8 · ruas";
+const VERSION = "0.9 · fases";
 
 /** Stations along the route ribbon: position, kanji, name. */
-const STATIONS: [number, string, string][] = [
-  [0, "東京", "TÓQUIO"],
-  [0.3, "静岡", "SHIZUOKA"],
-  [0.47, "浜松", "HAMAMATSU"],
-  [0.66, "名古屋", "NAGOYA"],
-  [0.85, "京都", "QUIOTO"],
-  [1, "大阪", "OSAKA"],
-];
+const STATIONS = routeStations();
 
 const TRUCK_ICON = `<svg viewBox="0 0 40 22" width="34" height="19"><rect x="1" y="3" width="25" height="13" rx="1.5" fill="#d9dee5" stroke="#15161a" stroke-width="1.6"/><rect x="4" y="5.5" width="19" height="8" fill="#c8202a"/><circle cx="13.5" cy="9.5" r="3" fill="#ffd23f"/><path d="M26 6h7l5 5v5H26z" fill="#f4f3ee" stroke="#15161a" stroke-width="1.6"/><path d="M29 8h3.5l3 3H29z" fill="#3d6f86"/><circle cx="8" cy="17.5" r="3" fill="#15161a"/><circle cx="20" cy="17.5" r="3" fill="#15161a"/><circle cx="33" cy="17.5" r="3" fill="#15161a"/><g fill="#ffd23f"><circle cx="4" cy="2" r="1"/><circle cx="9" cy="2" r="1"/><circle cx="14" cy="2" r="1"/><circle cx="19" cy="2" r="1"/><circle cx="24" cy="2" r="1"/></g></svg>`;
 
@@ -84,7 +78,6 @@ function loadCamMode(): number {
   }
 }
 
-const TRIP_KM = 42;
 /** Cruising speeds, m/s (≈ 70 / 90 / 110 km/h). */
 const GEARS = [19.5, 25, 30.5];
 const ACCEL = 3.2;
@@ -94,16 +87,19 @@ const BOUNCE_TIME = 0.55;
 const TRUCK_L = 11.2;
 const TRUCK_W = 2.5;
 const FOLLOW_GAP = 8; // bumper-to-bumper metres kept behind slower traffic
-const FREIGHT_PER_KM = 600;
 const OVERTAKE_PAY = 120;
 const STREAK_WINDOW = 7;
 const BUMP_COST = 600;
 const WALLET_KEY = "dekotora-wallet";
+const STAGE_KEY = "dekotora-stage";
+const MAX_CARS = 24;
 
-type State = "title" | "play" | "over";
+type State = "title" | "map" | "loading" | "play" | "over";
 
 interface Car {
   mesh: THREE.Group;
+  /** red tail-light halos, shown at night */
+  tail: THREE.Points;
   spec: CarSpec;
   s: number;
   lat: number;
@@ -125,6 +121,28 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: 
 
 const yen = (n: number) => `¥${Math.round(n).toLocaleString("pt-BR")}`;
 
+const tailMat = new THREE.PointsMaterial({ map: glowTex, size: 1.1, color: 0xff2a1a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+
+/** Frees the GPU buffers of a scenery group (shared model geometries are left alone). */
+function disposeGroup(g: THREE.Object3D): void {
+  g.traverse((o) => {
+    const inst = o as THREE.InstancedMesh;
+    if (inst.isInstancedMesh) {
+      inst.dispose();
+      return;
+    }
+    const m = o as THREE.Mesh;
+    if (m.isMesh || (o as THREE.Points).isPoints || (o as THREE.LineSegments).isLineSegments) {
+      m.geometry.dispose();
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mat of mats) {
+        const mm = mat as THREE.MeshBasicMaterial;
+        if (mm.map instanceof THREE.CanvasTexture && !mm.map.userData.shared) mm.map.dispose();
+      }
+    }
+  });
+}
+
 export class Game {
   private root: HTMLElement;
   private renderer: THREE.WebGLRenderer;
@@ -132,9 +150,18 @@ export class Game {
   private camera = new THREE.PerspectiveCamera(70, 9 / 16, 0.5, 2200);
   private sun: THREE.DirectionalLight;
   private sunOffset = new THREE.Vector3(-0.5, 1, 0.42).normalize().multiplyScalar(140);
-  private track = new Track();
-  private chunks: { group: THREE.Group; s0: number; s1: number }[];
-  private sky: THREE.Group;
+  private hemi: THREE.HemisphereLight;
+  /** the truck's headlights, on at night */
+  private headlight: THREE.SpotLight;
+  private stageIdx = 0;
+  private stage: Stage = STAGES[0];
+  private palette: Palette = PALETTES.day;
+  private unlocked = loadUnlocked();
+  private best = loadBest();
+  private track!: Track;
+  private chunks: { group: THREE.Group; s0: number; s1: number }[] = [];
+  private sky: THREE.Group | null = null;
+  private envTex: THREE.Texture | null = null;
   private truck: TruckModel;
   private cars: Car[] = [];
   private trains: Train[] = [];
@@ -206,9 +233,12 @@ export class Game {
     this.renderer.domElement.className = "game-canvas";
     root.appendChild(this.renderer.domElement);
 
-    this.scene.background = new THREE.Color(HAZE);
-    this.scene.fog = new THREE.Fog(HAZE, 90, 480);
-    this.scene.add(new THREE.HemisphereLight(0xd6e8ff, 0x6a7a4c, 1.55));
+    this.scene.background = new THREE.Color();
+    this.scene.fog = new THREE.Fog(0xffffff, 90, 480);
+    this.hemi = new THREE.HemisphereLight(0xd6e8ff, 0x6a7a4c, 1.55);
+    this.scene.add(this.hemi);
+    this.headlight = new THREE.SpotLight(0xfff2d8, 140, 110, 0.38, 0.5, 1);
+    this.scene.add(this.headlight, this.headlight.target);
     this.sun = new THREE.DirectionalLight(0xfff0d2, 2.9);
     this.sun.castShadow = true;
     const sc = this.sun.shadow.camera;
@@ -223,12 +253,6 @@ export class Game {
     this.sun.shadow.normalBias = 0.06;
     this.scene.add(this.sun, this.sun.target);
 
-    setEnvironment(this.makeEnvironment());
-    this.sky = makeSky();
-    this.scene.add(this.sky);
-    this.chunks = this.track.buildChunks();
-    for (const c of this.chunks) this.scene.add(c.group);
-
     this.truck = makeTruck();
     this.truck.group.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -239,7 +263,13 @@ export class Game {
     });
     this.scene.add(this.truck.group);
 
-    for (let i = 0; i < 20; i++) this.cars.push(this.spawnCar(null));
+    try {
+      this.stageIdx = Math.min(this.unlocked - 1, Math.max(0, Number(localStorage.getItem(STAGE_KEY)) || 0));
+    } catch {
+      this.stageIdx = 0;
+    }
+    this.loadStage(this.stageIdx);
+    for (let i = 0; i < MAX_CARS; i++) this.cars.push(this.spawnCar(null));
     // a Shinkansen overtaking on the near track, local trains coming the other way
     this.trains = [makeTrain("bullet", 1, 1), makeTrain("local", -1, 0)];
     this.trains[0].wait = 4;
@@ -280,14 +310,14 @@ export class Game {
   // --- setup ----------------------------------------------------------------
 
   /** A soft sky / ground gradient, pre-filtered for the truck's chrome reflections. */
-  private makeEnvironment(): THREE.Texture {
+  private makeEnvironment(p: Palette): THREE.Texture {
     const env = new THREE.Scene();
     const geo = new THREE.SphereGeometry(10, 32, 16);
     const pos = geo.getAttribute("position");
     const col = new Float32Array(pos.count * 3);
-    const sky = new THREE.Color(0x86acd8);
-    const hor = new THREE.Color(0xd2dade);
-    const ground = new THREE.Color(0x6f7466);
+    const sky = new THREE.Color(p.env[0]);
+    const hor = new THREE.Color(p.env[1]);
+    const ground = new THREE.Color(p.env[2]);
     const c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const y = pos.getY(i) / 10;
@@ -298,13 +328,58 @@ export class Game {
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
     env.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
     // a bright sun blob so the chrome gets a highlight
-    const sunBlob = new THREE.Mesh(new THREE.SphereGeometry(1.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const sunBlob = new THREE.Mesh(new THREE.SphereGeometry(p.night ? 0.5 : 1.2, 12, 8), new THREE.MeshBasicMaterial({ color: p.night ? 0x9aa8c8 : 0xffffff }));
     sunBlob.position.set(-4.5, 7, 3.5);
     env.add(sunBlob);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const tex = pmrem.fromScene(env, 0.02).texture;
     pmrem.dispose();
     return tex;
+  }
+
+  /** Builds the road, scenery, sky and light of stage `idx` (replacing the previous one). */
+  private loadStage(idx: number): void {
+    this.stageIdx = idx;
+    this.stage = STAGES[idx];
+    this.palette = PALETTES[this.stage.time];
+    const p = this.palette;
+    try {
+      localStorage.setItem(STAGE_KEY, String(idx));
+    } catch {
+      /* storage unavailable */
+    }
+    for (const c of this.chunks) {
+      this.scene.remove(c.group);
+      disposeGroup(c.group);
+    }
+    if (this.sky) {
+      this.scene.remove(this.sky);
+      disposeGroup(this.sky);
+    }
+    this.track = new Track(this.stage);
+    this.chunks = this.track.buildChunks();
+    for (const c of this.chunks) this.scene.add(c.group);
+    this.sky = makeSky(p, this.stage.time === "day" || this.stage.time === "morning" ? 0.9 : 0.35);
+    this.scene.add(this.sky);
+
+    (this.scene.background as THREE.Color).setHex(p.haze);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.color.setHex(p.haze);
+    fog.near = p.fogNear;
+    fog.far = p.fogFar;
+    this.hemi.color.setHex(p.hemiSky);
+    this.hemi.groundColor.setHex(p.hemiGround);
+    this.hemi.intensity = p.hemi;
+    this.sun.color.setHex(p.sun);
+    this.sun.intensity = p.sunPower;
+    // the shadow-casting light sits above the truck in the sun's direction (never too low)
+    this.sunOffset.set(p.sunDir[0], Math.max(0.55, p.sunDir[1]), p.sunDir[2]).normalize().multiplyScalar(140);
+    this.headlight.visible = p.night;
+    this.envTex?.dispose();
+    this.envTex = this.makeEnvironment(p);
+    setEnvironment(this.envTex);
+    for (const car of this.cars) car.tail.visible = p.night;
+    this.s = 40;
   }
 
   private resize(): void {
@@ -417,7 +492,7 @@ export class Game {
     const area = this.root;
     area.addEventListener("pointerdown", (e) => {
       if (this.state !== "play") {
-        if (this.state === "title" || this.time - this.overAt > 1.2) this.start();
+        if (this.state === "title") this.showMap();
         return;
       }
       this.touch = { x: e.clientX, y: e.clientY, id: e.pointerId };
@@ -442,7 +517,10 @@ export class Game {
       if (e.repeat) return;
       if (e.key === "f" || e.key === "F") this.toggleRetro();
       if (this.state !== "play") {
-        if ((e.key === " " || e.key === "Enter") && (this.state === "title" || this.time - this.overAt > 1.2)) this.start();
+        if (e.key !== " " && e.key !== "Enter") return;
+        if (this.state === "title") this.showMap();
+        else if (this.state === "map") this.play(this.stageIdx);
+        else if (this.state === "over" && this.time - this.overAt > 1.2) this.play(Math.min(this.unlocked - 1, this.stageIdx + 1));
         return;
       }
       if (e.key === "ArrowLeft" || e.key === "a") this.changeLane(-1);
@@ -467,7 +545,7 @@ export class Game {
       <div class="title-top">
         <div class="logo-jp">デコトラ街道</div>
         <div class="logo">DEKOTORA</div>
-        <div class="subtitle">Rota Lendária · Tóquio → Osaka</div>
+        <div class="subtitle">Rota Lendária · Tóquio → Osaka em ${STAGES.length} etapas</div>
       </div>
       <div class="title-bottom">
       <ul class="howto">
@@ -477,16 +555,78 @@ export class Game {
         <li>Ultrapasse com calma, aproveite a paisagem e entregue a carga</li>
       </ul>
       <div class="cta">TOQUE PARA COMEÇAR</div>
-      <a class="world-link" href="?mundo">NOVO · MUNDO ABERTO (TESTE) ▶</a>
       ${this.wallet ? `<div class="rec">CARTEIRA ${yen(this.wallet)}</div>` : ""}
       <div class="version">versão ${VERSION}</div>
       </div>`;
     this.hud.wallet.innerHTML = `<span class="jp">財布</span> CARTEIRA ${yen(this.wallet)}`;
-    this.hud.overlayBody.querySelector(".world-link")?.addEventListener("pointerdown", (e) => e.stopPropagation());
+  }
+
+  /** The Tōkaidō map: one card per stage, locked ones greyed out. */
+  private showMap(): void {
+    this.state = "map";
+    this.sfx.unlock();
+    this.hud.overlay.classList.add("show", "title", "map");
+    this.hud.overlay.classList.remove("over");
+    this.hud.overlayBody.innerHTML = `
+      <div class="map-head">
+        <div class="logo-jp small">東海道</div>
+        <div class="map-title">ESCOLHA A ETAPA</div>
+        <div class="map-sub">Tóquio → Osaka · carteira ${yen(this.wallet)}</div>
+      </div>
+      <div class="stage-list">
+        ${STAGES.map((st, i) => {
+          const p = PALETTES[st.time];
+          const locked = i >= this.unlocked;
+          const done = (this.best[i] ?? 0) > 0;
+          return `<button class="stage-card t-${p.id}${locked ? " locked" : ""}${i === this.stageIdx ? " current" : ""}" data-i="${i}">
+            <span class="st-num">${i + 1}</span>
+            <span class="st-body">
+              <span class="st-route"><span class="jp">${st.from[0]}</span> → <span class="jp">${st.to[0]}</span></span>
+              <span class="st-names">${st.from[1]} → ${st.to[1]} · ${st.km} km</span>
+              <span class="st-title">${st.title}</span>
+              <span class="st-meta">${p.icon} ${p.label} · frete ${yen(st.pay)}${done ? ` · recorde ${yen(this.best[i])}` : ""}</span>
+            </span>
+            <span class="st-state">${locked ? "🔒" : done ? "✔" : "▶"}</span>
+          </button>`;
+        }).join("")}
+      </div>
+      <div class="map-hint">Termine uma etapa para liberar a próxima</div>`;
+    this.hud.overlayBody.querySelectorAll<HTMLElement>(".stage-card").forEach((b) => {
+      b.addEventListener("pointerdown", (e) => e.stopPropagation());
+      b.addEventListener("click", () => {
+        const i = Number(b.dataset.i);
+        if (i < this.unlocked) this.play(i);
+        else this.popup("TERMINE A ETAPA ANTERIOR", "crash");
+      });
+    });
+    this.hud.overlayBody.querySelector(`.stage-card[data-i="${this.stageIdx}"]`)?.scrollIntoView({ block: "nearest" });
+  }
+
+  /** Loads stage i if needed, then starts driving. */
+  private play(i: number): void {
+    if (i === this.stageIdx) {
+      this.start();
+      return;
+    }
+    this.state = "loading";
+    this.hud.overlay.classList.add("show", "title");
+    this.hud.overlay.classList.remove("over", "map");
+    const st = STAGES[i];
+    this.hud.overlayBody.innerHTML = `<div class="stage-intro">
+      <div class="st-n">ETAPA ${i + 1}</div>
+      <div class="st-r"><span class="jp">${st.from[0]}</span> → <span class="jp">${st.to[0]}</span></div>
+      <div class="st-t">${st.title}</div>
+      <div class="loading-line">CARREGANDO…</div></div>`;
+    // let the overlay paint before the heavy rebuild
+    setTimeout(() => {
+      this.loadStage(i);
+      this.start();
+    }, 40);
   }
 
   private start(): void {
     this.state = "play";
+    this.hud.overlay.classList.remove("map");
     this.sfx.unlock();
     this.sfx.startRadio();
     this.muteBtn.classList.remove("menu");
@@ -508,10 +648,13 @@ export class Game {
     this.placeInitialTraffic();
     this.paintGears();
     this.sfx.startEngine();
+    const st = this.stage;
+    this.popup(`ETAPA ${this.stageIdx + 1} · ${st.from[1]} → ${st.to[1]}`, "gear");
+    setTimeout(() => this.state === "play" && this.popup(`CARGA: ${st.cargo.toUpperCase()}`, "near"), 1400);
   }
 
   private freight(): number {
-    return Math.round(Math.min(1, this.s / TRIP) * TRIP_KM * FREIGHT_PER_KM);
+    return Math.round(Math.min(1, this.s / this.track.trip) * this.stage.pay);
   }
 
   private earnings(): number {
@@ -531,22 +674,49 @@ export class Game {
     } catch {
       /* storage unavailable */
     }
+    const i = this.stageIdx;
+    const record = total > (this.best[i] ?? 0);
+    if (record) {
+      this.best[i] = total;
+      saveBest(this.best);
+    }
+    const opened = i + 2 > this.unlocked && i + 1 < STAGES.length;
+    if (opened) {
+      this.unlocked = i + 2;
+      saveUnlocked(this.unlocked);
+    }
+    const last = i === STAGES.length - 1;
+    const st = this.stage;
     this.hud.overlay.classList.add("show", "over");
     this.muteBtn.classList.add("menu");
     this.retroBtn.classList.add("menu");
     this.hudEl.classList.add("ended");
     this.hud.overlayBody.innerHTML = `
-      <div class="over-title win">ENTREGA CONCLUÍDA!</div>
-      <div class="sub-title">Tóquio → Osaka · ${TRIP_KM} km</div>
+      <div class="over-title win">${last ? "ROTA COMPLETA!" : "ENTREGA CONCLUÍDA!"}</div>
+      <div class="sub-title">Etapa ${i + 1} · ${st.from[1]} → ${st.to[1]} · ${st.km} km</div>
       <div class="stats">
-        <div><span>Frete</span><b>${yen(this.freight())}</b></div>
+        <div><span>Frete (${st.cargo})</span><b>${yen(this.freight())}</b></div>
         <div><span>Ultrapassagens (${this.overtakes})</span><b>+${yen(this.earnedOvertakes)}</b></div>
         ${this.bumps ? `<div class="neg"><span>Lataria (${this.bumps})</span><b>−${yen(this.bumps * BUMP_COST)}</b></div>` : ""}
         <div class="sum"><span>Total da viagem</span><b>${yen(total)}</b></div>
       </div>
       <div class="final">${yen(this.wallet)}</div>
-      <div class="rec">NA CARTEIRA · EM BREVE: OFICINA PARA ENFEITAR O CAMINHÃO</div>
-      <div class="cta">TOQUE PARA UMA NOVA VIAGEM</div>`;
+      <div class="rec">NA CARTEIRA${record ? " · NOVO RECORDE DA ETAPA" : ""}</div>
+      ${opened ? `<div class="unlock">ETAPA ${i + 2} LIBERADA: ${STAGES[i + 1].title.toUpperCase()}</div>` : ""}
+      ${last ? `<div class="unlock">Você levou a carga de Tóquio a Osaka. Uma lenda do Tōkaidō!</div>` : ""}
+      <div class="over-btns">
+        ${last ? "" : `<button class="big-btn next">PRÓXIMA ETAPA ▶</button>`}
+        <button class="big-btn alt again">REPETIR</button>
+        <button class="big-btn alt map">MAPA</button>
+      </div>`;
+    const on = (cls: string, fn: () => void) => {
+      const b = this.hud.overlayBody.querySelector(`.${cls}`);
+      b?.addEventListener("pointerdown", (e) => e.stopPropagation());
+      b?.addEventListener("click", () => this.time - this.overAt > 0.8 && fn());
+    };
+    on("next", () => this.play(i + 1));
+    on("again", () => this.play(i));
+    on("map", () => this.showMap());
     this.hud.wallet.innerHTML = `<span class="jp">財布</span> CARTEIRA ${yen(this.wallet)}`;
   }
 
@@ -614,8 +784,15 @@ export class Game {
       }
     });
     this.scene.add(mesh);
+    const tg = new THREE.BufferGeometry();
+    const rear = spec.length / 2 - 0.1;
+    tg.setAttribute("position", new THREE.Float32BufferAttribute([-spec.width * 0.36, 0.85, rear, spec.width * 0.36, 0.85, rear], 3));
+    const tail = new THREE.Points(tg, tailMat);
+    tail.visible = this.palette.night;
+    mesh.add(tail);
     return {
       mesh,
+      tail,
       spec,
       s: -9999,
       lat: 0,
@@ -661,7 +838,8 @@ export class Game {
   }
 
   private activeCars(): number {
-    return Math.round(12 + 6 * Math.min(1, this.s / TRIP));
+    const [a, b] = this.stage.traffic;
+    return Math.min(MAX_CARS, Math.round(a + (b - a) * Math.min(1, this.s / this.track.trip)));
   }
 
   private updateTraffic(dt: number): void {
@@ -730,7 +908,7 @@ export class Game {
         if (this.streakTimer <= 0) this.streak = 0;
       }
       this.checkOvertakes();
-      if (this.s >= TRIP) this.end();
+      if (this.s >= this.track.trip) this.end();
     } else if (this.state === "over") {
       this.speed = Math.max(0, this.speed - 6 * dt);
       this.s += this.speed * dt;
@@ -762,7 +940,7 @@ export class Game {
       const lat = VIADUCT_LAT + TRAIN_TRACKS[t.track];
       t.cars.forEach((c, k) => {
         const sc = t.s - t.dir * (k * (CAR_LEN + 0.4) + CAR_LEN / 2);
-        c.visible = sc > 5 && sc < TRIP + 800 && track.viaductOpen(sc);
+        c.visible = sc > 5 && sc < track.trip + 800 && track.viaductOpen(sc);
         if (!c.visible) return;
         track.pos(sc, lat, c.position, DECK_H + 0.75);
         const forward = t.dir > 0 !== Boolean(c.userData.flip);
@@ -834,10 +1012,15 @@ export class Game {
     truck.lightMats.forEach((m, i) => m.color.setScalar(i === chase ? 1 : 0.5));
     // point sprites are sized for the canvas; shrink them for the 240-line PS1 buffer
     const pk = this.retroOn ? Math.min(1, 240 / Math.max(1, this.renderer.domElement.height)) : 1;
+    const nightGlow = this.palette.night ? 1.6 : 1;
     truck.glowMats.forEach((m, i) => {
-      m.opacity = i === chase ? 0.85 : 0.3;
-      m.size = 0.85 * pk;
+      m.opacity = i === chase ? 0.85 : this.palette.night ? 0.5 : 0.3;
+      m.size = 0.85 * pk * nightGlow;
     });
+    if (this.headlight.visible) {
+      track.pos(this.s + 6, this.lat, this.headlight.position, 2.6);
+      track.pos(this.s + 34, this.lat * 0.9, this.headlight.target.position, 0);
+    }
     truck.brakeMat.color.setScalar(this.braking > 0 ? 1 : 0.45);
     truck.brakeGlow.opacity = this.braking > 0 ? 0.9 : 0;
     truck.brakeGlow.size = 1.3 * pk;
@@ -882,7 +1065,7 @@ export class Game {
         camera.updateProjectionMatrix();
       }
     }
-    this.sky.position.set(camera.position.x, camera.position.y - 20, camera.position.z);
+    this.sky?.position.set(camera.position.x, camera.position.y - 20, camera.position.z);
 
     // the sun's shadow box follows the truck (a little ahead of it)
     track.pos(this.s + 28, this.lat, this.v1);
@@ -972,7 +1155,8 @@ export class Game {
 
   private updateHud(): void {
     const kmh = Math.round(this.speed * 3.6);
-    const left = Math.max(0, ((TRIP - this.s) / TRIP) * TRIP_KM);
+    const trip = this.track.trip;
+    const left = Math.max(0, ((trip - this.s) / trip) * this.stage.km);
     const money = this.earnings();
     const key = `${money}|${kmh}|${left.toFixed(1)}|${this.streak}`;
     if (key === this.lastHud) return;
@@ -980,8 +1164,8 @@ export class Game {
     this.hud.money.textContent = yen(money);
     this.hud.speed.textContent = String(kmh);
     this.needle.setAttribute("transform", `rotate(${GAUGE_A0 + (Math.min(kmh, GAUGE_MAX) / GAUGE_MAX) * GAUGE_SWEEP} 60 60)`);
-    this.hud.km.innerHTML = `<span class="jp">大阪</span><span class="en">OSAKA</span><b>${left.toFixed(1)}<small> km</small></b>`;
-    const f = `${Math.min(100, (this.s / TRIP) * 100)}%`;
+    this.hud.km.innerHTML = `<span class="jp">${this.stage.to[0]}</span><span class="en">${this.stage.to[1]}</span><b>${left.toFixed(1)}<small> km</small></b>`;
+    const f = `${routeFraction(this.stageIdx, this.s / trip) * 100}%`;
     this.hud.marker.style.left = f;
     this.routeFill.style.width = f;
     if (this.streak > 1) {

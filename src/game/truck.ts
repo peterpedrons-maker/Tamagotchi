@@ -424,7 +424,7 @@ const flapTex = canvasTexture(32, 36, (g) => {
   g.strokeRect(2, 2, 28, 32);
 });
 
-const glowTex = canvasTexture(
+export const glowTex = canvasTexture(
   32,
   32,
   (g) => {

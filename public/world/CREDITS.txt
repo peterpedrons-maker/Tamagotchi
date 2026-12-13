@@ -1,6 +1,0 @@
-Map data © OpenStreetMap contributors, available under the Open Database License (ODbL).
-https://www.openstreetmap.org/copyright
-
-fuji.json and fuji-land.png are derived from OpenStreetMap data (roads, buildings,
-land use, coastline) for the area 35.08–35.20 N, 138.55–138.80 E, processed with
-tools/build_region.py. They are made available under the ODbL.

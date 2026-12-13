@@ -23,6 +23,8 @@ import { Tile, terrainMaterial, texturedMaterial } from "./pixel";
 import { lambert } from "./materials";
 import { model } from "./assets";
 import { mulberry32 } from "./rand";
+import { glowTex } from "./truck";
+import { PALETTES, type Stage } from "./stages";
 
 export const SEG = 5;
 export const LANE_W = 3.6;
@@ -34,8 +36,6 @@ export const VIADUCT_LAT = -34;
 export const DECK_H = 9;
 /** The two tracks on the viaduct, relative to its centre. */
 export const TRAIN_TRACKS = [-2.2, 2.2];
-/** World length of the Tokyo → Osaka run (metres of road). */
-export const TRIP = 6000;
 const EXTRA = 900;
 const CHUNK = 30; // segments per scenery chunk (150 m)
 
@@ -102,11 +102,16 @@ export class Track {
   /** Per segment, per column: height of the terrain relative to the road. */
   readonly off: Float32Array;
   readonly landmarks: Landmark[] = [];
+  /** metres of road from the start to the finish gate */
+  readonly trip: number;
+  readonly night: boolean;
   private rand: () => number;
 
-  constructor(seed = 1998) {
-    this.rand = mulberry32(seed);
-    const n = Math.ceil((TRIP + EXTRA) / SEG) + 2;
+  constructor(readonly stage: Stage) {
+    this.rand = mulberry32(stage.seed);
+    this.trip = stage.length;
+    this.night = PALETTES[stage.time].night;
+    const n = Math.ceil((this.trip + EXTRA) / SEG) + 2;
     this.n = n;
     this.x = new Float32Array(n);
     this.y = new Float32Array(n);
@@ -127,7 +132,7 @@ export class Track {
     while (i < n) {
       const len = 50 + Math.floor(rand() * 70);
       const strengths = [0, 0.0016, 0.0028, 0.0042];
-      let target = strengths[Math.floor(rand() * strengths.length)] * (rand() < 0.5 ? -1 : 1);
+      let target = strengths[Math.floor(rand() * strengths.length)] * this.stage.curvy * (rand() < 0.5 ? -1 : 1);
       if (Math.sign(target) === Math.sign(last) && rand() < 0.6) target = -target;
       last = target;
       for (let k = 0; k < len && i < n; k++, i++) {
@@ -144,7 +149,7 @@ export class Track {
       this.x[k] = px;
       this.z[k] = pz;
       this.h[k] = hd;
-      this.y[k] = 11 * Math.sin(s / 430) + 5 * Math.sin(s / 170 + 2) - 5 * Math.sin(2);
+      this.y[k] = this.stage.hills * (11 * Math.sin(s / 430 + this.stage.seed) + 5 * Math.sin(s / 170 + 2) - 11 * Math.sin(this.stage.seed) - 5 * Math.sin(2));
       hd += this.curve[k] * SEG;
       px += Math.sin(hd) * SEG;
       pz -= Math.cos(hd) * SEG;
@@ -153,17 +158,26 @@ export class Track {
 
   private buildZones(): void {
     const { n, rand } = this;
-    const pool: Zone[] = ["fields", "forest", "town", "coast", "mountain"];
+    const weights = Object.entries(this.stage.zones) as [Zone, number][];
+    const total = weights.reduce((a, [, w]) => a + w, 0);
+    const draw = (): Zone => {
+      let r = rand() * total;
+      for (const [z, w] of weights) if ((r -= w) < 0) return z;
+      return weights[0][0];
+    };
     let i = 0;
     let prev: Zone = "town";
     while (i < n) {
       const len = 60 + Math.floor(rand() * 50);
       let z: Zone;
-      if (i === 0) z = "town";
-      else if (i * SEG > TRIP - 350) z = "town";
+      // start in the stage's main landscape, arrive in the destination city
+      if (i === 0) z = weights.reduce((m, w) => (w[1] > m[1] ? w : m))[0];
+      else if (i * SEG > this.trip - 350) z = "town";
       else {
-        do z = pool[Math.floor(rand() * pool.length)];
-        while (z === prev);
+        // a different zone each time when the stage has more than one
+        let tries = 0;
+        do z = draw();
+        while (z === prev && weights.length > 1 && ++tries < 12);
       }
       prev = z;
       for (let k = 0; k < len && i < n; k++, i++) {
@@ -219,13 +233,13 @@ export class Track {
 
   private buildLandmarks(): void {
     const { rand } = this;
-    for (let km = 1; km <= 5; km++) {
-      const s = km * 1000 - 40;
-      const left = Math.round(((TRIP - s) / TRIP) * 42);
-      this.landmarks.push({ kind: "sign", s, text: ["OSAKA", `${left} km`] });
+    const { trip, stage } = this;
+    for (let s = 960; s < trip - 300; s += 1000) {
+      const left = Math.max(1, Math.round(((trip - s) / trip) * stage.km));
+      this.landmarks.push({ kind: "sign", s, text: [stage.to[1], `${left} km`] });
     }
-    for (const s of [620, 1750, 2900, 3650, 4600, 5450]) this.landmarks.push({ kind: "overpass", s });
-    this.landmarks.push({ kind: "finish", s: TRIP });
+    for (const f of [0.1, 0.29, 0.48, 0.61, 0.77, 0.91]) this.landmarks.push({ kind: "overpass", s: Math.round((f * trip) / SEG) * SEG });
+    this.landmarks.push({ kind: "finish", s: trip });
     const ads: [string, string, string, string][] = [
       ["RAMEN", "ICHIBAN - 2 km", "#c8202a", "#fff4d8"],
       ["DEKO PARTS", "CROMADOS E LUZES", "#f0c23a", "#1b1c1f"],
@@ -333,6 +347,11 @@ export class Track {
     }
     switch (zone) {
       case "fields": {
+        if (this.stage.tea) {
+          // dark, glossy rows of tea bushes
+          if (mid || outer) return ((i >> 2) & 1) ? 0x3f7a31 : 0x467f36;
+          return 0x4f8a3a;
+        }
         if (mid || outer) {
           const p = (i >> 2) % 4;
           return p === 3 ? 0x6b8c34 : [0x9cc24a, 0x8fbb3f, 0xa8c757][p];
@@ -543,6 +562,36 @@ export class Track {
       list.push({ m, c });
     };
     const pick = (names: string[]) => model(names[Math.floor(rand() * names.length)]);
+    // night lights: street lamp heads and lit windows
+    const night = this.night;
+    const lamps: number[] = [];
+    const win: number[] = [];
+    const winCol: number[] = [];
+    const wv = new THREE.Vector3();
+    const building = (geo: THREE.BufferGeometry, m: THREE.Matrix4, c: number) => {
+      addProp(geo, m, c);
+      if (!night) return;
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      const bb = geo.boundingBox!;
+      const sx = new THREE.Vector3().setFromMatrixColumn(m, 0).length();
+      const w = (bb.max.x - bb.min.x) * sx;
+      const h = (bb.max.y - bb.min.y) * sx;
+      const cols = Math.max(1, Math.floor(w / 2.8));
+      const rows = Math.max(1, Math.floor(h / 3.3));
+      const warm = rand() < 0.75;
+      for (let r = 0; r < rows; r++) {
+        for (let k = 0; k < cols; k++) {
+          if (rand() > 0.42) continue;
+          const fx = (k + 0.5) / cols;
+          const fy = Math.min(0.85, (r + 0.45) / rows);
+          wv.set(bb.min.x + (bb.max.x - bb.min.x) * (0.12 + fx * 0.76), bb.min.y + (bb.max.y - bb.min.y) * fy * (rows > 1 ? 1 : 0.55), bb.max.z + 0.04 / sx);
+          wv.applyMatrix4(m);
+          win.push(wv.x, wv.y, wv.z);
+          col.setHex(warm ? (rand() < 0.8 ? 0xffc46a : 0xff9a4a) : 0xcfe6ff);
+          winCol.push(col.r, col.g, col.b);
+        }
+      }
+    };
     const poles: THREE.Matrix4[] = [];
     const decks: THREE.Matrix4[] = [];
     const piers: THREE.Matrix4[] = [];
@@ -641,8 +690,9 @@ export class Track {
           // near rows: Quaternius models
           const r = rand();
           let geo: THREE.BufferGeometry;
-          if (zone === "forest") geo = r < 0.55 ? pick(PINES) : r < 0.9 ? pick(COMMON) : pick(AUTUMN);
-          else if (zone === "mountain") geo = r < 0.75 ? pick(PINES) : r < 0.9 ? pick(BIRCH) : pick(AUTUMN);
+          const autumn = this.stage.season === "autumn";
+          if (zone === "forest") geo = r < 0.45 ? pick(PINES) : r < (autumn ? 0.55 : 0.9) ? pick(COMMON) : pick(AUTUMN);
+          else if (zone === "mountain") geo = r < 0.6 ? pick(PINES) : r < (autumn ? 0.68 : 0.88) ? pick(BIRCH) : pick(AUTUMN);
           else geo = r < 0.3 ? pick(COMMON) : r < 0.5 ? sakuraTree(SAKURA[Math.floor(rand() * SAKURA.length)]) : r < 0.85 ? pick(BUSHES) : pick(BIRCH);
           const bushy = BUSHES.some((n) => model(n) === geo);
           const sc = bushy ? 1.6 + rand() * 0.8 : 2.6 + rand() * 0.9;
@@ -661,13 +711,20 @@ export class Track {
         }
         // Kenney street lights along the guard rail in towns, arm over the road
         if (zone === "town" && i % 7 === 3) {
-          addProp(model("light-curved"), place(s, side * 9.7, side > 0 ? LIGHT_YAW : -LIGHT_YAW, 12, 12, 12));
+          const m = place(s, side * 9.7, side > 0 ? LIGHT_YAW : -LIGHT_YAW, 12, 12, 12);
+          addProp(model("light-curved"), m);
+          if (night) {
+            const head = lampHead().clone().applyMatrix4(m);
+            lamps.push(head.x, head.y - 0.15, head.z);
+          }
         }
-        // cherry trees lining the road in towns and fields
-        if ((zone === "town" || zone === "fields") && rand() < 0.09) {
+        // trees lining the road in towns and fields: cherry blossom in spring, maples in autumn
+        const season = this.stage.season;
+        if ((zone === "town" || zone === "fields") && rand() < (season === "spring" ? 0.16 : 0.07)) {
           const sc = 2.3 + rand() * 0.7;
           const d = this.streetZone(i, side) ? 10.8 + rand() * 1.2 : 11.5 + rand() * 4;
-          addProp(sakuraTree(SAKURA[Math.floor(rand() * SAKURA.length)]), place(s + rand() * SEG, side * d, rand() * 6, sc, sc, sc));
+          const geo = season === "autumn" ? pick(AUTUMN) : season === "spring" || rand() < 0.4 ? sakuraTree(SAKURA[Math.floor(rand() * SAKURA.length)]) : pick(COMMON);
+          addProp(geo, place(s + rand() * SEG, side * d, rand() * 6, sc, sc, sc));
         }
         // houses in lots along the local streets, front to the street, behind a block wall
         const facing = side > 0 ? -Math.PI / 2 : Math.PI / 2;
@@ -681,9 +738,9 @@ export class Track {
           if (rand() < 0.5) {
             const name = K_ROW_HOUSES[Math.floor(rand() * K_ROW_HOUSES.length)];
             const sc = 6.2 + rand() * 0.5;
-            addProp(kenneyBuilding(name, kRoof(), kWall()), place(s, side * (front + 3.5), facing, sc, sc, sc), shade());
+            building(kenneyBuilding(name, kRoof(), kWall()), place(s, side * (front + 3.5), facing, sc, sc, sc), shade());
           } else {
-            addProp(HOUSES[Math.floor(rand() * HOUSES.length)], place(s, side * (front + 4.8), facing, 1, 1, 1), shade());
+            building(HOUSES[Math.floor(rand() * HOUSES.length)], place(s, side * (front + 4.8), facing, 1, 1, 1), shade());
           }
         };
         const lotWall = (d: number) => {
@@ -698,11 +755,11 @@ export class Track {
           if (r < 0.2) {
             const name = K_OFFICES[Math.floor(rand() * K_OFFICES.length)];
             const sc = 9 + rand() * 1.5;
-            addProp(kenneyBuilding(name, kRoof(), kWall()), place(s, side * (STREET.backOut + 1.4 + 5.5), facing, sc, sc, sc), shade());
+            building(kenneyBuilding(name, kRoof(), kWall()), place(s, side * (STREET.backOut + 1.4 + 5.5), facing, sc, sc, sc), shade());
           } else if (r < 0.3) {
             const name = K_FACTORIES[Math.floor(rand() * K_FACTORIES.length)];
             const sc = 9 + rand() * 1.5;
-            addProp(kenneyBuilding(name, kRoof(), kWall()), place(s, side * (STREET.backOut + 1.4 + 6.5), facing, sc, sc, sc), shade());
+            building(kenneyBuilding(name, kRoof(), kWall()), place(s, side * (STREET.backOut + 1.4 + 6.5), facing, sc, sc, sc), shade());
           } else if (r < 0.92) {
             lotWall(STREET.backOut + 1.5);
             house(STREET.backOut + 2.2);
@@ -711,14 +768,14 @@ export class Track {
           if (rand() < 0.12) {
             const name = K_OFFICES[Math.floor(rand() * K_OFFICES.length)];
             const sc = 10 + rand() * 2;
-            addProp(kenneyBuilding(name, kRoof(), kWall()), place(s, side * (70 + rand() * 12), facing, sc, sc, sc), shade());
+            building(kenneyBuilding(name, kRoof(), kWall()), place(s, side * (70 + rand() * 12), facing, sc, sc, sc), shade());
           }
         } else if (sz === "fields" && i % 6 === 0 && !nearCross && rand() < 0.4) {
           // farmhouse on the farm road, sometimes with a small barn
           house(STREET.roadIn + 4.8);
           if (rand() < 0.35) {
             const sc = 7;
-            addProp(kenneyBuilding("factory-k", kRoof(), kWall()), place(s + 9, side * (STREET.roadIn + 12), facing, sc, sc, sc), shade());
+            building(kenneyBuilding("factory-k", kRoof(), kWall()), place(s + 9, side * (STREET.roadIn + 12), facing, sc, sc, sc), shade());
           }
         }
       }
@@ -766,6 +823,18 @@ export class Track {
       group.add(new THREE.LineSegments(wg, wireMat));
     }
 
+    if (lamps.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(lamps, 3));
+      group.add(new THREE.Points(g, lampGlowMat));
+    }
+    if (win.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(win, 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(winCol, 3));
+      group.add(new THREE.Points(g, windowMat));
+    }
+
     // landmarks
     for (const lm of this.landmarks) {
       if (lm.s < i0 * SEG || lm.s >= i1 * SEG) continue;
@@ -811,9 +880,9 @@ export class Track {
       case "finish": {
         for (const x of [-9.6, 9.6]) b.box(0.35, 7.8, 0.35, 0x8b8e8a, x, 3.9, 0);
         b.box(19.6, 0.4, 0.4, 0x8b8e8a, 0, 7.6, 0);
-        const text = lm.kind === "finish" ? ["OSAKA", "FIM DA ROTA"] : lm.text!;
+        const text = lm.kind === "finish" ? [this.stage.to[1], "FIM DA ETAPA"] : lm.text!;
         const tex = signTexture(text, lm.kind === "finish" ? "#c8202a" : "#1f6f43");
-        const panel = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.4), lambert({ map: tex }));
+        const panel = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.4), this.night ? new THREE.MeshBasicMaterial({ map: tex, color: 0xb8c0c8 }) : lambert({ map: tex }));
         panel.position.set(lm.kind === "finish" ? 0 : 3.4, 6.4, 0.25);
         g.add(panel);
         break;
@@ -833,7 +902,9 @@ export class Track {
         for (const dx of [-3, 3]) b.box(0.35, 9, 0.35, 0x6b6e6a, lat + dx, base + 4.5, 0);
         const panel = new THREE.Mesh(
           new THREE.PlaneGeometry(10, 4.2),
-          lambert({ map: billboardTexture(lm.text![0], lm.text![1], lm.colors![0], lm.colors![1]) }),
+          this.night
+            ? new THREE.MeshBasicMaterial({ map: billboardTexture(lm.text![0], lm.text![1], lm.colors![0], lm.colors![1]) })
+            : lambert({ map: billboardTexture(lm.text![0], lm.text![1], lm.colors![0], lm.colors![1]) }),
         );
         panel.position.set(lat, base + 8, 0.2);
         panel.rotation.y = lat > 0 ? -0.35 : 0.35;
@@ -853,6 +924,20 @@ streetMat.polygonOffsetFactor = -1;
 streetMat.polygonOffsetUnits = -1;
 const lineMat = lambert({ color: 0xe9e9e2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const wireMat = new THREE.LineBasicMaterial({ color: 0x2b2a28 });
+/** Night: halos on the street lamps, and square lit windows. */
+const lampGlowMat = new THREE.PointsMaterial({ map: glowTex, size: 5, color: 0xffd38a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+const windowMat = new THREE.PointsMaterial({ size: 0.95, vertexColors: true });
+let lampHeadPt: THREE.Vector3 | null = null;
+/** The lamp head of the Kenney street light, in model space (its arm reaches along +Z). */
+function lampHead(): THREE.Vector3 {
+  if (lampHeadPt) return lampHeadPt;
+  const geo = model("light-curved");
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const bb = geo.boundingBox!;
+  lampHeadPt = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.max.y - (bb.max.y - bb.min.y) * 0.06, bb.max.z - (bb.max.z - bb.min.z) * 0.12);
+  return lampHeadPt;
+}
+
 /** Imported models: simplified meshes can have flipped faces, so draw both sides. */
 const propMat = texturedMaterial({ side: THREE.DoubleSide });
 
