@@ -91,7 +91,7 @@ function backdrop(tex: THREE.Texture | undefined, radius: number, height: number
 }
 
 /** Sky dome, sun, photo backdrops (with Mt. Fuji) and pixel clouds; follows the camera. */
-export function makeSky(): THREE.Group {
+export function makeSky(fujiAngle = 0.9): THREE.Group {
   const group = new THREE.Group();
 
   // gradient dome
@@ -125,7 +125,7 @@ export function makeSky(): THREE.Group {
   const rand = mulberry32(42);
   group.add(backdrop(backdropTex.mountains, 1420, 325, -30, 0.6, -9.3));
   const fuji = new GeoBuilder();
-  const fa = 0.9;
+  const fa = fujiAngle;
   fuji.cone(330, 300, 12, 0x8aa3bd, [Math.sin(fa) * 1300, 120, -Math.cos(fa) * 1300]);
   fuji.cone(124, 110, 12, 0xf4f7fa, [Math.sin(fa) * 1300, 215, -Math.cos(fa) * 1300]);
   const mGeo = fuji.build();

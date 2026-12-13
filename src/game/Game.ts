@@ -477,10 +477,12 @@ export class Game {
         <li>Ultrapasse com calma, aproveite a paisagem e entregue a carga</li>
       </ul>
       <div class="cta">TOQUE PARA COMEÇAR</div>
+      <a class="world-link" href="?mundo">NOVO · MUNDO ABERTO (TESTE) ▶</a>
       ${this.wallet ? `<div class="rec">CARTEIRA ${yen(this.wallet)}</div>` : ""}
       <div class="version">versão ${VERSION}</div>
       </div>`;
     this.hud.wallet.innerHTML = `<span class="jp">財布</span> CARTEIRA ${yen(this.wallet)}`;
+    this.hud.overlayBody.querySelector(".world-link")?.addEventListener("pointerdown", (e) => e.stopPropagation());
   }
 
   private start(): void {

@@ -32,6 +32,23 @@ que vai pagar os enfeites da futura oficina.
 - Rádio do caminhão com músicas japonesas do Maou-Damashii (音楽：魔王魂) e efeitos
   sonoros gravados; créditos em `public/audio/CREDITS.txt`
 
+## Mundo aberto (teste, etapa 1)
+
+Abra com `?mundo` no fim do endereço (ou pelo link na tela de título):
+https://peterpedrons-maker.github.io/Tamagotchi/dekotora/?mundo
+
+- Região de teste: Fuji (Shizuoka), com as estradas e os prédios reais do
+  OpenStreetMap em escala 1:1 (código em `src/world/`)
+- Piloto de faixa (segue a faixa, troca de faixa e vira nos cruzamentos) ou
+  direção livre com volante, acelerador, freio e ré
+- Os dados da região são gerados por `tools/build_region.py` a partir de
+  arquivos baixados do Overpass:
+  `python3 -I tools/build_region.py <pasta-osm> public/world fuji`
+
+Dados do mapa © colaboradores do OpenStreetMap, licença ODbL
+(https://www.openstreetmap.org/copyright). Os arquivos `public/world/fuji*`
+são derivados desses dados e seguem a mesma licença.
+
 ## Rodar localmente
 
 ```bash
