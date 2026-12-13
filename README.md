@@ -31,3 +31,9 @@ npm run preview
 - Casas e prédios: [LowPoly Buildings](https://opengameart.org/content/lowpoly-buildings), de Quaternius
 
 Os modelos foram convertidos para GLB com as cores embutidas e simplificados (veja `public/models/CREDITS.txt`).
+
+## Publicação
+
+O GitHub Pages do repositório serve o branch `main`. A versão compilada (`npm run build`,
+pasta `dist/`, sem o `sw.js`) vai para a pasta `dekotora/` do `main`:
+https://peterpedrons-maker.github.io/Tamagotchi/dekotora/
