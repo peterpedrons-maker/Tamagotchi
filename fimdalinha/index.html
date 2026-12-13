@@ -820,6 +820,63 @@ body.shopping #objs{opacity:.92}
 @media (max-height:500px){.cbody{grid-template-columns:200px 1fr}.ct small{display:none}.cs i{font-size:12px}.tele:after{display:none}.tg-tx{padding-right:0;font-size:11.5px;line-height:1.22}.tg-n{font-size:11px}.tg-n b{display:inline;margin-left:6px}.tg-o{margin:0 0 4px}.tg-l{font-size:11px;margin:0 0 2px}.tg-e span{width:28px;height:28px}.tg-e span.bs{width:32px;height:32px}.tg-r .pep{font-size:17px}.chead .btn{padding:4px 10px;min-height:34px;font-size:14px}}
 @media (max-height:420px){#ctwS{display:none}#ctw .box{padding-top:16px}#ctw .stat3{margin:0 0 8px;gap:6px}#ctw .stat3 div{padding:3px 2px}#ctw .stat3 b{font-size:17px}#ctw .stat3 small{font-size:10.5px}#ctw .stars i{font-size:28px}#ctw .stack .btn{min-height:38px;font-size:16px}}
 @media (max-height:500px),(max-width:760px){#objs.fk{display:none}}
+
+/* ---------- patente e tarefas ---------- */
+.rkb{position:relative;flex:none;display:inline-grid;place-items:center;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#e9c27a,#a8743a 60%,#6b4426);border:3px solid #24150c;box-shadow:inset 0 2px 0 rgba(255,240,200,.5),0 3px 0 rgba(0,0,0,.35)}
+.rkb.silver{background:radial-gradient(circle at 40% 30%,#f4f6f8,#aab4bc 60%,#5a646c)}
+.rkb.gold{background:radial-gradient(circle at 40% 30%,#fff2b0,#f0b93a 55%,#9a6a10)}
+.rkb b{font-family:"Lilita One";font-weight:400;font-size:24px;color:#2a180c;line-height:1;text-shadow:0 1px 0 rgba(255,255,255,.4)}
+.rkb .chev{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:1px}
+.rkb .chev i{display:block;width:22px;height:5px;background:#d9483b;border:1.5px solid #24150c;clip-path:polygon(0 0,50% 60%,100% 0,100% 40%,50% 100%,0 40%)}
+.rkb .rks{position:absolute;top:-8px;font-style:normal;color:#ffd04a;font-size:16px;text-shadow:0 1px 0 #7a4f0a}
+.rkb.sm{width:38px;height:38px;border-width:2px}.rkb.sm b{font-size:16px}.rkb.sm .chev{bottom:-5px}.rkb.sm .chev i{width:15px;height:4px}.rkb.sm .rks{font-size:12px;top:-7px}
+.xpb{position:relative;height:9px;border-radius:5px;background:rgba(0,0,0,.45);overflow:hidden;border:1px solid rgba(0,0,0,.5)}
+.xpb i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#9be6ff,#3aa0d8);border-radius:5px;transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
+#tRank{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;color:var(--ink);font:inherit;cursor:pointer;z-index:2;text-align:left}
+#tRank .trt{display:flex;flex-direction:column;gap:4px;min-width:120px}
+#tRank .trt b{font-family:"Lilita One";font-weight:400;font-size:16px;line-height:1}
+#bTasks{position:relative}
+.bdg{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:var(--red);border:2px solid #24150c;color:#fff;font-weight:900;font-size:13px;display:grid;place-items:center;padding:0 5px;animation:bdgp 1.2s ease-in-out infinite}
+.bdg.hidden{display:none}
+@keyframes bdgp{50%{transform:scale(1.15)}}
+.rkhead{display:flex;align-items:center;gap:16px;padding:6px 4px 10px;text-align:left}
+.rkhead .rkb{width:76px;height:76px}.rkhead .rkb b{font-size:32px}
+.rkhd{flex:1;display:flex;flex-direction:column;gap:3px}
+.rkhd small{color:var(--dim);font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.rkhd b{font-family:"Lilita One";font-weight:400;font-size:26px;line-height:1}
+.rkhd span{color:var(--dim);font-weight:800;font-size:13px}
+.rkhd .xpb{height:12px;margin-top:3px}
+.lvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.lvc{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.25);border:2px solid transparent;opacity:.6;text-align:left}
+.lvc div{flex:1;min-width:0;display:flex;flex-direction:column}
+.lvc b{font-size:13.5px;font-weight:900;line-height:1.15}
+.lvc small{color:var(--dim);font-size:11.5px;font-weight:800}
+.lvc.got{opacity:1;background:rgba(92,191,74,.16)}
+.lvc.next{opacity:1;border-color:var(--brass)}
+.lvc .sw{display:flex;gap:2px}.lvc .sw i{width:12px;height:22px;border-radius:3px;border:1px solid rgba(0,0,0,.5)}
+.tkh{display:flex;justify-content:space-between;align-items:baseline;margin:6px 2px 6px}
+.tkh b{font-family:"Lilita One";font-weight:400;font-size:19px;color:var(--brass)}
+.tkh small{color:var(--dim);font-weight:800;font-size:12px}
+.tk{display:flex;align-items:center;gap:12px;padding:9px 12px;margin:0 0 7px;border-radius:12px;background:rgba(0,0,0,.25);border:2px solid transparent;text-align:left}
+.tk.ready{border-color:var(--go);background:rgba(92,191,74,.14)}
+.tk.got{opacity:.55}
+.tkt{flex:1;min-width:0}
+.tkt b{display:block;font-size:14.5px;font-weight:900;margin-bottom:5px}
+.tkb{position:relative;height:16px;border-radius:8px;background:rgba(0,0,0,.45);overflow:hidden}
+.tkb i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#ffd76a,#e0a020);border-radius:8px}
+.tk.ready .tkb i{background:linear-gradient(180deg,#8fe07a,#3f9a33)}
+.tkb span{position:relative;display:block;text-align:center;font-size:11px;font-weight:900;line-height:16px;color:#fff;text-shadow:0 1px 1px #000}
+.tkr{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:92px}
+.tkr small{color:#9be6ff;font-weight:900;font-size:12px}
+.tkr .btn{width:auto;min-width:0;min-height:38px;font-size:15px;padding:4px 14px}
+.tkok{color:#c8f2b4;font-weight:900;font-size:13px}
+.xpp{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:6px 10px;border-radius:10px;background:rgba(0,0,0,.25);text-align:left}
+.xpp.hidden{display:none}
+.xpp .xpt{flex:1;display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:800;color:var(--dim)}
+.xpp .xpt b{color:var(--ink)}
+.xpp em{font-style:normal;font-family:"Lilita One";font-size:18px;color:#9be6ff}
+@media (max-height:500px){#tRank{padding:4px 10px 4px 4px;gap:7px}#tRank .trt{min-width:90px}#tRank .trt b{font-size:13px}.rkhead{padding:0 2px 4px}.rkhead .rkb{width:56px;height:56px}.rkhead .rkb b{font-size:24px}.rkhd b{font-size:20px}.tk{padding:5px 10px;margin:0 0 5px}.tkt b{font-size:13px;margin-bottom:3px}.xpp{margin:0 0 6px;padding:3px 8px}.xpp .rkb.sm{width:30px;height:30px}}
+@media (max-height:420px){#ctw .xpp{display:none}}
 </style>
 </head>
 <body>
@@ -849,12 +906,13 @@ body.shopping #objs{opacity:.92}
 <div id="fork" class="panel hidden"></div>
 
 <div id="title" class="hidden">
+ <button id="tRank" class="panel" aria-label="Patente"></button>
  <div id="logo">Fim da<span>Linha</span></div>
  <p class="lead">Leve o carrinho de ouro por cinco mundos até o fim do trilho. Monte torres, segure as hordas e aproveite cada estação para se reforçar.</p>
  <div id="titleStars"></div>
  <div class="stack"><button id="bStart" class="btn">Jogar</button><button id="bCont" class="btn sec hidden"></button>
   <div class="row2t"><button id="bEnd" class="btn sec">Expedição<small>Trilho sem fim</small></button><button id="bDay" class="btn sec">Desafio do dia<small>3 ondas, regras novas todo dia</small></button></div>
-  <div class="row2t"><button id="bOfc" class="btn sec">Oficina<small id="titlePep"></small></button></div></div>
+  <div class="row2t"><button id="bOfc" class="btn sec">Oficina<small id="titlePep"></small></button><button id="bTasks" class="btn sec">Tarefas<small>Diárias e semanais</small><span class="bdg hidden">0</span></button></div></div>
  <div class="row2t sm"><button id="bRank" class="btn sec sm">Ranking</button><button id="bHow" class="btn sec sm">Como jogar</button><button id="bGfx2" class="btn sec sm">Gráficos: Alto</button></div>
  <p id="fsTip" class="hidden">Para jogar em tela cheia no iPhone: toque em Compartilhar e depois em <b>Adicionar à Tela de Início</b>.</p>
  <div id="how" class="panel fr"><ul>
@@ -868,7 +926,9 @@ body.shopping #objs{opacity:.92}
 <div id="cmap" class="ov hidden"><div class="cbox panel fr">
  <div class="chead"><button id="bCmBack" class="btn sec sm">◀ Mundos</button><div class="ctit"><h2 id="cmT"></h2><small id="cmSub"></small></div><span id="cmStars" class="wsts"></span></div>
  <div class="cbody"><div class="crail" id="cmRail"></div><div class="ccol"><div class="tele" id="cmTel"></div><button id="bCmGo" class="btn">Aceitar contrato ▶</button></div></div></div></div>
-<div id="ctw" class="ov hidden"><div class="box panel fr"><h2 id="ctwT">Contrato cumprido!</h2><p id="ctwS"></p><div class="stars" id="ctwStars"></div><ul class="cwo" id="ctwObj"></ul><div id="ctwBadge"></div><div class="stat3 stat4" id="ctwStats"></div><div class="stack"><button id="bCtNext" class="btn">Próximo contrato ▶</button><button id="bCtMap" class="btn sec">Mapa da rota</button></div></div></div>
+<div id="ctw" class="ov hidden"><div class="box panel fr"><h2 id="ctwT">Contrato cumprido!</h2><p id="ctwS"></p><div class="stars" id="ctwStars"></div><ul class="cwo" id="ctwObj"></ul><div id="ctwBadge"></div><div id="ctwXp" class="xpp hidden"></div><div class="stat3 stat4" id="ctwStats"></div><div class="stack"><button id="bCtNext" class="btn">Próximo contrato ▶</button><button id="bCtMap" class="btn sec">Mapa da rota</button></div></div></div>
+<div id="prog" class="ov hidden"><div class="obox panel fr"><div class="ohead"><h2>Patente</h2></div><div id="rkHead" class="rkhead"></div><p class="ohint">Ganhe XP derrotando inimigos, cumprindo contratos e tarefas. Cada nível dá pepitas; alguns dão pinturas e vantagens.</p><div class="obody"><div id="rkGrid" class="lvg"></div></div><div class="ofoot"><button id="bPrBack" class="btn sec">Voltar</button></div></div></div>
+<div id="tasks" class="ov hidden"><div class="obox panel fr"><div class="ohead"><h2>Tarefas</h2></div><div class="obody" id="tkBody"></div><div class="ofoot"><button id="bTkBack" class="btn sec">Voltar</button></div></div></div>
 <div id="ofc" class="ov hidden"><div class="obox panel fr"><div class="ohead"><h2>Oficina</h2><span id="pepTxt"></span></div>
  <div class="tabs" id="otabs"><button data-o="up">Melhorias</button><button data-o="skin">Pinturas</button><button data-o="ach">Conquistas</button></div>
  <div class="obody" id="obody"></div><div class="ofoot"><button id="bOBack" class="btn sec">Voltar</button></div></div></div>
@@ -879,11 +939,11 @@ body.shopping #objs{opacity:.92}
 <div id="toasts" aria-live="polite"></div>
 <div id="coach" class="panel hidden" role="status"><span class="face"></span><p></p><button id="bSkip" class="btn sec sm">Pular</button></div>
 <div id="pause" class="ov hidden"><div class="box panel fr"><h2>Pausa</h2><p>O carrinho espera por você.</p><div class="vols"><label>Música <input type="range" id="vMus" min="0" max="100" aria-label="Volume da música"></label><label>Efeitos <input type="range" id="vSfx" min="0" max="100" aria-label="Volume dos efeitos"></label></div><div class="stack"><button id="bResume" class="btn">Continuar</button><button id="bGfx" class="btn sec">Efeitos visuais</button><button id="bQuit" class="btn sec">Voltar ao início</button></div></div></div>
-<div id="over" class="ov hidden"><div class="box panel fr"><h2>Carrinho destruído!</h2><p id="overTxt"></p><div class="stack"><button id="bRetry" class="btn"></button><button id="bQuit2" class="btn sec">Voltar ao início</button></div></div></div>
-<div id="win" class="ov hidden"><div class="box panel fr"><h2 id="winTitle">Fim da linha!</h2><p id="winTxt"></p><div class="stars" id="winStars"></div><div id="recBadge"></div><div class="stat3 stat4" id="winStats"></div><div class="stack"><button id="bNext" class="btn">Próximo mundo ▶</button><button id="bAgain" class="btn sec">Mapa dos mundos</button></div></div></div>
+<div id="over" class="ov hidden"><div class="box panel fr"><h2>Carrinho destruído!</h2><p id="overTxt"></p><div id="overXp" class="xpp hidden"></div><div class="stack"><button id="bRetry" class="btn"></button><button id="bQuit2" class="btn sec">Voltar ao início</button></div></div></div>
+<div id="win" class="ov hidden"><div class="box panel fr"><h2 id="winTitle">Fim da linha!</h2><p id="winTxt"></p><div class="stars" id="winStars"></div><div id="recBadge"></div><div id="winXp" class="xpp hidden"></div><div class="stat3 stat4" id="winStats"></div><div class="stack"><button id="bNext" class="btn">Próximo mundo ▶</button><button id="bAgain" class="btn sec">Mapa dos mundos</button></div></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="gltf.js"></script>
-<script src="game.js?v=15ec3b0a"></script>
+<script src="game.js?v=0f725def"></script>
 </body>
 </html>
