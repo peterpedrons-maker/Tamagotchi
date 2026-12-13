@@ -717,6 +717,21 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
 .rphone i{position:absolute;left:50%;bottom:4px;width:10px;height:4px;margin-left:-5px;border-radius:2px;background:#f6e7c8}
 @keyframes rphone{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 @media (max-height:500px){#intro{width:min(170px,30vw);top:64px;bottom:auto;padding:12px 10px 8px}#intro .por{width:60px;height:60px;margin:4px auto 2px}#intro small{font-size:14px}#intro .disp{font-size:17px}#intro p{font-size:11.5px;line-height:1.25}#intro .stamp{top:30px;font-size:12px}}
+/* telas baixas (celular deitado): placas nunca ficam cortadas */
+.ov{overflow-y:auto;overscroll-behavior:contain;align-items:safe center}
+@media (max-height:560px){
+ .ov{place-items:start center;align-items:start;padding:6px 16px 10px}
+ .ov .box{margin-top:22px;margin-bottom:6px;padding:30px 16px 10px;transform-origin:50% -40vh}
+ .ov .box h2{font-size:clamp(20px,5vh,26px);padding:5px 22px 7px;margin:-52px -6px 8px}
+ .ov p{margin:0 0 6px;font-size:14px}
+ .ov .stack{gap:6px}
+ #win .box,#over .box{width:min(720px,100%)}
+ #win .stars{margin:-4px 0 0}#win .stars i{font-size:34px}
+ #recBadge{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:8px}
+ #recBadge span{flex:1 1 30%;padding:3px 8px;font-size:12.5px}
+ .stat3{gap:6px;margin-bottom:8px}.stat3 div{padding:4px}.stat3 b{font-size:19px}.stat3 small{font-size:11px}
+ #win .stack,#over .stack{flex-direction:row}#win .stack .btn,#over .stack .btn{flex:1;min-width:0}
+}
 </style>
 </head>
 <body>
@@ -776,6 +791,6 @@ body.shopping #coach{top:92px;bottom:auto;left:50%;transform:translateX(-50%);wi
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="gltf.js"></script>
-<script src="game.js?v=1f3d5e0a"></script>
+<script src="game.js?v=ec9de42e"></script>
 </body>
 </html>
