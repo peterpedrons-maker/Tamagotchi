@@ -7,3 +7,8 @@ contrast-boosted and palette-reduced:
   Rock051, Bark001, Planks037A, Bricks105, PavingStones138
 
 Drawn procedurally for the game: flowers, water, kawara roof tiles, foliage.
+
+hills.png, mountains.png — 360° horizon strips built by tools/build_backdrop.py
+from CC0 panoramas on Poly Haven (https://polyhaven.com):
+  autumn_hill_view (hills), alps_field (far mountains)
+Sky cut out, colour-graded, hazed and palette-reduced.

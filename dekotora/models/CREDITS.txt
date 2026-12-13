@@ -4,8 +4,15 @@
   https://opengameart.org/content/car-kit
 - Ultimate Nature Pack by Quaternius (quaternius.com) - nature/*.glb
   https://opengameart.org/content/low-poly-nature-pack-1
-- LowPoly Buildings by Quaternius (quaternius.com) - bld/*.glb
-  https://opengameart.org/content/lowpoly-buildings
+- City Kit (Suburban, Commercial, Industrial, Roads) by Kenney (www.kenney.nl)
+  - kenney/house-*, office-*, factory-*, light-curved.glb (colours baked from the
+    kits' colour maps; roofs and walls are recoloured in the game)
+- Train Kit by Kenney (www.kenney.nl) - kenney/train-electric-*.glb (Shinkansen and
+  local trains on the viaduct)
+- Watercraft Kit by Kenney (www.kenney.nl) - kenney/boat-*, ship-*, buoy-*.glb
+- Retro Urban Kit by Kenney (www.kenney.nl) - kenney/trucks/ (original model and
+  texture; the extra box colours in Textures/truck-*.png are tinted copies)
+  Kenney kits taken from the CC0 mirror https://github.com/shorepine/kenney
 
 The models were converted to GLB with their colours baked into vertex colours
 and simplified for a PS1-style look.
