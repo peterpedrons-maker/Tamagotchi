@@ -1,0 +1,11 @@
+3D models used in this game (all CC0 / public domain):
+
+- Car Kit by Kenney (www.kenney.nl) - cars/*.glb
+  https://opengameart.org/content/car-kit
+- Ultimate Nature Pack by Quaternius (quaternius.com) - nature/*.glb
+  https://opengameart.org/content/low-poly-nature-pack-1
+- LowPoly Buildings by Quaternius (quaternius.com) - bld/*.glb
+  https://opengameart.org/content/lowpoly-buildings
+
+The models were converted to GLB with their colours baked into vertex colours
+and simplified for a PS1-style look.
