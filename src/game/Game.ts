@@ -5,6 +5,7 @@ import { CAR_LEN, makeTrain, type Train } from "./railway";
 import { setTextureTime } from "./pixel";
 import { Sfx, type Track as Song } from "./sfx";
 import { HAZE, makeSky } from "./sky";
+import { loadRetro, RetroFilter, saveRetro } from "./retro";
 import { DECK_H, LANES, TRAIN_TRACKS, TRIP, Track, VIADUCT_LAT } from "./track";
 
 /**
@@ -16,7 +17,7 @@ import { DECK_H, LANES, TRAIN_TRACKS, TRIP, Track, VIADUCT_LAT } from "./track";
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.7 · shinkansen";
+const VERSION = "0.8 · ruas";
 
 /** Stations along the route ribbon: position, kanji, name. */
 const STATIONS: [number, string, string][] = [
@@ -139,6 +140,10 @@ export class Game {
   private trains: Train[] = [];
   private hudEl!: HTMLElement;
   private muteBtn!: HTMLElement;
+  private retroBtn!: HTMLElement;
+  private retro = new RetroFilter();
+  private retroOn = loadRetro();
+  private toggleRetro = () => {};
   private sfx = new Sfx();
   private rand = Math.random;
 
@@ -310,6 +315,7 @@ export class Game {
     const ratio = Math.min(window.devicePixelRatio || 1, Math.max(0.3, 440 / Math.min(w, h)));
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
+    this.retro.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.fov = w / h < 1 ? 72 : 54;
     this.camera.updateProjectionMatrix();
@@ -386,6 +392,22 @@ export class Game {
       this.sfx.setMuted(!this.sfx.muted);
       paintMute();
     });
+    const retro = el("button", "mute retro menu", this.root);
+    this.retroBtn = retro;
+    const paintRetro = () => {
+      retro.textContent = this.retroOn ? "FILTRO PS1: SIM" : "FILTRO PS1: NÃO";
+      retro.classList.toggle("off", !this.retroOn);
+    };
+    paintRetro();
+    this.toggleRetro = () => {
+      this.retroOn = !this.retroOn;
+      saveRetro(this.retroOn);
+      paintRetro();
+    };
+    retro.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      this.toggleRetro();
+    });
     const overlay = el("div", "overlay", this.root);
     const overlayBody = el("div", "overlay-body", overlay);
     this.hud = { money, wallet, gears, streak, speed, km, marker, radio, popups, overlay, overlayBody };
@@ -418,6 +440,7 @@ export class Game {
     area.addEventListener("pointercancel", () => (this.touch = null));
     window.addEventListener("keydown", (e) => {
       if (e.repeat) return;
+      if (e.key === "f" || e.key === "F") this.toggleRetro();
       if (this.state !== "play") {
         if ((e.key === " " || e.key === "Enter") && (this.state === "title" || this.time - this.overAt > 1.2)) this.start();
         return;
@@ -438,6 +461,7 @@ export class Game {
     this.hud.overlay.classList.add("show", "title");
     this.sfx.menuMusic();
     this.muteBtn.classList.add("menu");
+    this.retroBtn.classList.add("menu");
     this.hudEl.classList.add("hidden");
     this.hud.overlayBody.innerHTML = `
       <div class="title-top">
@@ -464,6 +488,7 @@ export class Game {
     this.sfx.unlock();
     this.sfx.startRadio();
     this.muteBtn.classList.remove("menu");
+    this.retroBtn.classList.remove("menu");
     this.hud.overlay.classList.remove("show", "title", "over");
     this.hudEl.classList.remove("hidden", "ended");
     this.s = 40;
@@ -506,6 +531,7 @@ export class Game {
     }
     this.hud.overlay.classList.add("show", "over");
     this.muteBtn.classList.add("menu");
+    this.retroBtn.classList.add("menu");
     this.hudEl.classList.add("ended");
     this.hud.overlayBody.innerHTML = `
       <div class="over-title win">ENTREGA CONCLUÍDA!</div>
@@ -804,9 +830,15 @@ export class Game {
     truck.group.rotation.set(Math.atan(track.slopeAt(this.s)), -track.headingAt(this.s) - this.latVel * 0.02, this.latVel * 0.008);
     const chase = Math.floor(this.time * 6) % 3;
     truck.lightMats.forEach((m, i) => m.color.setScalar(i === chase ? 1 : 0.5));
-    truck.glowMats.forEach((m, i) => (m.opacity = i === chase ? 0.85 : 0.3));
+    // point sprites are sized for the canvas; shrink them for the 240-line PS1 buffer
+    const pk = this.retroOn ? Math.min(1, 240 / Math.max(1, this.renderer.domElement.height)) : 1;
+    truck.glowMats.forEach((m, i) => {
+      m.opacity = i === chase ? 0.85 : 0.3;
+      m.size = 0.85 * pk;
+    });
     truck.brakeMat.color.setScalar(this.braking > 0 ? 1 : 0.45);
     truck.brakeGlow.opacity = this.braking > 0 ? 0.9 : 0;
+    truck.brakeGlow.size = 1.3 * pk;
 
     for (const car of this.cars) {
       if (car.s < -9000) {
@@ -859,7 +891,8 @@ export class Game {
     for (const c of this.chunks) c.group.visible = c.s1 > this.s - 60 && c.s0 < this.s + 560;
 
     setTextureTime(this.time);
-    this.renderer.render(this.scene, camera);
+    if (this.retroOn) this.retro.render(this.renderer, this.scene, camera);
+    else this.renderer.render(this.scene, camera);
     this.updateHud();
     if (this.state === "play") this.sfx.updateEngine(this.speed / GEARS[2]);
   }

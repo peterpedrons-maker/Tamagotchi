@@ -59,7 +59,38 @@ function cloudTexture(seed: number): THREE.CanvasTexture {
   });
 }
 
-/** Sky dome, sun, layered hazy mountains (with Mt. Fuji) and pixel clouds; follows the camera. */
+const backdropTex: { hills?: THREE.Texture; mountains?: THREE.Texture } = {};
+
+/** Loads the panorama strips used behind the scenery (call once before the sky is built). */
+export async function loadBackdrops(): Promise<void> {
+  const loader = new THREE.TextureLoader();
+  const base = `${import.meta.env.BASE_URL}textures/`;
+  await Promise.all(
+    (["hills", "mountains"] as const).map(async (name) => {
+      const t = await loader.loadAsync(`${base}${name}.png`);
+      t.wrapS = THREE.RepeatWrapping;
+      t.magFilter = THREE.NearestFilter;
+      t.minFilter = THREE.LinearFilter;
+      t.generateMipmaps = false;
+      backdropTex[name] = t;
+    }),
+  );
+}
+
+/** An open cylinder showing a 360° panorama strip; its bottom sinks well below the horizon. */
+function backdrop(tex: THREE.Texture | undefined, radius: number, height: number, bottom: number, turn: number, order: number): THREE.Mesh {
+  const geo = new THREE.CylinderGeometry(radius, radius, height, 96, 1, true);
+  geo.translate(0, bottom + height / 2, 0);
+  geo.rotateY(turn);
+  const mesh = new THREE.Mesh(
+    geo,
+    basic({ map: tex, transparent: true, alphaTest: 0.4, side: THREE.BackSide, fog: false, depthWrite: false }),
+  );
+  mesh.renderOrder = order;
+  return mesh;
+}
+
+/** Sky dome, sun, photo backdrops (with Mt. Fuji) and pixel clouds; follows the camera. */
 export function makeSky(): THREE.Group {
   const group = new THREE.Group();
 
@@ -90,25 +121,14 @@ export function makeSky(): THREE.Group {
   sun.renderOrder = -9.5;
   group.add(sun);
 
-  // three mountain rings, paler with distance, fading into the haze at their feet
+  // photographic backdrops (Poly Haven CC0 panoramas): far hazy mountains, Mt. Fuji, then forested hills
   const rand = mulberry32(42);
-  const mountains = new GeoBuilder();
-  const ring = (r: number, count: number, w: [number, number], h: [number, number], color: number) => {
-    for (let k = 0; k < count; k++) {
-      const a = (k / count) * Math.PI * 2 + rand() * 0.12;
-      const ww = w[0] + rand() * (w[1] - w[0]);
-      const hh = h[0] + rand() * (h[1] - h[0]);
-      mountains.cone(ww, hh, 5 + Math.floor(rand() * 3), color, [Math.sin(a) * r, hh / 2 - 30, -Math.cos(a) * r], [0, rand() * 6, 0]);
-    }
-  };
-  ring(1220, 44, [150, 260], [120, 230], 0xa9bfcc);
-  ring(1040, 36, [120, 220], [80, 160], 0x8eabb8);
-  ring(860, 30, [100, 190], [45, 110], 0x6f9488);
-  // Mt. Fuji, off to the right of the starting direction
+  group.add(backdrop(backdropTex.mountains, 1420, 325, -30, 0.6, -9.3));
+  const fuji = new GeoBuilder();
   const fa = 0.9;
-  mountains.cone(440, 380, 12, 0x7c98b6, [Math.sin(fa) * 1300, 160, -Math.cos(fa) * 1300]);
-  mountains.cone(160, 138, 12, 0xf4f7fa, [Math.sin(fa) * 1300, 282, -Math.cos(fa) * 1300]);
-  const mGeo = mountains.build();
+  fuji.cone(330, 300, 12, 0x8aa3bd, [Math.sin(fa) * 1300, 120, -Math.cos(fa) * 1300]);
+  fuji.cone(124, 110, 12, 0xf4f7fa, [Math.sin(fa) * 1300, 215, -Math.cos(fa) * 1300]);
+  const mGeo = fuji.build();
   // aerial perspective: blend each vertex towards the haze near the ground
   const mc = mGeo.getAttribute("color") as THREE.BufferAttribute;
   const mp = mGeo.getAttribute("position") as THREE.BufferAttribute;
@@ -118,8 +138,9 @@ export function makeSky(): THREE.Group {
     mc.setXYZ(i, c.r, c.g, c.b);
   }
   const mMesh = new THREE.Mesh(mGeo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
-  mMesh.renderOrder = -9;
+  mMesh.renderOrder = -9.2;
   group.add(mMesh);
+  group.add(backdrop(backdropTex.hills, 1000, 180, -20, 2.4, -9));
 
   // pixel clouds
   const cloudTex = [cloudTexture(3), cloudTexture(8), cloudTexture(15), cloudTexture(21)];

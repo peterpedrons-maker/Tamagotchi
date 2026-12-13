@@ -16,12 +16,18 @@ que vai pagar os enfeites da futura oficina.
   no asfalto e cromado com reflexo do céu
 - O caminhão dekotora é feito por código, com texturas pintadas no estilo PS1 (cabine,
   portas, murais, andon) e lanternas redondas com brilho
+- Cidades com ruas laterais, calçadas, ruas transversais e muros de lote; sítios ligados à
+  rodovia por estradas de terra
+- Fundo com fotos panorâmicas CC0 do [Poly Haven](https://polyhaven.com) (morros e
+  montanhas, `tools/build_backdrop.py`) e o Monte Fuji
+- Filtro PS1 opcional (botão ou tecla F): imagem de 240 linhas, cor de 15 bits com
+  pontilhado, leve borrão de vídeo composto e linhas de varredura
 - Viaduto do Shinkansen ao lado da rodovia (com túneis nos morros) e barcos no mar
 - HUD de painel de caminhão: velocímetro analógico, placas laqueadas, rota Tōkaidō com
   estações, placa verde de rodovia e rádio com visor
 - Sete câmeras (botão CÂMERA ou tecla C): atrás, longe, aérea, lateral, frente, cinema e
   para-choque
-- A estrada, as casas japonesas e as montanhas são feitas por código; carros, caminhões,
+- A estrada e as casas japonesas são feitas por código; carros, caminhões,
   árvores, casas e prédios das cidades são modelos CC0 (Kenney e Quaternius)
 - Rádio do caminhão com músicas japonesas do Maou-Damashii (音楽：魔王魂) e efeitos
   sonoros gravados; créditos em `public/audio/CREDITS.txt`

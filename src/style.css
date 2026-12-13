@@ -679,6 +679,15 @@ body {
   bottom: max(16px, env(safe-area-inset-bottom));
 }
 
+.retro {
+  top: calc(max(10px, env(safe-area-inset-top)) + 168px);
+}
+
+.retro.menu {
+  right: auto;
+  left: 12px;
+}
+
 .hud.ended .hud-streak,
 .hud.ended .hud-radio,
 .hud.ended .hud-bottom {

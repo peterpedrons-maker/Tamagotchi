@@ -84,3 +84,10 @@ export function makeTrain(kind: "bullet" | "local", dir: number, track: number):
   }
   return { cars, s: 0, dir, speed: kind === "bullet" ? 62 : 34, track, active: false, wait: 0 };
 }
+
+/** Concrete block wall (ブロック塀) along a house lot, one metre long; scaled along Z. */
+export const blockWall = new GeoBuilder()
+  .tile(Tile.Concrete)
+  .box(0.18, 1.15, 1, 0xc9c6bc, [0, 0.575, 0])
+  .box(0.26, 0.08, 1, 0xa9a69c, [0, 1.19, 0])
+  .build();

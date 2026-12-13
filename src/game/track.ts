@@ -18,7 +18,7 @@ import {
   vertexMat,
 } from "./models";
 import { GeoBuilder } from "./geo";
-import { tunnelPortal, viaductDeck, viaductMast, viaductPier } from "./railway";
+import { blockWall, tunnelPortal, viaductDeck, viaductMast, viaductPier } from "./railway";
 import { Tile, terrainMaterial, texturedMaterial } from "./pixel";
 import { lambert } from "./materials";
 import { model } from "./assets";
@@ -44,13 +44,19 @@ const COMMON = ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_5"];
 const AUTUMN = ["CommonTree_Autumn_1", "CommonTree_Autumn_3"];
 const BIRCH = ["BirchTree_1", "BirchTree_2"];
 const BUSHES = ["Bush_1", "Bush_2", "BushBerries_1"];
-const K_HOUSES = ["a", "c", "d", "e", "h", "i", "j", "m", "o", "s"].map((n) => `house-${n}`);
 const K_OFFICES = ["a", "b", "d", "f", "g", "i", "k", "skyscraper-a"].map((n) => `office-${n}`);
 const BOATS = ["boat-fishing-small", "boat-fishing-small", "boat-sail-a", "boat-tug-a", "boat-tug-c", "boat-house-c", "buoy-flag"];
+/** Kenney houses that fit a 10 m lot. */
+const K_ROW_HOUSES = ["a", "c", "e", "h", "i", "j", "o", "s"].map((n) => `house-${n}`);
 const K_FACTORIES = ["h", "i", "k", "o", "s"].map((n) => `factory-${n}`);
 const SAKURA = ["CommonTree_1", "CommonTree_2", "CommonTree_3"];
 /** Utility poles: every POLE_EVERY segments, POLE_LAT metres from the centre line. */
 const POLE_EVERY = 8;
+/** Local street layout (distances from the centre line, metres). */
+const STREET = { walkIn: 12.4, roadIn: 14.6, roadOut: 20.4, walkOut: 22.2, backIn: 43, backOut: 48 };
+/** Cross streets: one segment wide, every CROSS_EVERY segments. */
+const CROSS_EVERY = 14;
+const CROSS_AT = 7;
 /** Yaw that turns the Kenney light's arm (+Z in the model) towards the road for the right-hand side. */
 const LIGHT_YAW = Math.PI / 2;
 const POLE_LAT = 14;
@@ -228,12 +234,12 @@ export class Track {
       ["SUSHI", "MARE ALTA", "#f3f3ef", "#c8202a"],
     ];
     for (let i = 0; i < this.n; i += 1) {
-      if ((this.zoneL[i] === "town" || this.zoneL[i] === "fields") && rand() < 0.012) {
+      if (this.zoneL[i] === "fields" && rand() < 0.02) {
         const ad = ads[Math.floor(rand() * ads.length)];
         this.landmarks.push({
           kind: "billboard",
           s: i * SEG,
-          lat: rand() < 0.5 ? -21 : 24,
+          lat: rand() < 0.5 ? -26 : 27,
           text: [ad[0], ad[1]],
           colors: [ad[2], ad[3]],
         });
@@ -364,6 +370,20 @@ export class Track {
     }
   }
 
+  /** Town or fields with a local street on this side (needs a few segments of the same zone). */
+  streetZone(i: number, side: number): Zone | null {
+    if (i < 0 || i >= this.n) return null;
+    const zones = side < 0 ? this.zoneL : this.zoneR;
+    const z = zones[i];
+    if (z !== "town" && z !== "fields") return null;
+    // fade out where the terrain starts to climb into the next zone
+    for (const k of [-4, 4]) {
+      const j = i + k;
+      if (j >= 0 && j < this.n && zones[j] !== z && zones[j] !== "town" && zones[j] !== "fields") return null;
+    }
+    return z;
+  }
+
   private poleZone(i: number, side: number): boolean {
     if (i < 0 || i >= this.n) return false;
     const z = side < 0 ? this.zoneL[i] : this.zoneR[i];
@@ -430,6 +450,82 @@ export class Track {
       quad(sa, sb, ROAD_HALF - 0.35, 0.12);
       if (i % 4 < 2) for (const lat of [-LANE_W, 0, LANE_W]) quad(sa, sb, lat, 0.13);
     }
+    // local streets beside the expressway: a frontage road with sidewalks, a back
+    // street and cross streets in towns; a gravel farm road through the fields
+    const sp: number[] = [];
+    const sc: number[] = [];
+    const st: number[] = [];
+    const sl: number[] = [];
+    const pt = (s: number, lat: number, lift: number) => {
+      const i = Math.min(this.n - 2, Math.max(0, Math.floor(s / SEG)));
+      return this.pos(s, lat, v, this.groundOffset(i, lat) + lift).toArray();
+    };
+    /** Patch between arc positions sa..sb and lateral offsets la..lb (la < lb). */
+    const patch = (sa: number, sb: number, la: number, lb: number, lift: number, tile: Tile, color: number) => {
+      col.setHex(color);
+      const steps = Math.max(1, Math.ceil((lb - la) / 6));
+      for (let k = 0; k < steps; k++) {
+        const a0 = la + ((lb - la) * k) / steps;
+        const a1 = la + ((lb - la) * (k + 1)) / steps;
+        const p1 = pt(sa, a0, lift);
+        const p2 = pt(sa, a1, lift);
+        const p3 = pt(sb, a1, lift);
+        const p4 = pt(sb, a0, lift);
+        sp.push(...p1, ...p2, ...p3, ...p1, ...p3, ...p4);
+        for (let q = 0; q < 6; q++) {
+          sc.push(col.r, col.g, col.b);
+          st.push(tile);
+        }
+        sl.push(a0, a1, a1, a0, a1, a0);
+      }
+    };
+    /** Same, mirrored to the given side of the road. */
+    const sidePatch = (side: number, sa: number, sb: number, d0: number, d1: number, lift: number, tile: Tile, color: number) =>
+      side > 0 ? patch(sa, sb, d0, d1, lift, tile, color) : patch(sa, sb, -d1, -d0, lift, tile, color);
+    const mark = (side: number, sa: number, sb: number, d: number, w: number) => {
+      const lat = side * d;
+      const p1 = pt(sa, lat - w, 0.1);
+      const p2 = pt(sa, lat + w, 0.1);
+      const p3 = pt(sb, lat + w, 0.1);
+      const p4 = pt(sb, lat - w, 0.1);
+      lp.push(...p1, ...p2, ...p3, ...p1, ...p3, ...p4);
+    };
+    for (let i = i0; i < i1; i++) {
+      const sa = i * SEG;
+      const sb = sa + SEG;
+      for (const side of [-1, 1]) {
+        const z = this.streetZone(i, side);
+        if (z === "town") {
+          sidePatch(side, sa, sb, STREET.walkIn, STREET.roadIn, 0.12, Tile.Paving, 0xbdb8ac);
+          sidePatch(side, sa, sb, STREET.roadIn, STREET.roadOut, 0.07, Tile.Asphalt, 0x55585d);
+          sidePatch(side, sa, sb, STREET.roadOut, STREET.walkOut, 0.12, Tile.Paving, 0xbdb8ac);
+          sidePatch(side, sa, sb, STREET.backIn - 1.2, STREET.backIn, 0.12, Tile.Paving, 0xb3aea2);
+          sidePatch(side, sa, sb, STREET.backIn, STREET.backOut, 0.07, Tile.Asphalt, 0x585b60);
+          sidePatch(side, sa, sb, STREET.backOut, STREET.backOut + 1.2, 0.12, Tile.Paving, 0xb3aea2);
+          if (i % 2 === 0) mark(side, sa + 0.5, sb - 0.5, (STREET.roadIn + STREET.roadOut) / 2, 0.08);
+          // cross streets every CROSS_EVERY segments, from the frontage road to the back street and beyond
+          if (i % CROSS_EVERY === CROSS_AT) {
+            sidePatch(side, sa, sb, STREET.walkOut, STREET.backIn - 1.2, 0.075, Tile.Asphalt, 0x55585d);
+            sidePatch(side, sa, sb, STREET.backOut + 1.2, 82, 0.075, Tile.Asphalt, 0x55585d);
+          }
+        } else if (z === "fields") {
+          sidePatch(side, sa, sb, STREET.roadIn, STREET.roadIn + 4, 0.06, Tile.Gravel, 0xa39a84);
+          if (i % CROSS_EVERY === CROSS_AT) sidePatch(side, sa, sb, STREET.roadIn + 4, 60, 0.06, Tile.Dirt, 0x9a8a6c);
+        }
+      }
+    }
+    if (sp.length) {
+      const sg = new THREE.BufferGeometry();
+      sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+      sg.setAttribute("color", new THREE.Float32BufferAttribute(sc, 3));
+      sg.setAttribute("tile", new THREE.Float32BufferAttribute(st, 1));
+      sg.setAttribute("lat", new THREE.Float32BufferAttribute(sl, 1));
+      sg.computeVertexNormals();
+      sg.computeBoundingSphere();
+      const streetMesh = new THREE.Mesh(sg, streetMat);
+      streetMesh.receiveShadow = true;
+      group.add(streetMesh);
+    }
     const lg = new THREE.BufferGeometry();
     lg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3));
     lg.computeBoundingSphere();
@@ -456,6 +552,7 @@ export class Track {
     const underViaduct = (side: number, dist: number) => side < 0 && Math.abs(dist + VIADUCT_LAT) < 8;
     const wires: number[] = [];
     const tufts: THREE.Matrix4[] = [];
+    const walls: THREE.Matrix4[] = [];
     const dummy = new THREE.Object3D();
     dummy.rotation.order = "YXZ";
     const rand = mulberry32(i0 * 7 + 3);
@@ -519,7 +616,8 @@ export class Track {
         const tuftCount = zone === "fields" || zone === "town" ? 4 : zone === "forest" ? 3 : 2;
         for (let k = 0; k < tuftCount; k++) {
           const sc = 0.7 + rand() * 0.6;
-          tufts.push(place(s + rand() * SEG, side * (9.4 + rand() * 22), rand() * 6, sc, sc * (0.8 + rand() * 0.4), sc));
+          const span = this.streetZone(i, side) ? 2.8 : 22;
+          tufts.push(place(s + rand() * SEG, side * (9.4 + rand() * span), rand() * 6, sc, sc * (0.8 + rand() * 0.4), sc));
         }
         const density = zone === "forest" ? 1.5 : zone === "mountain" ? 1.1 : zone === "fields" ? 0.3 : 0.3;
         let count = Math.floor(density + rand());
@@ -527,6 +625,10 @@ export class Track {
           const dist = 13 + rand() * 80;
           const lat = side * dist;
           if (underViaduct(side, dist)) continue;
+          // keep the streets and the house lots clear
+          const sz = this.streetZone(i, side);
+          if (sz === "town" && dist < 64) continue;
+          if (sz === "fields" && dist < 30) continue;
           const shade = 0.85 + rand() * 0.25;
           const ss = s + rand() * SEG;
           if (dist > 42) {
@@ -564,32 +666,59 @@ export class Track {
         // cherry trees lining the road in towns and fields
         if ((zone === "town" || zone === "fields") && rand() < 0.09) {
           const sc = 2.3 + rand() * 0.7;
-          addProp(sakuraTree(SAKURA[Math.floor(rand() * SAKURA.length)]), place(s + rand() * SEG, side * (11.5 + rand() * 4), rand() * 6, sc, sc, sc));
+          const d = this.streetZone(i, side) ? 10.8 + rand() * 1.2 : 11.5 + rand() * 4;
+          addProp(sakuraTree(SAKURA[Math.floor(rand() * SAKURA.length)]), place(s + rand() * SEG, side * d, rand() * 6, sc, sc, sc));
         }
-        const houseChance = zone === "town" ? 0.85 : zone === "fields" ? 0.12 : 0;
+        // houses in lots along the local streets, front to the street, behind a block wall
         const facing = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-        if (i % 2 === 0 && rand() < houseChance) {
-          let lat = side * (19 + rand() * 40);
-          if (underViaduct(side, -lat)) lat = side * (46 + rand() * 25);
-          const r = rand();
-          const kRoof = ROOF_COLORS[Math.floor(rand() * ROOF_COLORS.length)];
-          const kWall = WALL_COLORS[Math.floor(rand() * WALL_COLORS.length)];
-          if (zone === "town" && r < 0.18) {
-            // offices and apartment blocks (Kenney City Kit), set further back
-            const name = K_OFFICES[Math.floor(rand() * K_OFFICES.length)];
-            const sc = 9.5 + rand() * 2;
-            addProp(kenneyBuilding(name, kRoof, kWall), place(s, side * (side < 0 ? 50 + rand() * 25 : 32 + rand() * 40), facing, sc, sc, sc), 0.92 + rand() * 0.12);
-          } else if (zone === "town" && r < 0.26) {
-            const name = K_FACTORIES[Math.floor(rand() * K_FACTORIES.length)];
-            const sc = 10 + rand() * 2;
-            addProp(kenneyBuilding(name, kRoof, kWall), place(s, side * (side < 0 ? 50 + rand() * 25 : 30 + rand() * 40), facing, sc, sc, sc), 0.92 + rand() * 0.12);
-          } else if (r < 0.62) {
-            const name = K_HOUSES[Math.floor(rand() * K_HOUSES.length)];
-            const sc = 6 + rand() * 0.8;
-            addProp(kenneyBuilding(name, kRoof, kWall), place(s, lat, facing + (rand() < 0.15 ? Math.PI / 2 : 0), sc, sc, sc), 0.94 + rand() * 0.1);
+        const sz = this.streetZone(i, side);
+        const nearCross = Math.abs((i % CROSS_EVERY) - CROSS_AT) <= 1;
+        const shade = () => 0.94 + rand() * 0.1;
+        const kRoof = () => ROOF_COLORS[Math.floor(rand() * ROOF_COLORS.length)];
+        const kWall = () => WALL_COLORS[Math.floor(rand() * WALL_COLORS.length)];
+        /** A house whose front sits `front` metres from the centre line. */
+        const house = (front: number) => {
+          if (rand() < 0.5) {
+            const name = K_ROW_HOUSES[Math.floor(rand() * K_ROW_HOUSES.length)];
+            const sc = 6.2 + rand() * 0.5;
+            addProp(kenneyBuilding(name, kRoof(), kWall()), place(s, side * (front + 3.5), facing, sc, sc, sc), shade());
           } else {
-            const geo = HOUSES[Math.floor(rand() * HOUSES.length)];
-            addProp(geo, place(s, lat, facing + (rand() < 0.2 ? Math.PI / 2 : 0), 1, 1, 1), 0.94 + rand() * 0.1);
+            addProp(HOUSES[Math.floor(rand() * HOUSES.length)], place(s, side * (front + 4.8), facing, 1, 1, 1), shade());
+          }
+        };
+        const lotWall = (d: number) => {
+          for (const dz of [-3.3, 3.3]) walls.push(place(s + dz, side * d, 0, 1, 1, 3.4));
+        };
+        if (sz === "town" && i % 2 === 0 && !nearCross) {
+          // row A on the frontage road
+          lotWall(STREET.walkOut + 0.3);
+          house(STREET.walkOut + 1.0);
+          // row B on the back street: houses, or offices and small factories
+          const r = rand();
+          if (r < 0.2) {
+            const name = K_OFFICES[Math.floor(rand() * K_OFFICES.length)];
+            const sc = 9 + rand() * 1.5;
+            addProp(kenneyBuilding(name, kRoof(), kWall()), place(s, side * (STREET.backOut + 1.4 + 5.5), facing, sc, sc, sc), shade());
+          } else if (r < 0.3) {
+            const name = K_FACTORIES[Math.floor(rand() * K_FACTORIES.length)];
+            const sc = 9 + rand() * 1.5;
+            addProp(kenneyBuilding(name, kRoof(), kWall()), place(s, side * (STREET.backOut + 1.4 + 6.5), facing, sc, sc, sc), shade());
+          } else if (r < 0.92) {
+            lotWall(STREET.backOut + 1.5);
+            house(STREET.backOut + 2.2);
+          }
+          // the odd tall block further back
+          if (rand() < 0.12) {
+            const name = K_OFFICES[Math.floor(rand() * K_OFFICES.length)];
+            const sc = 10 + rand() * 2;
+            addProp(kenneyBuilding(name, kRoof(), kWall()), place(s, side * (70 + rand() * 12), facing, sc, sc, sc), shade());
+          }
+        } else if (sz === "fields" && i % 6 === 0 && !nearCross && rand() < 0.4) {
+          // farmhouse on the farm road, sometimes with a small barn
+          house(STREET.roadIn + 4.8);
+          if (rand() < 0.35) {
+            const sc = 7;
+            addProp(kenneyBuilding("factory-k", kRoof(), kWall()), place(s + 9, side * (STREET.roadIn + 12), facing, sc, sc, sc), shade());
           }
         }
       }
@@ -611,6 +740,7 @@ export class Track {
     inst(viaductPier, vertexMat, piers);
     inst(viaductMast, vertexMat, masts);
     inst(tunnelPortal, vertexMat, portals);
+    inst(blockWall, vertexMat, walls);
     for (const [geo, list] of props) {
       const m = new THREE.InstancedMesh(geo, geo.userData.imported ? propMat : vertexMat, list.length);
       list.forEach((t, k) => {
@@ -717,6 +847,10 @@ export class Track {
 }
 
 const terrainMat = terrainMaterial();
+const streetMat = terrainMaterial();
+streetMat.polygonOffset = true;
+streetMat.polygonOffsetFactor = -1;
+streetMat.polygonOffsetUnits = -1;
 const lineMat = lambert({ color: 0xe9e9e2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const wireMat = new THREE.LineBasicMaterial({ color: 0x2b2a28 });
 /** Imported models: simplified meshes can have flipped faces, so draw both sides. */

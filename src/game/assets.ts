@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { loadTiles, Tile } from "./pixel";
+import { loadBackdrops } from "./sky";
 
 /**
  * CC0 low-poly models (Kenney Car Kit, Quaternius nature + buildings), converted
@@ -30,7 +31,7 @@ const LIST: Record<string, string[]> = {
     "PalmTree_2",
   ],
   kenney: [
-    ...["a", "c", "d", "e", "h", "i", "j", "m", "o", "s"].map((n) => `house-${n}`),
+    ...["a", "c", "e", "h", "i", "j", "o", "s"].map((n) => `house-${n}`),
     ...["a", "b", "d", "f", "g", "i", "k", "skyscraper-a"].map((n) => `office-${n}`),
     ...["h", "i", "k", "o", "s"].map((n) => `factory-${n}`),
     "light-curved",
@@ -133,7 +134,7 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
       onProgress?.(++done, total);
     }),
   ];
-  const tiles = loadTiles();
+  const tiles = Promise.all([loadTiles(), loadBackdrops()]);
   await Promise.all(
     jobs.map(async ({ dir, name }) => {
       const gltf = await loader.loadAsync(`${base}${dir}/${name}.glb`);
