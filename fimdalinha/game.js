@@ -1422,7 +1422,7 @@ function fxUpdate(dt){
  for(const b of FX.rings){if(b.t>=b.life){b.m.visible=false;continue}b.t+=dt;const f=b.t/b.life;b.m.scale.setScalar(b.r*(.2+.9*f));b.m.material.opacity=.8*(1-f)}
 }
 let PF,PL,PC,BM;  // partículas brilhantes, partículas com luz, moedas, feixes
-function explosion(x,y,z,r,big){dayFlash(x,y,z,big);if(XAD){fxBoom(x,y,z,r,big);fxRing(x,y,z,r*1.15,'#ffe2a0',.4);if(y-heightAt(x,z)<1.6)scorch(x,z,r*.85);for(let i=0;i<(big?6:3);i++){const a=R(0,TAU),sp=R(3,7);PL.emit(x,y+.3,z,Math.cos(a)*sp,R(4,8),Math.sin(a)*sp,R(.6,1),R(.14,.24),.05,pick(['#6b5038','#8a6a4a','#4a3a2a']),{grav:22,drag:.6,floor:y})}return}if(SFI){softFire(x,y+.4,z,big?9:5,r*.55,big);softSmoke(x,y+.5,z,big?9:5,r*.6,'#5e5650',.7,big?2.2:1.6);if(y-heightAt(x,z)<1.6)scorch(x,z,r*.85)}
+function explosion(x,y,z,r,big){dayFlash(x,y,z,big);if(XAD){fxBoom(x,y,z,r,big);fxBall(x,y+.5,z,r*.5,'#ffd070',big?.3:.22);fxRing(x,y,z,r*1.15,'#ffe2a0',.4);if(y-heightAt(x,z)<1.6)scorch(x,z,r*.85);for(let i=0;i<(big?10:6);i++){const a=R(0,TAU),sp=R(3,7);PL.emit(x,y+.3,z,Math.cos(a)*sp,R(4,8),Math.sin(a)*sp,R(.6,1),R(.14,.24),.05,pick(['#6b5038','#8a6a4a','#4a3a2a']),{grav:22,drag:.6,floor:y})}return}if(SFI){softFire(x,y+.4,z,big?9:5,r*.55,big);softSmoke(x,y+.5,z,big?9:5,r*.6,'#5e5650',.7,big?2.2:1.6);if(y-heightAt(x,z)<1.6)scorch(x,z,r*.85)}
  fxBall(x,y+.4,z,r*.75,'#ffcf5a',big?.42:.3);fxBall(x,y+.6,z,r*.45,'#fff6d0',.16);fxRing(x,y,z,r*1.15,'#ffe2a0',.4);
  const n=big?26:14;for(let i=0;i<n;i++){const a=R(0,TAU),sp=R(3,9)*r/3;PF.emit(x,y+.5,z,Math.cos(a)*sp,R(3,9),Math.sin(a)*sp,R(.25,.5),R(.18,.32),0,pick(['#ffd04a','#ff8a3a','#fff1a0']),{grav:14,drag:2})}
  for(let i=0;i<(big?5:3);i++){const a=R(0,TAU),sp=R(1,3.5);PL.emit(x+R(-.5,.5),y+.6,z+R(-.5,.5),Math.cos(a)*sp,R(1.5,4),Math.sin(a)*sp,R(.7,1.3),R(.45,.8)*r/3,R(.9,1.4)*r/3,pick(['#5a5450','#77706a','#8a837c']),{grav:-1.5,drag:2.2})}
@@ -1447,9 +1447,9 @@ class SoftP{
   this.pos=new Float32Array(max*3);this.col=new Float32Array(max*3);this.sz=new Float32Array(max);this.al=new Float32Array(max);
   g.setAttribute('position',new THREE.BufferAttribute(this.pos,3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('color',new THREE.BufferAttribute(this.col,3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('size',new THREE.BufferAttribute(this.sz,1).setUsage(THREE.DynamicDrawUsage));g.setAttribute('alpha',new THREE.BufferAttribute(this.al,1).setUsage(THREE.DynamicDrawUsage));
-  this.mat=new THREE.ShaderMaterial({uniforms:{map:{value:tex},uH:{value:800}},transparent:true,depthWrite:false,blending:additive?THREE.AdditiveBlending:THREE.NormalBlending,
-   vertexShader:'attribute float size;attribute float alpha;attribute vec3 color;varying vec3 vC;varying float vA;uniform float uH;void main(){vC=color;vA=alpha;vec4 mv=modelViewMatrix*vec4(position,1.);mv.z+=size*.6;gl_Position=projectionMatrix*mv;gl_PointSize=size*projectionMatrix[1][1]*uH*.5;}',
-   fragmentShader:'uniform sampler2D map;varying vec3 vC;varying float vA;void main(){vec4 t=texture2D(map,gl_PointCoord);gl_FragColor=vec4(vC*t.rgb,t.a*vA);if(gl_FragColor.a<.004)discard;}'});
+  this.mat=new THREE.ShaderMaterial({uniforms:{map:{value:tex},uH:{value:800},uRc:{value:additive?.8:1.6}},transparent:true,depthWrite:false,extensions:{fragDepth:true},blending:additive?THREE.AdditiveBlending:THREE.NormalBlending,
+   vertexShader:'attribute float size;attribute float alpha;attribute vec3 color;varying vec3 vC;varying float vA,vZ0,vZd;uniform float uH,uRc;void main(){vC=color;vA=alpha;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;float rad=min(size*.45,uRc);vec4 cf=projectionMatrix*vec4(mv.xyz+vec3(0.,0.,rad),1.);vZ0=gl_Position.z/gl_Position.w;vZd=vZ0-cf.z/cf.w;gl_PointSize=size*projectionMatrix[1][1]*uH*.5;}',
+   fragmentShader:'uniform sampler2D map;varying vec3 vC;varying float vA,vZ0,vZd;void main(){{vec2 q0=gl_PointCoord-.5;float h=sqrt(max(0.,1.-dot(q0,q0)*4.));gl_FragDepthEXT=(vZ0-vZd*h)*.5+.5;}vec4 t=texture2D(map,gl_PointCoord);gl_FragColor=vec4(vC*t.rgb,t.a*vA);if(gl_FragColor.a<.004)discard;}'});
   this.pts=new THREE.Points(g,this.mat);this.pts.frustumCulled=false;this.pts.renderOrder=3;g.setDrawRange(0,0);scene.add(this.pts);this.g=g}
  emit(x,y,z,vx,vy,vz,life,s0,s1,col,a0=1,o={}){if(this.p.length>=this.max)this.p.shift();const c=typeof col==='string'?_c.set(col):col;
   this.p.push({x,y,z,vx,vy,vz,t:0,life,s0,s1,r:c.r,g:c.g,b:c.b,a0,grav:o.grav??0,drag:o.drag??1.5,fin:o.fin??.15,c2:o.c2?new THREE.Color(o.c2):null})}
@@ -1513,9 +1513,9 @@ class AtlasP{
   this.pos=new Float32Array(max*3);this.col=new Float32Array(max*3);this.sz=new Float32Array(max);this.al=new Float32Array(max);this.ce=new Float32Array(max);this.ro=new Float32Array(max);
   const A=(k,a,n)=>g.setAttribute(k,new THREE.BufferAttribute(a,n).setUsage(THREE.DynamicDrawUsage));A('position',this.pos,3);A('color',this.col,3);A('size',this.sz,1);A('alpha',this.al,1);A('cell',this.ce,1);A('rot',this.ro,1);
   const tex=new THREE.TextureLoader().load(url);tex.userData.keep=1;tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.anisotropy=1;
-  this.mat=new THREE.ShaderMaterial({uniforms:{map:{value:tex},uH:{value:800}},transparent:true,depthWrite:false,depthTest:!additive,blending:additive?THREE.AdditiveBlending:THREE.NormalBlending,
-   vertexShader:'attribute float size;attribute float alpha;attribute float cell;attribute float rot;attribute vec3 color;varying vec3 vC;varying float vA,vCe,vR;uniform float uH;void main(){vC=color;vA=alpha;vCe=cell;vR=rot;vec4 mv=modelViewMatrix*vec4(position,1.);mv.z+=size*.8+1.5;gl_Position=projectionMatrix*mv;gl_PointSize=min(size*projectionMatrix[1][1]*uH*.5,1024.);}',
-   fragmentShader:'uniform sampler2D map;varying vec3 vC;varying float vA,vCe,vR;void main(){vec2 p=gl_PointCoord-.5;float c=cos(vR),s=sin(vR);p=vec2(c*p.x-s*p.y,s*p.x+c*p.y)+.5;if(p.x<.01||p.x>.99||p.y<.01||p.y>.99)discard;float cx=mod(vCe,8.),cy=floor(vCe/8.);vec4 t=texture2D(map,vec2((cx+p.x)/8.,1.-(cy+p.y)/4.));gl_FragColor=vec4(vC*t.rgb,t.a*vA);if(gl_FragColor.a<.004)discard;}'});
+  this.mat=new THREE.ShaderMaterial({uniforms:{map:{value:tex},uH:{value:800},uRc:{value:additive?.8:1.6}},transparent:true,depthWrite:false,extensions:{fragDepth:true},blending:additive?THREE.AdditiveBlending:THREE.NormalBlending,
+   vertexShader:'attribute float size;attribute float alpha;attribute float cell;attribute float rot;attribute vec3 color;varying vec3 vC;varying float vA,vCe,vR,vZ0,vZd;uniform float uH,uRc;void main(){vC=color;vA=alpha;vCe=cell;vR=rot;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;float rad=min(size*.45,uRc);vec4 cf=projectionMatrix*vec4(mv.xyz+vec3(0.,0.,rad),1.);vZ0=gl_Position.z/gl_Position.w;vZd=vZ0-cf.z/cf.w;gl_PointSize=min(size*projectionMatrix[1][1]*uH*.5,1024.);}',
+   fragmentShader:'uniform sampler2D map;varying vec3 vC;varying float vA,vCe,vR,vZ0,vZd;void main(){{vec2 q0=gl_PointCoord-.5;float h=sqrt(max(0.,1.-dot(q0,q0)*4.));gl_FragDepthEXT=(vZ0-vZd*h)*.5+.5;}vec2 p=gl_PointCoord-.5;float c=cos(vR),s=sin(vR);p=vec2(c*p.x-s*p.y,s*p.x+c*p.y)+.5;if(p.x<.01||p.x>.99||p.y<.01||p.y>.99)discard;float cx=mod(vCe,8.),cy=floor(vCe/8.);vec4 t=texture2D(map,vec2((cx+p.x)/8.,1.-(cy+p.y)/4.));gl_FragColor=vec4(vC*t.rgb,t.a*vA);if(gl_FragColor.a<.004)discard;}'});
   this.pts=new THREE.Points(g,this.mat);this.pts.frustumCulled=false;this.pts.renderOrder=ro||3;g.setDrawRange(0,0);scene.add(this.pts);this.g=g}
  /* o: {v:[vx,vy,vz], life, s0, s1, col, c2, a, cell, rot, spin, grav, drag, fin, sz(curva: 0=raiz,1=linear,2=rápido)} */
  emit(x,y,z,o){if(this.p.length>=this.max)this.p.shift();const c=_c.set(o.col||'#ffffff');const v=o.v||[0,0,0];const cell=Array.isArray(o.cell)?pick(o.cell):(o.cell||0);
@@ -1586,8 +1586,8 @@ function fxBoom(x,y,z,r,big){if(!XAD)return;const k=r/3;
 /* ---------- melhorias, construção e conserto ---------- */
 function fxUpgrade(x,y,z,col='#ffd04a',big){if(!XAD)return;const s=big?1.4:1;
  XAD.emit(x,y,z,{cell:XA.FLARE,life:.35,s0:6*s,s1:3*s,col:'#fff6d8',a:1,fin:.01,rot:0});
- XAD.emit(x,y-.6,z,{cell:XA.RUNE,life:1,s0:1.5*s,s1:4.8*s,col,a:1,fin:.04,spin:2.5,sz:2,fo:.6});XAD.emit(x,y-.6,z,{cell:XA.RUNE,life:1,s0:1.5*s,s1:4.8*s,col:'#ffffff',a:.5,fin:.04,spin:-2,sz:2,fo:.6});
- XAD.emit(x,y-.6,z,{cell:XA.RING,life:.6,s0:.5,s1:5*s,col,a:.8,fin:.01,sz:2});
+ XAD.emit(x,y+.3,z,{cell:XA.RUNE,life:1,s0:1.5*s,s1:4.8*s,col,a:1,fin:.04,spin:2.5,sz:2,fo:.6});XAD.emit(x,y+.3,z,{cell:XA.RUNE,life:1,s0:1.5*s,s1:4.8*s,col:'#ffffff',a:.5,fin:.04,spin:-2,sz:2,fo:.6});
+ XAD.emit(x,y+.3,z,{cell:XA.RING,life:.6,s0:.5,s1:5*s,col,a:.8,fin:.01,sz:2});
  /* coluna de luz */
  _tq1.set(x,y-1,z);_tq2.set(x,y+6*s,z);glowBeam(_tq1,_tq2,.55*s,.5,'#fffbe8',col);for(let i=0;i<6;i++)XAD.emit(x,y-.5+i*.9*s,z,{cell:XA.GLOW,delay:i*.04,life:.5,s0:1.6*s,s1:.6,col,a:.7,fin:.05,sz:1});
  /* estrelas subindo em espiral */
