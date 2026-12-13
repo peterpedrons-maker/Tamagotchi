@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 type V3 = [number, number, number];
@@ -43,6 +44,15 @@ export class GeoBuilder {
 
   box(w: number, h: number, d: number, color: number, pos: V3, rot?: V3): this {
     return this.place(new THREE.BoxGeometry(w, h, d), color, pos, rot);
+  }
+
+  /** Box with bevelled edges (radius r). */
+  rbox(w: number, h: number, d: number, r: number, color: number, pos: V3, rot?: V3): this {
+    return this.place(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2, h / 2, d / 2) * 0.999), color, pos, rot);
+  }
+
+  get empty(): boolean {
+    return this.parts.length === 0;
   }
 
   cyl(rTop: number, rBottom: number, h: number, seg: number, color: number, pos: V3, rot?: V3): this {

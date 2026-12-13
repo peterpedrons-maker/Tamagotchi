@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { type CarSpec, makeCar, makeTruck, pickCarSpec, type TruckModel } from "./models";
-import { snapUniform } from "./ps1";
 import { Sfx } from "./sfx";
 import { HAZE, makeSky } from "./sky";
 import { LANES, RAIL_LAT, ROAD_HALF, TRIP, Track } from "./track";
@@ -56,6 +55,7 @@ export class Game {
   private truck: TruckModel;
   private cars: Car[] = [];
   private hudEl!: HTMLElement;
+  private muteBtn!: HTMLElement;
   private sfx = new Sfx();
   private rand = Math.random;
 
@@ -108,9 +108,9 @@ export class Game {
   constructor(root: HTMLElement) {
     this.root = root;
     THREE.ColorManagement.enabled = false;
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-    this.renderer.setPixelRatio(1);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.domElement.className = "game-canvas";
     root.appendChild(this.renderer.domElement);
 
@@ -148,6 +148,7 @@ export class Game {
       this.best = 0;
     }
 
+    this.sfx.init();
     this.buildHud();
     this.bindInput();
     this.resize();
@@ -175,11 +176,8 @@ export class Game {
   private resize(): void {
     const w = this.root.clientWidth || window.innerWidth;
     const h = this.root.clientHeight || window.innerHeight;
-    const scale = Math.max(2, Math.round(Math.max(w, h) / 430));
-    const lw = Math.ceil(w / scale);
-    const lh = Math.ceil(h / scale);
-    this.renderer.setSize(lw, lh, false);
-    snapUniform.value.set(lw / 2, lh / 2);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.fov = w / h < 1 ? 74 : 56;
     this.camera.updateProjectionMatrix();
@@ -214,6 +212,19 @@ export class Game {
       this.sfx.horn();
     });
     const popups = el("div", "popups", hud);
+    const mute = el("button", "mute menu", this.root);
+    this.muteBtn = mute;
+    const paintMute = () => {
+      mute.textContent = this.sfx.muted ? "SOM: NÃO" : "SOM: SIM";
+      mute.classList.toggle("off", this.sfx.muted);
+    };
+    paintMute();
+    mute.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      this.sfx.unlock();
+      this.sfx.setMuted(!this.sfx.muted);
+      paintMute();
+    });
     const overlay = el("div", "overlay", this.root);
     const overlayBody = el("div", "overlay-body", overlay);
     this.hud = { score, best, hp, combo, comboLabel, comboBar, speed, km, marker, popups, overlay, overlayBody };
@@ -251,6 +262,8 @@ export class Game {
 
   private showTitle(): void {
     this.hud.overlay.classList.add("show", "title");
+    this.sfx.playMusic("title");
+    this.muteBtn.classList.add("menu");
     this.hudEl.classList.add("hidden");
     this.hud.overlayBody.innerHTML = `
       <div class="title-top">
@@ -271,8 +284,11 @@ export class Game {
 
   private start(): void {
     this.state = "play";
+    this.sfx.unlock();
+    this.sfx.playMusic("drive", 0.6);
+    this.muteBtn.classList.remove("menu");
     this.hud.overlay.classList.remove("show", "title", "over");
-    this.hudEl.classList.remove("hidden");
+    this.hudEl.classList.remove("hidden", "ended");
     this.s = 40;
     this.lat = this.targetLat = this.camLat = LANES[1];
     this.speed = 0;
@@ -307,6 +323,8 @@ export class Game {
     }
     const kmDone = Math.min(TRIP_KM, (this.s / TRIP) * TRIP_KM);
     this.hud.overlay.classList.add("show", "over");
+    this.muteBtn.classList.add("menu");
+    this.hudEl.classList.add("ended");
     this.hud.overlayBody.innerHTML = `
       <div class="over-title ${won ? "win" : "lose"}">${won ? "ENTREGA CONCLUÍDA!" : "CAMINHÃO QUEBROU!"}</div>
       <div class="final">${score.toLocaleString("pt-BR")}</div>
@@ -537,7 +555,7 @@ export class Game {
     const close = gap < CLOSE_GAP;
     const pts = (close ? 250 : 100) * this.combo;
     this.score += pts;
-    this.sfx.nearMiss(this.combo);
+    this.sfx.nearMiss(this.combo, close);
     this.popup(`${close ? "POR UM FIO!" : "RASPANDO!"} +${pts}`, close ? "close" : "near");
   }
 

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GeoBuilder } from "./geo";
 import { model } from "./assets";
-import { basic, canvasTexture, lambert } from "./ps1";
+import { basic, canvasTexture, chrome, lambert } from "./materials";
 
 export const vertexMat = lambert({ vertexColors: true });
 const shadowTex = canvasTexture(32, 32, (g) => {
@@ -160,94 +160,145 @@ export interface TruckModel {
   brakeMat: THREE.MeshBasicMaterial;
 }
 
-const CHROME = 0xc7ccd3;
-const CHROME_HI = 0xeef1f4;
-const DARK = 0x1b1c1f;
+const andonTex = canvasTexture(128, 24, (g) => {
+  g.fillStyle = "#b3121b";
+  g.fillRect(0, 0, 128, 24);
+  g.strokeStyle = "#f0c23a";
+  g.lineWidth = 2;
+  g.strokeRect(2, 2, 124, 20);
+  g.fillStyle = "#ffe27a";
+  g.font = "bold 15px 'Arial Black', Arial, sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("DEKOTORA", 64, 13);
+});
 
-/** Cab-over dekotora seen mostly from behind; origin at ground centre, nose towards -Z. */
+const chromeMat = chrome({ vertexColors: true });
+const glassMat = chrome({ color: 0x24384d, shininess: 140 });
+
+/** Cab-over dekotora, seen mostly from behind; origin at ground centre, nose towards -Z. */
 export function makeTruck(): TruckModel {
   const group = new THREE.Group();
-  const b = new GeoBuilder();
+  const body = new GeoBuilder();
+  const shiny = new GeoBuilder();
+  const glass = new GeoBuilder();
+  const C = 0xc9cfd6; // chrome tint
+  const CH = 0xf2f4f7;
+  const TIRE = 0x1c1c1f;
+  const AXIS_X: [number, number, number] = [0, 0, Math.PI / 2];
+  const AXIS_Z: [number, number, number] = [Math.PI / 2, 0, 0];
 
-  // chassis + wheels
-  b.box(2.2, 0.5, 10.6, DARK, [0, 0.9, 0]);
-  for (const z of [-3.7, 2.4, 3.75]) {
-    for (const x of [-1.02, 1.02]) {
-      b.box(0.56, 1.06, 1.06, 0x151515, [x, 0.53, z]);
-      b.box(0.05, 0.56, 0.56, CHROME_HI, [x * 1.27, 0.53, z]);
-    }
+  // chassis, wheels (dual rear axles), fuel tank
+  body.box(2.0, 0.45, 10.4, 0x222326, [0, 0.95, 0]);
+  const wheel = (x: number, z: number, dual: boolean) => {
+    const out = Math.sign(x);
+    body.cyl(0.54, 0.54, dual ? 0.62 : 0.4, 16, TIRE, [x, 0.54, z], AXIS_X);
+    shiny.cyl(0.33, 0.33, 0.05, 12, CH, [x + out * (dual ? 0.32 : 0.21), 0.54, z], AXIS_X);
+    shiny.cyl(0.12, 0.16, 0.12, 8, C, [x + out * (dual ? 0.36 : 0.25), 0.54, z], AXIS_X);
+  };
+  for (const x of [-1.03, 1.03]) {
+    wheel(x, -3.75, false);
+    wheel(x * 0.98, 2.45, true);
+    wheel(x * 0.98, 3.75, true);
   }
-  // cab (cab-over), white with blue/red stripes
-  b.box(2.46, 2.55, 2.3, 0xf1f0ea, [0, 2.38, -4.35]);
-  b.box(2.5, 0.34, 2.34, 0x1f4fa8, [0, 1.55, -4.35]);
-  b.box(2.5, 0.12, 2.34, 0xc8282b, [0, 1.85, -4.35]);
-  b.box(2.32, 1.0, 0.06, 0x223548, [0, 2.95, -5.5]);
-  for (const x of [-1.24, 1.24]) b.box(0.05, 0.9, 1.3, 0x223548, [x, 2.95, -4.6]);
-  // visor + roof crown
-  b.box(2.6, 0.18, 0.7, CHROME, [0, 3.62, -5.35], [0.25, 0, 0]);
-  b.box(2.4, 0.55, 0.9, CHROME, [0, 3.95, -4.8]);
-  b.box(2.6, 0.5, 0.35, CHROME_HI, [0, 0.82, -5.62]);
+  shiny.cyl(0.32, 0.32, 1.5, 12, CH, [-1.02, 1.0, -1.7], AXIS_Z);
+
+  // cab
+  body.rbox(2.46, 2.5, 2.25, 0.2, 0xf3f2ec, [0, 2.42, -4.42]);
+  body.rbox(2.5, 0.34, 2.29, 0.08, 0x1f4fa8, [0, 1.6, -4.42]);
+  body.rbox(2.5, 0.1, 2.29, 0.04, 0xc8282b, [0, 1.86, -4.42]);
+  glass.rbox(2.26, 1.05, 0.1, 0.05, 0, [0, 2.98, -5.53], [0.08, 0, 0]);
+  for (const x of [-1.235, 1.235]) glass.rbox(0.06, 0.92, 1.3, 0.04, 0, [x, 2.98, -4.7]);
+  shiny.rbox(1.7, 0.55, 0.1, 0.05, C, [0, 1.98, -5.55]);
+  for (let k = 0; k < 4; k++) shiny.box(1.6, 0.04, 0.12, 0x8d949c, [0, 1.8 + k * 0.12, -5.6]);
+  for (const x of [-0.95, 0.95]) body.rbox(0.42, 0.24, 0.08, 0.06, 0xfff2bf, [x, 1.32, -5.56]);
+  shiny.rbox(2.75, 0.55, 0.45, 0.14, C, [0, 0.85, -5.68]);
+  // visor, fender mirrors, roof andon frame
+  shiny.rbox(2.62, 0.16, 0.72, 0.06, CH, [0, 3.66, -5.38], [0.3, 0, 0]);
+  for (const x of [-1.35, 1.35]) {
+    shiny.cyl(0.025, 0.025, 0.9, 5, C, [x, 2.0, -5.55], [0.6, 0, 0]);
+    body.rbox(0.16, 0.3, 0.08, 0.03, 0x1b1c1f, [x, 2.4, -5.85]);
+  }
+  shiny.rbox(2.3, 0.55, 0.8, 0.1, C, [0, 3.98, -4.8]);
   // exhaust stacks
-  for (const x of [-1.0, 1.0]) b.cyl(0.11, 0.11, 2.9, 6, CHROME_HI, [x, 3.0, -3.05]);
-  // cargo box (aluminium wing body) + chrome trims
-  b.box(2.5, 2.9, 8.0, 0xaeb6bf, [0, 2.75, 1.4]);
+  for (const x of [-1.06, 1.06]) shiny.cyl(0.12, 0.12, 3.6, 8, CH, [x, 3.0, -3.12]);
+
+  // aluminium wing body with chrome trims
+  shiny.rbox(2.5, 2.95, 8.1, 0.12, 0xa9b1ba, [0, 2.78, 1.45]);
   for (const x of [-1.27, 1.27]) {
-    b.box(0.08, 0.14, 8.1, CHROME_HI, [x, 4.22, 1.4]);
-    b.box(0.08, 0.14, 8.1, CHROME_HI, [x, 1.3, 1.4]);
+    shiny.rbox(0.1, 0.16, 8.15, 0.04, CH, [x, 4.24, 1.45]);
+    shiny.rbox(0.1, 0.16, 8.15, 0.04, CH, [x, 1.32, 1.45]);
   }
-  b.box(2.6, 0.16, 0.12, CHROME_HI, [0, 4.24, 5.42]);
-  for (const x of [-1.27, 1.27]) b.box(0.12, 2.95, 0.12, CHROME_HI, [x, 2.75, 5.42]);
-  b.box(2.5, 0.1, 8.0, 0x9aa2ab, [0, 4.21, 1.4]);
-  // decorative chrome side bumpers + rear deco bumper
-  for (const x of [-1.2, 1.2]) b.box(0.12, 0.22, 4.2, CHROME, [x, 1.05, -0.3]);
-  b.box(2.75, 0.55, 0.36, CHROME, [0, 0.82, 5.62]);
-  b.box(2.75, 0.1, 0.4, CHROME_HI, [0, 1.12, 5.62]);
-  // red mud flaps, long, dekotora style
-  for (const x of [-1.0, 1.0]) b.box(0.72, 0.75, 0.04, 0xc8202a, [x, 0.48, 4.6]);
+  // roof crown above the cab (visible over the box from behind)
+  shiny.rbox(2.7, 0.75, 0.3, 0.1, C, [0, 4.6, -2.45]);
+  shiny.rbox(2.9, 0.12, 0.34, 0.05, CH, [0, 5.0, -2.45]);
+  // rear frame, locking bars and rear andon
+  for (const x of [-1.27, 1.27]) shiny.rbox(0.16, 3.0, 0.16, 0.05, CH, [x, 2.78, 5.52]);
+  shiny.rbox(2.7, 0.2, 0.18, 0.06, CH, [0, 4.28, 5.52]);
+  for (const x of [-0.82, -0.32, 0.32, 0.82]) {
+    shiny.cyl(0.035, 0.035, 2.55, 6, CH, [x, 2.75, 5.58]);
+    shiny.box(0.08, 0.32, 0.08, C, [x + 0.08, 2.2, 5.62]);
+  }
+  shiny.rbox(2.5, 0.62, 0.32, 0.1, C, [0, 4.74, 5.36]);
+  // side deco bumpers + fishtail rear bumper
+  for (const x of [-1.24, 1.24]) shiny.rbox(0.16, 0.3, 4.4, 0.07, C, [x, 1.05, -0.35]);
+  shiny.rbox(2.85, 0.62, 0.5, 0.16, C, [0, 0.85, 5.78]);
+  shiny.rbox(2.95, 0.12, 0.56, 0.05, CH, [0, 1.2, 5.78]);
+  shiny.rbox(2.4, 0.16, 0.3, 0.05, CH, [0, 0.42, 5.82]);
+  // long red mud flaps with chrome edge
+  for (const x of [-1.0, 1.0]) {
+    body.box(0.78, 0.86, 0.04, 0xc8202a, [x, 0.55, 4.62]);
+    shiny.box(0.8, 0.08, 0.06, CH, [x, 0.13, 4.62]);
+  }
 
-  group.add(new THREE.Mesh(b.build(), vertexMat));
+  group.add(new THREE.Mesh(body.build(), vertexMat));
+  group.add(new THREE.Mesh(shiny.build(), chromeMat));
+  group.add(new THREE.Mesh(glass.build(), glassMat));
 
-  // murals
-  const rear = new THREE.Mesh(new THREE.PlaneGeometry(2.36, 2.75), lambert({ map: rearMural }));
-  rear.position.set(0, 2.75, 5.41);
+  // murals + rear andon
+  const rear = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.7), lambert({ map: rearMural, flatShading: false }));
+  rear.position.set(0, 2.75, 5.512);
   group.add(rear);
   for (const side of [-1, 1]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(7.7, 2.6), lambert({ map: sideMural }));
-    m.position.set(side * 1.262, 2.75, 1.4);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(7.7, 2.55), lambert({ map: sideMural, flatShading: false }));
+    m.position.set(side * 1.256, 2.78, 1.45);
     m.rotation.y = side * Math.PI * 0.5;
     group.add(m);
   }
+  const andon = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.44), basic({ map: andonTex }));
+  andon.position.set(0, 4.74, 5.525);
+  group.add(andon);
 
-  // marker lights in 3 chasing groups (vertex colour = hue, material colour = on/off)
+  // marker lamps in 3 chasing groups (vertex colour = hue, material colour = on/off)
   const groups = [new GeoBuilder(), new GeoBuilder(), new GeoBuilder()];
   const hues = [0xffb020, 0xff3b2e, 0x4fe36a, 0x3aa0ff, 0xffe14a];
   let k = 0;
-  const lamp = (x: number, y: number, z: number, s = 0.17) => {
-    groups[k % 3].box(s, s, s, hues[k % hues.length], [x, y, z]);
+  const lamp = (x: number, y: number, z: number, sx = 0.16, sy = 0.16, sz = 0.16) => {
+    groups[k % 3].rbox(sx, sy, sz, 0.05, hues[k % hues.length], [x, y, z]);
     k++;
   };
-  for (let z = -2.4; z <= 5.2; z += 0.84) {
-    lamp(-1.32, 4.32, z);
-    lamp(1.32, 4.32, z);
+  for (let z = -2.2; z <= 5.3; z += 0.75) {
+    lamp(-1.34, 4.38, z);
+    lamp(1.34, 4.38, z);
   }
-  for (let x = -1.1; x <= 1.11; x += 0.44) lamp(x, 4.36, 5.45);
-  for (let z = -2.0; z <= 1.6; z += 0.6) {
-    lamp(-1.28, 1.05, z, 0.15);
-    lamp(1.28, 1.05, z, 0.15);
+  for (let x = -1.2; x <= 1.21; x += 0.3) lamp(x, 5.1, -2.45, 0.18, 0.18, 0.18);
+  for (let x = -1.05; x <= 1.06; x += 0.35) lamp(x, 4.36, 5.6);
+  for (let z = -2.3; z <= 1.7; z += 0.5) {
+    lamp(-1.34, 1.05, z, 0.08, 0.14, 0.2);
+    lamp(1.34, 1.05, z, 0.08, 0.14, 0.2);
   }
-  for (let x = -1.2; x <= 1.21; x += 0.3) lamp(x, 0.82, 5.82, 0.16);
-  // crown lamps on the cab roof
-  for (let x = -1.05; x <= 1.06; x += 0.35) lamp(x, 4.3, -4.8, 0.2);
+  for (let x = -1.15; x <= 1.16; x += 0.23) lamp(x, 0.72, 6.04, 0.14, 0.14, 0.06);
+  for (let x = -1.05; x <= 1.06; x += 0.35) lamp(x, 4.32, -4.8, 0.2, 0.2, 0.2);
   const lightMats = groups.map(() => basic({ vertexColors: true }));
   groups.forEach((gb, i) => group.add(new THREE.Mesh(gb.build(), lightMats[i])));
 
-  // tail / brake lamps
+  // round tail / brake lamps on the rear bumper
   const tail = new GeoBuilder();
-  for (const x of [-1.05, -0.75, 0.75, 1.05]) tail.box(0.22, 0.22, 0.08, 0xff2a1a, [x, 1.38, 5.47]);
+  for (const x of [-1.2, -0.92, -0.64, 0.64, 0.92, 1.2]) tail.cyl(0.11, 0.11, 0.08, 12, 0xff2a1a, [x, 0.98, 6.05], AXIS_Z);
   const brakeMat = basic({ vertexColors: true, color: 0x777777 });
   group.add(new THREE.Mesh(tail.build(), brakeMat));
 
-  group.add(blobShadow(2.6, 11));
+  group.add(blobShadow(2.7, 11.5));
   return { group, lightMats, brakeMat };
 }
 

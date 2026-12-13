@@ -1,14 +1,15 @@
 # Dekotora · Rota Lendária
 
-Protótipo de jogo de caminhão dekotora em 3D low-poly com visual de PlayStation 1,
-inspirado em *Bakusou Dekotora Densetsu* (Art Truck Battle, PS1, 1998).
+Protótipo de jogo de caminhão dekotora em 3D low-poly, inspirado em
+*Bakusou Dekotora Densetsu* (Art Truck Battle, PS1, 1998).
 
 Leve o caminhão decorado de Tóquio a Osaka: arraste o dedo (ou use as setas) para
 dirigir, passe raspando nos carros para fazer combo e não bata três vezes.
 
-- Three.js, renderizado em baixa resolução e ampliado sem suavização
-- Efeitos PS1 nos shaders: vértices "tremendo" na grade de pixels e cor de 15 bits com dithering
-- Todos os modelos (caminhão, carros, árvores, casas, montanhas) são feitos por código
+- Three.js, low-poly com sombreamento facetado
+- O caminhão, a estrada e as montanhas são feitos por código; carros, árvores e prédios são modelos CC0
+- Trilha sonora composta para o jogo (shamisen, koto, shakuhachi e taiko com samples reais do
+  soundfont FluidR3) e efeitos sonoros gravados; créditos em `public/audio/CREDITS.txt`
 
 ## Rodar localmente
 

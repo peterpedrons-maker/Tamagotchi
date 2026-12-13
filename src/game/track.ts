@@ -13,7 +13,7 @@ import {
   unitRoof,
   vertexMat,
 } from "./models";
-import { basic, lambert } from "./ps1";
+import { basic, lambert } from "./materials";
 import { model } from "./assets";
 
 export const SEG = 5;

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { GeoBuilder } from "./geo";
-import { basic, ps1 } from "./ps1";
+import { basic } from "./materials";
 import { mulberry32 } from "./track";
 
 export const HAZE = 0xc9dce6;
@@ -46,7 +46,7 @@ export function makeSky(): THREE.Group {
   const fa = 0.9;
   mountains.cone(420, 360, 9, 0x6f8fb0, [Math.sin(fa) * 1300, 150, -Math.cos(fa) * 1300]);
   mountains.cone(150, 128, 9, 0xf2f5f8, [Math.sin(fa) * 1300, 268, -Math.cos(fa) * 1300]);
-  const mMat = ps1(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  const mMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
   const mMesh = new THREE.Mesh(mountains.build(), mMat);
   mMesh.renderOrder = -9;
   group.add(mMesh);
