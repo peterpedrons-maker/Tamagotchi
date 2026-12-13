@@ -1,15 +1,13 @@
-Music (music/) — radio playlist, all from OpenGameArt.org
-- shinrin-yoku.mp3: "Shinrin-Yoku" by Varon Kein, CC-BY 4.0
-  https://opengameart.org/content/shinrin-yoku
-- kawarayu.mp3: "Kawarayu" by Yubatake, CC-BY 4.0
-  https://opengameart.org/content/kawarayu
-- hot-springs-town.mp3: "Hot Springs Town" by Kistol, CC0
-  https://opengameart.org/content/hot-springs-town
-- asian-oriental.mp3: "Asianoriental1" by Tozan, CC0
-  https://opengameart.org/content/asianoriental1
-- lapsy-koto.mp3: "Lapsy Koto" by Tozan, CC0
-  https://opengameart.org/content/lapsy-koto
-  (re-encoded to MP3 and loudness-normalised; otherwise unchanged)
+Music (music/) — radio playlist
+Music: 魔王魂 (Maou-Damashii, composer Koichi Morita) — https://maou.audio/
+Free for commercial and non-commercial use; see https://maou.audio/rule/
+(the tracks may not be redistributed as standalone material)
+- hatsumode.mp3: BGM民族32 「初詣」 https://maou.audio/bgm_ethnic32/
+- wa-no-wa.mp3: BGM民族27 「和の輪」 https://maou.audio/bgm_ethnic27/
+- shiroi-kiro.mp3: BGMアコースティック22 「白い帰路」 https://maou.audio/bgm_acoustic22/
+- yuhi-no-oka.mp3: BGMネオロック73 「夕日の沈む丘へ」 https://maou.audio/bgm_neorock73/
+- yureru-chochin.mp3: BGM民族09 「揺れる提灯」 https://maou.audio/bgm_ethnic09/
+  (loudness-normalised and re-encoded; otherwise unchanged)
 
 Sound effects
 - engine.wav: "Engine-loop heavy vehicle/tank" by Nayckron, CC-BY 3.0
