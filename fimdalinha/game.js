@@ -1227,6 +1227,39 @@ function prepChar(k,gltf){const sc=gltf.scene,d=CHD[k];sc.rotation.order='ZYX';s
  const sz=bx.getSize(new THREE.Vector3());let s=d.h/(sz.y||1);if(d.len)s=d.len/Math.max(sz.x,sz.y,sz.z);
  const clips={};for(const a of gltf.animations)clips[a.name]=a;
  return{scene:sc,s,y0:-bx.min.y*s,cx:-(bx.min.x+bx.max.x)/2*s,cz:-(bx.min.z+bx.max.z)/2*s,clips,d}}
+/* peças extras presas aos ossos (seguem a animação): dão silhueta própria aos chefes */
+const _ba={q:null,y:null};
+function cylAB(a,b,r0,r1,col,sides=6){const d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=d.length();d.normalize();
+ const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d),e=new THREE.Euler().setFromQuaternion(q);
+ return P(CYL(r1,r0,L,sides),col,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,e.x,e.y,e.z)}
+function chain(pts,r0,r1,col,sides=6){const out=[],n=pts.length-1;for(let i=0;i<n;i++)out.push(cylAB(pts[i],pts[i+1],r0+(r1-r0)*i/n,r0+(r1-r0)*(i+1)/n,col,sides));return out}
+function tri2(pts,col){/* leque de triângulos dos dois lados (membrana) */const g=new THREE.BufferGeometry(),a=[];const c=pts[0];
+ for(let i=1;i<pts.length-1;i++){a.push(...c,...pts[i],...pts[i+1],...c,...pts[i+1],...pts[i])}g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));g.computeVertexNormals();return P(g,col)}
+function boneAttach(inst,bname,obj,pos){inst.updateMatrixWorld(true);let bone=null;inst.traverse(o=>{if(o.isBone&&o.name===bname&&!bone)bone=o});
+ const par=bone||inst;obj.position.set(pos[0],pos[1],pos[2]);obj.updateMatrix();
+ const inv=new THREE.Matrix4().copy(par.matrixWorld).invert(),mw=new THREE.Matrix4().multiplyMatrices(inv,obj.matrix);
+ mw.decompose(obj.position,obj.quaternion,obj.scale);par.add(obj);return obj}
+function bossParts(type,inst,meshes,C){const add=(geo,bone,pos,mat)=>{const o=mesh(geo,mat||MAT.ch);boneAttach(inst,bone,o,pos);meshes.push(o);return o};
+ if(type==='king'){/* Cervo Rei: galhada larga de marfim + orelhas */
+  const ant=sx=>{const c='#efe2c0',k=[];k.push(...chain([[0,0,0],[sx*.32,.5,-.04],[sx*.6,1.0,-.14],[sx*.62,1.5,-.22]],.1,.045,c));
+   k.push(cylAB([sx*.06,.18,.02],[sx*.12,.5,.42],.07,.035,c),cylAB([sx*.32,.5,-.04],[sx*.08,.98,.14],.07,.035,c),cylAB([sx*.6,1.0,-.14],[sx*1.0,1.32,-.08],.06,.03,c),
+    cylAB([sx*.6,1.0,-.14],[sx*.38,1.42,0],.055,.03,c),cylAB([sx*.62,1.5,-.22],[sx*.9,1.78,-.3],.045,.025,c),P(ICO(.12,0),'#cdb88e',0,.02,0));return M(k)};
+  for(const sx of[1,-1]){add(ant(sx),'Head3',[sx*.42,C.d.h*.84,0]);add(M([P(CONE(.2,.62,5),'#9a6638',0,0,0,0,0,-sx*1.25,1,1,.45),P(CONE(.12,.42,5),'#e8b48a',0,-.02,.04,0,0,-sx*1.25,1,1,.4)]),'Head2',[sx*.86,C.d.h*.7,.05])}}
+ if(type==='yeti'){/* Yeti Ancião: chifres de carneiro, juba de pelo e espinhos de gelo nas costas */
+  for(const sx of[1,-1]){const h=chain([[0,0,0],[sx*.28,.3,-.02],[sx*.55,.36,-.26],[sx*.66,.12,-.48],[sx*.6,-.2,-.42],[sx*.48,-.32,-.18],[sx*.5,-.24,.06]],.16,.06,'#d8ccb0',7);
+   add(M(h),'Head3',[sx*.62,C.d.h*.83,.08])}
+  const fur=[];for(const[n,r,y,L,tl,o]of[[22,1.0,.5,.62,.95,0],[18,.98,1.05,.5,.7,.5],[14,.9,1.6,.42,.55,.25]])for(let i=0;i<n;i++){const a=(i+o)/n*TAU,yy=y+.08*Math.sin(i*2.7);if(Math.cos(a)>.42)continue;fur.push(P(CONE(.27,L*.8*(.85+.3*((i*7)%5)/4),5),i%3?'#f4f8fc':'#d6e4f0',Math.sin(a)*r,yy,Math.cos(a)*r,0,a-Math.PI/2,-(Math.PI/2+tl)))}
+  add(M(fur),'Body',[0,0,0]);
+  const ice=[];for(let i=0;i<5;i++){const y=.75+i*.32,z=-.98+Math.abs(i-2)*.08;ice.push(P(CONE(.15,.65+.2*(i%2),5),'#bfeaff',(i%2?.18:-.18),y,z,-1.1,0,0))}add(M(ice),'Head2',[0,0,0])}
+ if(type==='golem'){/* Dragão de Magma: asas de membrana grandes, chifres, crista e cauda com ponta */
+  for(const sx of[1,-1]){const R=[0,0,0],k=1.4,F=[[sx*1.5*k,1.7*k,-.55*k],[sx*2.5*k,1.05*k,-.8*k],[sx*2.7*k,.05*k,-.7*k],[sx*1.8*k,-.55*k,-.45*k]];
+   const g=[tri2([[sx*.1,-.1,-.02],[0,.45,-.05],...F,[sx*.25,-.55,-.08]],'#8e2414')];for(const f of F)g.push(cylAB(R,f,.14,.05,'#3a1a10'));g.push(cylAB(R,[0,.5,-.05],.14,.1,'#3a1a10'));
+   for(const f of F)g.push(P(CONE(.1,.4,4),'#e8d2a8',f[0]+sx*.08,f[1]+.1,f[2],0,0,-sx*.6));
+   add(M(g),'Wing2'+(sx>0?'L':'R'),[sx*1.0,1.6,-.15])}
+  for(const sx of[1,-1])add(M(chain([[0,0,0],[sx*.25,.45,-.22],[sx*.38,.8,-.68],[sx*.3,.95,-1.15]],.22,.04,'#2b1a12',6)),'Head3',[sx*.5,C.d.h*.83,.35]);
+  const sp=[];for(let i=0;i<6;i++){const t=i/5,y=2.55-t*1.75,z=-.95-Math.sin(t*Math.PI)*.25;sp.push(P(CONE(.22-t*.05,.75-t*.2,4),i%2?'#ff7a1a':'#3a1a10',0,y,z,-1.2-t*.3,0,0))}add(M(sp),'Body',[0,0,0]);
+  const tl=chain([[0,.55,-1.0],[0,.4,-1.7],[.25,.3,-2.35],[.65,.32,-2.8],[1.1,.45,-3.0]],.38,.09,'#5a2414',7);tl.push(P(CONE(.32,.55,4),'#ff7a1a',1.35,.5,-3.05,0,0,-Math.PI/2,1,1,.35));
+  add(M(tl),'Body',[0,0,0])}}
 function glModel(type){const C=AS.chars[ETYPES[type]&&ETYPES[type].glk||type],root=new THREE.Group(),body=new THREE.Group();root.rotation.order='YXZ';root.add(body);
  const inst=window.SkeletonUtils.clone(C.scene);inst.scale.setScalar(C.s);inst.position.set(C.cx,C.y0,C.cz);body.add(inst);
  const meshes=[];inst.traverse(o=>{if(o.isMesh){o.userData.mat=o.material;meshes.push(o)}});
@@ -1237,6 +1270,7 @@ function glModel(type){const C=AS.chars[ETYPES[type]&&ETYPES[type].glk||type],ro
  if(type==='shaman'){const o=mesh(M([P(ICO(.14,1),'#7dff9a')]),MAT.glow,false);o.position.set(0,C.d.h*1.05,0);body.add(o);m.mk.orb=o}
  if(type==='king'){const cr=mesh(EG.crown||M([P(CYL(.3,.26,.22,8),'#ffc531')]));cr.position.y=C.d.h*1.0;cr.scale.setScalar(1.3);body.add(cr)}
  if(type==='witch'){foe2Geos();const h=mesh(EG2.hat);h.position.set(0,C.d.h*.86,.02);h.scale.setScalar(1.05);body.add(h)}
+ if(type==='king'||type==='yeti'||type==='golem')bossParts(type,inst,meshes,C);
  glPlay(m,acts.idle?'idle':'run',0);return m}
 function glPlay(m,n,fade=.18,ts=1){const gl=m.gl,a=gl.acts[n];if(!a)return false;a.timeScale=ts;if(gl.cur===n)return true;const prev=gl.acts[gl.cur];
  a.reset().setEffectiveWeight(1).play();if(prev&&fade>0)prev.crossFadeTo(a,fade,false);else if(prev)prev.stop();gl.cur=n;return true}
@@ -2239,13 +2273,17 @@ function enemyHpB(d,type){if(d.boss)return d.hp;if(type==='balloon')return d.hp*
 /* inimigos se destacam do cenário: borda quente brilhante, cor um pouco mais viva e sombra redonda no chão */
 const FOEMAT=new Map();let FOEBLOB=null;
 function foeMat(b){if(!b||b===MAT.flash||b===MAT.ice)return b;let c=FOEMAT.get(b);if(c)return c;c=b.clone();patchMat(c,{foe:1,notex:1});c.userData.keep=1;FOEMAT.set(b,c);return c}
-let FOEOUT=null;
-function foeOutMat(){if(FOEOUT)return FOEOUT;const mt=new THREE.MeshBasicMaterial({color:'#2a0d06',side:THREE.BackSide});
- mt.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=normalize(normal)*.06;')};mt.userData.keep=1;return FOEOUT=mt}
-function foeOutline(m){for(const mm of (m.meshes||[]).slice()){if(!mm.geometry||!mm.geometry.attributes.normal||mm.userData.noOut)continue;let o;
-  if(mm.isSkinnedMesh){o=new THREE.SkinnedMesh(mm.geometry,foeOutMat());o.bind(mm.skeleton,mm.bindMatrix);o.frustumCulled=false}else o=new THREE.Mesh(mm.geometry,foeOutMat());
-  o.userData.noOut=1;o.castShadow=false;o.receiveShadow=false;o.raycast=()=>{};mm.add(o)}}
-function foeLook(m,d){for(const mm of m.meshes||[]){const f=foeMat(mm.userData.mat||mm.material);mm.userData.mat=f;mm.material=f}if(!d.stat)foeOutline(m);
+/* contorno com espessura quase constante no mundo: bichos grandes (chefes) não ganham borda grossa */
+const FOEOUT=new Map();
+function foeOutMat(th=.06){th=Math.round(th*400)/400;let mt=FOEOUT.get(th);if(mt)return mt;mt=new THREE.MeshBasicMaterial({color:'#2a0d06',side:THREE.BackSide});
+ mt.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=normalize(normal)*'+th.toFixed(4)+';')};mt.customProgramCacheKey=()=>'fo'+th;mt.userData.keep=1;FOEOUT.set(th,mt);return mt}
+function foeOutline(m,sc=1){const r=m.root,os=r?r.scale.x:1;if(r){r.scale.setScalar(sc);r.updateMatrixWorld(true)}const _s=new THREE.Vector3();
+ for(const mm of (m.meshes||[]).slice()){if(!mm.geometry||!mm.geometry.attributes.normal||mm.userData.noOut)continue;let o;
+  mm.matrixWorld.decompose(_v3a||(_v3a=new THREE.Vector3()),_qa||(_qa=new THREE.Quaternion()),_s);const ws=Math.max(.05,(_s.x+_s.y+_s.z)/3),th=Math.min(.06,.034/ws);
+  if(mm.isSkinnedMesh){o=new THREE.SkinnedMesh(mm.geometry,foeOutMat(th));o.bind(mm.skeleton,mm.bindMatrix);o.frustumCulled=false}else o=new THREE.Mesh(mm.geometry,foeOutMat(th));
+  o.userData.noOut=1;o.castShadow=false;o.receiveShadow=false;o.raycast=()=>{};mm.add(o)}if(r){r.scale.setScalar(os);r.updateMatrixWorld(true)}}
+let _v3a=null,_qa=null;
+function foeLook(m,d){for(const mm of m.meshes||[]){const f=foeMat(mm.userData.mat||mm.material);mm.userData.mat=f;mm.material=f}if(!d.stat)foeOutline(m,d.sc||1);
  if(!d.fly&&!d.swim&&!d.stat&&m.root){if(!FOEBLOB){const g=new THREE.CircleGeometry(.62,20);g.rotateX(-Math.PI/2);g.userData.keep=1;const mt=new THREE.MeshBasicMaterial({color:'#1a0f08',transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});mt.userData.keep=1;FOEBLOB={g,mt}}
   const b=new THREE.Mesh(FOEBLOB.g,FOEBLOB.mt);b.position.y=.04;b.renderOrder=-1;m.root.add(b)}}
 function spawnEnemy(type,o={}){
