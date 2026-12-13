@@ -2427,7 +2427,7 @@ function updTrain(dt){
   for(const k in G.tcd)if(G.tcd[k]>0)G.tcd[k]=Math.max(0,G.tcd[k]-dt);if(G.ovrT>0)G.ovrT-=dt;if(G.flrT>0)flrTick(dt)}
  else if(G.state!=='over')G.v=Math.max(0,G.v-6*dt);
  G.dist+=G.v*dt;G.clack+=G.v*dt;if(G.clack>3.4){G.clack=0;if(G.v>1)sfx('clack')}
- G.smokeT-=dt;if(G.smokeT<=0&&G.cars[0]&&G.state!=='over'){G.smokeT=G.v>.5?.05:.2;{const c=G.cars[0],q=tpos(G.s,{});if(G.state==='play'&&G.v>5&&Math.abs(q.cu||0)>.02&&Math.random()<.5){const sd=Math.sign(q.cu)||1;sparks(c.cx+c.nx*sd*.9*TS,c.cy+.15,c.cz+c.nz*sd*.9*TS,2,'#ffd27a')}}G.cars[0].chim.getWorldPosition(_v);SSM.emit(_v.x,_v.y,_v.z,R(-.3,.3)-G.cars[0].fx*G.v*.4,R(1.6,2.6),R(-.3,.3)-G.cars[0].fz*G.v*.4,R(1.6,2.4),R(.55,.75)*TS,R(2.2,3.2)*TS,pick(['#f6f3ee','#e4e0da','#d4cfc8']),.62,{drag:1.1,grav:-.5,fin:.1})}
+ G.smokeT-=dt;if(G.smokeT<=0&&G.cars[0]&&G.state!=='over'){G.smokeT=G.v>.5?.05:.2;{const c=G.cars[0],q=tpos(G.s,{});if(G.state==='play'&&G.v>5&&Math.abs(q.cu||0)>.02&&Math.random()<.5){const sd=Math.sign(q.cu)||1;sparks(c.cx+c.nx*sd*.9*TS,c.cy+.15,c.cz+c.nz*sd*.9*TS,2,'#ffd27a')}}G.cars[0].chim.getWorldPosition(_v);SSM.emit(_v.x,_v.y,_v.z,R(-.3,.3)-G.cars[0].fx*G.v*.4,R(1.6,2.6),R(-.3,.3)-G.cars[0].fz*G.v*.4,R(1.8,2.6),R(.45,.6)*TS,R(1.5,2.2)*TS,pick(['#eeeae4','#dcd7d0','#c9c4bc']),.48,{drag:1.1,grav:-.5,fin:.1})}
  placeTrain(dt)}
 
 /* ---------- salvar, recordes ---------- */
@@ -3795,7 +3795,7 @@ function postInit(){try{const r=renderer,gl2=r.capabilities.isWebGL2;
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,2,0,0,2],2));
  POST.quad=new THREE.Mesh(g,null);POST.quad.frustumCulled=false;POST.scene.add(POST.quad);
  const opt={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false};
- POST.rt=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat});if(gl2)POST.rt.samples=4;
+ POST.rt=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat});POST.mob=(typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches)||Math.min(innerWidth,innerHeight)<600;if(gl2&&!POST.mob)POST.rt.samples=4;
  if(gl2||r.extensions.has('WEBGL_depth_texture')){POST.rt.depthTexture=new THREE.DepthTexture(4,4);POST.rt.depthTexture.type=THREE.UnsignedIntType;}
  POST.h1=new THREE.WebGLRenderTarget(4,4,opt);POST.h2=new THREE.WebGLRenderTarget(4,4,opt);POST.q1=new THREE.WebGLRenderTarget(4,4,opt);POST.q2=new THREE.WebGLRenderTarget(4,4,opt);
  POST.blur=new THREE.ShaderMaterial({uniforms:{t:{value:null},d:{value:new THREE.Vector2()}},vertexShader:FSV,depthTest:false,depthWrite:false,
@@ -3825,7 +3825,7 @@ void main(){vec3 s=texture2D(tS,vUv).rgb,b=texture2D(tB,vUv).rgb,c=texture2D(tC,
  col=mix(col,col*vec3(.9,.97,1.12)+vec3(.0,.01,.03),(1.-smoothstep(.0,.45,L))*.55*warm);
  col=mix(col,col*vec3(1.07,1.0,.88),smoothstep(.45,1.,L)*.5*warm);
  col=mix(vec3(L),col,sat);
- col=clamp(col,0.,1.);col=col*col*(3.-2.*col)*.32+col*.68;col=pow(col,vec3(.86));
+ col=clamp(col,0.,1.);col=col*col*(3.-2.*col)*.32+col*.68;col=pow(col,vec3(.82));
  /* identidade: nanquim e papel (contorno de tinta, hachuras nas sombras, fibra do papel) */
  if(ink>.01){float c0=dz(vec2(0.));if(c0<drng*.999){
   /* oclusão de ambiente: cantos, encostas e o chão junto às coisas escurecem (sombra de contato) */
@@ -3845,6 +3845,13 @@ void main(){vec3 s=texture2D(tS,vUv).rgb,b=texture2D(tB,vUv).rgb,c=texture2D(tC,
  col+=(h12(vUv*vec2(1733.,977.)+time)-.5)*.012;
  gl_FragColor=vec4(col,1.);}`});
  POST.ok=true;postSize()}catch(e){console.warn('post off',e);POST.ok=false}}
+/* confere uma vez se a profundidade chega certa (alguns celulares entregam lixo); se não, desliga só o nanquim */
+function postDepthCheck(){if(POST.dOk!==undefined||!POST.rt.depthTexture)return;POST.dChkN=(POST.dChkN||0)+1;if(POST.dChkN<40)return;
+ try{if(!POST.dchk){POST.dchk=new THREE.ShaderMaterial({uniforms:{t:{value:null}},vertexShader:FSV,depthTest:false,depthWrite:false,fragmentShader:'uniform sampler2D t;varying vec2 vUv;void main(){float d=texture2D(t,vUv).r;gl_FragColor=vec4(d,fract(d*255.),0.,1.);}'});POST.drt=new THREE.WebGLRenderTarget(8,8,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false})}
+  POST.dchk.uniforms.t.value=POST.rt.depthTexture;pass(POST.dchk,POST.drt);const px=new Uint8Array(256);renderer.readRenderTargetPixels(POST.drt,0,0,8,8,px);
+  let mn=1e9,mx=-1,dist=new Set();for(let i=0;i<64;i++){const v=px[i*4]*256+px[i*4+1];mn=Math.min(mn,v);mx=Math.max(mx,v);dist.add(v>>4)}
+  /* válida: nem tudo igual, nem tudo no fundo, nem ruído (muitos valores soltos numa grade 8x8 de uma cena contínua ainda é aceitável) */
+  POST.dOk=mx>mn+2&&mn<65000&&px[0]+px[1]+px[2]>=0;POST.dInfo=[mn,mx,dist.size]}catch(e){POST.dOk=false}}
 function postSize(){if(!POST.ok)return;const r=renderer,pr=r.getPixelRatio(),w=Math.max(4,Math.round(innerWidth*pr)),h=Math.max(4,Math.round(innerHeight*pr));
  POST.rt.setSize(w,h);if(POST.rt.depthTexture){POST.rt.depthTexture.image.width=w;POST.rt.depthTexture.image.height=h}POST.h1.setSize(w>>1,h>>1);POST.h2.setSize(w>>1,h>>1);POST.q1.setSize(w>>2,h>>2);POST.q2.setSize(w>>2,h>>2);POST.comp.uniforms.asp.value=w/h}
 function pass(mat,tgt){POST.quad.material=mat;renderer.setRenderTarget(tgt);renderer.render(POST.scene,POST.cam)}
@@ -3854,7 +3861,7 @@ function postRender(dt){const r=renderer;
  r.setRenderTarget(POST.rt);r.render(scene,camera);
  POST.copy.uniforms.t.value=POST.rt.texture;pass(POST.copy,POST.h1);blurPass(POST.h1,POST.h2,POST.h1,1.6);
  if(POST.q>1){POST.copy.uniforms.t.value=POST.h1.texture;pass(POST.copy,POST.q1);blurPass(POST.q1,POST.q2,POST.q1,2.2);blurPass(POST.q1,POST.q2,POST.q1,3.2)}
- const U=POST.comp.uniforms;U.tS.value=POST.rt.texture;U.tD.value=POST.rt.depthTexture;U.ink.value=POST.rt.depthTexture?1:0;U.px.value.set(Math.max(1,renderer.getPixelRatio()*.8)/POST.rt.width,Math.max(1,renderer.getPixelRatio()*.8)/POST.rt.height);U.drng.value=camera.far-camera.near;U.tB.value=POST.h1.texture;U.tC.value=(POST.q>1?POST.q1:POST.h1).texture;U.hq.value=POST.q>1?1:0;
+ const U=POST.comp.uniforms;U.tS.value=POST.rt.texture;U.tD.value=POST.rt.depthTexture;if(G.state==='play')postDepthCheck();{const dp=innerWidth*camera.zoom/(camera.right-camera.left)*renderer.getPixelRatio(),t=clamp((dp-14)/30,0,1);U.ink.value=POST.rt.depthTexture&&POST.dOk!==false?.3+.7*t*t*(3-2*t):0}U.px.value.set(Math.max(1,renderer.getPixelRatio()*.8)/POST.rt.width,Math.max(1,renderer.getPixelRatio()*.8)/POST.rt.height);U.drng.value=camera.far-camera.near;U.tB.value=POST.h1.texture;U.tC.value=(POST.q>1?POST.q1:POST.h1).texture;U.hq.value=POST.q>1?1:0;
  /* foco: onde está o trem na tela */
  let fy=.5;if(G.cars&&G.cars[0]&&G.state!=='title'){const c=trainCenter();_v.set(c.x,c.y+1,c.z).project(camera);fy=clamp((_v.y+1)/2,.15,.85)}
  POST.fy=lerp(POST.fy,fy,Math.min(1,dt*4));U.fy.value=POST.fy;
