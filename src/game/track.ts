@@ -5,16 +5,19 @@ import {
   broadleaf,
   bush,
   conifer,
+  grassTuft,
   HOUSES,
   pole,
   railPiece,
   railPost,
   sakuraTree,
   signTexture,
+  tuftMat,
   unitBox,
   vertexMat,
 } from "./models";
-import { Tile, terrainMaterial } from "./pixel";
+import { GeoBuilder } from "./geo";
+import { Tile, terrainMaterial, texturedMaterial } from "./pixel";
 import { lambert } from "./materials";
 import { model } from "./assets";
 import { mulberry32 } from "./rand";
@@ -317,7 +320,7 @@ export class Track {
       case "mountain":
         return outer ? (alt ? 0x66725a : 0x5f6b53) : alt ? 0x4d7a3a : 0x497537;
       case "town":
-        return mid ? (alt ? 0x8a8f86 : 0x81877c) : 0x6b9a48;
+        return mid ? (alt ? 0x77a24c : 0x72a049) : 0x6b9a48;
       default:
         return 0x5c9440;
     }
@@ -337,7 +340,7 @@ export class Track {
       case "mountain":
         return strip === 0 || strip === 10 ? Tile.Gravel : Tile.Grass;
       case "town":
-        return strip === 1 || strip === 9 ? Tile.Dirt : Tile.Flowers;
+        return Tile.Flowers;
       default:
         return Tile.Grass;
     }
@@ -358,6 +361,7 @@ export class Track {
     const pos: number[] = [];
     const colors: number[] = [];
     const tiles: number[] = [];
+    const lats: number[] = [];
     const corner = (i: number, c: number) => {
       const h = this.h[i];
       const lat = COLS[c];
@@ -377,12 +381,15 @@ export class Track {
           colors.push(col.r, col.g, col.b);
           tiles.push(tile);
         }
+        // lateral offset of each corner (a, b, cc, a, cc, d) for the wheel-track shading
+        lats.push(COLS[c], COLS[c + 1], COLS[c + 1], COLS[c], COLS[c + 1], COLS[c]);
       }
     }
     const tg = new THREE.BufferGeometry();
     tg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     tg.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     tg.setAttribute("tile", new THREE.Float32BufferAttribute(tiles, 1));
+    tg.setAttribute("lat", new THREE.Float32BufferAttribute(lats, 1));
     tg.computeVertexNormals();
     tg.computeBoundingSphere();
     const ground = new THREE.Mesh(tg, terrainMat);
@@ -424,6 +431,7 @@ export class Track {
     const pick = (names: string[]) => model(names[Math.floor(rand() * names.length)]);
     const poles: THREE.Matrix4[] = [];
     const wires: number[] = [];
+    const tufts: THREE.Matrix4[] = [];
     const flats: THREE.Matrix4[] = [];
     const dummy = new THREE.Object3D();
     dummy.rotation.order = "YXZ";
@@ -461,6 +469,12 @@ export class Track {
             addProp(pick(["PalmTree_1", "PalmTree_2"]), place(s, -(12.5 + rand() * 4.5), rand() * 6, sc, sc, sc));
           }
           continue;
+        }
+        // grass tufts close to the road
+        const tuftCount = zone === "fields" || zone === "town" ? 4 : zone === "forest" ? 3 : 2;
+        for (let k = 0; k < tuftCount; k++) {
+          const sc = 0.7 + rand() * 0.6;
+          tufts.push(place(s + rand() * SEG, side * (9.4 + rand() * 22), rand() * 6, sc, sc * (0.8 + rand() * 0.4), sc));
         }
         const density = zone === "forest" ? 1.5 : zone === "mountain" ? 1.1 : zone === "fields" ? 0.3 : 0.3;
         let count = Math.floor(density + rand());
@@ -546,6 +560,13 @@ export class Track {
       group.add(m);
     }
     inst(unitBox, flatMat, flats);
+    if (tufts.length) {
+      const tm = new THREE.InstancedMesh(grassTuft, tuftMat, tufts.length);
+      tufts.forEach((m, k) => tm.setMatrixAt(k, m));
+      tm.computeBoundingSphere();
+      tm.receiveShadow = true;
+      group.add(tm);
+    }
     if (wires.length) {
       const wg = new THREE.BufferGeometry();
       wg.setAttribute("position", new THREE.Float32BufferAttribute(wires, 3));
@@ -606,11 +627,11 @@ export class Track {
         break;
       }
       case "overpass": {
-        b.box(70, 1.3, 9, concrete, 0, 7.8, 0);
-        b.box(70, 0.9, 0.3, 0xc3c4bf, 0, 8.9, 4.4);
-        b.box(70, 0.9, 0.3, 0xc3c4bf, 0, 8.9, -4.4);
-        b.box(70, 0.25, 9.05, 0x8d8e89, 0, 7.15, 0);
-        for (const x of [-11, 11]) b.box(1.4, 7.2, 1.4, 0x989994, x, 3.6, 0);
+        b.box(70, 1.3, 9, concrete, 0, 7.8, 0, Tile.Concrete);
+        b.box(70, 0.9, 0.3, 0xc3c4bf, 0, 8.9, 4.4, Tile.Concrete);
+        b.box(70, 0.9, 0.3, 0xc3c4bf, 0, 8.9, -4.4, Tile.Concrete);
+        b.box(70, 0.25, 9.05, 0x8d8e89, 0, 7.15, 0, Tile.Concrete);
+        for (const x of [-11, 11]) b.box(1.4, 7.2, 1.4, 0x989994, x, 3.6, 0, Tile.Concrete);
         break;
       }
       case "billboard": {
@@ -637,23 +658,21 @@ const terrainMat = terrainMaterial();
 const lineMat = lambert({ color: 0xe9e9e2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const wireMat = new THREE.LineBasicMaterial({ color: 0x2b2a28 });
 /** Imported models: simplified meshes can have flipped faces, so draw both sides. */
-const propMat = lambert({ vertexColors: true, side: THREE.DoubleSide });
+const propMat = texturedMaterial({ side: THREE.DoubleSide });
 const flatMat = lambert({ map: apartmentTex });
 
-/** Tiny helper: collects coloured boxes for one landmark and merges them. */
+/** Tiny helper: collects coloured (optionally textured) boxes for one landmark into one mesh. */
 class BuildHelper {
-  private parts: { w: number; h: number; d: number; c: number; x: number; y: number; z: number }[] = [];
+  private b = new GeoBuilder();
   constructor(private parent: THREE.Group) {}
-  box(w: number, h: number, d: number, c: number, x: number, y: number, z: number): void {
-    this.parts.push({ w, h, d, c, x, y, z });
+  box(w: number, h: number, d: number, c: number, x: number, y: number, z: number, tile = -1): void {
+    this.b.tile(tile).box(w, h, d, c, [x, y, z]);
   }
   flush(): void {
-    for (const p of this.parts) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), lambert({ color: p.c }));
-      m.position.set(p.x, p.y, p.z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      this.parent.add(m);
-    }
+    if (this.b.empty) return;
+    const m = new THREE.Mesh(this.b.build(), vertexMat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    this.parent.add(m);
   }
 }

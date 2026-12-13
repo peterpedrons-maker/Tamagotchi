@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { type CarSpec, makeCar, makeTruck, pickCarSpec, type TruckModel } from "./models";
+import { type CarSpec, makeCar, makeTruck, pickCarSpec, setEnvironment, type TruckModel } from "./models";
+import { setTextureTime } from "./pixel";
 import { Sfx, type Track as Song } from "./sfx";
 import { HAZE, makeSky } from "./sky";
 import { LANES, TRIP, Track } from "./track";
@@ -139,6 +140,7 @@ export class Game {
     this.sun.shadow.normalBias = 0.06;
     this.scene.add(this.sun, this.sun.target);
 
+    setEnvironment(this.makeEnvironment());
     this.sky = makeSky();
     this.scene.add(this.sky);
     this.chunks = this.track.buildChunks();
@@ -188,6 +190,34 @@ export class Game {
   }
 
   // --- setup ----------------------------------------------------------------
+
+  /** A soft sky / ground gradient, pre-filtered for the truck's chrome reflections. */
+  private makeEnvironment(): THREE.Texture {
+    const env = new THREE.Scene();
+    const geo = new THREE.SphereGeometry(10, 32, 16);
+    const pos = geo.getAttribute("position");
+    const col = new Float32Array(pos.count * 3);
+    const sky = new THREE.Color(0x86acd8);
+    const hor = new THREE.Color(0xd2dade);
+    const ground = new THREE.Color(0x6f7466);
+    const c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i) / 10;
+      if (y > 0) c.copy(hor).lerp(sky, Math.min(1, y * 1.6));
+      else c.copy(hor).lerp(ground, Math.min(1, -y * 2.5));
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    env.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    // a bright sun blob so the chrome gets a highlight
+    const sunBlob = new THREE.Mesh(new THREE.SphereGeometry(1.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    sunBlob.position.set(-4.5, 7, 3.5);
+    env.add(sunBlob);
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const tex = pmrem.fromScene(env, 0.02).texture;
+    pmrem.dispose();
+    return tex;
+  }
 
   private resize(): void {
     const w = this.root.clientWidth || window.innerWidth;
@@ -678,6 +708,7 @@ export class Game {
     // only keep nearby scenery chunks visible
     for (const c of this.chunks) c.group.visible = c.s1 > this.s - 60 && c.s0 < this.s + 560;
 
+    setTextureTime(this.time);
     this.renderer.render(this.scene, camera);
     this.updateHud();
     if (this.state === "play") this.sfx.updateEngine(this.speed / GEARS[2]);

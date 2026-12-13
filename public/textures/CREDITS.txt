@@ -1,0 +1,9 @@
+tiles.png — 64x64 pixel-art tiles built by tools/build_textures.py.
+
+Photo sources (CC0, ambientCG — https://ambientcg.com), downscaled,
+contrast-boosted and palette-reduced:
+  Grass004 (grass, flowers base, crop rows), Asphalt031, Ground080 (sand),
+  Gravel041, Ground054 (dirt), WoodSiding008, Plaster007, Concrete048,
+  Rock051, Bark001, Planks037A, Bricks105, PavingStones138
+
+Drawn procedurally for the game: flowers, water, kawara roof tiles, foliage.

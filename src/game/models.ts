@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import { GeoBuilder } from "./geo";
 import { model } from "./assets";
-import { basic, canvasTexture, chrome, lambert } from "./materials";
+import { basic, canvasTexture, lambert } from "./materials";
+import { pixelTexture, texturedMaterial, Tile } from "./pixel";
 
-export const vertexMat = lambert({ vertexColors: true });
+/** Vertex-coloured, optionally pixel-textured material shared by most models. */
+export const vertexMat = texturedMaterial();
 const shadowTex = canvasTexture(32, 32, (g) => {
   const grd = g.createRadialGradient(16, 16, 2, 16, 16, 16);
   grd.addColorStop(0, "rgba(0,0,0,0.38)");
@@ -173,8 +175,15 @@ const andonTex = canvasTexture(128, 24, (g) => {
   g.fillText("DEKOTORA", 64, 13);
 });
 
-const chromeMat = chrome({ vertexColors: true });
-const glassMat = chrome({ color: 0x24384d, shininess: 140 });
+// chrome and glass reflect a soft sky environment (set by setEnvironment)
+const chromeMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.9, roughness: 0.24, flatShading: true, envMapIntensity: 1.0 });
+const glassMat = new THREE.MeshStandardMaterial({ color: 0x1c2c3d, metalness: 0.4, roughness: 0.08, flatShading: true });
+
+export function setEnvironment(env: THREE.Texture): void {
+  chromeMat.envMap = env;
+  glassMat.envMap = env;
+  chromeMat.needsUpdate = glassMat.needsUpdate = true;
+}
 
 /** Cab-over dekotora, seen mostly from behind; origin at ground centre, nose towards -Z. */
 export function makeTruck(): TruckModel {
@@ -413,21 +422,27 @@ export function makeCar(spec: CarSpec, color: number): THREE.Group {
 // ---------------------------------------------------------------------------
 
 export const conifer = new GeoBuilder()
-  .box(0.45, 1.6, 0.45, 0x5b3c22, [0, 0.8, 0])
+  .tile(Tile.Bark)
+  .box(0.45, 1.6, 0.45, 0x6b4a2c, [0, 0.8, 0])
+  .tile(Tile.Foliage)
   .cone(2.3, 4.6, 6, 0x2e6a33, [0, 3.6, 0])
   .cone(1.6, 3.4, 6, 0x377a3a, [0, 5.6, 0])
   .build();
 
 export const broadleaf = new GeoBuilder()
-  .box(0.5, 2.2, 0.5, 0x5b3c22, [0, 1.1, 0])
+  .tile(Tile.Bark)
+  .box(0.5, 2.2, 0.5, 0x6b4a2c, [0, 1.1, 0])
+  .tile(Tile.Foliage)
   .ico(2.6, 0x4c8c38, [0, 4.0, 0], [1, 0.85, 1])
   .ico(1.6, 0x5a9a40, [1.2, 5.0, 0.4], [1, 0.85, 1])
   .build();
 
-export const bush = new GeoBuilder().ico(1.3, 0x3f7a32, [0, 0.7, 0], [1.3, 0.7, 1]).build();
+export const bush = new GeoBuilder().tile(Tile.Foliage).ico(1.3, 0x3f7a32, [0, 0.7, 0], [1.3, 0.7, 1]).build();
 
 export const pole = new GeoBuilder()
-  .cyl(0.13, 0.18, 10, 5, 0x8c8578, [0, 5, 0])
+  .tile(Tile.Concrete)
+  .cyl(0.13, 0.18, 10, 5, 0x9c968a, [0, 5, 0])
+  .tile(-1)
   .box(2.4, 0.14, 0.14, 0x5d5a55, [0, 9.0, 0])
   .box(1.6, 0.12, 0.12, 0x5d5a55, [0, 8.2, 0])
   .build();
@@ -495,27 +510,29 @@ export function billboardTexture(text: string, sub: string, bg: string, fg: stri
  * eave band, a wooden balcony on the upper floor and sliding windows.
  * Front faces +Z; origin at ground centre.
  */
-function japaneseHouse(wall: number, roof: number, trim: number, wide: boolean): THREE.BufferGeometry {
+function japaneseHouse(wall: number, roof: number, trim: number, wide: boolean, siding = false): THREE.BufferGeometry {
   const b = new GeoBuilder();
   const W = wide ? 9 : 7.4;
   const D = 6.6;
   const GLASS = 0x2b3f55;
   const LIT = 0x5d7b96;
   const WOOD = 0x7a4d2e;
+  const wallTile = siding ? Tile.Siding : Tile.Plaster;
   // foundation, floors
-  b.box(W + 0.2, 0.45, D + 0.2, 0x8f8c84, [0, 0.22, 0]);
-  b.box(W, 2.75, D, wall, [0, 1.8, 0]);
+  b.tile(Tile.Concrete).box(W + 0.2, 0.45, D + 0.2, 0x8f8c84, [0, 0.22, 0]);
+  b.tile(wallTile).box(W, 2.75, D, wall, [0, 1.8, 0]);
   b.box(W - 0.6, 2.6, D - 0.6, wall, [0, 4.55, -0.1]);
   // ground floor eave (small tiled roof band all round)
-  b.box(W + 1.1, 0.22, D + 1.1, roof, [0, 3.18, 0]);
-  b.box(W + 0.7, 0.18, D + 0.7, 0x2a2c30, [0, 3.05, 0]);
+  b.tile(Tile.Roof).box(W + 1.1, 0.22, D + 1.1, roof, [0, 3.18, 0]);
+  b.tile(-1).box(W + 0.7, 0.18, D + 0.7, 0x2a2c30, [0, 3.05, 0]);
   // main gable roof, ridge along X, with overhang
-  b.roof(W + 1.6, D + 1.8, 1.9, roof, [0, 5.85, -0.1]);
-  b.box(W + 1.6, 0.18, D + 1.8, 0x2a2c30, [0, 5.84, -0.1]);
+  b.tile(Tile.Roof).roof(W + 1.6, D + 1.8, 1.9, roof, [0, 5.85, -0.1]);
+  b.tile(-1).box(W + 1.6, 0.18, D + 1.8, 0x2a2c30, [0, 5.84, -0.1]);
   b.box(W + 1.7, 0.22, 0.36, 0x2f3236, [0, 7.78, -0.1]);
   // ground floor: sliding door, windows with frames
   const zf = D / 2 + 0.03;
-  b.box(1.9, 2.15, 0.06, WOOD, [-W / 2 + 1.6, 1.53, zf]);
+  b.tile(Tile.Planks).box(1.9, 2.15, 0.06, WOOD, [-W / 2 + 1.6, 1.53, zf]);
+  b.tile(-1);
   b.box(0.08, 2.0, 0.08, 0x3a2a1c, [-W / 2 + 1.6, 1.53, zf + 0.04]);
   b.box(2.4, 1.25, 0.06, GLASS, [W / 2 - 2.0, 1.95, zf]);
   b.box(2.55, 0.12, 0.1, trim, [W / 2 - 2.0, 1.28, zf + 0.03]);
@@ -526,11 +543,13 @@ function japaneseHouse(wall: number, roof: number, trim: number, wide: boolean):
   b.box(0.06, 1.9, 0.08, trim, [-0.9, 4.45, zu + 0.04]);
   b.box(1.3, 1.0, 0.06, GLASS, [W / 2 - 1.5, 4.8, zu]);
   const bw = W - 1.6;
+  b.tile(Tile.Planks);
   b.box(bw, 0.16, 1.25, WOOD, [-0.3, 3.5, zu + 0.62]);
   b.box(bw, 0.1, 0.1, WOOD, [-0.3, 4.42, zu + 1.2]);
   b.box(bw, 0.1, 0.1, WOOD, [-0.3, 3.92, zu + 1.2]);
   for (let x = -bw / 2; x <= bw / 2 + 0.01; x += bw / 6) b.box(0.08, 0.9, 0.08, WOOD, [-0.3 + x, 3.98, zu + 1.2]);
   for (const x of [-bw / 2 - 0.3, bw / 2 - 0.3]) b.box(0.1, 0.9, 1.2, WOOD, [x, 3.98, zu + 0.62]);
+  b.tile(-1);
   // laundry pole and air-con unit for everyday life
   b.box(bw * 0.8, 0.04, 0.04, 0x9aa0a6, [-0.3, 5.0, zu + 1.0]);
   b.box(0.8, 0.55, 0.3, 0xe8e8e2, [W / 2 - 1.0, 0.75, zf + 0.15]);
@@ -547,7 +566,8 @@ export const HOUSES: THREE.BufferGeometry[] = [
   japaneseHouse(0xebe3cf, 0x3f4c5e, 0xcfc8b6, false),
   japaneseHouse(0xd9d6cf, 0x4b4f55, 0xf2efe6, true),
   japaneseHouse(0xd8c49c, 0x8e3f2e, 0x6b4a30, false),
-  japaneseHouse(0x9c6f4a, 0x2f5866, 0xe6dccb, true),
+  japaneseHouse(0xb98a60, 0x2f5866, 0xe6dccb, true, true),
+  japaneseHouse(0xe2dccb, 0x55524e, 0x7a4d2e, false, true),
 ];
 
 const sakuraCache = new Map<string, THREE.BufferGeometry>();
@@ -577,3 +597,51 @@ export function sakuraTree(name: string): THREE.BufferGeometry {
   sakuraCache.set(name, geo);
   return geo;
 }
+
+// ---------------------------------------------------------------------------
+// Grass tufts (alpha-tested crossed quads with a pixel texture)
+// ---------------------------------------------------------------------------
+
+const tuftTex = pixelTexture(16, 12, (g) => {
+  let seed = 5;
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  const greens = ["#3f7a2c", "#4f8f34", "#64a63e", "#7dbb4a"];
+  for (let k = 0; k < 15; k++) {
+    const x = 1 + Math.floor(rnd() * 14);
+    const h = 4 + Math.floor(rnd() * 8);
+    const lean = rnd() < 0.5 ? -1 : 1;
+    for (let y = 0; y < h; y++) {
+      g.fillStyle = greens[Math.min(3, Math.floor((y / h) * 4))];
+      g.fillRect(x + (y > h * 0.6 ? lean : 0), 11 - y, 1, 1);
+    }
+  }
+  // a few flower heads
+  for (const [x, y, c] of [
+    [4, 3, "#fff6e8"],
+    [11, 2, "#ffd84a"],
+  ] as const) {
+    g.fillStyle = c;
+    g.fillRect(x, y, 2, 1);
+  }
+});
+
+export const tuftMat = lambert({ map: tuftTex, alphaTest: 0.5, flatShading: false });
+
+/**
+ * Two crossed 1.4 × 1.05 m quads, each also added back-to-front so both sides
+ * are front faces; all normals point up so the tuft is lit like the ground.
+ */
+export const grassTuft = (() => {
+  const a = new THREE.PlaneGeometry(1.4, 1.05).translate(0, 0.5, 0);
+  const quads = [a, a.clone().rotateY(Math.PI / 2), a.clone().rotateY(Math.PI), a.clone().rotateY(-Math.PI / 2)].map((g) => g.toNonIndexed());
+  const pos = new Float32Array(quads.flatMap((g) => Array.from(g.getAttribute("position").array)));
+  const uv = new Float32Array(quads.flatMap((g) => Array.from(g.getAttribute("uv").array)));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  const n = new Float32Array(pos.length);
+  for (let i = 1; i < n.length; i += 3) n[i] = 1;
+  geo.setAttribute("normal", new THREE.BufferAttribute(n, 3));
+  geo.computeBoundingSphere();
+  return geo;
+})();

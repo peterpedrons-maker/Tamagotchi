@@ -9,8 +9,11 @@ const tmpMatrix = new THREE.Matrix4();
 const tmpQuat = new THREE.Quaternion();
 const tmpEuler = new THREE.Euler();
 
-/** Paints a whole (non-indexed) geometry one flat colour via a `color` attribute. */
-function paint(geo: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
+/**
+ * Paints a whole (non-indexed) geometry one flat colour via a `color` attribute,
+ * and tags it with a texture layer (`tile` = layer + 1, 0 = untextured; see pixel.ts).
+ */
+function paint(geo: THREE.BufferGeometry, color: number, tile: number): THREE.BufferGeometry {
   const g = geo.index ? geo.toNonIndexed() : geo;
   g.deleteAttribute("uv");
   const count = g.getAttribute("position").count;
@@ -22,7 +25,16 @@ function paint(geo: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
     arr[i * 3 + 2] = tmpColor.b;
   }
   g.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+  g.setAttribute("tile", new THREE.BufferAttribute(new Float32Array(count).fill(tile < 0 ? 0 : tile + 1), 1));
   return g;
+}
+
+/** Adds an untextured `tile` attribute (0) to geometries that lack one. */
+export function ensureTile(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (!geo.getAttribute("tile")) {
+    geo.setAttribute("tile", new THREE.BufferAttribute(new Float32Array(geo.getAttribute("position").count), 1));
+  }
+  return geo;
 }
 
 /**
@@ -31,9 +43,16 @@ function paint(geo: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
  */
 export class GeoBuilder {
   private parts: THREE.BufferGeometry[] = [];
+  private layer = -1;
+
+  /** Texture layer for the parts added after this call (-1 = plain colour). */
+  tile(layer: number): this {
+    this.layer = layer;
+    return this;
+  }
 
   private place(geo: THREE.BufferGeometry, color: number, pos: V3, rot?: V3): this {
-    const g = paint(geo, color);
+    const g = paint(geo, color, this.layer);
     tmpEuler.set(rot?.[0] ?? 0, rot?.[1] ?? 0, rot?.[2] ?? 0);
     tmpQuat.setFromEuler(tmpEuler);
     tmpMatrix.compose(new THREE.Vector3(...pos), tmpQuat, new THREE.Vector3(1, 1, 1));

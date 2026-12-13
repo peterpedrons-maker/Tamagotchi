@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { loadTiles, Tile } from "./pixel";
 
 /**
  * CC0 low-poly models (Kenney Car Kit, Quaternius nature + buildings), converted
@@ -39,11 +40,43 @@ export function model(name: string): THREE.BufferGeometry {
   return g;
 }
 
+/**
+ * Gives imported models a texture layer per triangle, guessed from its colour:
+ * leaves, bark and rock for nature, plaster / roof tiles for buildings.
+ */
+function tagTiles(geo: THREE.BufferGeometry, dir: string): void {
+  const c = geo.getAttribute("color") as THREE.BufferAttribute;
+  const tiles = new Float32Array(c.count);
+  if (dir !== "cars") {
+    for (let i = 0; i < c.count; i += 3) {
+      const r = c.getX(i);
+      const g = c.getY(i);
+      const b = c.getZ(i);
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      let layer = -1;
+      if (dir === "nature") {
+        if (g > r * 1.05 && g > b) layer = Tile.Foliage;
+        else if (r > b * 1.25 && max - min > 0.08) layer = Tile.Bark;
+        else layer = Tile.Rock;
+      } else {
+        // buildings: light, unsaturated → plaster walls; dark → roof; brown → planks
+        if (max - min < 0.12 && max > 0.55) layer = Tile.Plaster;
+        else if (max < 0.35) layer = Tile.Roof;
+        else if (r > b * 1.3) layer = Tile.Planks;
+      }
+      tiles.fill(layer + 1, i, i + 3);
+    }
+  }
+  geo.setAttribute("tile", new THREE.BufferAttribute(tiles, 1));
+}
+
 export async function loadAssets(onProgress?: (done: number, total: number) => void): Promise<void> {
   const loader = new GLTFLoader();
   const base = `${import.meta.env.BASE_URL}models/`;
   const jobs = Object.entries(LIST).flatMap(([dir, names]) => names.map((name) => ({ dir, name })));
   let done = 0;
+  const tiles = loadTiles();
   await Promise.all(
     jobs.map(async ({ dir, name }) => {
       const gltf = await loader.loadAsync(`${base}${dir}/${name}.glb`);
@@ -76,9 +109,11 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
       if (dir === "cars") geo.rotateY(Math.PI);
       geo.computeBoundingBox();
       geo.computeBoundingSphere();
+      tagTiles(geo, dir);
       geo.userData.imported = true;
       models[name] = geo;
       onProgress?.(++done, jobs.length);
     }),
   );
+  await tiles;
 }

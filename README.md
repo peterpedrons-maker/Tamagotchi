@@ -10,7 +10,10 @@ raspar em outro carro custa a lataria, e o frete de cada entrega vai para a cart
 que vai pagar os enfeites da futura oficina.
 
 - Three.js, low-poly com sombras em tempo real e leve granulado de pixel
-- Chão com texturas em pixel art (grama com flores, asfalto, areia, mar, plantações)
+- Texturas em pixel art no chão, nas casas, telhados, árvores, postes e viadutos, feitas a
+  partir de fotos CC0 do [ambientCG](https://ambientcg.com) (`tools/build_textures.py`,
+  créditos em `public/textures/CREDITS.txt`); tufos de grama, mar animado, marcas de pneu
+  no asfalto e cromado com reflexo do céu
 - O caminhão, a estrada, as casas japonesas e as montanhas são feitos por código;
   carros, árvores e prédios são modelos CC0
 - Rádio do caminhão com músicas japonesas do OpenGameArt (CC0 / CC-BY) e efeitos

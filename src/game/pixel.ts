@@ -1,15 +1,16 @@
 import * as THREE from "three";
-import { mulberry32 } from "./rand";
 
 /**
- * Pixel-art ground textures. The terrain is coloured per vertex (zone colours)
- * and gets a small 32×32 pixel tile on top, projected from above in world
- * space so it never stretches. Tiles live in one texture array (one layer per
- * ground type).
+ * Pixel-art textures. All surfaces share one texture array of 64×64 tiles
+ * (public/textures/tiles.png, built by tools/build_textures.py from CC0
+ * ambientCG photos plus a few hand-drawn tiles). A tile is a brightness
+ * multiplier for the vertex colour, so the same "plaster" tile works for a
+ * cream wall and a grey one; pixels with alpha 128 are absolute colours
+ * (flowers, foam).
  *
- * Texel encoding: alpha 255 → the RGB is a brightness multiplier for the vertex
- * colour (204 = unchanged); alpha 0 → the RGB is an absolute colour (flowers,
- * pebbles, foam), which keeps its own hue whatever the zone colour is.
+ * - Terrain: projected from above in world space (attribute `tile` = layer).
+ * - Props: box-projected in object space (attribute `tile` = layer + 1, 0 = none),
+ *   scaled by the instance size so texels stay the same size in the world.
  */
 export const enum Tile {
   Flowers = 0,
@@ -20,133 +21,149 @@ export const enum Tile {
   Gravel = 5,
   Rows = 6,
   Dirt = 7,
+  Roof = 8,
+  Siding = 9,
+  Plaster = 10,
+  Concrete = 11,
+  Rock = 12,
+  Bark = 13,
+  Foliage = 14,
+  Planks = 15,
+  Bricks = 16,
+  Paving = 17,
 }
-const TILE_COUNT = 8;
-const N = 32;
-/** World metres covered by one tile (8 texels per metre). */
-const TILE_SIZE = 4;
+const TILE_COUNT = 18;
+const N = 64;
+/** World metres covered by one tile, per layer. */
+const SCALE = [4, 4, 3, 3, 6, 2, 6, 3, 2.2, 2.4, 3, 3, 4, 1.6, 2.4, 2, 2.4, 3];
 
-function buildTiles(): THREE.DataArrayTexture {
-  const data = new Uint8Array(N * N * 4 * TILE_COUNT);
-  const rand = mulberry32(77);
-  const set = (layer: number, x: number, y: number, r: number, g: number, b: number, abs = false) => {
-    const i = ((layer * N + ((y + N) % N)) * N + ((x + N) % N)) * 4;
-    data[i] = r;
-    data[i + 1] = g;
-    data[i + 2] = b;
-    data[i + 3] = abs ? 0 : 255;
-  };
-  const mul = (layer: number, x: number, y: number, k: number) => {
-    const v = Math.max(0, Math.min(255, Math.round(204 * k)));
-    set(layer, x, y, v, v, v);
-  };
-  // a cheap tileable value noise
-  const grid = (cells: number, seed: number) => {
-    const r = mulberry32(seed);
-    const g = Array.from({ length: cells * cells }, r);
-    return (x: number, y: number) => {
-      const fx = (x / N) * cells;
-      const fy = (y / N) * cells;
-      const x0 = Math.floor(fx);
-      const y0 = Math.floor(fy);
-      const tx = fx - x0;
-      const ty = fy - y0;
-      const at = (a: number, b: number) => g[(((b % cells) + cells) % cells) * cells + (((a % cells) + cells) % cells)];
-      const top = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * tx;
-      const bot = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * tx;
-      return top + (bot - top) * ty;
-    };
-  };
-  const clumps = grid(8, 5);
-  const fine = grid(16, 9);
+const tileTex = new THREE.DataArrayTexture(new Uint8Array(N * N * 4 * TILE_COUNT).fill(128), N, N, TILE_COUNT);
+tileTex.format = THREE.RGBAFormat;
+tileTex.type = THREE.UnsignedByteType;
+tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping;
+tileTex.magFilter = THREE.NearestFilter;
+tileTex.minFilter = THREE.NearestMipmapLinearFilter;
+tileTex.generateMipmaps = true;
+tileTex.needsUpdate = true;
 
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const c = clumps(x, y);
-      const f = fine(x, y);
-      // grass: clumpy light/dark patches with a few blade highlights
-      const grass = 0.84 + c * 0.22 + (rand() < 0.08 ? 0.1 : 0) - (rand() < 0.06 ? 0.08 : 0);
-      mul(Tile.Grass, x, y, grass);
-      mul(Tile.Flowers, x, y, grass);
-      // asphalt: fine grain, a few darker tar spots
-      mul(Tile.Asphalt, x, y, 0.94 + f * 0.08 + (rand() < 0.05 ? 0.07 : 0) - (rand() < 0.03 ? 0.08 : 0));
-      // sand: soft ripples
-      mul(Tile.Sand, x, y, 0.95 + Math.sin((y + c * 6) * 0.8) * 0.03 + (rand() - 0.5) * 0.05);
-      // water: horizontal glints
-      const wave = Math.sin(x * 0.55 + Math.sin(y * 0.9) * 2 + y * 1.7);
-      mul(Tile.Water, x, y, 0.95 + (wave > 0.86 ? 0.22 : 0) + c * 0.05);
-      // gravel / rock: coarse speckle
-      mul(Tile.Gravel, x, y, 0.82 + rand() * 0.28 + c * 0.08);
-      // crop rows: alternating furrows
-      const row = (y >> 2) % 2 === 0;
-      mul(Tile.Rows, x, y, (row ? 1.08 : 0.84) + (rand() - 0.5) * 0.08 + c * 0.05);
-      // dirt
-      mul(Tile.Dirt, x, y, 0.88 + c * 0.16 + (rand() - 0.5) * 0.08);
-    }
-  }
-  // flowers: 2×2-ish blossoms in absolute colours
-  const blossoms: [number, number, number][] = [
-    [250, 250, 245],
-    [255, 214, 72],
-    [245, 150, 190],
-    [190, 150, 235],
-  ];
-  for (let k = 0; k < 22; k++) {
-    const x = Math.floor(rand() * N);
-    const y = Math.floor(rand() * N);
-    const [r, g, b] = blossoms[Math.floor(rand() * blossoms.length)];
-    set(Tile.Flowers, x, y, r, g, b, true);
-    if (rand() < 0.6) set(Tile.Flowers, x + 1, y, r, g, b, true);
-    if (rand() < 0.4) set(Tile.Flowers, x, y + 1, r * 0.85, g * 0.85, b * 0.85, true);
-  }
-  // white foam specks on the water, pale pebbles on the gravel
-  for (let k = 0; k < 10; k++) set(Tile.Water, Math.floor(rand() * N), Math.floor(rand() * N), 235, 245, 250, true);
-  for (let k = 0; k < 14; k++) set(Tile.Gravel, Math.floor(rand() * N), Math.floor(rand() * N), 196, 192, 182, true);
-
-  const tex = new THREE.DataArrayTexture(data, N, N, TILE_COUNT);
-  tex.format = THREE.RGBAFormat;
-  tex.type = THREE.UnsignedByteType;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.needsUpdate = true;
-  return tex;
+/** Loads the tile strip into the texture array (call once before the game starts). */
+export async function loadTiles(): Promise<void> {
+  const img = new Image();
+  img.src = `${import.meta.env.BASE_URL}textures/tiles.png`;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = N;
+  c.height = N * TILE_COUNT;
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0);
+  const data = g.getImageData(0, 0, N, N * TILE_COUNT).data;
+  tileTex.image.data = new Uint8Array(data.buffer.slice(0));
+  tileTex.needsUpdate = true;
 }
 
-let tiles: THREE.DataArrayTexture | null = null;
+const shared = {
+  tileTex: { value: tileTex },
+  tileScale: { value: SCALE.map((s) => 1 / s) },
+  time: { value: 0 },
+};
 
-/**
- * Lambert material for the terrain: vertex colours × pixel tile chosen by the
- * per-vertex `tile` attribute, with shadows, lighting and fog from three.js.
- */
-export function terrainMaterial(): THREE.MeshLambertMaterial {
-  tiles ??= buildTiles();
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  const tileTex = tiles;
+/** Advances the water animation. */
+export function setTextureTime(t: number): void {
+  shared.time.value = t;
+}
+
+const SAMPLE = `
+vec3 shadeTile(vec3 base, vec2 uv, int layer) {
+  if (layer == ${Tile.Water}) uv += vec2(time * 0.05, time * 0.012);
+  vec4 t = texture(tileTex, vec3(uv * tileScale[layer], float(layer)));
+  return t.a > 0.75 ? base * t.rgb * 2.0 : t.rgb;
+}`;
+
+const FRAG_HEAD = `
+uniform highp sampler2DArray tileTex;
+uniform float tileScale[${TILE_COUNT}];
+uniform float time;
+varying vec3 vTexPos;
+varying vec3 vTexNormal;
+varying float vTile;
+${SAMPLE}`;
+
+function patch(mat: THREE.Material, mode: "ground" | "box", key: string): void {
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.tileTex = { value: tileTex };
+    Object.assign(shader.uniforms, shared);
+    const scaleDecl =
+      mode === "ground"
+        ? "float texScale = 1.0;"
+        : `
+#ifdef USE_INSTANCING
+        float texScale = length(instanceMatrix[0].xyz);
+#else
+        float texScale = length(modelMatrix[0].xyz);
+#endif
+`;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float tile;\nvarying vec3 vGroundPos;\nvarying float vTile;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGroundPos = position;\nvTile = tile;");
-    shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform highp sampler2DArray tileTex;\nvarying vec3 vGroundPos;\nvarying float vTile;",
+        `#include <common>\nattribute float tile;\nvarying vec3 vTexPos;\nvarying vec3 vTexNormal;\nvarying float vTile;\n${mode === "ground" ? "attribute float lat;\nvarying float vLat;" : ""}`,
       )
       .replace(
-        "#include <color_fragment>",
-        `vec4 tileTexel = texture(tileTex, vec3(vGroundPos.xz / ${TILE_SIZE.toFixed(1)}, floor(vTile + 0.5)));
-        diffuseColor.rgb = tileTexel.a > 0.5 ? diffuseColor.rgb * vColor * tileTexel.rgb * 1.25 : tileTexel.rgb;`,
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+${scaleDecl}
+        vTexPos = position * texScale;
+        vTexNormal = normal;
+        vTile = tile;
+        ${mode === "ground" ? "vLat = lat;" : ""}`,
       );
+    const body =
+      mode === "ground"
+        ? `{
+          int layer = int(vTile + 0.5);
+          vec3 c = shadeTile(diffuseColor.rgb * vColor, vTexPos.xz, layer);
+          if (layer == ${Tile.Asphalt}) {
+            // darker wheel tracks and a faint oil line along every lane
+            float lc = (floor((vLat + 7.2) / 3.6) + 0.5) * 3.6 - 7.2;
+            float off = abs(vLat - lc);
+            float track = 1.0 - 0.13 * (1.0 - smoothstep(0.18, 0.42, abs(off - 0.88)));
+            float oil = 1.0 - 0.07 * (1.0 - smoothstep(0.1, 0.35, off));
+            c *= track * oil;
+          }
+          diffuseColor.rgb = c;
+        }`
+        : `{
+          int layer = int(vTile + 0.5) - 1;
+          vec3 base = diffuseColor.rgb * vColor;
+          if (layer >= 0) {
+            vec3 n = abs(vTexNormal);
+            vec2 uv = n.y > max(n.x, n.z) ? vTexPos.xz : (n.x > n.z ? vec2(vTexPos.z, vTexPos.y) : vTexPos.xy);
+            base = shadeTile(base, uv, layer);
+          }
+          diffuseColor.rgb = base;
+        }`;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\n${FRAG_HEAD}${mode === "ground" ? "\nvarying float vLat;" : ""}`)
+      .replace("#include <color_fragment>", body);
   };
-  mat.customProgramCacheKey = () => "terrain-tiles";
+  mat.customProgramCacheKey = () => key;
+}
+
+/** Terrain: vertex colours × tile projected from above (attribute `tile` = layer). */
+export function terrainMaterial(): THREE.MeshLambertMaterial {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  patch(mat, "ground", "tiles-ground");
+  return mat;
+}
+
+/** Props: vertex colours × box-projected tile (attribute `tile` = layer + 1, 0 = plain colour). */
+export function texturedMaterial(params: THREE.MeshLambertMaterialParameters = {}): THREE.MeshLambertMaterial {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...params });
+  patch(mat, "box", `tiles-box-${params.side ?? 0}-${params.alphaTest ?? 0}`);
   return mat;
 }
 
 /**
  * Small pixel texture painted with `draw` on a w×h grid and shown with hard
- * (nearest) pixels — used for walls, cloud sprites and the sun.
+ * (nearest) pixels — used for cloud sprites, the sun and grass tufts.
  */
 export function pixelTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const c = document.createElement("canvas");
