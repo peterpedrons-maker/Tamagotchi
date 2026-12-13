@@ -1,0 +1,541 @@
+import * as THREE from "three";
+import {
+  apartmentTex,
+  billboardTexture,
+  broadleaf,
+  bush,
+  conifer,
+  pole,
+  railPiece,
+  railPost,
+  signTexture,
+  unitBox,
+  unitRoof,
+  vertexMat,
+} from "./models";
+import { basic, lambert } from "./ps1";
+
+export const SEG = 5;
+export const LANE_W = 3.6;
+export const ROAD_HALF = LANE_W * 2;
+export const LANES = [-5.4, -1.8, 1.8, 5.4];
+export const RAIL_LAT = 8.7;
+/** World length of the Tokyo → Osaka run (metres of road). */
+export const TRIP = 6000;
+const EXTRA = 900;
+const CHUNK = 60; // segments per scenery chunk (300 m)
+
+export type Zone = "fields" | "forest" | "town" | "coast" | "mountain";
+
+/** Lateral positions of the terrain ribbon's vertex columns (metres from the centre line). */
+const COLS = [-95, -42, -18, -10.5, -8.6, -7.2, 7.2, 8.6, 10.5, 18, 42, 95];
+const NC = COLS.length;
+
+export function mulberry32(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function smoothNoise(seed: number): (x: number) => number {
+  const r = mulberry32(seed);
+  const vals = Array.from({ length: 512 }, r);
+  return (x: number) => {
+    const i = Math.floor(x);
+    const t = x - i;
+    const a = vals[((i % 512) + 512) % 512];
+    const b = vals[(((i + 1) % 512) + 512) % 512];
+    const u = (1 - Math.cos(t * Math.PI)) / 2;
+    return a + (b - a) * u;
+  };
+}
+
+interface Landmark {
+  kind: "sign" | "overpass" | "finish" | "billboard";
+  s: number;
+  lat?: number;
+  text?: string[];
+  colors?: [string, string];
+}
+
+export class Track {
+  readonly n: number;
+  readonly x: Float32Array;
+  readonly y: Float32Array;
+  readonly z: Float32Array;
+  readonly h: Float32Array;
+  readonly curve: Float32Array;
+  readonly zoneL: Zone[] = [];
+  readonly zoneR: Zone[] = [];
+  /** Per segment, per column: height of the terrain relative to the road. */
+  readonly off: Float32Array;
+  readonly landmarks: Landmark[] = [];
+  private rand: () => number;
+
+  constructor(seed = 1998) {
+    this.rand = mulberry32(seed);
+    const n = Math.ceil((TRIP + EXTRA) / SEG) + 2;
+    this.n = n;
+    this.x = new Float32Array(n);
+    this.y = new Float32Array(n);
+    this.z = new Float32Array(n);
+    this.h = new Float32Array(n);
+    this.curve = new Float32Array(n);
+    this.off = new Float32Array(n * NC);
+    this.buildCurves();
+    this.buildZones();
+    this.buildTerrainOffsets();
+    this.buildLandmarks();
+  }
+
+  private buildCurves(): void {
+    const { n, rand } = this;
+    let i = 50; // straight start
+    let last = 0;
+    while (i < n) {
+      const len = 50 + Math.floor(rand() * 70);
+      const strengths = [0, 0.0016, 0.0028, 0.0042];
+      let target = strengths[Math.floor(rand() * strengths.length)] * (rand() < 0.5 ? -1 : 1);
+      if (Math.sign(target) === Math.sign(last) && rand() < 0.6) target = -target;
+      last = target;
+      for (let k = 0; k < len && i < n; k++, i++) {
+        const t = k / len;
+        const ease = t < 0.25 ? t / 0.25 : t > 0.75 ? (1 - t) / 0.25 : 1;
+        this.curve[i] = target * (ease * ease * (3 - 2 * ease));
+      }
+    }
+    let hd = 0;
+    let px = 0;
+    let pz = 0;
+    for (let k = 0; k < n; k++) {
+      const s = k * SEG;
+      this.x[k] = px;
+      this.z[k] = pz;
+      this.h[k] = hd;
+      this.y[k] = 11 * Math.sin(s / 430) + 5 * Math.sin(s / 170 + 2) - 5 * Math.sin(2);
+      hd += this.curve[k] * SEG;
+      px += Math.sin(hd) * SEG;
+      pz -= Math.cos(hd) * SEG;
+    }
+  }
+
+  private buildZones(): void {
+    const { n, rand } = this;
+    const pool: Zone[] = ["fields", "forest", "town", "coast", "mountain"];
+    let i = 0;
+    let prev: Zone = "town";
+    while (i < n) {
+      const len = 60 + Math.floor(rand() * 50);
+      let z: Zone;
+      if (i === 0) z = "town";
+      else if (i * SEG > TRIP - 350) z = "town";
+      else {
+        do z = pool[Math.floor(rand() * pool.length)];
+        while (z === prev);
+      }
+      prev = z;
+      for (let k = 0; k < len && i < n; k++, i++) {
+        // the sea is always on the left (Pacific side), the right side stays wooded
+        this.zoneL[i] = z;
+        this.zoneR[i] = z === "coast" ? "forest" : z;
+      }
+    }
+  }
+
+  private buildTerrainOffsets(): void {
+    const { n } = this;
+    const nl = smoothNoise(11);
+    const nr = smoothNoise(29);
+    const raw = new Float32Array(n * NC);
+    const profile = (zone: Zone, nz: number, left: boolean): [number, number, number] => {
+      switch (zone) {
+        case "fields":
+          return [-1.0, -1.2 + nz * 1.5, nz * 5];
+        case "forest":
+          return [0.8, 3 + nz * 6, 10 + nz * 18];
+        case "mountain":
+          return [3, 10 + nz * 10, 34 + nz * 30];
+        case "town":
+          return [-0.4, -0.4, 1 + nz * 4];
+        case "coast":
+          return left ? [-2.8, -5.5, -5.5] : [0.8, 3 + nz * 6, 10 + nz * 18];
+      }
+    };
+    for (let i = 0; i < n; i++) {
+      const s = i * SEG;
+      const [l18, l42, l95] = profile(this.zoneL[i], nl(s / 90), true);
+      const [r18, r42, r95] = profile(this.zoneR[i], nr(s / 90), false);
+      const row = [l95, l42, l18, -0.15, 0, 0, 0, 0, -0.15, r18, r42, r95];
+      raw.set(row, i * NC);
+    }
+    // smooth along the road so zone changes become slopes, not cliffs
+    const W = 6;
+    for (let i = 0; i < n; i++) {
+      for (let c = 0; c < NC; c++) {
+        let sum = 0;
+        let cnt = 0;
+        for (let k = -W; k <= W; k++) {
+          const j = i + k;
+          if (j < 0 || j >= n) continue;
+          sum += raw[j * NC + c];
+          cnt++;
+        }
+        this.off[i * NC + c] = sum / cnt;
+      }
+    }
+  }
+
+  private buildLandmarks(): void {
+    const { rand } = this;
+    for (let km = 1; km <= 5; km++) {
+      const s = km * 1000 - 40;
+      const left = Math.round(((TRIP - s) / TRIP) * 42);
+      this.landmarks.push({ kind: "sign", s, text: ["OSAKA", `${left} km`] });
+    }
+    for (const s of [620, 1750, 2900, 3650, 4600, 5450]) this.landmarks.push({ kind: "overpass", s });
+    this.landmarks.push({ kind: "finish", s: TRIP });
+    const ads: [string, string, string, string][] = [
+      ["RAMEN", "ICHIBAN - 2 km", "#c8202a", "#fff4d8"],
+      ["DEKO PARTS", "CROMADOS E LUZES", "#f0c23a", "#1b1c1f"],
+      ["ONSEN", "AGUAS TERMAIS", "#1f4fa8", "#ffffff"],
+      ["TRUCK STOP", "COMBUSTIVEL 24H", "#2e7d4f", "#ffffff"],
+      ["SUSHI", "MARE ALTA", "#f3f3ef", "#c8202a"],
+    ];
+    for (let i = 0; i < this.n; i += 1) {
+      if ((this.zoneL[i] === "town" || this.zoneL[i] === "fields") && rand() < 0.012) {
+        const ad = ads[Math.floor(rand() * ads.length)];
+        this.landmarks.push({
+          kind: "billboard",
+          s: i * SEG,
+          lat: rand() < 0.5 ? -24 : 24,
+          text: [ad[0], ad[1]],
+          colors: [ad[2], ad[3]],
+        });
+        i += 40;
+      }
+    }
+  }
+
+  // --- queries --------------------------------------------------------------
+
+  private idx(s: number): [number, number] {
+    const f = s / SEG;
+    let i = Math.floor(f);
+    if (i < 0) i = 0;
+    if (i > this.n - 2) i = this.n - 2;
+    return [i, f - i];
+  }
+
+  headingAt(s: number): number {
+    const [i, t] = this.idx(s);
+    return this.h[i] + (this.h[i + 1] - this.h[i]) * t;
+  }
+
+  curveAt(s: number): number {
+    const [i] = this.idx(s);
+    return this.curve[i];
+  }
+
+  slopeAt(s: number): number {
+    const [i] = this.idx(s);
+    return (this.y[i + 1] - this.y[i]) / SEG;
+  }
+
+  /** World position of a point `lat` metres right of the centre line at distance `s`. */
+  pos(s: number, lat: number, out: THREE.Vector3, height = 0): THREE.Vector3 {
+    const [i, t] = this.idx(s);
+    const h = this.h[i] + (this.h[i + 1] - this.h[i]) * t;
+    const cx = this.x[i] + (this.x[i + 1] - this.x[i]) * t;
+    const cy = this.y[i] + (this.y[i + 1] - this.y[i]) * t;
+    const cz = this.z[i] + (this.z[i + 1] - this.z[i]) * t;
+    return out.set(cx + Math.cos(h) * lat, cy + height, cz + Math.sin(h) * lat);
+  }
+
+  /** Terrain height relative to the road at segment i and lateral offset lat. */
+  groundOffset(i: number, lat: number): number {
+    const row = i * NC;
+    if (lat <= COLS[0]) return this.off[row];
+    for (let c = 0; c < NC - 1; c++) {
+      if (lat <= COLS[c + 1]) {
+        const t = (lat - COLS[c]) / (COLS[c + 1] - COLS[c]);
+        return this.off[row + c] + (this.off[row + c + 1] - this.off[row + c]) * t;
+      }
+    }
+    return this.off[row + NC - 1];
+  }
+
+  // --- mesh building --------------------------------------------------------
+
+  /** Builds the scenery in chunks so off-screen parts can be hidden. */
+  buildChunks(): { group: THREE.Group; s0: number; s1: number }[] {
+    const out: { group: THREE.Group; s0: number; s1: number }[] = [];
+    for (let i0 = 0; i0 < this.n - 1; i0 += CHUNK) {
+      const i1 = Math.min(i0 + CHUNK, this.n - 1);
+      out.push({ group: this.buildChunk(i0, i1), s0: i0 * SEG, s1: i1 * SEG });
+    }
+    return out;
+  }
+
+  private stripColor(i: number, strip: number): number {
+    const left = strip < 5;
+    const zone = left ? this.zoneL[i] : this.zoneR[i];
+    const outer = strip === 0 || strip === 10;
+    const mid = strip === 1 || strip === 9;
+    const alt = (i >> 1) & 1;
+    if (strip === 5) return alt ? 0x4b4e53 : 0x484b50;
+    if (strip === 4 || strip === 6) return 0x6c6d6b;
+    if (strip === 3 || strip === 7) return zone === "coast" && left ? 0xcbb886 : 0x7f8b4e;
+    if (zone === "coast" && left) {
+      if (strip === 2) return alt ? 0xd8c48f : 0xd2be88;
+      return ((i >> 2) & 1) ? 0x3d7db3 : 0x4588be;
+    }
+    if (strip === 2 || strip === 8) {
+      if (zone === "mountain") return alt ? 0x6f7d52 : 0x68764c;
+      return alt ? 0x5c9440 : 0x578e3c;
+    }
+    switch (zone) {
+      case "fields": {
+        if (mid || outer) {
+          const p = (i >> 2) % 4;
+          return p === 3 ? 0x6b8c34 : [0x9cc24a, 0x8fbb3f, 0xa8c757][p];
+        }
+        return 0x7aa83a;
+      }
+      case "forest":
+        return alt ? 0x3f7a35 : 0x3b7432;
+      case "mountain":
+        return outer ? (alt ? 0x66725a : 0x5f6b53) : alt ? 0x4d7a3a : 0x497537;
+      case "town":
+        return mid ? (alt ? 0x8a8f86 : 0x81877c) : 0x6b9a48;
+      default:
+        return 0x5c9440;
+    }
+  }
+
+  private buildChunk(i0: number, i1: number): THREE.Group {
+    const group = new THREE.Group();
+    const v = new THREE.Vector3();
+    const col = new THREE.Color();
+
+    // terrain ribbon (one flat-coloured quad per segment per strip)
+    const pos: number[] = [];
+    const colors: number[] = [];
+    const corner = (i: number, c: number) => {
+      const h = this.h[i];
+      const lat = COLS[c];
+      return [this.x[i] + Math.cos(h) * lat, this.y[i] + this.off[i * NC + c], this.z[i] + Math.sin(h) * lat];
+    };
+    for (let i = i0; i < i1; i++) {
+      for (let c = 0; c < NC - 1; c++) {
+        const a = corner(i, c);
+        const b = corner(i, c + 1);
+        const cc = corner(i + 1, c + 1);
+        const d = corner(i + 1, c);
+        // two triangles wound counter-clockwise seen from above
+        pos.push(...a, ...b, ...cc, ...a, ...cc, ...d);
+        col.setHex(this.stripColor(i, c));
+        for (let k = 0; k < 6; k++) colors.push(col.r, col.g, col.b);
+      }
+    }
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    tg.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    tg.computeVertexNormals();
+    tg.computeBoundingSphere();
+    group.add(new THREE.Mesh(tg, vertexMat));
+
+    // lane markings
+    const lp: number[] = [];
+    const quad = (sa: number, sb: number, lat: number, w: number) => {
+      const p1 = this.pos(sa, lat - w, v, 0.04).toArray();
+      const p2 = this.pos(sa, lat + w, v, 0.04).toArray();
+      const p3 = this.pos(sb, lat + w, v, 0.04).toArray();
+      const p4 = this.pos(sb, lat - w, v, 0.04).toArray();
+      lp.push(...p1, ...p2, ...p3, ...p1, ...p3, ...p4);
+    };
+    for (let i = i0; i < i1; i++) {
+      const sa = i * SEG;
+      const sb = sa + SEG;
+      quad(sa, sb, -ROAD_HALF + 0.35, 0.12);
+      quad(sa, sb, ROAD_HALF - 0.35, 0.12);
+      if (i % 4 < 2) for (const lat of [-LANE_W, 0, LANE_W]) quad(sa, sb, lat, 0.13);
+    }
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3));
+    lg.computeBoundingSphere();
+    const lines = new THREE.Mesh(lg, basic({ color: 0xe9e9e2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    group.add(lines);
+
+    // instanced props
+    const rails: THREE.Matrix4[] = [];
+    const posts: THREE.Matrix4[] = [];
+    const trees: { m: THREE.Matrix4; kind: number; c: number }[] = [];
+    const poles: THREE.Matrix4[] = [];
+    const houses: { m: THREE.Matrix4; wall: number; roof: THREE.Matrix4; roofColor: number }[] = [];
+    const flats: THREE.Matrix4[] = [];
+    const dummy = new THREE.Object3D();
+    dummy.rotation.order = "YXZ";
+    const rand = mulberry32(i0 * 7 + 3);
+
+    const place = (s: number, lat: number, yaw = 0, sx = 1, sy = 1, sz = 1, lift = 0) => {
+      const i = Math.min(this.n - 2, Math.max(0, Math.floor(s / SEG)));
+      this.pos(s, lat, dummy.position, this.groundOffset(i, lat) + lift);
+      dummy.rotation.set(0, -this.headingAt(s) + yaw, 0);
+      dummy.scale.set(sx, sy, sz);
+      dummy.updateMatrix();
+      return dummy.matrix.clone();
+    };
+
+    for (let i = i0; i < i1; i++) {
+      const s = i * SEG;
+      const slope = (this.y[i + 1] - this.y[i]) / SEG;
+      for (const side of [-1, 1]) {
+        this.pos(s + SEG / 2, side * RAIL_LAT, dummy.position);
+        dummy.rotation.set(Math.atan(slope), -this.headingAt(s + SEG / 2), 0);
+        dummy.scale.set(1, 1, SEG + 0.05);
+        dummy.updateMatrix();
+        rails.push(dummy.matrix.clone());
+        posts.push(place(s, side * RAIL_LAT));
+      }
+      const zl = this.zoneL[i];
+      const zr = this.zoneR[i];
+      for (const side of [-1, 1]) {
+        const zone = side < 0 ? zl : zr;
+        const sea = zone === "coast" && side < 0;
+        if (sea) continue;
+        const density = zone === "forest" ? 1.6 : zone === "mountain" ? 1.1 : zone === "fields" ? 0.25 : 0.3;
+        let count = Math.floor(density + rand());
+        while (count-- > 0) {
+          const lat = side * (13 + rand() * 80);
+          const kind = zone === "fields" || zone === "town" ? (rand() < 0.7 ? 1 : 2) : rand() < 0.65 ? 0 : 1;
+          const sc = 0.8 + rand() * 0.6;
+          const shade = 0.82 + rand() * 0.3;
+          trees.push({ m: place(s + rand() * SEG, lat, rand() * 6, sc, sc * (0.9 + rand() * 0.3), sc), kind, c: shade });
+        }
+        if ((zone === "town" || zone === "fields") && i % 8 === 0) poles.push(place(s, side * 14));
+        const houseChance = zone === "town" ? 0.55 : zone === "fields" ? 0.06 : 0;
+        if (i % 2 === 0 && rand() < houseChance) {
+          const lat = side * (22 + rand() * 55);
+          const w = 6 + rand() * 4;
+          const d = 6 + rand() * 3;
+          const hgt = rand() < 0.3 ? 6.4 : 3.6;
+          if (zone === "town" && rand() < 0.18) {
+            flats.push(place(s, lat, 0, 10 + rand() * 6, 10 + rand() * 14, 9));
+          } else {
+            const yaw = rand() < 0.5 ? 0 : Math.PI / 2;
+            houses.push({
+              m: place(s, lat, yaw, w, hgt, d),
+              wall: [0xe8e2d2, 0xd8cdb3, 0xc9c4b8, 0xf0ece2, 0xb8a888][Math.floor(rand() * 5)],
+              roof: place(s, lat, yaw, w + 1, 2.2, d + 1, hgt),
+              roofColor: [0x3d4a5c, 0x55595f, 0x8a3b2e, 0x2f5a6b][Math.floor(rand() * 4)],
+            });
+          }
+        }
+      }
+    }
+
+    const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Matrix4[], colorsHex?: number[]) => {
+      if (!mats.length) return;
+      const m = new THREE.InstancedMesh(geo, mat, mats.length);
+      mats.forEach((mm, k) => {
+        m.setMatrixAt(k, mm);
+        if (colorsHex) m.setColorAt(k, col.setHex(colorsHex[k]));
+      });
+      m.computeBoundingSphere();
+      group.add(m);
+    };
+    inst(railPiece, vertexMat, rails);
+    inst(railPost, vertexMat, posts);
+    inst(pole, vertexMat, poles);
+    for (const [kind, geo] of [conifer, broadleaf, bush].entries()) {
+      const list = trees.filter((t) => t.kind === kind);
+      if (!list.length) continue;
+      const m = new THREE.InstancedMesh(geo, vertexMat, list.length);
+      list.forEach((t, k) => {
+        m.setMatrixAt(k, t.m);
+        m.setColorAt(k, col.setRGB(t.c, t.c, t.c));
+      });
+      m.computeBoundingSphere();
+      group.add(m);
+    }
+    inst(unitBox, wallMat, houses.map((h) => h.m), houses.map((h) => h.wall));
+    inst(unitRoof, vertexMat, houses.map((h) => h.roof), houses.map((h) => h.roofColor));
+    inst(unitBox, flatMat, flats);
+
+    // landmarks
+    for (const lm of this.landmarks) {
+      if (lm.s < i0 * SEG || lm.s >= i1 * SEG) continue;
+      group.add(this.buildLandmark(lm));
+    }
+    return group;
+  }
+
+  private buildLandmark(lm: Landmark): THREE.Object3D {
+    const g = new THREE.Group();
+    this.pos(lm.s, 0, g.position);
+    g.rotation.y = -this.headingAt(lm.s);
+    const concrete = 0xa7a8a3;
+    const b = new BuildHelper(g);
+    switch (lm.kind) {
+      case "sign":
+      case "finish": {
+        for (const x of [-9.6, 9.6]) b.box(0.35, 7.8, 0.35, 0x8b8e8a, x, 3.9, 0);
+        b.box(19.6, 0.4, 0.4, 0x8b8e8a, 0, 7.6, 0);
+        const text = lm.kind === "finish" ? ["OSAKA", "FIM DA ROTA"] : lm.text!;
+        const tex = signTexture(text, lm.kind === "finish" ? "#c8202a" : "#1f6f43");
+        const panel = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.4), lambert({ map: tex }));
+        panel.position.set(lm.kind === "finish" ? 0 : 3.4, 6.4, 0.25);
+        g.add(panel);
+        break;
+      }
+      case "overpass": {
+        b.box(70, 1.3, 9, concrete, 0, 7.8, 0);
+        b.box(70, 0.9, 0.3, 0xc3c4bf, 0, 8.9, 4.4);
+        b.box(70, 0.9, 0.3, 0xc3c4bf, 0, 8.9, -4.4);
+        b.box(70, 0.25, 9.05, 0x8d8e89, 0, 7.15, 0);
+        for (const x of [-11, 11]) b.box(1.4, 7.2, 1.4, 0x989994, x, 3.6, 0);
+        break;
+      }
+      case "billboard": {
+        const lat = lm.lat ?? 24;
+        const i = Math.floor(lm.s / SEG);
+        const base = this.groundOffset(i, lat);
+        for (const dx of [-3, 3]) b.box(0.35, 9, 0.35, 0x6b6e6a, lat + dx, base + 4.5, 0);
+        const panel = new THREE.Mesh(
+          new THREE.PlaneGeometry(10, 4.2),
+          lambert({ map: billboardTexture(lm.text![0], lm.text![1], lm.colors![0], lm.colors![1]) }),
+        );
+        panel.position.set(lat, base + 8, 0.2);
+        panel.rotation.y = lat > 0 ? -0.35 : 0.35;
+        g.add(panel);
+        break;
+      }
+    }
+    b.flush();
+    return g;
+  }
+}
+
+const wallMat = lambert({ color: 0xffffff });
+const flatMat = lambert({ map: apartmentTex });
+
+/** Tiny helper: collects coloured boxes for one landmark and merges them. */
+class BuildHelper {
+  private parts: { w: number; h: number; d: number; c: number; x: number; y: number; z: number }[] = [];
+  constructor(private parent: THREE.Group) {}
+  box(w: number, h: number, d: number, c: number, x: number, y: number, z: number): void {
+    this.parts.push({ w, h, d, c, x, y, z });
+  }
+  flush(): void {
+    for (const p of this.parts) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), lambert({ color: p.c }));
+      m.position.set(p.x, p.y, p.z);
+      this.parent.add(m);
+    }
+  }
+}
