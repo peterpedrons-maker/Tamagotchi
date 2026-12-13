@@ -509,3 +509,16 @@ body {
 .hud.ended .hud-bottom {
   display: none;
 }
+
+.hud-btns {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.horn.cam {
+  font-size: 11px;
+  padding: 7px 10px;
+  background: linear-gradient(#ffffff, #cfe6f5);
+}

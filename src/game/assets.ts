@@ -29,8 +29,19 @@ const LIST: Record<string, string[]> = {
     "PalmTree_1",
     "PalmTree_2",
   ],
-  bld: ["House2", "House4", "House5", "Flat", "Flat2", "Shop"],
+  kenney: [
+    ...["a", "c", "d", "e", "h", "i", "j", "m", "o", "s"].map((n) => `house-${n}`),
+    ...["a", "b", "d", "f", "g", "i", "k", "skyscraper-a"].map((n) => `office-${n}`),
+    ...["h", "i", "k", "o", "s"].map((n) => `factory-${n}`),
+    "light-curved",
+  ],
 };
+
+/** Kenney Retro Urban trucks keep their PS1-style painted textures. */
+const TEXTURED = ["truck-grey"];
+export const TRUCK_SKINS = ["truck", "truck-blue", "truck-green", "truck-white", "truck-orange"];
+export const texturedModels: Record<string, THREE.Mesh> = {};
+export const truckSkins: Record<string, THREE.Texture> = {};
 
 export const models: Record<string, THREE.BufferGeometry> = {};
 
@@ -47,7 +58,7 @@ export function model(name: string): THREE.BufferGeometry {
 function tagTiles(geo: THREE.BufferGeometry, dir: string): void {
   const c = geo.getAttribute("color") as THREE.BufferAttribute;
   const tiles = new Float32Array(c.count);
-  if (dir !== "cars") {
+  if (dir !== "cars" && dir !== "kenney") {
     for (let i = 0; i < c.count; i += 3) {
       const r = c.getX(i);
       const g = c.getY(i);
@@ -75,7 +86,42 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
   const loader = new GLTFLoader();
   const base = `${import.meta.env.BASE_URL}models/`;
   const jobs = Object.entries(LIST).flatMap(([dir, names]) => names.map((name) => ({ dir, name })));
+  const total = jobs.length + TEXTURED.length + TRUCK_SKINS.length;
   let done = 0;
+  const texLoader = new THREE.TextureLoader();
+  const extra = [
+    ...TEXTURED.map(async (name) => {
+      const gltf = await loader.loadAsync(`${base}kenney/trucks/${name}.glb`);
+      const parts: THREE.BufferGeometry[] = [];
+      gltf.scene.updateMatrixWorld(true);
+      gltf.scene.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", mesh.geometry.getAttribute("position").clone());
+        g.setAttribute("uv", mesh.geometry.getAttribute("uv").clone());
+        if (mesh.geometry.index) g.setIndex(mesh.geometry.index.clone());
+        g.applyMatrix4(mesh.matrixWorld);
+        parts.push(g.index ? g.toNonIndexed() : g);
+      });
+      const geo = parts.length > 1 ? mergeGeometries(parts)! : parts[0];
+      geo.computeBoundingBox();
+      const bb = geo.boundingBox!;
+      geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+      geo.computeVertexNormals();
+      geo.computeBoundingBox();
+      texturedModels[name] = new THREE.Mesh(geo);
+      onProgress?.(++done, total);
+    }),
+    ...TRUCK_SKINS.map(async (name) => {
+      const t = await texLoader.loadAsync(`${base}kenney/trucks/Textures/${name}.png`);
+      t.magFilter = THREE.NearestFilter;
+      t.minFilter = THREE.NearestMipmapLinearFilter;
+      t.flipY = false;
+      truckSkins[name] = t;
+      onProgress?.(++done, total);
+    }),
+  ];
   const tiles = loadTiles();
   await Promise.all(
     jobs.map(async ({ dir, name }) => {
@@ -87,7 +133,11 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
         if (!mesh.isMesh) return;
         const g = new THREE.BufferGeometry();
         g.setAttribute("position", mesh.geometry.getAttribute("position").clone());
-        g.setAttribute("color", mesh.geometry.getAttribute("color").clone());
+        // always RGB floats (Kenney bakes are normalised RGBA bytes)
+        const src = mesh.geometry.getAttribute("color");
+        const rgb = new Float32Array(src.count * 3);
+        for (let i = 0; i < src.count; i++) rgb.set([src.getX(i), src.getY(i), src.getZ(i)], i * 3);
+        g.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
         if (mesh.geometry.index) g.setIndex(mesh.geometry.index.clone());
         g.applyMatrix4(mesh.matrixWorld);
         parts.push(g.index ? g.toNonIndexed() : g);
@@ -112,8 +162,9 @@ export async function loadAssets(onProgress?: (done: number, total: number) => v
       tagTiles(geo, dir);
       geo.userData.imported = true;
       models[name] = geo;
-      onProgress?.(++done, jobs.length);
+      onProgress?.(++done, total);
     }),
   );
+  await Promise.all(extra);
   await tiles;
 }

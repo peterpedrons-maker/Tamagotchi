@@ -1,19 +1,20 @@
 import * as THREE from "three";
 import {
-  apartmentTex,
   billboardTexture,
   broadleaf,
   bush,
   conifer,
   grassTuft,
   HOUSES,
+  kenneyBuilding,
+  ROOF_COLORS,
+  WALL_COLORS,
   pole,
   railPiece,
   railPost,
   sakuraTree,
   signTexture,
   tuftMat,
-  unitBox,
   vertexMat,
 } from "./models";
 import { GeoBuilder } from "./geo";
@@ -37,10 +38,14 @@ const COMMON = ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_5"];
 const AUTUMN = ["CommonTree_Autumn_1", "CommonTree_Autumn_3"];
 const BIRCH = ["BirchTree_1", "BirchTree_2"];
 const BUSHES = ["Bush_1", "Bush_2", "BushBerries_1"];
-const BUILDINGS = ["Shop", "Flat", "Flat2", "House4"];
+const K_HOUSES = ["a", "c", "d", "e", "h", "i", "j", "m", "o", "s"].map((n) => `house-${n}`);
+const K_OFFICES = ["a", "b", "d", "f", "g", "i", "k", "skyscraper-a"].map((n) => `office-${n}`);
+const K_FACTORIES = ["h", "i", "k", "o", "s"].map((n) => `factory-${n}`);
 const SAKURA = ["CommonTree_1", "CommonTree_2", "CommonTree_3"];
 /** Utility poles: every POLE_EVERY segments, POLE_LAT metres from the centre line. */
 const POLE_EVERY = 8;
+/** Yaw that turns the Kenney light's arm (+Z in the model) towards the road for the right-hand side. */
+const LIGHT_YAW = Math.PI / 2;
 const POLE_LAT = 14;
 
 export type Zone = "fields" | "forest" | "town" | "coast" | "mountain";
@@ -432,7 +437,6 @@ export class Track {
     const poles: THREE.Matrix4[] = [];
     const wires: number[] = [];
     const tufts: THREE.Matrix4[] = [];
-    const flats: THREE.Matrix4[] = [];
     const dummy = new THREE.Object3D();
     dummy.rotation.order = "YXZ";
     const rand = mulberry32(i0 * 7 + 3);
@@ -511,6 +515,10 @@ export class Track {
           poles.push(place(s, side * POLE_LAT));
           if (this.poleZone(i + POLE_EVERY, side)) this.addWires(wires, i, side);
         }
+        // Kenney street lights along the guard rail in towns, arm over the road
+        if (zone === "town" && i % 7 === 3) {
+          addProp(model("light-curved"), place(s, side * 9.7, side > 0 ? LIGHT_YAW : -LIGHT_YAW, 12, 12, 12));
+        }
         // cherry trees lining the road in towns and fields
         if ((zone === "town" || zone === "fields") && rand() < 0.09) {
           const sc = 2.3 + rand() * 0.7;
@@ -521,13 +529,21 @@ export class Track {
         if (i % 2 === 0 && rand() < houseChance) {
           const lat = side * (21 + rand() * 50);
           const r = rand();
-          if (zone === "town" && r < 0.1) {
-            flats.push(place(s, lat, 0, 10 + rand() * 6, 10 + rand() * 14, 9));
-          } else if (zone === "town" && r < 0.25) {
-            // shops and small blocks (Quaternius), front facing the road
-            const name = BUILDINGS[Math.floor(rand() * BUILDINGS.length)];
-            const sc = 5.5 + rand() * 1.2;
-            addProp(model(name), place(s, lat, facing, sc, sc, sc), 0.92 + rand() * 0.12);
+          const kRoof = ROOF_COLORS[Math.floor(rand() * ROOF_COLORS.length)];
+          const kWall = WALL_COLORS[Math.floor(rand() * WALL_COLORS.length)];
+          if (zone === "town" && r < 0.18) {
+            // offices and apartment blocks (Kenney City Kit), set further back
+            const name = K_OFFICES[Math.floor(rand() * K_OFFICES.length)];
+            const sc = 9.5 + rand() * 2;
+            addProp(kenneyBuilding(name, kRoof, kWall), place(s, side * (32 + rand() * 40), facing, sc, sc, sc), 0.92 + rand() * 0.12);
+          } else if (zone === "town" && r < 0.26) {
+            const name = K_FACTORIES[Math.floor(rand() * K_FACTORIES.length)];
+            const sc = 10 + rand() * 2;
+            addProp(kenneyBuilding(name, kRoof, kWall), place(s, side * (30 + rand() * 40), facing, sc, sc, sc), 0.92 + rand() * 0.12);
+          } else if (r < 0.62) {
+            const name = K_HOUSES[Math.floor(rand() * K_HOUSES.length)];
+            const sc = 6 + rand() * 0.8;
+            addProp(kenneyBuilding(name, kRoof, kWall), place(s, lat, facing + (rand() < 0.15 ? Math.PI / 2 : 0), sc, sc, sc), 0.94 + rand() * 0.1);
           } else {
             const geo = HOUSES[Math.floor(rand() * HOUSES.length)];
             addProp(geo, place(s, lat, facing + (rand() < 0.2 ? Math.PI / 2 : 0), 1, 1, 1), 0.94 + rand() * 0.1);
@@ -559,7 +575,6 @@ export class Track {
       m.receiveShadow = true;
       group.add(m);
     }
-    inst(unitBox, flatMat, flats);
     if (tufts.length) {
       const tm = new THREE.InstancedMesh(grassTuft, tuftMat, tufts.length);
       tufts.forEach((m, k) => tm.setMatrixAt(k, m));
@@ -659,7 +674,6 @@ const lineMat = lambert({ color: 0xe9e9e2, polygonOffset: true, polygonOffsetFac
 const wireMat = new THREE.LineBasicMaterial({ color: 0x2b2a28 });
 /** Imported models: simplified meshes can have flipped faces, so draw both sides. */
 const propMat = texturedMaterial({ side: THREE.DoubleSide });
-const flatMat = lambert({ map: apartmentTex });
 
 /** Tiny helper: collects coloured (optionally textured) boxes for one landmark into one mesh. */
 class BuildHelper {

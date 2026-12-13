@@ -14,8 +14,12 @@ que vai pagar os enfeites da futura oficina.
   partir de fotos CC0 do [ambientCG](https://ambientcg.com) (`tools/build_textures.py`,
   créditos em `public/textures/CREDITS.txt`); tufos de grama, mar animado, marcas de pneu
   no asfalto e cromado com reflexo do céu
-- O caminhão, a estrada, as casas japonesas e as montanhas são feitos por código;
-  carros, árvores e prédios são modelos CC0
+- O caminhão dekotora é feito por código, com texturas pintadas no estilo PS1 (cabine,
+  portas, murais, andon) e lanternas redondas com brilho
+- Sete câmeras (botão CÂMERA ou tecla C): atrás, longe, aérea, lateral, frente, cinema e
+  para-choque
+- A estrada, as casas japonesas e as montanhas são feitas por código; carros, caminhões,
+  árvores, casas e prédios das cidades são modelos CC0 (Kenney e Quaternius)
 - Rádio do caminhão com músicas japonesas do OpenGameArt (CC0 / CC-BY) e efeitos
   sonoros gravados; créditos em `public/audio/CREDITS.txt`
 
@@ -37,7 +41,8 @@ npm run preview
 
 - Carros: [Car Kit](https://opengameart.org/content/car-kit), de Kenney
 - Árvores, arbustos e pedras: [Ultimate Nature Pack](https://opengameart.org/content/low-poly-nature-pack-1), de Quaternius
-- Casas e prédios: [LowPoly Buildings](https://opengameart.org/content/lowpoly-buildings), de Quaternius
+- Casas, prédios, fábricas e postes de luz: City Kit (Suburban, Commercial, Industrial, Roads), de [Kenney](https://kenney.nl)
+- Caminhões do trânsito: Retro Urban Kit, de [Kenney](https://kenney.nl)
 
 Os modelos foram convertidos para GLB com as cores embutidas e simplificados (veja `public/models/CREDITS.txt`).
 

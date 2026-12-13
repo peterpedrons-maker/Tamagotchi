@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { type CarSpec, makeCar, makeTruck, pickCarSpec, setEnvironment, type TruckModel } from "./models";
+import { type CarSpec, makeCar, pickCarSpec } from "./models";
+import { makeTruck, setEnvironment, type TruckModel } from "./truck";
 import { setTextureTime } from "./pixel";
 import { Sfx, type Track as Song } from "./sfx";
 import { HAZE, makeSky } from "./sky";
@@ -12,6 +13,26 @@ import { LANES, TRIP, Track } from "./track";
  * little, and every delivery pays the freight into a wallet kept for the
  * future garage.
  */
+
+/** Camera modes cycled by the CÂMERA button / C key. */
+const CAMERAS = [
+  { id: "chase", label: "ATRÁS" },
+  { id: "far", label: "LONGE" },
+  { id: "aerial", label: "AÉREA" },
+  { id: "side", label: "LATERAL" },
+  { id: "front", label: "FRENTE" },
+  { id: "orbit", label: "CINEMA" },
+  { id: "cab", label: "PARA-CHOQUE" },
+] as const;
+
+function loadCamMode(): number {
+  try {
+    const v = Number(localStorage.getItem("dekotora-cam"));
+    return Number.isInteger(v) && v >= 0 && v < CAMERAS.length ? v : 0;
+  } catch {
+    return 0;
+  }
+}
 
 const TRIP_KM = 42;
 /** Cruising speeds, m/s (≈ 70 / 90 / 110 km/h). */
@@ -94,6 +115,12 @@ export class Game {
   private time = 0;
   private overAt = 0;
   private camLat = LANES[1];
+  /** Index into CAMERAS, the previous one, and the 0→1 blend between them. */
+  private camMode = loadCamMode();
+  private camPrev = 0;
+  private camBlend = 1;
+  private camPose = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 60 };
+  private camPose2 = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 60 };
   private touch: { x: number; y: number; id: number } | null = null;
 
   private hud!: {
@@ -111,7 +138,6 @@ export class Game {
   };
 
   private v1 = new THREE.Vector3();
-  private v2 = new THREE.Vector3();
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -259,7 +285,13 @@ export class Game {
     const speed = el("span", "num", speedBox, "0");
     el("span", "unit", speedBox, "km/h");
     const km = el("div", "hud-km", bottom);
-    const horn = el("button", "horn", bottom, "BUZINA");
+    const btns = el("div", "hud-btns", bottom);
+    const cam = el("button", "horn cam", btns, "CÂMERA");
+    cam.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      this.cycleCamera();
+    });
+    const horn = el("button", "horn", btns, "BUZINA");
     horn.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
       this.sfx.horn();
@@ -320,6 +352,7 @@ export class Game {
       if (e.key === "ArrowDown" || e.key === "s") this.shiftGear(-1);
       if (e.key === "h" || e.key === "H") this.sfx.horn();
       if (e.key === "r" || e.key === "R") this.sfx.nextTrack();
+      if (e.key === "c" || e.key === "C") this.cycleCamera();
     });
   }
 
@@ -339,6 +372,7 @@ export class Game {
       <ul class="howto">
         <li><b>Toque</b> à esquerda ou à direita (ou deslize) para trocar de faixa</li>
         <li><b>Deslize</b> para cima ou para baixo para mudar a marcha</li>
+        <li><b>CÂMERA</b> troca o ângulo: atrás, longe, aérea, lateral, frente, cinema e para-choque</li>
         <li>Ultrapasse com calma, aproveite a paisagem e entregue a carga</li>
       </ul>
       <div class="cta">TOQUE PARA COMEÇAR</div>
@@ -661,8 +695,10 @@ export class Game {
     truck.group.rotation.order = "YXZ";
     truck.group.rotation.set(Math.atan(track.slopeAt(this.s)), -track.headingAt(this.s) - this.latVel * 0.02, this.latVel * 0.008);
     const chase = Math.floor(this.time * 6) % 3;
-    truck.lightMats.forEach((m, i) => m.color.setScalar(i === chase ? 1 : 0.45));
+    truck.lightMats.forEach((m, i) => m.color.setScalar(i === chase ? 1 : 0.5));
+    truck.glowMats.forEach((m, i) => (m.opacity = i === chase ? 0.85 : 0.3));
     truck.brakeMat.color.setScalar(this.braking > 0 ? 1 : 0.45);
+    truck.brakeGlow.opacity = this.braking > 0 ? 0.9 : 0;
 
     for (const car of this.cars) {
       if (car.s < -9000) {
@@ -683,18 +719,24 @@ export class Game {
       camera.lookAt(t.x, t.y + 3.2, t.z);
     } else {
       this.camLat += (this.lat * 0.75 - this.camLat) * Math.min(1, dt * 3);
-      track.pos(this.s - 17, this.camLat, camera.position, 8.2);
-      track.pos(this.s + 34, this.camLat * 0.8, this.v2, 1.6);
+      this.camBlend = Math.min(1, this.camBlend + dt / 0.7);
+      const a = this.cameraPose(this.camMode, this.camPose);
+      if (this.camBlend < 1) {
+        const b = this.cameraPose(this.camPrev, this.camPose2);
+        const k = this.camBlend * this.camBlend * (3 - 2 * this.camBlend);
+        a.pos.lerpVectors(b.pos, a.pos, k);
+        a.look.lerpVectors(b.look, a.look, k);
+        a.fov = b.fov + (a.fov - b.fov) * k;
+      }
+      camera.position.copy(a.pos);
       if (this.shake > 0) {
         const k = this.shake * 0.5;
         camera.position.x += (this.rand() - 0.5) * k;
         camera.position.y += (this.rand() - 0.5) * k;
       }
-      camera.lookAt(this.v2);
-      const fovBase = camera.aspect < 1 ? 72 : 54;
-      const fov = fovBase + (this.speed / GEARS[2]) * 4;
-      if (Math.abs(camera.fov - fov) > 0.05) {
-        camera.fov = fov;
+      camera.lookAt(a.look);
+      if (Math.abs(camera.fov - a.fov) > 0.05) {
+        camera.fov = a.fov;
         camera.updateProjectionMatrix();
       }
     }
@@ -712,6 +754,75 @@ export class Game {
     this.renderer.render(this.scene, camera);
     this.updateHud();
     if (this.state === "play") this.sfx.updateEngine(this.speed / GEARS[2]);
+  }
+
+  /** Where camera mode `mode` wants to be this frame (track-relative, follows the truck). */
+  private cameraPose(mode: number, out: { pos: THREE.Vector3; look: THREE.Vector3; fov: number }) {
+    const { track } = this;
+    const s = this.s;
+    const portrait = this.camera.aspect < 1;
+    const speedFov = (this.speed / GEARS[2]) * 4;
+    switch (CAMERAS[mode].id) {
+      case "far":
+        track.pos(s - 30, this.camLat * 0.8, out.pos, 14);
+        track.pos(s + 45, this.camLat * 0.6, out.look, 1.5);
+        out.fov = (portrait ? 70 : 52) + speedFov;
+        break;
+      case "aerial": {
+        // high above, looking down the road at the truck and the traffic ahead
+        track.pos(s - 14, this.lat * 0.5, out.pos, 46);
+        track.pos(s + 16, this.lat * 0.6, out.look, 0);
+        out.fov = portrait ? 64 : 46;
+        break;
+      }
+      case "side": {
+        // just outside the guard rail, level with the side murals
+        const side = this.lat > 0 ? -1 : 1;
+        track.pos(s + 2, side * 12.5, out.pos, 3.4);
+        track.pos(s + 0.5, this.lat, out.look, 2.6);
+        out.fov = portrait ? 80 : 58;
+        break;
+      }
+      case "front": {
+        // ahead of the cab, looking back at the truck's face
+        track.pos(s + 17, this.lat + 3.2, out.pos, 2.2);
+        track.pos(s - 1, this.lat, out.look, 2.4);
+        out.fov = portrait ? 74 : 52;
+        break;
+      }
+      case "orbit": {
+        const a = this.time * 0.22;
+        const r = portrait ? 19 : 16;
+        track.pos(s + Math.cos(a) * r, this.lat + Math.sin(a) * r, out.pos, 5.5 + Math.sin(a * 0.7) * 2);
+        track.pos(s, this.lat, out.look, 2.4);
+        out.fov = portrait ? 70 : 52;
+        break;
+      }
+      case "cab":
+        // low "bumper" view just ahead of the cab
+        track.pos(s + 6.1, this.lat + 0.4, out.pos, 2.7);
+        track.pos(s + 40, this.lat * 0.9 + 0.4, out.look, 2.0);
+        out.fov = (portrait ? 80 : 62) + speedFov;
+        break;
+      default:
+        track.pos(s - 17, this.camLat, out.pos, 8.2);
+        track.pos(s + 34, this.camLat * 0.8, out.look, 1.6);
+        out.fov = (portrait ? 72 : 54) + speedFov;
+    }
+    return out;
+  }
+
+  private cycleCamera(): void {
+    if (this.state !== "play") return;
+    this.camPrev = this.camMode;
+    this.camMode = (this.camMode + 1) % CAMERAS.length;
+    this.camBlend = CAMERAS[this.camMode].id === "cab" || CAMERAS[this.camPrev].id === "cab" ? 1 : 0;
+    try {
+      localStorage.setItem("dekotora-cam", String(this.camMode));
+    } catch {
+      /* storage may be unavailable */
+    }
+    this.popup(`CÂMERA: ${CAMERAS[this.camMode].label}`, "gear");
   }
 
   private lastHud = "";
