@@ -951,6 +951,11 @@ body.shopping #objs{opacity:.92}
 @media (max-height:500px){.obox{max-height:calc(100vh - 12px)}.ohead{padding:6px 16px 7px}.ohead h2{font-size:21px!important}.ofoot{padding:5px 12px}.ofoot .btn{min-height:34px;font-size:15px}.obody{padding:8px 10px}.ov:has(.obox){padding:6px}.tabs button{padding:4px 8px}}
 .seg button{white-space:nowrap}
 @media (orientation:portrait){.chip{font-size:12.5px;padding:4px 9px}#tTop{gap:5px}#tRank .trt{min-width:80px}}
+#nick .nkt{margin-top:10px;padding:10px;border-radius:10px;background:rgba(120,40,20,.18);border:1px dashed rgba(255,200,140,.4)}
+#nick .nkt p{margin:0 0 8px}#nick .nks{font-size:.85em;opacity:.85;margin:6px 0}
+#nick .nkt .rkn{display:flex;gap:6px}#nick .nkt .rkn input{flex:1;min-width:0}
+#nick .nkc{font:700 1.35em/1.2 monospace;letter-spacing:.08em;text-align:center;padding:10px;margin:8px 0 12px;border-radius:10px;background:#2a1a10;color:#ffd77a;cursor:pointer;user-select:all}
+@media (max-height:500px){#nick .box{max-height:94vh;overflow:auto}#nick .nkt{margin:6px 0;padding:6px}#nick .nkt p{margin:0 0 4px;font-size:.85em}#nick .nks{margin:2px 0}#nick .stack{flex-direction:row;gap:8px}#nick .stack .btn{flex:1;min-width:0}#nick #nickA>p{font-size:.85em;margin:4px 0}}
 </style>
 </head>
 <body>
@@ -1016,7 +1021,7 @@ body.shopping #objs{opacity:.92}
 <div id="day" class="ov hidden"><div class="box panel fr"><h2>Desafio do dia</h2><div id="dayBody"></div><div class="stack"><button id="bDayGo" class="btn">Partir ▶</button><button id="bDayBack" class="btn sec">Voltar</button></div></div></div>
 <div id="rank" class="ov hidden"><div class="box panel fr"><h2>Ranking</h2><div class="rkn"><input id="rkName" maxlength="14" placeholder="Seu apelido" aria-label="Seu apelido" autocomplete="off"><button id="bRkSave" class="btn sm">Salvar</button></div><div class="rkc">Seu código: <button id="rkCode" title="Copiar"></button><button id="bRkRest" class="lnk">Já tenho um código</button></div><div id="rkTabs" class="rkt"></div><div id="rkList"></div><div class="stack"><button id="bRkBack" class="btn sec">Voltar</button></div></div></div>
 <div id="rotate" class="ov hidden"><div class="box panel fr"><div class="rphone"><i></i></div><h2>Gire o celular</h2><p>O jogo fica bem melhor deitado: o trem e os inimigos aparecem maiores.</p><p id="rotIos" class="hidden small">Se a tela não girar, desligue a trava de rotação do celular.</p><div class="stack"><button id="bRotGo" class="btn">Jogar deitado</button><button id="bRotSkip" class="btn sec">Jogar assim mesmo</button></div></div></div>
-<div id="nick" class="ov hidden"><div class="box panel fr"><h2>Seu nome</h2><p>Como você quer aparecer no ranking? Cada apelido é de um jogador só.</p><div class="rkn"><input id="nickIn" maxlength="14" placeholder="Seu apelido" aria-label="Seu apelido" autocomplete="off"></div><div class="stack"><button id="bNickOk" class="btn">Salvar</button><button id="bNickLater" class="btn sec">Depois</button></div></div></div>
+<div id="nick" class="ov hidden"><div class="box panel fr"><h2>Seu nome</h2><div id="nickA"><p>Escolha uma vez e pronto: seu nome fica ligado a você, e cada nova pontuação atualiza o seu recorde no ranking.</p><div class="rkn"><input id="nickIn" maxlength="14" placeholder="Seu apelido" aria-label="Seu apelido" autocomplete="off"></div><div id="nickT" class="nkt hidden"><p><b id="nickTn"></b> já tem dono. Se esse nome é seu, de outro aparelho, digite o código que aparece na tela Ranking dele:</p><div class="rkn"><input id="nickCode" maxlength="16" placeholder="TREM-XXXX-XXXX" aria-label="Código de recuperação" autocomplete="off"><button id="bNickCode" class="btn sm">Recuperar</button></div><p class="nks">Ou escolha outro nome acima.</p></div><div class="stack"><button id="bNickOk" class="btn">Salvar</button><button id="bNickLater" class="btn sec">Depois</button></div></div><div id="nickB" class="hidden"><p>Pronto, <b id="nickBn"></b>! Este aparelho já sabe quem você é, e o jogo não vai perguntar de novo.</p><p class="nks">Para jogar com o mesmo nome em outro aparelho, guarde este código:</p><div class="nkc" id="nickBc"></div><div class="stack"><button id="bNickDone" class="btn">Jogar</button></div></div></div></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="coach" class="panel hidden" role="status"><span class="face"></span><p></p><button id="bSkip" class="btn sec sm">Pular</button></div>
 <div id="pause" class="ov hidden"><div class="box panel fr"><h2>Pausa</h2><p>O carrinho espera por você.</p><div class="vols"><label>Música <input type="range" id="vMus" min="0" max="100" aria-label="Volume da música"></label><label>Efeitos <input type="range" id="vSfx" min="0" max="100" aria-label="Volume dos efeitos"></label></div><div class="stack"><button id="bResume" class="btn">Continuar</button><button id="bPCfg" class="btn sec">Configurações</button><button id="bGfx" class="btn sec hidden">Efeitos visuais</button><button id="bQuit" class="btn sec">Voltar ao início</button></div></div></div>
@@ -1026,6 +1031,6 @@ body.shopping #objs{opacity:.92}
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="gltf.js"></script>
-<script src="game.js?v=aa8e2e51"></script>
+<script src="game.js?v=07e31c40"></script>
 </body>
 </html>

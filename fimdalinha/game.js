@@ -3299,20 +3299,24 @@ document.addEventListener('click',ev=>{const t=ev.target;
  if(t.closest('#bRank')){auInit();sfx('click');showRank();return}
  const tb=t.closest('#rkTabs button');if(tb){rkTab=tb.dataset.rk;sfx('click');rkRender(RKC);return}
  if(t.closest('#bRkSave')){rkSaveName($('rkName'),()=>rkRender(RKC));return}
- if(t.closest('#bNickOk')){rkSaveName($('nickIn'),()=>$('nick').classList.add('hidden'));return}
- if(t.closest('#bNickLater')){PROF.rasked=1;profSave();sfx('click');$('nick').classList.add('hidden');return}
+ if(t.closest('#bNickOk')){rkSaveName($('nickIn'),nickDone,n=>{$('nickTn').textContent=n;$('nickT').classList.remove('hidden');$('nickCode').value=''});return}
+ if(t.closest('#bNickLater')){try{sessionStorage.setItem('fimdalinha.nlater','1')}catch(e){}sfx('click');$('nick').classList.add('hidden');return}
+ if(t.closest('#bNickCode')){const c=$('nickCode').value;if(!c.trim())return;sfx('click');rkRestore(c).then(r=>{if(r==='ok'){PROF.rasked=1;profSave();sfx('buy');nickDone()}else{sfx('deny');toast('Não deu certo',r==='off'?'Sem conexão com o ranking':r==='none'?'Código não encontrado':'Código inválido',1)}});return}
+ if(t.closest('#bNickDone')){sfx('click');$('nick').classList.add('hidden');return}
+ if(t.closest('#nickBc')){try{navigator.clipboard.writeText(rkCode());toast('Código copiado',rkCode(),1)}catch(e){}return}
  if(t.closest('#bRkRest')){const c=prompt('Digite seu código de recuperação (TREM-XXXX-XXXX):');if(!c)return;rkRestore(c).then(r=>{if(r==='ok'){toast('Jogador recuperado',rkName(),1);$('rkName').value=rkName();$('rkCode').textContent=rkCode();rkRender(RKC)}else toast('Não deu certo',r==='off'?'Sem conexão com o ranking':r==='none'?'Código não encontrado':'Código inválido',1)});return}
  if(t.closest('#rkCode')){try{navigator.clipboard.writeText(rkCode());toast('Código copiado',rkCode(),1)}catch(e){}return}
  if(t.closest('#bRkRetry')){sfx('click');showRank();return}
  if(t.closest('#bRkBack')){sfx('click');$('rank').classList.add('hidden');$('title').classList.remove('hidden')}});
 
 /* salva o apelido verificando se outro jogador já usa */
-async function rkSaveName(inp,done){const n=rkClean(inp.value);inp.value=n;if(n.length<2){sfx('deny');toast('Apelido curto','Use pelo menos 2 letras',1);return}
- const c=await rkClaim(n);if(c==='taken'){sfx('deny');toast('Apelido já usado','Outro jogador já escolheu esse nome',1);return}
+async function rkSaveName(inp,done,onTaken){const n=rkClean(inp.value);inp.value=n;if(n.length<2){sfx('deny');toast('Apelido curto','Use pelo menos 2 letras',1);return}
+ const c=await rkClaim(n);if(c==='taken'){sfx('deny');if(onTaken)onTaken(n);else toast('Apelido já usado','Outro jogador já escolheu esse nome',1);return}
  PROF.rname=n;PROF.rasked=1;profSave();sfx('buy');
  rkFlush().then(()=>done&&done());if(done)done();toast('Apelido salvo',n,1)}
 /* na primeira vez que abre o jogo, pede o apelido */
-function rkAsk(){if(rkName()||PROF.rasked||G.state!=='title'||$('title').classList.contains('hidden'))return;const el=$('nick');if(!el)return;$('nickIn').value='';el.classList.remove('hidden')}
+function nickDone(){$('nickBn').textContent=rkName();$('nickBc').textContent=rkCode();$('nickA').classList.add('hidden');$('nickB').classList.remove('hidden')}
+function rkAsk(){let later=0;try{later=sessionStorage.getItem('fimdalinha.nlater')}catch(e){}if(rkName()||later||G.state!=='title'||$('title').classList.contains('hidden'))return;const el=$('nick');if(!el)return;$('nickIn').value='';$('nickA').classList.remove('hidden');$('nickB').classList.add('hidden');$('nickT').classList.add('hidden');el.classList.remove('hidden')}
 /* ================= contratos (campanha) =================
    cada mundo tem 3 contratos: estações 0→2, 2→4 e 4→5 (chefe).
    cada contrato tem o objetivo principal (chegar) e 2 objetivos bônus; cada objetivo vale uma estrela. */
