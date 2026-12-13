@@ -5,6 +5,7 @@ Jogos feitos no navegador, sem instalação. Cada pasta é um jogo independente.
 | Jogo | Pasta | O que é |
 |---|---|---|
 | **Fim da Linha** | [`fimdalinha/`](fimdalinha/) | Tower defense em 3D isométrico (Three.js): o carrinho de ouro anda sozinho no trilho, você monta torres e se reforça nas estações. |
+| **Dekotora** | [`dekotora/`](dekotora/) | Corrida de caminhão dekotora em 3D low-poly (Three.js), com trilha japonesa composta para o jogo: leve a carga de Tóquio a Osaka passando raspando no trânsito. Código-fonte no branch `claude/novo-jogo-4bsdmr`. |
 | **Lanterna** | [`lanterna/`](lanterna/) | RPG de ação em pixel art com esqueleto animado, combos, habilidades e chefe final. |
 | **Pesca** | [`pesca/`](pesca/) | Primeiro protótipo, um RPG de pescaria. |
 
@@ -13,6 +14,7 @@ Jogos feitos no navegador, sem instalação. Cada pasta é um jogo independente.
 Com o GitHub Pages ligado no branch `main`, os jogos ficam em:
 
 - https://peterpedrons-maker.github.io/Tamagotchi/fimdalinha/
+- https://peterpedrons-maker.github.io/Tamagotchi/dekotora/
 - https://peterpedrons-maker.github.io/Tamagotchi/lanterna/
 - https://peterpedrons-maker.github.io/Tamagotchi/pesca/
 
