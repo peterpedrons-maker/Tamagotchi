@@ -3,7 +3,13 @@
 Protótipo de jogo de caminhão dekotora em 3D low-poly, inspirado em
 *Bakusou Dekotora Densetsu* (Art Truck Battle, PS1, 1998).
 
-Uma viagem tranquila de Tóquio a Osaka pela Tōkaidō, dividida em 6 etapas
+Dois modos, escolhidos no menu principal (as telas deslizam de uma para a outra):
+
+- **Carreira:** a viagem de Tóquio a Osaka, etapa por etapa, com frete, carteira e recordes
+- **Modo livre:** você monta a viagem (paisagem, horário, estação, trânsito e distância),
+  uma estrada nova a cada partida, sem frete nem pressa
+
+A carreira é uma viagem tranquila de Tóquio a Osaka pela Tōkaidō, dividida em 6 etapas
 (`src/game/stages.ts`), cada uma com paisagem, carga, horário do dia e trânsito próprios:
 
 | Etapa | Rota | Paisagem | Horário |

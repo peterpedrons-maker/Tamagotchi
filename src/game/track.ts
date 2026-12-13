@@ -880,7 +880,7 @@ export class Track {
       case "finish": {
         for (const x of [-9.6, 9.6]) b.box(0.35, 7.8, 0.35, 0x8b8e8a, x, 3.9, 0);
         b.box(19.6, 0.4, 0.4, 0x8b8e8a, 0, 7.6, 0);
-        const text = lm.kind === "finish" ? [this.stage.to[1], "FIM DA ETAPA"] : lm.text!;
+        const text = lm.kind === "finish" ? [this.stage.to[1], this.stage.free ? "FIM DA VIAGEM" : "FIM DA ETAPA"] : lm.text!;
         const tex = signTexture(text, lm.kind === "finish" ? "#c8202a" : "#1f6f43");
         const panel = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.4), this.night ? new THREE.MeshBasicMaterial({ map: tex, color: 0xb8c0c8 }) : lambert({ map: tex }));
         panel.position.set(lm.kind === "finish" ? 0 : 3.4, 6.4, 0.25);

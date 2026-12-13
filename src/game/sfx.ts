@@ -46,6 +46,7 @@ export class Sfx {
   private buffers = new Map<Sound, AudioBuffer>();
   private music: Playing | null = null;
   private radioOn = false;
+  private menuOn = false;
   private radioIdx = Math.floor(Math.random() * (PLAYLIST.length - 1));
   private engine: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private wantEngine = false;
@@ -172,13 +173,22 @@ export class Sfx {
   }
 
   /** Calm theme for the title and arrival screens (loops). */
+  /** Calm menu song (keeps playing if it already is). */
   menuMusic(): void {
+    if (this.menuOn) return;
+    this.menuOn = true;
     this.radioOn = false;
     this.startTrack(MENU, true, 2);
   }
 
+  /** Soft tick for menu buttons. */
+  click(): void {
+    this.play("whoosh", { gain: 0.12, rate: 2.4 });
+  }
+
   /** Starts the truck radio: the playlist, one song after another. */
   startRadio(): void {
+    this.menuOn = false;
     this.radioOn = true;
     this.radioIdx = (this.radioIdx + 1) % PLAYLIST.length;
     const track = PLAYLIST[this.radioIdx];

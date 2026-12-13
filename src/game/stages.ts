@@ -165,6 +165,8 @@ export interface Stage {
   season: "spring" | "summer" | "autumn";
   /** tea plantations instead of rice and vegetable fields */
   tea?: boolean;
+  /** a free-mode drive (no freight, no route) */
+  free?: boolean;
 }
 
 /** The Tōkaidō, Tokyo → Osaka, in six legs. */
@@ -315,4 +317,92 @@ export function routeStations(): [number, string, string][] {
 
 export function routeFraction(stage: number, t: number): number {
   return (stage + Math.min(1, Math.max(0, t))) / STAGES.length;
+}
+
+// --- free mode -----------------------------------------------------------------
+
+export interface FreeLand {
+  label: string;
+  zones: Partial<Record<Zone, number>>;
+  tea?: boolean;
+  curvy: number;
+  hills: number;
+}
+
+export const FREE_LANDS: FreeLand[] = [
+  { label: "Mista", zones: { fields: 1, forest: 1, town: 1, coast: 1, mountain: 1 }, curvy: 1, hills: 1 },
+  { label: "Cidade", zones: { town: 5, fields: 1 }, curvy: 0.85, hills: 0.6 },
+  { label: "Litoral", zones: { coast: 4, forest: 1, town: 1 }, curvy: 1.1, hills: 1 },
+  { label: "Campos", zones: { fields: 4, forest: 1, town: 1 }, curvy: 0.9, hills: 0.8 },
+  { label: "Campos de chá", zones: { fields: 4, forest: 2, town: 1 }, tea: true, curvy: 1, hills: 1.2 },
+  { label: "Serra", zones: { mountain: 3, forest: 3 }, curvy: 1.35, hills: 1.5 },
+];
+export const FREE_TIMES: Palette["id"][] = ["morning", "day", "golden", "sunset", "night"];
+export const FREE_SEASONS: { label: string; id: Stage["season"] }[] = [
+  { label: "Primavera", id: "spring" },
+  { label: "Verão", id: "summer" },
+  { label: "Outono", id: "autumn" },
+];
+export const FREE_TRAFFIC: { label: string; cars: [number, number] }[] = [
+  { label: "Leve", cars: [7, 10] },
+  { label: "Normal", cars: [12, 16] },
+  { label: "Pesado", cars: [18, 24] },
+];
+export const FREE_LENGTHS = [4000, 6000, 9000];
+
+export interface FreeSettings {
+  land: number;
+  time: number;
+  season: number;
+  traffic: number;
+  length: number;
+}
+
+const FREE_KEY = "dekotora-free";
+
+export function loadFree(): FreeSettings {
+  const def: FreeSettings = { land: 0, time: 1, season: 0, traffic: 1, length: 1 };
+  try {
+    const v = JSON.parse(localStorage.getItem(FREE_KEY) || "{}");
+    const lim = { land: FREE_LANDS.length, time: FREE_TIMES.length, season: FREE_SEASONS.length, traffic: FREE_TRAFFIC.length, length: FREE_LENGTHS.length };
+    for (const k of Object.keys(lim) as (keyof FreeSettings)[]) {
+      const n = Number(v[k]);
+      if (Number.isInteger(n) && n >= 0 && n < lim[k]) def[k] = n;
+    }
+  } catch {
+    /* defaults */
+  }
+  return def;
+}
+
+export function saveFree(f: FreeSettings): void {
+  try {
+    localStorage.setItem(FREE_KEY, JSON.stringify(f));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** A one-off road built from the free-mode settings (a new layout every time). */
+export function freeStage(f: FreeSettings): Stage {
+  const land = FREE_LANDS[f.land];
+  const length = FREE_LENGTHS[f.length];
+  return {
+    from: ["出発", "PARTIDA"],
+    to: ["終点", "CHEGADA"],
+    title: `Viagem livre · ${land.label}`,
+    cargo: "",
+    km: length / 1000,
+    length,
+    seed: 10000 + Math.floor(Math.random() * 90000),
+    zones: land.zones,
+    time: FREE_TIMES[f.time],
+    traffic: FREE_TRAFFIC[f.traffic].cars,
+    pay: 0,
+    curvy: land.curvy,
+    hills: land.hills,
+    season: FREE_SEASONS[f.season].id,
+    tea: land.tea,
+    free: true,
+  };
 }

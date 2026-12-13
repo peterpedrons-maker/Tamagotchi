@@ -8,7 +8,27 @@ import { makeSky } from "./sky";
 import { canPromptInstall, isInstalled, isIOS, onInstallChange, promptInstall } from "../install";
 import { loadRetro, RetroFilter, saveRetro } from "./retro";
 import { DECK_H, LANES, TRAIN_TRACKS, Track, VIADUCT_LAT } from "./track";
-import { loadBest, loadUnlocked, PALETTES, type Palette, routeFraction, routeStations, saveBest, saveUnlocked, STAGES, type Stage } from "./stages";
+import {
+  FREE_LANDS,
+  FREE_LENGTHS,
+  FREE_SEASONS,
+  FREE_TIMES,
+  FREE_TRAFFIC,
+  type FreeSettings,
+  freeStage,
+  loadBest,
+  loadFree,
+  loadUnlocked,
+  PALETTES,
+  type Palette,
+  routeFraction,
+  routeStations,
+  saveBest,
+  saveFree,
+  saveUnlocked,
+  STAGES,
+  type Stage,
+} from "./stages";
 
 /**
  * Relaxed lane driving in the spirit of the PS1 dekotora games: the truck
@@ -19,7 +39,7 @@ import { loadBest, loadUnlocked, PALETTES, type Palette, routeFraction, routeSta
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.9.2 · menu";
+const VERSION = "0.10 · modos";
 
 /** Stations along the route ribbon: position, kanji, name. */
 const STATIONS = routeStations();
@@ -155,6 +175,14 @@ export class Game {
   /** the truck's headlights, on at night */
   private headlight: THREE.SpotLight;
   private stageIdx = 0;
+  private mode: "career" | "free" = "career";
+  private free = loadFree();
+  /** which road is built right now ("c2" = career stage 3, "f…" = a free drive) */
+  private loadedKey = "";
+  private screenId = "";
+  private screenToken = 0;
+  private maxStreak = 0;
+  private tripTime = 0;
   private stage: Stage = STAGES[0];
   private palette: Palette = PALETTES.day;
   private unlocked = loadUnlocked();
@@ -197,7 +225,6 @@ export class Game {
   private shake = 0;
   private braking = 0;
   private time = 0;
-  private overAt = 0;
   private camLat = LANES[1];
   /** Index into CAMERAS, the previous one, and the 0→1 blend between them. */
   private camMode = loadCamMode();
@@ -270,7 +297,7 @@ export class Game {
     } catch {
       this.stageIdx = 0;
     }
-    this.loadStage(this.stageIdx);
+    this.loadStage(STAGES[this.stageIdx], `c${this.stageIdx}`);
     for (let i = 0; i < MAX_CARS; i++) this.cars.push(this.spawnCar(null));
     // a Shinkansen overtaking on the near track, local trains coming the other way
     this.trains = [makeTrain("bullet", 1, 1), makeTrain("local", -1, 0)];
@@ -291,7 +318,7 @@ export class Game {
     this.bindInput();
     this.resize();
     window.addEventListener("resize", () => this.resize());
-    this.showTitle();
+    this.showPress();
     onInstallChange(() => this.renderInstall());
 
     let last = performance.now();
@@ -340,17 +367,12 @@ export class Game {
     return tex;
   }
 
-  /** Builds the road, scenery, sky and light of stage `idx` (replacing the previous one). */
-  private loadStage(idx: number): void {
-    this.stageIdx = idx;
-    this.stage = STAGES[idx];
+  /** Builds the road, scenery, sky and light of a stage (replacing the previous one). */
+  private loadStage(stage: Stage, key: string): void {
+    this.loadedKey = key;
+    this.stage = stage;
     this.palette = PALETTES[this.stage.time];
     const p = this.palette;
-    try {
-      localStorage.setItem(STAGE_KEY, String(idx));
-    } catch {
-      /* storage unavailable */
-    }
     for (const c of this.chunks) {
       this.scene.remove(c.group);
       disposeGroup(c.group);
@@ -497,6 +519,11 @@ export class Game {
   private bindInput(): void {
     const area = this.root;
     area.addEventListener("pointerdown", (e) => {
+      if (this.state === "title" && this.screenId === "press") {
+        this.sfx.unlock();
+        this.showMain();
+        return;
+      }
       if (this.state !== "play") return;
       this.touch = { x: e.clientX, y: e.clientY, id: e.pointerId };
     });
@@ -520,10 +547,12 @@ export class Game {
       if (e.repeat) return;
       if (e.key === "f" || e.key === "F") this.toggleRetro();
       if (this.state !== "play") {
-        if (e.key !== " " && e.key !== "Enter") return;
-        if (this.state === "title") this.play(this.stageIdx);
-        else if (this.state === "map") this.play(this.stageIdx);
-        else if (this.state === "over" && this.time - this.overAt > 1.2) this.play(Math.min(this.unlocked - 1, this.stageIdx + 1));
+        if (this.screenId === "press" && (e.key === " " || e.key === "Enter")) this.showMain();
+        else if (e.key === "Escape" || e.key === "Backspace") {
+          if (this.screenId === "howto") this.showOptions();
+          else if (["career", "free", "options"].includes(this.screenId)) this.showMain();
+          else if (this.screenId === "main") this.showPress();
+        }
         return;
       }
       if (e.key === "ArrowLeft" || e.key === "a") this.changeLane(-1);
@@ -537,40 +566,33 @@ export class Game {
   }
 
   // --- flow -------------------------------------------------------------------
+  //
+  // Menu screens replace each other with a short slide (see `screen`):
+  // press start → main menu → career (stage map) / free mode (trip setup) / options.
 
-  /** Main menu over the slowly orbiting truck: continue, stages, options. */
-  private showTitle(music = true): void {
-    this.state = "title";
-    this.hud.overlay.classList.add("show", "title", "main");
-    this.hud.overlay.classList.remove("map", "over");
-    if (music) this.sfx.menuMusic();
-    this.muteBtn.classList.add("menu");
-    this.retroBtn.classList.add("menu");
-    this.hudEl.classList.add("hidden");
-    const st = STAGES[this.stageIdx];
-    const fresh = this.unlocked === 1 && !(this.best[0] > 0);
-    this.hud.overlayBody.innerHTML = `
-      <div class="title-top">
-        <div class="logo-jp">デコトラ街道</div>
-        <div class="logo">DEKOTORA</div>
-        <div class="subtitle">ROTA LENDÁRIA</div>
-      </div>
-      <div class="title-menu">
-        <button class="menu-btn primary" data-a="go">
-          <span class="mb-main">▶ ${fresh ? "JOGAR" : "CONTINUAR"}</span>
-          <span class="mb-sub">Etapa ${this.stageIdx + 1} · ${st.from[1]} → ${st.to[1]}</span>
-        </button>
-        <button class="menu-btn" data-a="map"><span class="mb-main">ETAPAS</span><span class="mb-jp">東海道</span></button>
-        <button class="menu-btn" data-a="opt"><span class="mb-main">OPÇÕES</span><span class="mb-jp">設定</span></button>
-        <div class="install-slot"></div>
-        <div class="title-foot">
-          <span class="wallet-chip"><span class="jp">財布</span> ${yen(this.wallet)}</span>
-          <span class="version">v${VERSION}</span>
-        </div>
-      </div>`;
-    this.menuButtons({ go: () => this.play(this.stageIdx), map: () => this.showMap(), opt: () => this.showOptions() });
-    this.hud.wallet.innerHTML = `<span class="jp">財布</span> CARTEIRA ${yen(this.wallet)}`;
-    this.renderInstall();
+  /** Replaces the overlay with a new screen: the old one slides out, the new one slides in. */
+  private screen(id: string, classes: string, html: string, actions: Record<string, () => void> = {}, animate = true): void {
+    const body = this.hud.overlayBody;
+    const ov = this.hud.overlay;
+    const token = ++this.screenToken;
+    const shown = ov.classList.contains("show") && !ov.classList.contains("closing") && body.childElementCount > 0;
+    const apply = () => {
+      if (token !== this.screenToken) return;
+      this.screenId = id;
+      ov.className = `overlay show ${classes}`;
+      body.classList.remove("leaving", "entering");
+      body.innerHTML = html;
+      this.menuButtons(actions);
+      if (animate) {
+        void body.offsetWidth; // restart the entry animation
+        body.classList.add("entering");
+      }
+      this.renderInstall();
+    };
+    if (shown && animate) {
+      body.classList.add("leaving");
+      setTimeout(apply, 170);
+    } else apply();
   }
 
   /** Wires the overlay's `[data-a]` buttons (taps must not reach the driving controls). */
@@ -578,59 +600,213 @@ export class Game {
     this.hud.overlayBody.querySelectorAll<HTMLElement>("[data-a]").forEach((b) => {
       b.addEventListener("pointerdown", (e) => e.stopPropagation());
       b.addEventListener("click", () => {
+        if (this.hud.overlayBody.classList.contains("leaving")) return;
         this.sfx.unlock();
+        this.sfx.click();
         actions[b.dataset.a!]?.();
       });
     });
   }
 
-  private showOptions(): void {
-    this.hud.overlay.classList.remove("main");
+  /** Back to the menus (from the game or the results). */
+  private toMenus(): void {
+    this.state = "title";
+    this.sfx.menuMusic();
+    this.muteBtn.classList.add("menu");
+    this.retroBtn.classList.add("menu");
+    this.hudEl.classList.add("hidden");
+  }
+
+  /** Press start: the logo over the orbiting truck. */
+  private showPress(): void {
+    this.toMenus();
+    this.screen(
+      "press",
+      "title press",
+      `<div class="press-logo">
+        <div class="logo-jp">デコトラ街道</div>
+        <div class="logo">DEKOTORA</div>
+        <div class="subtitle">ROTA LENDÁRIA</div>
+      </div>
+      <div class="press-foot">
+        <div class="cta">TOQUE PARA COMEÇAR</div>
+        <div class="install-slot"></div>
+        <div class="version">v${VERSION}</div>
+      </div>`,
+    );
+  }
+
+  private showMain(): void {
+    this.toMenus();
+    const done = this.best.filter((b) => b > 0).length;
+    const st = STAGES[this.stageIdx];
+    this.screen(
+      "main",
+      "title main",
+      `<div class="title-top">
+        <div class="logo-jp">デコトラ街道</div>
+        <div class="logo">DEKOTORA</div>
+      </div>
+      <div class="title-menu">
+        <button class="menu-btn mode career" data-a="career">
+          <span class="mb-icon">🚚</span>
+          <span class="mb-text"><span class="mb-main">CARREIRA</span>
+          <span class="mb-sub">${done ? `${done} de ${STAGES.length} etapas · ${st.from[1]} → ${st.to[1]}` : `Tóquio → Osaka em ${STAGES.length} etapas`}</span></span>
+          <span class="mb-jp">経歴</span>
+        </button>
+        <button class="menu-btn mode free" data-a="free">
+          <span class="mb-icon">🛣️</span>
+          <span class="mb-text"><span class="mb-main">MODO LIVRE</span>
+          <span class="mb-sub">Escolha paisagem, horário e trânsito</span></span>
+          <span class="mb-jp">自由</span>
+        </button>
+        <button class="menu-btn" data-a="opt"><span class="mb-main">OPÇÕES</span><span class="mb-jp">設定</span></button>
+        <div class="title-foot">
+          <span class="wallet-chip"><span class="jp">財布</span> ${yen(this.wallet)}</span>
+          <span class="version">v${VERSION}</span>
+        </div>
+      </div>`,
+      { career: () => this.showCareer(), free: () => this.showFree(), opt: () => this.showOptions() },
+    );
+  }
+
+  /** Career: continue, or pick any unlocked stage of the Tōkaidō. */
+  private showCareer(): void {
+    this.toMenus();
+    const st = STAGES[this.stageIdx];
+    const fresh = this.unlocked === 1 && !(this.best[0] > 0);
+    const cards = STAGES.map((s, i) => {
+      const p = PALETTES[s.time];
+      const locked = i >= this.unlocked;
+      const done = (this.best[i] ?? 0) > 0;
+      return `<button class="stage-card t-${p.id}${locked ? " locked" : ""}${i === this.stageIdx ? " current" : ""}" data-a="s${i}">
+        <span class="st-num">${i + 1}</span>
+        <span class="st-body">
+          <span class="st-route"><span class="jp">${s.from[0]}</span> → <span class="jp">${s.to[0]}</span></span>
+          <span class="st-names">${s.from[1]} → ${s.to[1]} · ${s.km} km</span>
+          <span class="st-title">${s.title}</span>
+          <span class="st-meta">${p.icon} ${p.label} · frete ${yen(s.pay)}${done ? ` · recorde ${yen(this.best[i])}` : ""}</span>
+        </span>
+        <span class="st-state">${locked ? "🔒" : done ? "✔" : "▶"}</span>
+      </button>`;
+    }).join("");
+    const actions: Record<string, () => void> = {
+      go: () => this.playCareer(this.stageIdx),
+      back: () => this.showMain(),
+    };
+    STAGES.forEach((_, i) => {
+      actions[`s${i}`] = () => (i < this.unlocked ? this.playCareer(i) : this.popup("TERMINE A ETAPA ANTERIOR", "crash"));
+    });
+    this.screen(
+      "career",
+      "title map",
+      `<div class="map-head">
+        <div class="map-title"><span class="jp">経歴</span> CARREIRA</div>
+        <div class="map-sub">Tóquio → Osaka · carteira ${yen(this.wallet)}</div>
+      </div>
+      <button class="menu-btn primary" data-a="go">
+        <span class="mb-main">▶ ${fresh ? "COMEÇAR" : "CONTINUAR"}</span>
+        <span class="mb-sub">Etapa ${this.stageIdx + 1} · ${st.from[1]} → ${st.to[1]}</span>
+      </button>
+      <div class="stage-list">${cards}</div>
+      <button class="menu-btn back" data-a="back"><span class="mb-main">◀ VOLTAR</span></button>`,
+      actions,
+    );
+    setTimeout(() => this.hud.overlayBody.querySelector(`.stage-card[data-a="s${this.stageIdx}"]`)?.scrollIntoView({ block: "nearest" }), 200);
+  }
+
+  /** Free mode: build your own drive. Rows cycle through their values. */
+  private showFree(animate = true): void {
+    this.toMenus();
+    const f = this.free;
+    const p = PALETTES[FREE_TIMES[f.time]];
+    const row = (key: string, label: string, value: string) =>
+      `<button class="opt-row cyc" data-a="${key}"><span>${label}</span><b><i>◀</i> ${value} <i>▶</i></b></button>`;
+    const cycle = (k: keyof FreeSettings, n: number) => () => {
+      f[k] = (f[k] + 1) % n;
+      saveFree(f);
+      this.showFree(false);
+    };
+    this.screen(
+      "free",
+      "title sub",
+      `<div class="panel wide">
+        <div class="panel-title"><span class="jp">自由</span> MODO LIVRE</div>
+        <div class="panel-sub">Sem frete nem pressa: só a estrada. Toque para trocar.</div>
+        ${row("land", "Paisagem", FREE_LANDS[f.land].label)}
+        ${row("time", "Horário", `${p.icon} ${p.label}`)}
+        ${row("season", "Estação", FREE_SEASONS[f.season].label)}
+        ${row("traffic", "Trânsito", FREE_TRAFFIC[f.traffic].label)}
+        ${row("length", "Distância", `${FREE_LENGTHS[f.length] / 1000} km`)}
+        <button class="menu-btn primary" data-a="go"><span class="mb-main">▶ PARTIR</span></button>
+        <button class="menu-btn back" data-a="back"><span class="mb-main">◀ VOLTAR</span></button>
+      </div>`,
+      {
+        land: cycle("land", FREE_LANDS.length),
+        time: cycle("time", FREE_TIMES.length),
+        season: cycle("season", FREE_SEASONS.length),
+        traffic: cycle("traffic", FREE_TRAFFIC.length),
+        length: cycle("length", FREE_LENGTHS.length),
+        go: () => this.playFree(),
+        back: () => this.showMain(),
+      },
+      animate,
+    );
+  }
+
+  private showOptions(animate = true): void {
     const yes = (on: boolean) => `<b class="${on ? "on" : "off"}">${on ? "SIM" : "NÃO"}</b>`;
-    this.hud.overlayBody.innerHTML = `
-      <div class="panel">
+    this.screen(
+      "options",
+      "title sub",
+      `<div class="panel">
         <div class="panel-title"><span class="jp">設定</span> OPÇÕES</div>
         <button class="opt-row" data-a="sound"><span>Som e música</span>${yes(!this.sfx.muted)}</button>
         <button class="opt-row" data-a="retro"><span>Filtro PS1 <small>imagem de TV antiga</small></span>${yes(this.retroOn)}</button>
         <button class="opt-row" data-a="howto"><span>Como jogar</span><b>▶</b></button>
+        <div class="install-slot"></div>
         <button class="menu-btn back" data-a="back"><span class="mb-main">◀ VOLTAR</span></button>
-      </div>`;
-    this.menuButtons({
-      sound: () => {
-        this.toggleMute();
-        this.showOptions();
+      </div>`,
+      {
+        sound: () => {
+          this.toggleMute();
+          this.showOptions(false);
+        },
+        retro: () => {
+          this.toggleRetro();
+          this.showOptions(false);
+        },
+        howto: () => this.showHowTo(),
+        back: () => this.showMain(),
       },
-      retro: () => {
-        this.toggleRetro();
-        this.showOptions();
-      },
-      howto: () => this.showHowTo(),
-      back: () => this.showTitle(false),
-    });
+      animate,
+    );
   }
 
   private showHowTo(): void {
-    this.hud.overlay.classList.remove("main");
-    this.hud.overlayBody.innerHTML = `
-      <div class="panel">
+    this.screen(
+      "howto",
+      "title sub",
+      `<div class="panel">
         <div class="panel-title"><span class="jp">遊び方</span> COMO JOGAR</div>
         <ul class="howto">
           <li><b>Toque</b> à esquerda ou à direita da tela (ou deslize) para trocar de faixa</li>
           <li><b>Deslize</b> para cima ou para baixo para mudar a marcha</li>
           <li>O caminhão segue a faixa e freia sozinho atrás dos carros</li>
-          <li>Ultrapassagens seguidas rendem um extra; raspar em outro carro custa a lataria</li>
-          <li><b>CÂMERA</b> troca o ângulo e <b>BUZINA</b>… buzina!</li>
+          <li><b>Carreira:</b> entregue a carga de cada etapa; ultrapassagens seguidas rendem um extra e raspar em outro carro custa a lataria</li>
+          <li><b>Modo livre:</b> monte a viagem que quiser e só aproveite a estrada</li>
           <li>No teclado: setas, C (câmera), H (buzina), R (rádio), F (filtro)</li>
         </ul>
         <button class="menu-btn back" data-a="back"><span class="mb-main">◀ VOLTAR</span></button>
-      </div>`;
-    this.menuButtons({ back: () => this.showOptions() });
+      </div>`,
+      { back: () => this.showOptions() },
+    );
   }
 
-  /** Title screen: an install button (Chrome) or a hint for Safari on the iPhone. */
+  /** An install button (Chrome) or a hint for Safari on the iPhone, where the screen has a slot for it. */
   private renderInstall(): void {
     const slot = this.hud.overlayBody.querySelector<HTMLElement>(".install-slot");
-    if (!slot || this.state !== "title") return;
+    if (!slot) return;
     if (isInstalled()) slot.innerHTML = "";
     else if (canPromptInstall()) {
       slot.innerHTML = `<button class="install-btn">📲 INSTALAR O JOGO</button>`;
@@ -642,81 +818,64 @@ export class Game {
     } else slot.innerHTML = "";
   }
 
-  /** The Tōkaidō map: one card per stage, locked ones greyed out. */
-  private showMap(): void {
-    this.state = "map";
-    this.sfx.unlock();
-    this.hud.overlay.classList.add("show", "title", "map");
-    this.hud.overlay.classList.remove("main");
-    this.hud.overlay.classList.remove("over");
-    this.hud.overlayBody.innerHTML = `
-      <div class="map-head">
-        <div class="logo-jp small">東海道</div>
-        <div class="map-title">ESCOLHA A ETAPA</div>
-        <div class="map-sub">Tóquio → Osaka · carteira ${yen(this.wallet)}</div>
-      </div>
-      <div class="stage-list">
-        ${STAGES.map((st, i) => {
-          const p = PALETTES[st.time];
-          const locked = i >= this.unlocked;
-          const done = (this.best[i] ?? 0) > 0;
-          return `<button class="stage-card t-${p.id}${locked ? " locked" : ""}${i === this.stageIdx ? " current" : ""}" data-i="${i}">
-            <span class="st-num">${i + 1}</span>
-            <span class="st-body">
-              <span class="st-route"><span class="jp">${st.from[0]}</span> → <span class="jp">${st.to[0]}</span></span>
-              <span class="st-names">${st.from[1]} → ${st.to[1]} · ${st.km} km</span>
-              <span class="st-title">${st.title}</span>
-              <span class="st-meta">${p.icon} ${p.label} · frete ${yen(st.pay)}${done ? ` · recorde ${yen(this.best[i])}` : ""}</span>
-            </span>
-            <span class="st-state">${locked ? "🔒" : done ? "✔" : "▶"}</span>
-          </button>`;
-        }).join("")}
-      </div>
-      <div class="map-hint">Termine uma etapa para liberar a próxima</div>
-      <button class="menu-btn back" data-a="back"><span class="mb-main">◀ VOLTAR</span></button>`;
-    this.menuButtons({ back: () => this.showTitle(false) });
-    this.hud.overlayBody.querySelectorAll<HTMLElement>(".stage-card").forEach((b) => {
-      b.addEventListener("pointerdown", (e) => e.stopPropagation());
-      b.addEventListener("click", () => {
-        const i = Number(b.dataset.i);
-        if (i < this.unlocked) this.play(i);
-        else this.popup("TERMINE A ETAPA ANTERIOR", "crash");
-      });
-    });
-    this.hud.overlayBody.querySelector(`.stage-card[data-i="${this.stageIdx}"]`)?.scrollIntoView({ block: "nearest" });
+  private playCareer(i: number): void {
+    this.mode = "career";
+    this.stageIdx = i;
+    try {
+      localStorage.setItem(STAGE_KEY, String(i));
+    } catch {
+      /* storage unavailable */
+    }
+    const st = STAGES[i];
+    this.drive(`c${i}`, st, `ETAPA ${i + 1}`, st.title, `<span class="jp">${st.from[0]}</span> → <span class="jp">${st.to[0]}</span>`, `Carga: ${st.cargo}`);
   }
 
-  /** Loads stage i if needed, then starts driving. */
-  private play(i: number): void {
-    if (i === this.stageIdx) {
-      this.start();
-      return;
-    }
+  private playFree(): void {
+    this.mode = "free";
+    const st = freeStage(this.free);
+    const p = PALETTES[st.time];
+    this.drive(`f${st.seed}`, st, "MODO LIVRE", FREE_LANDS[this.free.land].label, `<span class="jp">自由</span>`, `${p.icon} ${p.label} · ${FREE_SEASONS[this.free.season].label} · ${st.km} km`);
+  }
+
+  /** Intro card with racing stripes; builds the road if it is not the one already loaded, then drives off. */
+  private drive(key: string, st: Stage, head: string, title: string, route: string, line: string): void {
     this.state = "loading";
-    this.hud.overlay.classList.add("show", "title");
-    this.hud.overlay.classList.remove("over", "map", "main");
-    const st = STAGES[i];
-    this.hud.overlayBody.innerHTML = `<div class="stage-intro">
-      <div class="st-n">ETAPA ${i + 1}</div>
-      <div class="st-r"><span class="jp">${st.from[0]}</span> → <span class="jp">${st.to[0]}</span></div>
-      <div class="st-t">${st.title}</div>
-      <div class="loading-line">CARREGANDO…</div></div>`;
-    // let the overlay paint before the heavy rebuild
+    this.screen(
+      "intro",
+      "intro",
+      `<div class="stage-intro">
+        <div class="stripes"><i></i><i></i><i></i></div>
+        <div class="st-n">${head}</div>
+        <div class="st-r">${route}</div>
+        <div class="st-t">${title}</div>
+        <div class="st-l">${line}</div>
+        <div class="loading-line">CARREGANDO…</div>
+      </div>`,
+    );
+    const t0 = performance.now();
     setTimeout(() => {
-      this.loadStage(i);
-      this.start();
-    }, 40);
+      if (key !== this.loadedKey) this.loadStage(st, key);
+      // keep the card up long enough to be read
+      setTimeout(() => this.start(), Math.max(250, 1700 - (performance.now() - t0)));
+    }, 750);
   }
 
   private start(): void {
     this.state = "play";
-    this.hud.overlay.classList.remove("map");
     this.sfx.unlock();
     this.sfx.startRadio();
     this.muteBtn.classList.remove("menu");
     this.retroBtn.classList.remove("menu");
-    this.hud.overlay.classList.remove("show", "title", "over", "main");
+    // fade the intro card away
+    this.screenToken++;
+    this.screenId = "";
+    const ov = this.hud.overlay;
+    ov.classList.add("closing");
+    setTimeout(() => {
+      if (this.state === "play") ov.className = "overlay";
+    }, 450);
     this.hudEl.classList.remove("hidden", "ended");
+    this.hudEl.classList.toggle("free", this.mode === "free");
     this.s = 40;
     this.lane = 1;
     this.lat = this.laneFrom = this.camLat = LANES[1];
@@ -727,14 +886,20 @@ export class Game {
     this.earnedOvertakes = 0;
     this.overtakes = 0;
     this.streak = 0;
+    this.maxStreak = 0;
     this.streakTimer = 0;
     this.bumps = 0;
+    this.tripTime = 0;
     this.placeInitialTraffic();
     this.paintGears();
     this.sfx.startEngine();
     const st = this.stage;
-    this.popup(`ETAPA ${this.stageIdx + 1} · ${st.from[1]} → ${st.to[1]}`, "gear");
-    setTimeout(() => this.state === "play" && this.popup(`CARGA: ${st.cargo.toUpperCase()}`, "near"), 1400);
+    if (this.mode === "career") {
+      this.popup(`ETAPA ${this.stageIdx + 1} · ${st.from[1]} → ${st.to[1]}`, "gear");
+      setTimeout(() => this.state === "play" && this.popup(`CARGA: ${st.cargo.toUpperCase()}`, "near"), 1400);
+    } else {
+      this.popup(`MODO LIVRE · ${FREE_LANDS[this.free.land].label.toUpperCase()}`, "gear");
+    }
     this.tutorial();
   }
 
@@ -771,10 +936,42 @@ export class Game {
 
   private end(): void {
     this.state = "over";
-    this.overAt = this.time;
     this.touch = null;
     this.sfx.stopEngine();
     this.sfx.menuMusic();
+    this.muteBtn.classList.add("menu");
+    this.retroBtn.classList.add("menu");
+    this.hudEl.classList.add("ended");
+    if (this.mode === "free") this.endFree();
+    else this.endCareer();
+  }
+
+  private endFree(): void {
+    const st = this.stage;
+    const min = Math.floor(this.tripTime / 60);
+    const sec = Math.floor(this.tripTime % 60);
+    this.screen(
+      "over",
+      "over",
+      `<div class="over-title win">VIAGEM CONCLUÍDA!</div>
+      <div class="sub-title">Modo livre · ${FREE_LANDS[this.free.land].label} · ${st.km} km</div>
+      <div class="stats">
+        <div><span>Tempo de viagem</span><b>${min}:${String(sec).padStart(2, "0")}</b></div>
+        <div><span>Ultrapassagens</span><b>${this.overtakes}</b></div>
+        <div><span>Maior sequência</span><b>×${Math.max(1, this.maxStreak)}</b></div>
+        <div class="${this.bumps ? "neg" : ""}"><span>Raspadas</span><b>${this.bumps}</b></div>
+      </div>
+      <div class="rec">NO MODO LIVRE O DINHEIRO NÃO VAI PARA A CARTEIRA</div>
+      <div class="over-btns">
+        <button class="big-btn" data-a="again">DE NOVO ▶</button>
+        <button class="big-btn alt" data-a="setup">AJUSTAR</button>
+        <button class="big-btn alt" data-a="menu">MENU</button>
+      </div>`,
+      { again: () => this.playFree(), setup: () => this.showFree(), menu: () => this.showMain() },
+    );
+  }
+
+  private endCareer(): void {
     const total = this.earnings();
     this.wallet += total;
     try {
@@ -795,12 +992,10 @@ export class Game {
     }
     const last = i === STAGES.length - 1;
     const st = this.stage;
-    this.hud.overlay.classList.add("show", "over");
-    this.muteBtn.classList.add("menu");
-    this.retroBtn.classList.add("menu");
-    this.hudEl.classList.add("ended");
-    this.hud.overlayBody.innerHTML = `
-      <div class="over-title win">${last ? "ROTA COMPLETA!" : "ENTREGA CONCLUÍDA!"}</div>
+    this.screen(
+      "over",
+      "over",
+      `<div class="over-title win">${last ? "ROTA COMPLETA!" : "ENTREGA CONCLUÍDA!"}</div>
       <div class="sub-title">Etapa ${i + 1} · ${st.from[1]} → ${st.to[1]} · ${st.km} km</div>
       <div class="stats">
         <div><span>Frete (${st.cargo})</span><b>${yen(this.freight())}</b></div>
@@ -813,18 +1008,20 @@ export class Game {
       ${opened ? `<div class="unlock">ETAPA ${i + 2} LIBERADA: ${STAGES[i + 1].title.toUpperCase()}</div>` : ""}
       ${last ? `<div class="unlock">Você levou a carga de Tóquio a Osaka. Uma lenda do Tōkaidō!</div>` : ""}
       <div class="over-btns">
-        ${last ? "" : `<button class="big-btn next">PRÓXIMA ETAPA ▶</button>`}
-        <button class="big-btn alt again">REPETIR</button>
-        <button class="big-btn alt map">MAPA</button>
-      </div>`;
-    const on = (cls: string, fn: () => void) => {
-      const b = this.hud.overlayBody.querySelector(`.${cls}`);
-      b?.addEventListener("pointerdown", (e) => e.stopPropagation());
-      b?.addEventListener("click", () => this.time - this.overAt > 0.8 && fn());
-    };
-    on("next", () => this.play(i + 1));
-    on("again", () => this.play(i));
-    on("map", () => this.showMap());
+        ${last ? "" : `<button class="big-btn" data-a="next">PRÓXIMA ETAPA ▶</button>`}
+        <button class="big-btn alt" data-a="again">REPETIR</button>
+        <button class="big-btn alt" data-a="map">ETAPAS</button>
+      </div>`,
+      { next: () => this.playCareer(i + 1), again: () => this.playCareer(i), map: () => this.showCareer() },
+    );
+    if (!last) {
+      this.stageIdx = Math.min(this.unlocked - 1, i + 1);
+      try {
+        localStorage.setItem(STAGE_KEY, String(this.stageIdx));
+      } catch {
+        /* storage unavailable */
+      }
+    }
     this.hud.wallet.innerHTML = `<span class="jp">財布</span> CARTEIRA ${yen(this.wallet)}`;
   }
 
@@ -995,6 +1192,7 @@ export class Game {
   private update(dt: number): void {
     this.time += dt;
     if (this.state === "play") {
+      this.tripTime += dt;
       this.updateLane(dt);
       // cruise at the chosen gear, but never into the car ahead
       let target = GEARS[this.gear];
@@ -1082,6 +1280,7 @@ export class Game {
       if (!car.behind && rel < -reach) {
         car.behind = true;
         this.streak = this.streakTimer > 0 ? Math.min(5, this.streak + 1) : 1;
+        this.maxStreak = Math.max(this.maxStreak, this.streak);
         this.streakTimer = STREAK_WINDOW;
         const pay = OVERTAKE_PAY * this.streak;
         this.earnedOvertakes += pay;
@@ -1273,7 +1472,7 @@ export class Game {
     this.hud.speed.textContent = String(kmh);
     this.needle.setAttribute("transform", `rotate(${GAUGE_A0 + (Math.min(kmh, GAUGE_MAX) / GAUGE_MAX) * GAUGE_SWEEP} 60 60)`);
     this.hud.km.innerHTML = `<span class="jp">${this.stage.to[0]}</span><span class="en">${this.stage.to[1]}</span><b>${left.toFixed(1)}<small> km</small></b>`;
-    const f = `${routeFraction(this.stageIdx, this.s / trip) * 100}%`;
+    const f = `${(this.mode === "free" ? Math.min(1, this.s / trip) : routeFraction(this.stageIdx, this.s / trip)) * 100}%`;
     this.hud.marker.style.left = f;
     this.routeFill.style.width = f;
     if (this.streak > 1) {
