@@ -23,3 +23,11 @@ npm run dev
 npm run build
 npm run preview
 ```
+
+## Créditos dos modelos 3D (CC0)
+
+- Carros: [Car Kit](https://opengameart.org/content/car-kit), de Kenney
+- Árvores, arbustos e pedras: [Ultimate Nature Pack](https://opengameart.org/content/low-poly-nature-pack-1), de Quaternius
+- Casas e prédios: [LowPoly Buildings](https://opengameart.org/content/lowpoly-buildings), de Quaternius
+
+Os modelos foram convertidos para GLB com as cores embutidas e simplificados (veja `public/models/CREDITS.txt`).

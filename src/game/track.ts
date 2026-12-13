@@ -14,6 +14,7 @@ import {
   vertexMat,
 } from "./models";
 import { basic, lambert } from "./ps1";
+import { model } from "./assets";
 
 export const SEG = 5;
 export const LANE_W = 3.6;
@@ -24,6 +25,13 @@ export const RAIL_LAT = 8.7;
 export const TRIP = 6000;
 const EXTRA = 900;
 const CHUNK = 60; // segments per scenery chunk (300 m)
+
+const PINES = ["PineTree_1", "PineTree_2", "PineTree_3"];
+const COMMON = ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_5"];
+const AUTUMN = ["CommonTree_Autumn_1", "CommonTree_Autumn_3"];
+const BIRCH = ["BirchTree_1", "BirchTree_2"];
+const BUSHES = ["Bush_1", "Bush_2", "BushBerries_1"];
+const BUILDINGS = ["House2", "House4", "House5", "Shop", "Flat", "Flat2"];
 
 export type Zone = "fields" | "forest" | "town" | "coast" | "mountain";
 
@@ -374,7 +382,13 @@ export class Track {
     // instanced props
     const rails: THREE.Matrix4[] = [];
     const posts: THREE.Matrix4[] = [];
-    const trees: { m: THREE.Matrix4; kind: number; c: number }[] = [];
+    const props = new Map<THREE.BufferGeometry, { m: THREE.Matrix4; c: number }[]>();
+    const addProp = (geo: THREE.BufferGeometry, m: THREE.Matrix4, c = 1) => {
+      let list = props.get(geo);
+      if (!list) props.set(geo, (list = []));
+      list.push({ m, c });
+    };
+    const pick = (names: string[]) => model(names[Math.floor(rand() * names.length)]);
     const poles: THREE.Matrix4[] = [];
     const houses: { m: THREE.Matrix4; wall: number; roof: THREE.Matrix4; roofColor: number }[] = [];
     const flats: THREE.Matrix4[] = [];
@@ -407,19 +421,56 @@ export class Track {
       for (const side of [-1, 1]) {
         const zone = side < 0 ? zl : zr;
         const sea = zone === "coast" && side < 0;
-        if (sea) continue;
-        const density = zone === "forest" ? 1.6 : zone === "mountain" ? 1.1 : zone === "fields" ? 0.25 : 0.3;
+        if (sea) {
+          // a few palms on the beach strip
+          if (rand() < 0.12) {
+            const sc = 2.4 + rand() * 0.8;
+            addProp(pick(["PalmTree_1", "PalmTree_2"]), place(s, -(12.5 + rand() * 4.5), rand() * 6, sc, sc, sc));
+          }
+          continue;
+        }
+        const density = zone === "forest" ? 1.5 : zone === "mountain" ? 1.1 : zone === "fields" ? 0.3 : 0.3;
         let count = Math.floor(density + rand());
         while (count-- > 0) {
-          const lat = side * (13 + rand() * 80);
-          const kind = zone === "fields" || zone === "town" ? (rand() < 0.7 ? 1 : 2) : rand() < 0.65 ? 0 : 1;
-          const sc = 0.8 + rand() * 0.6;
-          const shade = 0.82 + rand() * 0.3;
-          trees.push({ m: place(s + rand() * SEG, lat, rand() * 6, sc, sc * (0.9 + rand() * 0.3), sc), kind, c: shade });
+          const dist = 13 + rand() * 80;
+          const lat = side * dist;
+          const shade = 0.85 + rand() * 0.25;
+          const ss = s + rand() * SEG;
+          if (dist > 42) {
+            // far rows: cheap procedural trees
+            const geo = zone === "fields" || zone === "town" ? (rand() < 0.7 ? broadleaf : bush) : rand() < 0.65 ? conifer : broadleaf;
+            const sc = 0.8 + rand() * 0.6;
+            addProp(geo, place(ss, lat, rand() * 6, sc, sc * (0.9 + rand() * 0.3), sc), shade);
+            continue;
+          }
+          // near rows: Quaternius models
+          const r = rand();
+          let geo: THREE.BufferGeometry;
+          if (zone === "forest") geo = r < 0.55 ? pick(PINES) : r < 0.9 ? pick(COMMON) : pick(AUTUMN);
+          else if (zone === "mountain") geo = r < 0.75 ? pick(PINES) : r < 0.9 ? pick(BIRCH) : pick(AUTUMN);
+          else geo = r < 0.5 ? pick(COMMON) : r < 0.85 ? pick(BUSHES) : pick(BIRCH);
+          const bushy = BUSHES.some((n) => model(n) === geo);
+          const sc = bushy ? 1.6 + rand() * 0.8 : 2.6 + rand() * 0.9;
+          addProp(geo, place(ss, lat, rand() * 6, sc, sc * (0.9 + rand() * 0.25), sc), shade);
+        }
+        if (zone === "mountain" && rand() < 0.08) {
+          const sc = 3 + rand() * 4;
+          addProp(model("Rock_Moss_2"), place(s, side * (11.5 + rand() * 6), rand() * 6, sc, sc * 0.8, sc));
+        }
+        if (zone === "coast" && side > 0 && rand() < 0.04) {
+          addProp(model("Rock_Moss_2"), place(s, side * (11.5 + rand() * 4), rand() * 6, 3, 2.4, 3));
         }
         if ((zone === "town" || zone === "fields") && i % 8 === 0) poles.push(place(s, side * 14));
         const houseChance = zone === "town" ? 0.55 : zone === "fields" ? 0.06 : 0;
-        if (i % 2 === 0 && rand() < houseChance) {
+        if (i % 2 === 0 && rand() < houseChance && rand() < 0.5) {
+          // Quaternius buildings, front facing the road
+          const name = BUILDINGS[Math.floor(rand() * BUILDINGS.length)];
+          const tall = name.startsWith("Flat");
+          if (!tall || zone === "town") {
+            const sc = 5.5 + rand() * 1.2;
+            addProp(model(name), place(s, side * (24 + rand() * 50), side > 0 ? -Math.PI / 2 : Math.PI / 2, sc, sc, sc), 0.92 + rand() * 0.12);
+          }
+        } else if (i % 2 === 0 && rand() < houseChance) {
           const lat = side * (22 + rand() * 55);
           const w = 6 + rand() * 4;
           const d = 6 + rand() * 3;
@@ -452,10 +503,8 @@ export class Track {
     inst(railPiece, vertexMat, rails);
     inst(railPost, vertexMat, posts);
     inst(pole, vertexMat, poles);
-    for (const [kind, geo] of [conifer, broadleaf, bush].entries()) {
-      const list = trees.filter((t) => t.kind === kind);
-      if (!list.length) continue;
-      const m = new THREE.InstancedMesh(geo, vertexMat, list.length);
+    for (const [geo, list] of props) {
+      const m = new THREE.InstancedMesh(geo, geo.userData.imported ? propMat : vertexMat, list.length);
       list.forEach((t, k) => {
         m.setMatrixAt(k, t.m);
         m.setColorAt(k, col.setRGB(t.c, t.c, t.c));
@@ -522,6 +571,8 @@ export class Track {
 }
 
 const wallMat = lambert({ color: 0xffffff });
+/** Imported models: simplified meshes can have flipped faces, so draw both sides. */
+const propMat = lambert({ vertexColors: true, side: THREE.DoubleSide });
 const flatMat = lambert({ map: apartmentTex });
 
 /** Tiny helper: collects coloured boxes for one landmark and merges them. */

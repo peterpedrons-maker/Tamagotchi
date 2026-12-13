@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAR_SPECS, type CarSpec, makeCar, makeTruck, type TruckModel } from "./models";
+import { type CarSpec, makeCar, makeTruck, pickCarSpec, type TruckModel } from "./models";
 import { snapUniform } from "./ps1";
 import { Sfx } from "./sfx";
 import { HAZE, makeSky } from "./sky";
@@ -324,13 +324,7 @@ export class Game {
   // --- traffic ----------------------------------------------------------------
 
   private pickSpec(): CarSpec {
-    const r = this.rand();
-    if (r < 0.42) return CAR_SPECS[0];
-    if (r < 0.55) return CAR_SPECS[1];
-    if (r < 0.68) return CAR_SPECS[2];
-    if (r < 0.82) return CAR_SPECS[3];
-    if (r < 0.9) return CAR_SPECS[4];
-    return CAR_SPECS[5];
+    return pickCarSpec(this.rand());
   }
 
   private spawnCar(car: Car | null): Car {

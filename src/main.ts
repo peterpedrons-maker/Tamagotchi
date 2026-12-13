@@ -1,4 +1,5 @@
 import "./style.css";
+import { loadAssets } from "./game/assets";
 import { Game } from "./game/Game";
 
 // Forces an immediate update check against any old service worker still
@@ -9,5 +10,21 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-const game = new Game(document.getElementById("game-root")!);
-if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;
+const root = document.getElementById("game-root")!;
+const loading = document.createElement("div");
+loading.className = "loading";
+loading.textContent = "CARREGANDO…";
+root.appendChild(loading);
+
+loadAssets((done, total) => {
+  loading.textContent = `CARREGANDO… ${Math.round((done / total) * 100)}%`;
+})
+  .then(() => {
+    loading.remove();
+    const game = new Game(root);
+    if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;
+  })
+  .catch((err) => {
+    loading.textContent = "Erro ao carregar. Recarregue a página.";
+    console.error(err);
+  });

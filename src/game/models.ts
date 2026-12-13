@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GeoBuilder } from "./geo";
+import { model } from "./assets";
 import { basic, canvasTexture, lambert } from "./ps1";
 
 export const vertexMat = lambert({ vertexColors: true });
@@ -254,24 +255,42 @@ export function makeTruck(): TruckModel {
 // Traffic
 // ---------------------------------------------------------------------------
 
-export type CarKind = "sedan" | "taxi" | "kei" | "van" | "bus" | "boxtruck";
+export type CarKind = "kei" | "bus" | "boxtruck" | "model";
 
 export interface CarSpec {
   kind: CarKind;
+  /** Kenney Car Kit model name (kind "model"). */
+  model?: string;
   length: number;
   width: number;
   speed: [number, number];
   colors: number[];
+  weight: number;
 }
 
+const ANY = [0xffffff];
 export const CAR_SPECS: CarSpec[] = [
-  { kind: "sedan", length: 4.6, width: 1.75, speed: [17, 22], colors: [0xf2f2f0, 0xb5b9be, 0x24272c, 0xa8262b, 0x2c4f8f] },
-  { kind: "taxi", length: 4.6, width: 1.75, speed: [16, 21], colors: [0xe9c24c, 0x2f6b48, 0xf0efe8] },
-  { kind: "kei", length: 3.4, width: 1.48, speed: [13, 17], colors: [0xf3f3ef, 0xdad8cf] },
-  { kind: "van", length: 4.7, width: 1.72, speed: [15, 20], colors: [0xf3f3ef, 0x8fa9c4, 0x4c5866] },
-  { kind: "bus", length: 11, width: 2.45, speed: [14, 18], colors: [0xe9e3cf] },
-  { kind: "boxtruck", length: 8, width: 2.3, speed: [14, 18], colors: [0x2f62b4, 0x2f8a4e, 0xd9d9d4] },
+  { kind: "model", model: "sedan", length: 4.4, width: 1.8, speed: [17, 22], colors: ANY, weight: 14 },
+  { kind: "model", model: "hatchback-sports", length: 4.2, width: 1.75, speed: [18, 23], colors: ANY, weight: 8 },
+  { kind: "model", model: "suv", length: 4.6, width: 1.85, speed: [16, 21], colors: ANY, weight: 10 },
+  { kind: "model", model: "taxi", length: 4.5, width: 1.8, speed: [16, 21], colors: ANY, weight: 9 },
+  { kind: "model", model: "van", length: 4.7, width: 1.8, speed: [15, 20], colors: ANY, weight: 9 },
+  { kind: "model", model: "truck", length: 5.0, width: 1.85, speed: [15, 20], colors: ANY, weight: 7 },
+  { kind: "model", model: "delivery", length: 5.8, width: 2.1, speed: [14, 18], colors: ANY, weight: 7 },
+  { kind: "model", model: "garbage-truck", length: 6.2, width: 2.25, speed: [13, 16], colors: ANY, weight: 2 },
+  { kind: "model", model: "police", length: 4.6, width: 1.8, speed: [18, 22], colors: ANY, weight: 2 },
+  { kind: "model", model: "ambulance", length: 5.6, width: 2.0, speed: [17, 21], colors: ANY, weight: 2 },
+  { kind: "kei", length: 3.4, width: 1.48, speed: [13, 17], colors: [0xf3f3ef, 0xdad8cf], weight: 10 },
+  { kind: "bus", length: 11, width: 2.45, speed: [14, 18], colors: [0xe9e3cf], weight: 6 },
+  { kind: "boxtruck", length: 8, width: 2.3, speed: [14, 18], colors: [0x2f62b4, 0x2f8a4e, 0xd9d9d4], weight: 6 },
 ];
+
+export function pickCarSpec(r: number): CarSpec {
+  const total = CAR_SPECS.reduce((a, c) => a + c.weight, 0);
+  let x = r * total;
+  for (const c of CAR_SPECS) if ((x -= c.weight) < 0) return c;
+  return CAR_SPECS[0];
+}
 
 const GLASS = 0x26384a;
 const TAIL = 0xd8231c;
@@ -281,22 +300,22 @@ function wheels(b: GeoBuilder, w: number, zs: number[], r = 0.34): void {
   for (const z of zs) for (const x of [-w / 2 + 0.12, w / 2 - 0.12]) b.box(0.26, r * 2, r * 2, 0x141414, [x, r, z]);
 }
 
-function carGeometry(kind: CarKind, color: number): THREE.BufferGeometry {
-  const key = `${kind}:${color}`;
+function carGeometry(spec: CarSpec, color: number): THREE.BufferGeometry {
+  const kind = spec.kind;
+  const key = `${spec.model ?? kind}:${color}`;
   const hit = geoCache.get(key);
   if (hit) return hit;
+  if (spec.model) {
+    const src = model(spec.model);
+    const size = src.boundingBox!.getSize(new THREE.Vector3());
+    const k = spec.width / size.x;
+    const geo = src.clone().scale(k, k, spec.length / size.z);
+    geo.computeBoundingSphere();
+    geoCache.set(key, geo);
+    return geo;
+  }
   const b = new GeoBuilder();
   switch (kind) {
-    case "sedan":
-    case "taxi":
-      b.box(1.75, 0.72, 4.6, color, [0, 0.62, 0]);
-      b.box(1.58, 0.56, 2.3, GLASS, [0, 1.26, 0.25]);
-      b.box(1.52, 0.08, 2.0, color, [0, 1.57, 0.3]);
-      b.box(1.8, 0.2, 0.15, 0x3a3d42, [0, 0.4, 2.32]);
-      for (const x of [-0.62, 0.62]) b.box(0.34, 0.16, 0.06, TAIL, [x, 0.82, 2.31]);
-      wheels(b, 1.75, [-1.4, 1.4]);
-      if (kind === "taxi") b.box(0.5, 0.22, 0.25, 0xf4f1e2, [0, 1.72, 0.2]);
-      break;
     case "kei":
       b.box(1.48, 1.3, 1.3, color, [0, 1.0, -1.05]);
       b.box(1.4, 0.55, 0.06, GLASS, [0, 1.35, -1.71]);
@@ -306,13 +325,6 @@ function carGeometry(kind: CarKind, color: number): THREE.BufferGeometry {
       b.box(1.48, 0.4, 0.06, color, [0, 0.88, 1.68]);
       for (const x of [-0.55, 0.55]) b.box(0.25, 0.15, 0.06, TAIL, [x, 0.62, 1.71]);
       wheels(b, 1.48, [-1.05, 1.1], 0.3);
-      break;
-    case "van":
-      b.box(1.72, 1.6, 4.7, color, [0, 1.15, 0]);
-      b.box(1.74, 0.5, 3.6, GLASS, [0, 1.55, 0.3]);
-      b.box(1.5, 0.5, 0.06, GLASS, [0, 1.55, 2.36]);
-      for (const x of [-0.7, 0.7]) b.box(0.22, 0.35, 0.06, TAIL, [x, 0.9, 2.36]);
-      wheels(b, 1.72, [-1.5, 1.5]);
       break;
     case "bus":
       b.box(2.45, 2.7, 11, color, [0, 1.75, 0]);
@@ -340,7 +352,7 @@ function carGeometry(kind: CarKind, color: number): THREE.BufferGeometry {
 
 export function makeCar(spec: CarSpec, color: number): THREE.Group {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(carGeometry(spec.kind, color), vertexMat));
+  g.add(new THREE.Mesh(carGeometry(spec, color), vertexMat));
   g.add(blobShadow(spec.width, spec.length));
   return g;
 }
