@@ -19,7 +19,7 @@ import { loadBest, loadUnlocked, PALETTES, type Palette, routeFraction, routeSta
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.9.1 · app";
+const VERSION = "0.9.2 · menu";
 
 /** Stations along the route ribbon: position, kanji, name. */
 const STATIONS = routeStations();
@@ -172,6 +172,7 @@ export class Game {
   private retro = new RetroFilter();
   private retroOn = loadRetro();
   private toggleRetro = () => {};
+  private toggleMute = () => {};
   private sfx = new Sfx();
   private rand = Math.random;
 
@@ -463,11 +464,14 @@ export class Game {
       mute.classList.toggle("off", this.sfx.muted);
     };
     paintMute();
-    mute.addEventListener("pointerdown", (e) => {
-      e.stopPropagation();
+    this.toggleMute = () => {
       this.sfx.unlock();
       this.sfx.setMuted(!this.sfx.muted);
       paintMute();
+    };
+    mute.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      this.toggleMute();
     });
     const retro = el("button", "mute retro menu", this.root);
     this.retroBtn = retro;
@@ -493,10 +497,7 @@ export class Game {
   private bindInput(): void {
     const area = this.root;
     area.addEventListener("pointerdown", (e) => {
-      if (this.state !== "play") {
-        if (this.state === "title") this.showMap();
-        return;
-      }
+      if (this.state !== "play") return;
       this.touch = { x: e.clientX, y: e.clientY, id: e.pointerId };
     });
     area.addEventListener("pointerup", (e) => {
@@ -520,7 +521,7 @@ export class Game {
       if (e.key === "f" || e.key === "F") this.toggleRetro();
       if (this.state !== "play") {
         if (e.key !== " " && e.key !== "Enter") return;
-        if (this.state === "title") this.showMap();
+        if (this.state === "title") this.play(this.stageIdx);
         else if (this.state === "map") this.play(this.stageIdx);
         else if (this.state === "over" && this.time - this.overAt > 1.2) this.play(Math.min(this.unlocked - 1, this.stageIdx + 1));
         return;
@@ -537,32 +538,93 @@ export class Game {
 
   // --- flow -------------------------------------------------------------------
 
-  private showTitle(): void {
-    this.hud.overlay.classList.add("show", "title");
-    this.sfx.menuMusic();
+  /** Main menu over the slowly orbiting truck: continue, stages, options. */
+  private showTitle(music = true): void {
+    this.state = "title";
+    this.hud.overlay.classList.add("show", "title", "main");
+    this.hud.overlay.classList.remove("map", "over");
+    if (music) this.sfx.menuMusic();
     this.muteBtn.classList.add("menu");
     this.retroBtn.classList.add("menu");
     this.hudEl.classList.add("hidden");
+    const st = STAGES[this.stageIdx];
+    const fresh = this.unlocked === 1 && !(this.best[0] > 0);
     this.hud.overlayBody.innerHTML = `
       <div class="title-top">
         <div class="logo-jp">デコトラ街道</div>
         <div class="logo">DEKOTORA</div>
-        <div class="subtitle">Rota Lendária · Tóquio → Osaka em ${STAGES.length} etapas</div>
+        <div class="subtitle">ROTA LENDÁRIA</div>
       </div>
-      <div class="title-bottom">
-      <ul class="howto">
-        <li><b>Toque</b> à esquerda ou à direita (ou deslize) para trocar de faixa</li>
-        <li><b>Deslize</b> para cima ou para baixo para mudar a marcha</li>
-        <li><b>CÂMERA</b> troca o ângulo: atrás, longe, aérea, lateral, frente, cinema e para-choque</li>
-        <li>Ultrapasse com calma, aproveite a paisagem e entregue a carga</li>
-      </ul>
-      <div class="cta">TOQUE PARA COMEÇAR</div>
-      <div class="install-slot"></div>
-      ${this.wallet ? `<div class="rec">CARTEIRA ${yen(this.wallet)}</div>` : ""}
-      <div class="version">versão ${VERSION}</div>
+      <div class="title-menu">
+        <button class="menu-btn primary" data-a="go">
+          <span class="mb-main">▶ ${fresh ? "JOGAR" : "CONTINUAR"}</span>
+          <span class="mb-sub">Etapa ${this.stageIdx + 1} · ${st.from[1]} → ${st.to[1]}</span>
+        </button>
+        <button class="menu-btn" data-a="map"><span class="mb-main">ETAPAS</span><span class="mb-jp">東海道</span></button>
+        <button class="menu-btn" data-a="opt"><span class="mb-main">OPÇÕES</span><span class="mb-jp">設定</span></button>
+        <div class="install-slot"></div>
+        <div class="title-foot">
+          <span class="wallet-chip"><span class="jp">財布</span> ${yen(this.wallet)}</span>
+          <span class="version">v${VERSION}</span>
+        </div>
       </div>`;
+    this.menuButtons({ go: () => this.play(this.stageIdx), map: () => this.showMap(), opt: () => this.showOptions() });
     this.hud.wallet.innerHTML = `<span class="jp">財布</span> CARTEIRA ${yen(this.wallet)}`;
     this.renderInstall();
+  }
+
+  /** Wires the overlay's `[data-a]` buttons (taps must not reach the driving controls). */
+  private menuButtons(actions: Record<string, () => void>): void {
+    this.hud.overlayBody.querySelectorAll<HTMLElement>("[data-a]").forEach((b) => {
+      b.addEventListener("pointerdown", (e) => e.stopPropagation());
+      b.addEventListener("click", () => {
+        this.sfx.unlock();
+        actions[b.dataset.a!]?.();
+      });
+    });
+  }
+
+  private showOptions(): void {
+    this.hud.overlay.classList.remove("main");
+    const yes = (on: boolean) => `<b class="${on ? "on" : "off"}">${on ? "SIM" : "NÃO"}</b>`;
+    this.hud.overlayBody.innerHTML = `
+      <div class="panel">
+        <div class="panel-title"><span class="jp">設定</span> OPÇÕES</div>
+        <button class="opt-row" data-a="sound"><span>Som e música</span>${yes(!this.sfx.muted)}</button>
+        <button class="opt-row" data-a="retro"><span>Filtro PS1 <small>imagem de TV antiga</small></span>${yes(this.retroOn)}</button>
+        <button class="opt-row" data-a="howto"><span>Como jogar</span><b>▶</b></button>
+        <button class="menu-btn back" data-a="back"><span class="mb-main">◀ VOLTAR</span></button>
+      </div>`;
+    this.menuButtons({
+      sound: () => {
+        this.toggleMute();
+        this.showOptions();
+      },
+      retro: () => {
+        this.toggleRetro();
+        this.showOptions();
+      },
+      howto: () => this.showHowTo(),
+      back: () => this.showTitle(false),
+    });
+  }
+
+  private showHowTo(): void {
+    this.hud.overlay.classList.remove("main");
+    this.hud.overlayBody.innerHTML = `
+      <div class="panel">
+        <div class="panel-title"><span class="jp">遊び方</span> COMO JOGAR</div>
+        <ul class="howto">
+          <li><b>Toque</b> à esquerda ou à direita da tela (ou deslize) para trocar de faixa</li>
+          <li><b>Deslize</b> para cima ou para baixo para mudar a marcha</li>
+          <li>O caminhão segue a faixa e freia sozinho atrás dos carros</li>
+          <li>Ultrapassagens seguidas rendem um extra; raspar em outro carro custa a lataria</li>
+          <li><b>CÂMERA</b> troca o ângulo e <b>BUZINA</b>… buzina!</li>
+          <li>No teclado: setas, C (câmera), H (buzina), R (rádio), F (filtro)</li>
+        </ul>
+        <button class="menu-btn back" data-a="back"><span class="mb-main">◀ VOLTAR</span></button>
+      </div>`;
+    this.menuButtons({ back: () => this.showOptions() });
   }
 
   /** Title screen: an install button (Chrome) or a hint for Safari on the iPhone. */
@@ -585,6 +647,7 @@ export class Game {
     this.state = "map";
     this.sfx.unlock();
     this.hud.overlay.classList.add("show", "title", "map");
+    this.hud.overlay.classList.remove("main");
     this.hud.overlay.classList.remove("over");
     this.hud.overlayBody.innerHTML = `
       <div class="map-head">
@@ -609,7 +672,9 @@ export class Game {
           </button>`;
         }).join("")}
       </div>
-      <div class="map-hint">Termine uma etapa para liberar a próxima</div>`;
+      <div class="map-hint">Termine uma etapa para liberar a próxima</div>
+      <button class="menu-btn back" data-a="back"><span class="mb-main">◀ VOLTAR</span></button>`;
+    this.menuButtons({ back: () => this.showTitle(false) });
     this.hud.overlayBody.querySelectorAll<HTMLElement>(".stage-card").forEach((b) => {
       b.addEventListener("pointerdown", (e) => e.stopPropagation());
       b.addEventListener("click", () => {
@@ -629,7 +694,7 @@ export class Game {
     }
     this.state = "loading";
     this.hud.overlay.classList.add("show", "title");
-    this.hud.overlay.classList.remove("over", "map");
+    this.hud.overlay.classList.remove("over", "map", "main");
     const st = STAGES[i];
     this.hud.overlayBody.innerHTML = `<div class="stage-intro">
       <div class="st-n">ETAPA ${i + 1}</div>
@@ -650,7 +715,7 @@ export class Game {
     this.sfx.startRadio();
     this.muteBtn.classList.remove("menu");
     this.retroBtn.classList.remove("menu");
-    this.hud.overlay.classList.remove("show", "title", "over");
+    this.hud.overlay.classList.remove("show", "title", "over", "main");
     this.hudEl.classList.remove("hidden", "ended");
     this.s = 40;
     this.lane = 1;
@@ -670,6 +735,30 @@ export class Game {
     const st = this.stage;
     this.popup(`ETAPA ${this.stageIdx + 1} · ${st.from[1]} → ${st.to[1]}`, "gear");
     setTimeout(() => this.state === "play" && this.popup(`CARGA: ${st.cargo.toUpperCase()}`, "near"), 1400);
+    this.tutorial();
+  }
+
+  /** First drive ever: a few hints on the controls. */
+  private tutorial(): void {
+    try {
+      if (localStorage.getItem("dekotora-tutorial")) return;
+      localStorage.setItem("dekotora-tutorial", "1");
+    } catch {
+      return;
+    }
+    const tips = [
+      "👆 TOQUE À ESQUERDA OU À DIREITA DA TELA PARA TROCAR DE FAIXA",
+      "↕ DESLIZE PARA CIMA OU PARA BAIXO PARA MUDAR A MARCHA",
+      "📷 CÂMERA TROCA O ÂNGULO · BOA VIAGEM!",
+    ];
+    const box = el("div", "tutorial", this.hudEl);
+    tips.forEach((t, k) =>
+      setTimeout(() => {
+        box.textContent = t;
+        box.classList.add("show");
+      }, 3000 + k * 4200),
+    );
+    setTimeout(() => box.remove(), 3000 + tips.length * 4200);
   }
 
   private freight(): number {
