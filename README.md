@@ -70,6 +70,7 @@ que paga os enfeites da oficina.
 - Fundo com fotos panorâmicas CC0 do [Poly Haven](https://polyhaven.com) (morros e
   montanhas, `tools/build_backdrop.py`) e o Monte Fuji
 - Painel limpo: frete, barra da etapa e botão de pausa em cima; velocímetro com as marchas, placa de distância, câmera e buzina embaixo. A pausa (botão, Esc ou P, ou ao sair do app) tem som, filtro, reiniciar e menu
+- Interface no estilo dekotora: janelas com moldura cromada e lâmpadas que piscam em sequência, títulos em letreiro (andon) com kanji de pincel, ícones próprios, etapas como placas de rodovia nacional (国道) com carimbo hanko ao concluir, pausa como placa verde de área de descanso e resultado como recibo de entrega carimbado
 - Filtro PS1 opcional (nas opções, na pausa ou tecla F): imagem de 240 linhas, cor de 15 bits com
   pontilhado, leve borrão de vídeo composto e linhas de varredura
 - Viaduto do Shinkansen ao lado da rodovia (com túneis nos morros) e barcos no mar

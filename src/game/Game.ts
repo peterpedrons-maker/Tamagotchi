@@ -39,9 +39,18 @@ import {
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.17 · oficina limpa";
+const VERSION = "0.18 · andon";
 
 /** Stations along the route ribbon: position, kanji, name. */
+
+import { ICON, TIME_ICON } from "./icons";
+
+/** chrome-framed signboard title: brush kanji + latin */
+const plate = (jp: string, en: string, cls = "panel-title") => `<div class="${cls}"><span class="jp">${jp}</span><span class="pt-en">${en}</span></div>`;
+/** a lit toggle switch */
+const sw = (on: boolean) => `<span class="sw${on ? " on" : ""}"><i></i><em>${on ? "SIM" : "NÃO"}</em></span>`;
+/** red rubber stamp */
+const hanko = (t: string, cls = "") => `<span class="hanko${cls ? ` ${cls}` : ""}">${t}</span>`;
 
 const TRUCK_ICON = `<svg viewBox="0 0 40 22" width="34" height="19"><rect x="1" y="3" width="25" height="13" rx="1.5" fill="#d9dee5" stroke="#15161a" stroke-width="1.6"/><rect x="4" y="5.5" width="19" height="8" fill="#c8202a"/><circle cx="13.5" cy="9.5" r="3" fill="#ffd23f"/><path d="M26 6h7l5 5v5H26z" fill="#f4f3ee" stroke="#15161a" stroke-width="1.6"/><path d="M29 8h3.5l3 3H29z" fill="#3d6f86"/><circle cx="8" cy="17.5" r="3" fill="#15161a"/><circle cx="20" cy="17.5" r="3" fill="#15161a"/><circle cx="33" cy="17.5" r="3" fill="#15161a"/><g fill="#ffd23f"><circle cx="4" cy="2" r="1"/><circle cx="9" cy="2" r="1"/><circle cx="14" cy="2" r="1"/><circle cx="19" cy="2" r="1"/><circle cx="24" cy="2" r="1"/></g></svg>`;
 
@@ -469,13 +478,13 @@ export class Game {
     const km = el("div", "hud-km", bottom);
     const btns = el("div", "hud-btns", bottom);
     const cam = el("button", "round-btn cam", btns);
-    cam.innerHTML = `<span class="jp">カメラ</span><span>CÂMERA</span>`;
+    cam.innerHTML = `${ICON.camera}<span>CÂMERA</span>`;
     cam.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
       this.cycleCamera();
     });
     const horn = el("button", "round-btn horn", btns);
-    horn.innerHTML = `<span class="jp">警笛</span><span>BUZINA</span>`;
+    horn.innerHTML = `${ICON.horn}<span>BUZINA</span>`;
     horn.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
       this.sfx.horn();
@@ -628,7 +637,7 @@ export class Game {
         <div class="subtitle">ROTA LENDÁRIA</div>
       </div>
       <div class="press-foot">
-        <div class="cta">TOQUE PARA COMEÇAR</div>
+        <div class="cta"><span>TOQUE PARA COMEÇAR</span></div>
         <div class="install-slot"></div>
         <div class="version">v${VERSION}</div>
       </div>`,
@@ -648,26 +657,26 @@ export class Game {
       </div>
       <div class="title-menu">
         <button class="menu-btn mode career" data-a="career">
-          <span class="mb-icon">🚚</span>
+          <span class="mb-icon">${ICON.truck}</span>
           <span class="mb-text"><span class="mb-main">CARREIRA</span>
           <span class="mb-sub">${done ? `${done} de ${STAGES.length} etapas · ${st.from[1]} → ${st.to[1]}` : `Tóquio → Osaka em ${STAGES.length} etapas`}</span></span>
           <span class="mb-jp">経歴</span>
         </button>
         <button class="menu-btn mode free" data-a="free">
-          <span class="mb-icon">🛣️</span>
+          <span class="mb-icon">${ICON.wheel}</span>
           <span class="mb-text"><span class="mb-main">MODO LIVRE</span>
           <span class="mb-sub">Escolha paisagem, horário e trânsito</span></span>
           <span class="mb-jp">自由</span>
         </button>
         <button class="menu-btn mode shop" data-a="shop">
-          <span class="mb-icon">🔧</span>
+          <span class="mb-icon">${ICON.wrench}</span>
           <span class="mb-text"><span class="mb-main">OFICINA</span>
           <span class="mb-sub">Enfeite o caminhão · estilo +${styleOf(this.garage.look)}% no frete</span></span>
           <span class="mb-jp">整備</span>
         </button>
-        <button class="menu-btn" data-a="opt"><span class="mb-main">OPÇÕES</span><span class="mb-jp">設定</span></button>
+        <button class="menu-btn opt-btn" data-a="opt">${ICON.gear}<span class="mb-main">OPÇÕES</span></button>
         <div class="title-foot">
-          <span class="wallet-chip"><span class="jp">財布</span> ${yen(this.wallet)}</span>
+          <span class="wallet-chip">${ICON.yen} ${yen(this.wallet)}</span>
           <span class="version">v${VERSION}</span>
         </div>
       </div>`,
@@ -685,14 +694,14 @@ export class Game {
       const locked = i >= this.unlocked;
       const done = (this.best[i] ?? 0) > 0;
       return `<button class="stage-card t-${p.id}${locked ? " locked" : ""}${i === this.stageIdx ? " current" : ""}" data-a="s${i}">
-        <span class="st-num">${i + 1}</span>
+        <span class="st-num"><b>${i + 1}</b></span>
         <span class="st-body">
           <span class="st-route"><span class="jp">${s.from[0]}</span> → <span class="jp">${s.to[0]}</span></span>
           <span class="st-names">${s.from[1]} → ${s.to[1]} · ${s.km} km</span>
           <span class="st-title">${s.title}</span>
-          <span class="st-meta">${p.icon} ${p.label} · frete ${yen(s.pay)}${done ? ` · recorde ${yen(this.best[i])}` : ""}</span>
+          <span class="st-meta">${TIME_ICON[p.id]} ${p.label} · frete ${yen(s.pay)}${done ? ` · recorde ${yen(this.best[i])}` : ""}</span>
         </span>
-        <span class="st-state">${locked ? "🔒" : done ? "✔" : "▶"}</span>
+        <span class="st-state">${locked ? ICON.lock : done ? hanko("済") : `<span class="st-go">${ICON.play}</span>`}</span>
       </button>`;
     }).join("");
     const actions: Record<string, () => void> = {
@@ -706,15 +715,15 @@ export class Game {
       "career",
       "title map",
       `<div class="map-head">
-        <div class="map-title"><span class="jp">経歴</span> CARREIRA</div>
+        ${plate("経歴", "CARREIRA", "map-title")}
         <div class="map-sub">Tóquio → Osaka · carteira ${yen(this.wallet)}</div>
       </div>
       <button class="menu-btn primary" data-a="go">
-        <span class="mb-main">▶ ${fresh ? "COMEÇAR" : "CONTINUAR"}</span>
+        <span class="mb-main">${ICON.play} ${fresh ? "COMEÇAR" : "CONTINUAR"}</span>
         <span class="mb-sub">Etapa ${this.stageIdx + 1} · ${st.from[1]} → ${st.to[1]}</span>
       </button>
       <div class="stage-list">${cards}</div>
-      <button class="menu-btn back" data-a="back"><span class="mb-main">◀ VOLTAR</span></button>`,
+      <button class="menu-btn back" data-a="back"><span class="mb-main">${ICON.back} VOLTAR</span></button>`,
       actions,
     );
     setTimeout(() => this.hud.overlayBody.querySelector(`.stage-card[data-a="s${this.stageIdx}"]`)?.scrollIntoView({ block: "nearest" }), 200);
@@ -726,7 +735,7 @@ export class Game {
     const f = this.free;
     const p = PALETTES[FREE_TIMES[f.time]];
     const row = (key: string, label: string, value: string) =>
-      `<button class="opt-row cyc" data-a="${key}"><span>${label}</span><b><i>◀</i> ${value} <i>▶</i></b></button>`;
+      `<button class="opt-row cyc" data-a="${key}"><span class="or-label">${label}</span><b><i>${ICON.chevL}</i> ${value} <i>${ICON.chevR}</i></b></button>`;
     const cycle = (k: keyof FreeSettings, n: number) => () => {
       f[k] = (f[k] + 1) % n;
       saveFree(f);
@@ -736,15 +745,15 @@ export class Game {
       "free",
       "title sub",
       `<div class="panel wide">
-        <div class="panel-title"><span class="jp">自由</span> MODO LIVRE</div>
+        ${plate("自由", "MODO LIVRE")}
         <div class="panel-sub">Sem frete nem pressa: só a estrada. Toque para trocar.</div>
         ${row("land", "Paisagem", FREE_LANDS[f.land].label)}
-        ${row("time", "Horário", `${p.icon} ${p.label}`)}
+        ${row("time", "Horário", `${TIME_ICON[p.id]} ${p.label}`)}
         ${row("season", "Estação", FREE_SEASONS[f.season].label)}
         ${row("traffic", "Trânsito", FREE_TRAFFIC[f.traffic].label)}
         ${row("length", "Distância", `${FREE_LENGTHS[f.length] / 1000} km`)}
-        <button class="menu-btn primary" data-a="go"><span class="mb-main">▶ PARTIR</span></button>
-        <button class="menu-btn back" data-a="back"><span class="mb-main">◀ VOLTAR</span></button>
+        <button class="menu-btn primary" data-a="go"><span class="mb-main">${ICON.play} PARTIR</span></button>
+        <button class="menu-btn back" data-a="back"><span class="mb-main">${ICON.back} VOLTAR</span></button>
       </div>`,
       {
         land: cycle("land", FREE_LANDS.length),
@@ -833,7 +842,7 @@ export class Game {
     const status = owned
       ? fitted.s === fit.s
         ? `<span class="sh-tag on">INSTALADO</span>`
-        : `<span class="sh-tag">✔ SEU</span>`
+        : `<span class="sh-tag">${ICON.check} SEU</span>`
       : `<span class="sh-price${shape.price > this.wallet ? " dear" : ""}">${yen(shape.price)}</span>`;
     const colours =
       def.palette === "none"
@@ -855,25 +864,25 @@ export class Game {
     else act = `<button class="big-btn alt" data-a="act" disabled>FALTAM ${yen(shape.price - this.wallet)}</button>`;
     const dots = (n: number, k: number) => `<span class="ns-dots">${Array.from({ length: n }, (_, q) => `<i class="${q === k ? "on" : ""}"></i>`).join("")}</span>`;
     const strip = (cls: string, prev: string, next: string, mid: string) =>
-      `<div class="nav-strip ${cls}"><button class="chev" data-a="${prev}" aria-label="anterior">‹</button><div class="ns-mid">${mid}</div><button class="chev" data-a="${next}" aria-label="próximo">›</button></div>`;
+      `<div class="nav-strip ${cls}"><button class="chev" data-a="${prev}" aria-label="anterior">${ICON.chevL}</button><div class="ns-mid">${mid}</div><button class="chev" data-a="${next}" aria-label="próximo">${ICON.chevR}</button></div>`;
     const slide = this.shopSlide;
     this.shopSlide = "";
     this.screen(
       "shop",
       "title sub shop",
       `<div class="shop-top">
-        <button class="shop-back" data-a="back" aria-label="voltar">◀</button>
+        <button class="shop-back" data-a="back" aria-label="voltar">${ICON.back}</button>
         <div class="shop-title"><span class="jp">整備工場</span>OFICINA</div>
         <div class="shop-chips">
-          <span class="wallet-chip"><span class="jp">財布</span> ${yen(this.wallet)}</span>
-          <span class="style-chip${this.shopFlash ? " flash" : ""}"><span class="jp">粋</span> ESTILO +${style}%<i style="width:${(style / MAX_STYLE) * 100}%"></i></span>
+          <span class="wallet-chip">${ICON.yen} ${yen(this.wallet)}</span>
+          <span class="style-chip${this.shopFlash ? " flash" : ""}">${ICON.star} ESTILO +${style}%<i style="width:${(style / MAX_STYLE) * 100}%"></i></span>
         </div>
       </div>
       <div class="shop-panel">
         ${strip("area", "a-prev", "a-next", `<span class="jp">${area.jp}</span><b>${area.label.toUpperCase()}</b>${dots(AREAS.length, areaIdx)}`)}
         ${strip("part", "p-prev", "p-next", `<b>${def.label}</b><span class="ns-n">${partIdx + 1}/${parts.length}</span>`)}
         <div class="shape-card${slide ? ` slide-${slide}` : ""}">
-          <button class="chev big" data-a="s-prev" aria-label="formato anterior">‹</button>
+          <button class="chev big" data-a="s-prev" aria-label="formato anterior">${ICON.chevL}</button>
           <div class="sh-mid">
             <div class="sh-name">${shape.name}</div>
             <div class="sh-meta">${status}<span class="sh-style">${shape.style ? `estilo +${shape.style}%` : "de fábrica"}</span></div>
@@ -881,7 +890,7 @@ export class Game {
             <div class="sh-pos"><i style="width:${((shapeIdx + 1) / def.shapes.length) * 100}%"></i></div>
             <div class="sh-n">${shapeIdx + 1} / ${def.shapes.length}</div>
           </div>
-          <button class="chev big" data-a="s-next" aria-label="próximo formato">›</button>
+          <button class="chev big" data-a="s-next" aria-label="próximo formato">${ICON.chevR}</button>
         </div>
         ${colours}
         ${act}
@@ -991,17 +1000,16 @@ export class Game {
   }
 
   private showOptions(animate = true): void {
-    const yes = (on: boolean) => `<b class="${on ? "on" : "off"}">${on ? "SIM" : "NÃO"}</b>`;
     this.screen(
       "options",
       "title sub",
       `<div class="panel">
-        <div class="panel-title"><span class="jp">設定</span> OPÇÕES</div>
-        <button class="opt-row" data-a="sound"><span>Som e música</span>${yes(!this.sfx.muted)}</button>
-        <button class="opt-row" data-a="retro"><span>Filtro PS1 <small>imagem de TV antiga</small></span>${yes(this.retroOn)}</button>
-        <button class="opt-row" data-a="howto"><span>Como jogar</span><b>▶</b></button>
+        ${plate("設定", "OPÇÕES")}
+        <button class="opt-row" data-a="sound"><span class="or-ico">${this.sfx.muted ? ICON.soundOff : ICON.soundOn}</span><span class="or-label">Som e música</span>${sw(!this.sfx.muted)}</button>
+        <button class="opt-row" data-a="retro"><span class="or-ico">${ICON.tv}</span><span class="or-label">Filtro PS1 <small>imagem de TV antiga</small></span>${sw(this.retroOn)}</button>
+        <button class="opt-row" data-a="howto"><span class="or-ico">${ICON.help}</span><span class="or-label">Como jogar</span><span class="or-go">${ICON.chevR}</span></button>
         <div class="install-slot"></div>
-        <button class="menu-btn back" data-a="back"><span class="mb-main">◀ VOLTAR</span></button>
+        <button class="menu-btn back" data-a="back"><span class="mb-main">${ICON.back} VOLTAR</span></button>
       </div>`,
       {
         sound: () => {
@@ -1024,17 +1032,17 @@ export class Game {
       "howto",
       "title sub",
       `<div class="panel">
-        <div class="panel-title"><span class="jp">遊び方</span> COMO JOGAR</div>
+        ${plate("遊び方", "COMO JOGAR")}
         <ul class="howto">
-          <li><b>Toque</b> à esquerda ou à direita da tela (ou deslize) para trocar de faixa</li>
-          <li><b>Deslize</b> para cima ou para baixo para mudar a marcha</li>
-          <li>O caminhão segue a faixa e freia sozinho atrás dos carros</li>
-          <li><b>Carreira:</b> entregue a carga de cada etapa; ultrapassagens seguidas rendem um extra e raspar em outro carro custa a lataria</li>
-          <li><b>Modo livre:</b> monte a viagem que quiser e só aproveite a estrada</li>
-          <li>⏸ no canto de cima pausa a viagem (som, filtro, reiniciar, menu)</li>
-          <li>No teclado: setas, C (câmera), H (buzina), R (rádio), F (filtro), Esc ou P (pausa)</li>
+          <li>${ICON.lanes}<span><b>Toque</b> à esquerda ou à direita da tela (ou deslize) para trocar de faixa</span></li>
+          <li>${ICON.gears}<span><b>Deslize</b> para cima ou para baixo para mudar a marcha</span></li>
+          <li>${ICON.truck}<span>O caminhão segue a faixa e freia sozinho atrás dos carros</span></li>
+          <li>${ICON.cargo}<span><b>Carreira:</b> entregue a carga de cada etapa; ultrapassagens seguidas rendem um extra e raspar em outro carro custa a lataria</span></li>
+          <li>${ICON.wheel}<span><b>Modo livre:</b> monte a viagem que quiser e só aproveite a estrada</span></li>
+          <li>${ICON.pause}<span>O botão de pausa, no canto de cima, abre som, filtro, reiniciar e menu</span></li>
+          <li>${ICON.gear}<span>No teclado: setas, C (câmera), H (buzina), R (rádio), F (filtro), Esc ou P (pausa)</span></li>
         </ul>
-        <button class="menu-btn back" data-a="back"><span class="mb-main">◀ VOLTAR</span></button>
+        <button class="menu-btn back" data-a="back"><span class="mb-main">${ICON.back} VOLTAR</span></button>
       </div>`,
       { back: () => this.showOptions() },
     );
@@ -1046,7 +1054,7 @@ export class Game {
     if (!slot) return;
     if (isInstalled()) slot.innerHTML = "";
     else if (canPromptInstall()) {
-      slot.innerHTML = `<button class="install-btn">📲 INSTALAR O JOGO</button>`;
+      slot.innerHTML = `<button class="install-btn">${ICON.install} INSTALAR O JOGO</button>`;
       const b = slot.querySelector("button")!;
       b.addEventListener("pointerdown", (e) => e.stopPropagation());
       b.addEventListener("click", () => void promptInstall());
@@ -1064,14 +1072,14 @@ export class Game {
       /* storage unavailable */
     }
     const st = STAGES[i];
-    this.drive(`c${i}`, st, `ETAPA ${i + 1}`, st.title, `<span class="jp">${st.from[0]}</span> → <span class="jp">${st.to[0]}</span>`, `Carga: ${st.cargo}`);
+    this.drive(`c${i}`, st, `<span class="shield"><b>${i + 1}</b></span> ETAPA ${i + 1}`, st.title, `<span class="jp">${st.from[0]}</span> → <span class="jp">${st.to[0]}</span>`, `${ICON.cargo} Carga: ${st.cargo}`);
   }
 
   private playFree(): void {
     this.mode = "free";
     const st = freeStage(this.free);
     const p = PALETTES[st.time];
-    this.drive(`f${st.seed}`, st, "MODO LIVRE", FREE_LANDS[this.free.land].label, `<span class="jp">自由</span>`, `${p.icon} ${p.label} · ${FREE_SEASONS[this.free.season].label} · ${st.km} km`);
+    this.drive(`f${st.seed}`, st, `${ICON.wheel} MODO LIVRE`, FREE_LANDS[this.free.land].label, `<span class="jp">自由</span>`, `${TIME_ICON[p.id]} ${p.label} · ${FREE_SEASONS[this.free.season].label} · ${st.km} km`);
   }
 
   /** Intro card with racing stripes; builds the road if it is not the one already loaded, then drives off. */
@@ -1152,14 +1160,14 @@ export class Game {
       return;
     }
     const tips = [
-      "👆 TOQUE À ESQUERDA OU À DIREITA DA TELA PARA TROCAR DE FAIXA",
-      "↕ DESLIZE PARA CIMA OU PARA BAIXO PARA MUDAR A MARCHA",
-      "📷 CÂMERA TROCA O ÂNGULO · BOA VIAGEM!",
+      `${ICON.lanes} TOQUE À ESQUERDA OU À DIREITA DA TELA PARA TROCAR DE FAIXA`,
+      `${ICON.gears} DESLIZE PARA CIMA OU PARA BAIXO PARA MUDAR A MARCHA`,
+      `${ICON.camera} CÂMERA TROCA O ÂNGULO · BOA VIAGEM!`,
     ];
     const box = el("div", "tutorial", this.hudEl);
     tips.forEach((t, k) =>
       setTimeout(() => {
-        box.textContent = t;
+        box.innerHTML = t;
         box.classList.add("show");
       }, 3000 + k * 4200),
     );
@@ -1177,21 +1185,21 @@ export class Game {
   }
 
   private showPause(animate: boolean): void {
-    const yes = (on: boolean) => `<b class="${on ? "on" : "off"}">${on ? "SIM" : "NÃO"}</b>`;
     const st = this.stage;
     const left = Math.max(0, ((this.track.trip - this.s) / this.track.trip) * st.km);
     this.screen(
       "pause",
       "pause",
-      `<div class="panel pause-panel">
-        <div class="panel-title"><span class="jp">休憩</span> PAUSA</div>
-        <div class="panel-sub">${this.mode === "career" ? `Etapa ${this.stageIdx + 1} · ` : ""}<span class="jp">${st.to[0]}</span> ${st.to[1]} · faltam ${left.toFixed(1)} km</div>
-        <button class="menu-btn primary" data-a="resume"><span class="mb-main">▶ CONTINUAR</span></button>
-        <button class="opt-row" data-a="sound"><span>Som e música</span>${yes(!this.sfx.muted)}</button>
-        <button class="opt-row" data-a="retro"><span>Filtro PS1</span>${yes(this.retroOn)}</button>
+      `<div class="panel pause-panel sign">
+        <div class="sign-head"><span class="jp">休憩</span><span class="sign-en"><b>PAUSA</b><small>ÁREA DE DESCANSO</small></span></div>
+        <div class="sign-picto">${ICON.cup}${ICON.fuel}${ICON.parking}</div>
+        <div class="sign-dest"><span>${this.mode === "career" ? `Etapa ${this.stageIdx + 1} · ` : ""}<span class="jp">${st.to[0]}</span> ${st.to[1]}</span><b>${left.toFixed(1)} km</b></div>
+        <button class="menu-btn primary" data-a="resume"><span class="mb-main">${ICON.play} CONTINUAR</span></button>
+        <button class="opt-row" data-a="sound"><span class="or-ico">${this.sfx.muted ? ICON.soundOff : ICON.soundOn}</span><span class="or-label">Som e música</span>${sw(!this.sfx.muted)}</button>
+        <button class="opt-row" data-a="retro"><span class="or-ico">${ICON.tv}</span><span class="or-label">Filtro PS1</span>${sw(this.retroOn)}</button>
         <div class="pause-row">
-          <button class="menu-btn" data-a="restart"><span class="mb-main">REINICIAR</span></button>
-          <button class="menu-btn" data-a="quit"><span class="mb-main">MENU</span></button>
+          <button class="menu-btn" data-a="restart"><span class="mb-main">${ICON.restart} REINICIAR</span></button>
+          <button class="menu-btn" data-a="quit"><span class="mb-main">${ICON.torii} MENU</span></button>
         </div>
       </div>`,
       {
@@ -1292,18 +1300,22 @@ export class Game {
       "over",
       "over",
       `<div class="over-title win">VIAGEM CONCLUÍDA!</div>
+      <div class="slip">
+      <div class="slip-head"><span class="jp">走行記録</span><b>DIÁRIO DE BORDO</b></div>
       <div class="sub-title">Modo livre · ${FREE_LANDS[this.free.land].label} · ${st.km} km</div>
+      ${hanko("無事", "big")}
       <div class="stats">
         <div><span>Tempo de viagem</span><b>${min}:${String(sec).padStart(2, "0")}</b></div>
         <div><span>Ultrapassagens</span><b>${this.overtakes}</b></div>
         <div><span>Maior sequência</span><b>×${Math.max(1, this.maxStreak)}</b></div>
         <div class="${this.bumps ? "neg" : ""}"><span>Raspadas</span><b>${this.bumps}</b></div>
       </div>
+      </div>
       <div class="rec">NO MODO LIVRE O DINHEIRO NÃO VAI PARA A CARTEIRA</div>
       <div class="over-btns">
-        <button class="big-btn" data-a="again">DE NOVO ▶</button>
-        <button class="big-btn alt" data-a="setup">AJUSTAR</button>
-        <button class="big-btn alt" data-a="menu">MENU</button>
+        <button class="big-btn" data-a="again">${ICON.play} DE NOVO</button>
+        <button class="big-btn alt" data-a="setup">${ICON.gear} AJUSTAR</button>
+        <button class="big-btn alt" data-a="menu">${ICON.torii} MENU</button>
       </div>`,
       { again: () => this.playFree(), setup: () => this.showFree(), menu: () => this.showMain() },
     );
@@ -1334,7 +1346,10 @@ export class Game {
       "over",
       "over",
       `<div class="over-title win">${last ? "ROTA COMPLETA!" : "ENTREGA CONCLUÍDA!"}</div>
+      <div class="slip">
+      <div class="slip-head"><span class="jp">運送伝票</span><b>RECIBO DE ENTREGA</b></div>
       <div class="sub-title">Etapa ${i + 1} · ${st.from[1]} → ${st.to[1]} · ${st.km} km</div>
+      ${hanko(last ? "完走" : "完了", "big")}
       <div class="stats">
         <div><span>Frete (${st.cargo})</span><b>${yen(this.freight())}</b></div>
         ${this.styleBonus() ? `<div><span>Estilo do caminhão (+${styleOf(this.garage.look)}%)</span><b>+${yen(this.styleBonus())}</b></div>` : ""}
@@ -1342,14 +1357,15 @@ export class Game {
         ${this.bumps ? `<div class="neg"><span>Lataria (${this.bumps})</span><b>−${yen(this.bumps * BUMP_COST)}</b></div>` : ""}
         <div class="sum"><span>Total da viagem</span><b>${yen(total)}</b></div>
       </div>
-      <div class="final">${yen(this.wallet)}</div>
+      </div>
+      <div class="final">${ICON.yen}${yen(this.wallet)}</div>
       <div class="rec">NA CARTEIRA${record ? " · NOVO RECORDE DA ETAPA" : ""}</div>
       ${opened ? `<div class="unlock">ETAPA ${i + 2} LIBERADA: ${STAGES[i + 1].title.toUpperCase()}</div>` : ""}
       ${last ? `<div class="unlock">Você levou a carga de Tóquio a Osaka. Uma lenda do Tōkaidō!</div>` : ""}
       <div class="over-btns">
-        ${last ? "" : `<button class="big-btn" data-a="next">PRÓXIMA ETAPA ▶</button>`}
-        <button class="big-btn alt" data-a="again">REPETIR</button>
-        <button class="big-btn alt" data-a="map">ETAPAS</button>
+        ${last ? "" : `<button class="big-btn" data-a="next">PRÓXIMA ETAPA ${ICON.next}</button>`}
+        <button class="big-btn alt" data-a="again">${ICON.restart} REPETIR</button>
+        <button class="big-btn alt" data-a="map">${ICON.route} ETAPAS</button>
       </div>`,
       { next: () => this.playCareer(i + 1), again: () => this.playCareer(i), map: () => this.showCareer() },
     );
@@ -1682,7 +1698,7 @@ export class Game {
   private songTimer = 0;
 
   private showSong(t: Song): void {
-    this.hud.radio.innerHTML = `<span class="band">FM 82.5</span><span class="note">♪</span><span class="song"><b>${t.title}</b> · ${t.artist}</span><span class="skip">▶▶</span>`;
+    this.hud.radio.innerHTML = `<span class="band">FM 82.5</span><span class="note">${ICON.note}</span><span class="song"><b>${t.title}</b> · ${t.artist}</span><span class="skip">▶▶</span>`;
     this.hud.radio.classList.add("show");
     window.clearTimeout(this.songTimer);
     this.songTimer = window.setTimeout(() => this.hud.radio.classList.remove("show"), 6000);
