@@ -2249,7 +2249,12 @@ const TOOLS={
  air:{name:'Bombardeio',desc:'Uma chuva de bombas cai sobre os inimigos.',cost:[170,240],cd:[50,40],n:[7,10],dmg:[90,130]}};
 TOOLS.flr={name:'Sinalizador',desc:'Dispara um foguete de luz: revela todos os inimigos em volta, até os fantasmas.',cost:[140,200],cd:[40,32],dur:[8,11],rad:[24,30]};
 const TOOLK=['dyn','rep','ovr','frz','air','flr'];
-const availT=wi=>WORLDS.slice(0,wi+1).flatMap(w=>w.unlockT),availK=wi=>WORLDS.slice(0,wi+1).flatMap(w=>w.unlockK);
+/* na campanha as armas são liberadas aos poucos: posição = contrato (mundo*3+k) em que a arma aparece */
+const TUNL={gat:0,can:1,fla:2,tes:3,bal:5,gel:6,mor:9},KUNL={dyn:0,rep:1,ovr:3,frz:6,air:9,flr:12};
+function progPos(rec){rec=rec||loadRec();let m=0;for(let wi=0;wi<WORLDS.length;wi++)for(let k=0;k<3;k++)if(ctOpen(rec,wi,k))m=Math.max(m,wi*3+k);return m}
+function unlockedT(pos){return Object.keys(TUNL).filter(t=>TUNL[t]<=pos)}
+const availT=wi=>{if(G.ct){const pos=Math.max(progPos(),G.wi*3+G.ct.k);return unlockedT(pos)}return WORLDS.slice(0,wi+1).flatMap(w=>w.unlockT)},
+ availK=wi=>{if(G.ct){const pos=Math.max(progPos(),G.wi*3+G.ct.k);return Object.keys(KUNL).filter(k=>KUNL[k]<=pos)}return WORLDS.slice(0,wi+1).flatMap(w=>w.unlockK)};
 const unlockWT=t=>WORLDS.findIndex(w=>w.unlockT.includes(t)),unlockWK=k=>WORLDS.findIndex(w=>w.unlockK.includes(k));
 const DYN_RANGE=24,DYN_RECH=7,NWAVES=5;
 const G={state:'loading',wi:0,s:0,v:0,vMax:6.6,ns:1,hp:210,gold:0,armor:0,dynLv:0,dyn:3,dynCd:0,wagons:1,cars:[],slots:[],enemies:[],proj:[],time:0,kills:0,goldTotal:0,
@@ -2607,7 +2612,7 @@ function updWaves(dt){const wv=WAVESETS[G.wi][G.ns];if(!wv)return;const a=W.st[G
  wv.ev.forEach((ev,k)=>{if(!G.evFired[k]&&f>=ev[0]){G.evFired[k]=1;const side=Math.random()<.5?-1:1;
   if(ev[1]==='ELITE'){const e=spawnEnemy(ev[2],{side,noElite:1});if(e){makeElite(e);warn('Elite: '+ETYPES[ev[2]].name+'!')}return}
   if(ev[1]==='SUB'){spawnSub(ev[2]);return}
-  if(ev[1]==='BOSS'){const bt=W.world.boss;banner('Algo enorme se aproxima…',ETYPES[bt].name);spawnEnemy(bt,{side:stationSide(G.s)});return}
+  if(ev[1]==='BOSS'){const bt=W.world.boss;banner('Algo enorme se aproxima…',ETYPES[bt].name);spawnEnemy(bt,{side:stationSide(G.s)});if(G.ct)setTimeout(()=>storyRun(G.wi,G.ct&&G.ct.k,'boss'),1400);return}
   if(ev[1]==='brute'||ev[1]==='bomber'||ev[1]==='shield')warn(ETYPES[ev[1]].name+(ev[2]>1?'s':'')+' à vista!');
   for(let i=0;i<ev[2];i++)spawnEnemy(ev[1],{side,ds:R(-4,4)})}});
  G.spawnT-=dt;if(G.spawnT<=0){const r0=wv.r0??RATE0[G.ns][0],r1=wv.r1??RATE0[G.ns][1];const r=lerp(r0,r1,f)*(onDet()?1.05:1)*endRate()*difV('rate')*(1+(WRATE0[G.wi]-1)*wRamp());let t=pickW(wv.mix);
@@ -2719,7 +2724,8 @@ function playView(tc){_v.set(1,0,0).applyQuaternion(camera.quaternion);_v2.set(0
  /* centraliza o conjunto (trem + espaço à frente) na área livre */
  tc.addScaledVector(_v,(x0+x1)/2).addScaledVector(_v2,(y0+y1)/2-(H0/2-(top+(H0-bot))/2)/ppu);return z}
 function updCamera(dt){let tgt;
- if(G.state==='title'){G.camS+=dt;const p=tpos(sBack(G.s,trainLen()/2)+Math.sin(G.camS*.13)*5,{});tgt=V3(p.x,p.y,p.z);const mob=Math.min(innerWidth,innerHeight)<600;G.zoomT=mob?1.15:1.35;const sh=titleShift();if(sh){_v.set(1,0,0).applyQuaternion(camera.quaternion);tgt.addScaledVector(_v,-sh*(camera.right-camera.left)/camera.zoom/innerWidth)}}
+ if(CUT.on&&CUT.tgt){tgt=CUT.tgt.clone();G.zoomT=CUT.zoom}
+ else if(G.state==='title'){G.camS+=dt;const p=tpos(sBack(G.s,trainLen()/2)+Math.sin(G.camS*.13)*5,{});tgt=V3(p.x,p.y,p.z);const mob=Math.min(innerWidth,innerHeight)<600;G.zoomT=mob?1.15:1.35;const sh=titleShift();if(sh){_v.set(1,0,0).applyQuaternion(camera.quaternion);tgt.addScaledVector(_v,-sh*(camera.right-camera.left)/camera.zoom/innerWidth)}}
  else if(G.state==='station'){tgt=trainCenter();G.zoomT=stationView(tgt)}
  else if(G.state==='win'){const p=tpos(W.st[W.st.length-1]-4,{});tgt=V3(p.x,p.y,p.z);G.zoomT=1.1}
  else{const c=G.cars[0];tgt=V3(c.cx+c.fx*5.5,c.cy,c.cz+c.fz*5.5);G.zoomT=1;if(G.state==='play'||G.state==='over')G.zoomT=playView(tgt)}
@@ -3353,7 +3359,7 @@ function rkAsk(){let later=0;try{later=sessionStorage.getItem('fimdalinha.nlater
    cada contrato tem o objetivo principal (chegar) e 2 objetivos bônus; cada objetivo vale uma estrela. */
 const CSEG=[[0,2],[2,4],[4,5]],CTK='fimdalinha.ctcp';
 const CONTRACTS=[
- [{n:'Primeira carga',tx:'A Mina Velha encheu o primeiro vagão de ouro. Leve a carga até a Lagoa Azul antes que os goblins do vale descubram. É a sua primeira viagem pela Companhia: monte as torres com cuidado.',ob:[{k:'kill',v:60},{k:'build',t:'can'}]},
+ [{n:'Primeira carga',tx:'A Mina Velha encheu o primeiro vagão de ouro. Leve a carga até a Lagoa Azul antes que os goblins do vale descubram. É a sua primeira viagem pela Companhia: por enquanto, só a velha metralhadora do seu avô.',ob:[{k:'kill',v:40},{k:'hp',v:60}]},
   {n:'O moinho sitiado',tx:'O Moinho Alto pediu socorro: um subchefe está atacando quem passa pelos trilhos. Atravesse o vale, derrube o bandido e entregue os mantimentos em Pedra Rubra.',ob:[{k:'sub',leg:3},{k:'hp',v:60}]},
   {n:'A coroa do vale',tx:'O Cervo Rei fechou o caminho para o Posto Poeira e não deixa nenhum trem passar. Derrube o rei do vale e abra a rota para o desfiladeiro.',ob:[{k:'dyn',v:4},{k:'kt',t:'fla',v:25}]}],
  [{n:'Raios no cânion',tx:'Chegou a nova Bobina Tesla! Teste a arma nos cânions até a Garganta Seca. Cuidado nas pontes estreitas: os inimigos sobem pelos dois lados.',ob:[{k:'kt',t:'tes',v:30},{k:'clean',v:1}]},
@@ -3415,14 +3421,14 @@ function ctSynth(wi,k){const cp=newCP(wi),a=CSEG[k][0];cp.ns=a;cp.gold=Math.roun
 async function startContract(wi,k){auInit();sfx('click');hideOv();$('worlds').classList.add('hidden');
  let cp=k===0?newCP(wi):(ctSnapLoad(wi,k)||ctSynth(wi,k));cp=JSON.parse(JSON.stringify(cp));
  cp.hp=null;cp.dif=difNow();cp.ct={k,ob:obFresh(),k0:cp.kills||0,t0:cp.time||0};cp.end=null;cp.daily=null;
- PROF.st.runs++;profSave();G.pepRun=0;G.xpRun=0;G.lvRun=[];if(wi===0&&k===0)tutStart();
- await startFrom(cp,wi);const d=ctDef(wi,k);banner(d.n,WORLDS[wi].names[CSEG[k][0]]+' → '+WORLDS[wi].names[CSEG[k][1]])}
+ PROF.st.runs++;profSave();G.pepRun=0;G.xpRun=0;G.lvRun=[];
+ await startFrom(cp,wi);await storyRun(wi,k,'start');const d=ctDef(wi,k);banner(d.n,WORLDS[wi].names[CSEG[k][0]]+' → '+WORLDS[wi].names[CSEG[k][1]]);if(wi===0&&k===0)tutStart()}
 
 /* chegou ao destino do contrato */
 function ctDone(final){const wi=G.wi,k=G.ct.k,d=ctDef(wi,k);G.state='win';
  for(const e of G.enemies)if(!e.dead){e.state='flee';e.fleeT=0}clearEvents();sfx('bell');setTimeout(()=>sfx('whistle'),700);G.fwT=0;musMode('calm');musStinger('win');
  const st=[{t:ctMain(wi,k),ok:true},...d.ob.map(o=>({t:obText(o),ok:!!obState(o).ok}))];
- const mask=st.reduce((m,s,i)=>m|(s.ok?1<<i:0),0);const rec=loadRec(),R0=ctRec(rec,wi),prev=R0[k]||0,nm=prev|mask;R0[k]=nm;
+ const pos0=progPos();const mask=st.reduce((m,s,i)=>m|(s.ok?1<<i:0),0);const rec=loadRec(),R0=ctRec(rec,wi),prev=R0[k]||0,nm=prev|mask;R0[k]=nm;
  const first=!(prev&1),run=popc(mask),fresh=popc(nm&~prev);
  if(!final){const s=snapshot();s.ct=null;ctSnapSave(wi,k+1,s)}
  rec.w[wi]=rec.w[wi]||{};rec.w[wi].stars=ctStarsW(rec,wi);saveRec(rec);
@@ -3430,17 +3436,25 @@ function ctDone(final){const wi=G.wi,k=G.ct.k,d=ctDef(wi,k);G.state='win';
  const pep0=G.pepRun||0;pepGive(2+wi+2*run+(first?4:0)+3*fresh);
  let fr=null;if(final){fr=finishRecord();rkSubmit('w'+wi,fr.score);if(fr.first)pepGive(10)}
  achCheck();try{localStorage.removeItem(SAVEK)}catch(e){}
- G.ctRes={wi,k,st,mask,prev,first,run,fresh,final,fr,pep:(G.pepRun||0)-pep0,pepAll:G.pepRun||0,kills:G.kills-(G.ct.k0||0),time:G.time-(G.ct.t0||0),hpP:clamp(G.hp/hpMax(),0,1)};
- setTimeout(ctWinShow,2000)}
+ const pos1=progPos(),newT=Object.keys(TUNL).filter(t=>TUNL[t]>pos0&&TUNL[t]<=pos1),newK=Object.keys(KUNL).filter(q=>KUNL[q]>pos0&&KUNL[q]<=pos1&&q!=='dyn');
+ G.ctRes={wi,k,st,mask,prev,first,run,fresh,final,fr,newT,newK,pep:(G.pepRun||0)-pep0,pepAll:G.pepRun||0,kills:G.kills-(G.ct.k0||0),time:G.time-(G.ct.t0||0),hpP:clamp(G.hp/hpMax(),0,1)};
+ setTimeout(()=>storyRun(wi,k,'end').then(ctWinShow),2000)}
 
 /* ---------- HUD dos objetivos ---------- */
 let objHtml='';
+function obFrac(o,s){const m=/^(\d+)\/(\d+)$/.exec(s.p||'');if(o.k==='dyn')return s.bad?1:0;if(m)return Math.min(1,+m[1]/Math.max(1,+m[2]));if(o.k==='hp')return Math.min(1,parseInt(s.p)/o.v);return s.ok?1:0}
+let objMin=false,objUser=null;
 function objHud(){const el=$('objs');if(!el)return;const fk=$('fork');el.classList.toggle('fk',!!fk&&!fk.classList.contains('hidden'));if(!G.ct||(G.state!=='play'&&G.state!=='station')){if(objHtml){objHtml='';el.innerHTML='';el.classList.add('hidden')}return}
- const d=ctDef(G.wi,G.ct.k);let h=`<div class="oh">${d.n}</div>`;
- for(const o of d.ob){const s=obState(o);h+=`<div class="or ${s.bad?'bad':s.ok?(s.live?'okl':'ok'):''}"><i>${s.bad?'✕':s.ok?'✓':'★'}</i><span>${obText(o)}</span>${s.p?`<b>${s.p}</b>`:''}</div>`}
- if(h!==objHtml){const was=objHtml;objHtml=h;el.innerHTML=h;el.classList.remove('hidden');
+ const d=ctDef(G.wi,G.ct.k);if(objUser===null)objMin=G.state==='play'&&innerHeight<520;else objMin=objUser;
+ const st=d.ob.map(o=>obState(o)),nOk=st.filter(s=>s.ok&&!s.bad).length;
+ let h=`<div class="oh"><span class="ol">Contrato</span><span class="on">${d.n}</span><span class="oc">${'<i class="sx'+(nOk>0?' y':'')+'"></i><i class="sx'+(nOk>1?' y':'')+'"></i>'}</span><span class="ot">${objMin?'▾':'▴'}</span></div>`;
+ if(!objMin)d.ob.forEach((o,k)=>{const s=st[k],cls=s.bad?'bad':s.ok?(s.live?'okl':'ok'):'';const f=obFrac(o,s);
+  h+=`<div class="or ${cls}"><i>${s.bad?'✕':s.ok?'✓':'★'}</i><span>${obText(o)}</span>${s.p?`<b>${s.p}</b>`:''}<u style="--f:${(f*100).toFixed(0)}%"></u></div>`});
+ {const hb=$('hpBox'),hu=$('hud');if(hb&&hu){const r=hb.getBoundingClientRect();if(r.height>0){const r0=hu.getBoundingClientRect(),tp=Math.round(r.bottom-r0.top+6)+'px',lf=Math.round(r.left-r0.left)+'px';if(el.style.top!==tp)el.style.top=tp;if(el.style.left!==lf)el.style.left=lf}}}
+ if(h!==objHtml){const was=objHtml;objHtml=h;el.innerHTML=h;el.classList.remove('hidden');el.classList.toggle('min',objMin);
   /* aviso quando um objetivo é cumprido ou perdido durante a viagem */
   if(was&&G.state==='play')for(const o of d.ob){const s=obState(o),key=o.k+(o.t||'');G.obSeen=G.obSeen||{};const pv=G.obSeen[key];const now=s.bad?'bad':s.ok&&!s.live?'ok':'';if(now&&pv!==now){G.obSeen[key]=now;toast(now==='ok'?'Objetivo cumprido!':'Objetivo perdido',obText(o));sfx(now==='ok'?'star':'deny',.4)}}}}
+function objToggle(){objUser=!objMin;objMin=objUser;objHtml='';sfx('click',.3);objHud()}
 
 /* ---------- mapa da rota (contratos de um mundo) + telegrama ---------- */
 let cmW=0,cmK=0;
@@ -3466,12 +3480,12 @@ function routeRender(){const rec=loadRec(),wi=cmW,w=WORLDS[wi],R0=ctRec(rec,wi);
 /* ---------- resultado do contrato ---------- */
 function ctWinShow(){const r=G.ctRes;if(!r)return;const w=WORLDS[r.wi],d=ctDef(r.wi,r.k);hud(false);
  $('ctwT').textContent=r.final?(r.wi===WORLDS.length-1?'Fim da linha!':w.name+' concluído!'):'Contrato cumprido!';
- $('ctwS').textContent=r.final&&r.wi===WORLDS.length-1?'O ouro chegou à Casa da Bruxa. Você venceu todos os mundos!':d.n+' · '+w.names[CSEG[r.k][1]];
+ $('ctwS').textContent=r.final&&r.wi===WORLDS.length-1?'Você chegou ao Fim da Linha. A viagem do seu avô está completa!':d.n+' · '+w.names[CSEG[r.k][1]];
  $('ctwStars').innerHTML=[0,1,2].map(i=>`<i>★</i>`).join('');
  $('ctwObj').innerHTML=r.st.map((s,i)=>`<li class="${s.ok?'ok':'no'}"><i>${s.ok?'✓':'✕'}</i><span>${s.t}</span>${i>0&&s.ok&&!(r.prev>>i&1)?'<em>novo</em>':''}</li>`).join('');
  $('ctwStats').innerHTML=`<div><b>${r.kills}</b><small>inimigos</small></div><div><b>${Math.round(r.hpP*100)}%</b><small>vida</small></div><div><b>${fmtT(r.time)}</b><small>tempo</small></div><div><b>+${r.pep}</b><small>pepitas</small></div>`;
  const bd=[];if(r.first&&!r.final)bd.push('Próximo contrato liberado!');if(r.final&&r.fr&&r.fr.first&&r.wi<WORLDS.length-1)bd.push('Mundo '+(r.wi+2)+' liberado: '+WORLDS[r.wi+1].name);if(r.final&&r.fr&&!r.fr.first&&r.fr.newScore)bd.push('Nova pontuação recorde: '+r.fr.score);
- for(const L of G.lvRun||[])bd.push('Nova patente: '+rankName(L)+' (nível '+L+')');xpPanel($('ctwXp'));
+ for(const t of r.newT||[])bd.push('Nova arma liberada: '+TTYPES[t].name);for(const q of r.newK||[])bd.push('Nova ferramenta: '+TOOLS[q].name);for(const L of G.lvRun||[])bd.push('Nova patente: '+rankName(L)+' (nível '+L+')');xpPanel($('ctwXp'));
  $('ctwBadge').innerHTML=bd.map(b=>`<span>${b}</span>`).join('');
  const nx=$('bCtNext');if(r.final){nx.textContent=r.wi<WORLDS.length-1?'Próximo mundo ▶':'Mapa dos mundos';}else nx.textContent='Próximo contrato ▶';
  $('ctw').classList.remove('hidden');
@@ -3484,6 +3498,7 @@ function ctNext(){const r=G.ctRes;$('ctw').classList.add('hidden');if(!r){showTi
 function ctMap(){const r=G.ctRes;$('ctw').classList.add('hidden');showTitle();showRoute(r?r.wi:cmW)}
 
 function ctBind(){
+ $('objs').addEventListener('pointerdown',e=>{e.stopPropagation();objToggle()});
  $('cmRail').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b||b.disabled)return;cmK=+b.dataset.k;sfx('click');routeRender()});
  $('bCmGo').onclick=()=>{$('cmap').classList.add('hidden');startContract(cmW,cmK)};
  $('bCmBack').onclick=()=>{sfx('close');$('cmap').classList.add('hidden');showWorlds()};
@@ -4173,7 +4188,7 @@ const ACH=[
  {id:'w6',name:'Mar de ferro',desc:'Conclua a Costa dos Naufrágios',pep:20},
  {id:'w7',name:'Engrenagem mestra',desc:'Conclua a Cidade das Engrenagens',pep:22},
  {id:'w8',name:'O fim da linha',desc:'Chegue ao Fim da Linha',pep:40},
- {id:'all',name:'Fim da linha',desc:'Conclua os quatro mundos (libera Ouro maciço)',pep:30},
+ {id:'all',name:'Fim da linha',desc:'Conclua os quatro primeiros mundos (libera Ouro maciço)',pep:30},
  {id:'s3',name:'Viagem perfeita',desc:'Ganhe as 9 estrelas de um mundo',pep:12},
  {id:'s12',name:'Constelação',desc:'Junte 30 estrelas',pep:40},
  {id:'nohit',name:'Sem um arranhão',desc:'Chegue a uma estação sem levar dano',pep:10},
@@ -4247,20 +4262,24 @@ function endRecord(){const rec=loadRec(),r=rec.end||{},d=Math.round(endDist());r
  rec.end={dist:Math.max(d,r.dist||0),leg:Math.max(G.end.leg+1,r.leg||0),kills:Math.max(G.kills,r.kills||0)};saveRec(rec);PROF.st.maxDist=Math.max(PROF.st.maxDist,d);profSave();return res}
 
 /* ---------- tutorial guiado (primeira viagem) ---------- */
-const TUTS=[{t:'Toque num <b>vagão</b> e escolha um <b>lugar vazio</b>. Depois toque numa torre e <b>de novo</b> para comprar.',on:'station',done:'buy'},
- {t:'Ótimo! Quando estiver pronto, toque em <b>Partir</b>.',on:'station',done:'depart'},
- {t:'As torres atiram sozinhas. <b>Clique ou toque no chão</b> para lançar dinamite nos inimigos!',on:'play',done:'dyn'},
- {t:'Cada estação dá ouro. Toque na <b>locomotiva</b> e nos <b>vagões</b> para ver tudo que dá para melhorar.',on:'station',done:'depart'}];
+const TUTS=[{t:'',on:'station',done:'buy',dyn:1},
+ {t:'Isso! A torre atira sozinha nos inimigos por perto. Agora toque em <b>Partir</b>.',on:'station',done:'depart'},
+ {t:'Os bichos vêm dos dois lados do trilho. <b>Toque no chão</b> perto deles para jogar dinamite!',on:'play',done:'dyn'},
+ {t:'Cada inimigo derrotado vira <b>ouro</b>. Guarde para gastar na próxima estação.',on:'play',done:'t',T:7},
+ {t:'Chegamos! Toque num vagão, depois na <b>metralhadora</b> e em <b>Melhorar</b> para ela atirar mais forte.',on:'station',done:'upg',T:40},
+ {t:'Pronto, maquinista! O resto você aprende na estrada. <b>Partir</b> quando quiser.',on:'station',done:'depart'}];
+function tutBuyText(){if(ringI>=0&&!ringE){const pk=ringItems[ringPick];return pk&&pk.a==='buy'?'Agora toque em <b>Comprar</b>.':'Escolha a <b>Metralhadora</b> no círculo.'}
+ return selCar<0?'Vamos montar mais uma arma. Toque num <b>vagão</b> (o que tem a setinha verde).':'Toque em <b>Lugar vazio</b> na lista.'}
 const TUT={step:-1,t:0};
-function tutStart(){if(PROF.tut)return;TUT.step=0;TUT.t=0}
-function tutEnd(){TUT.step=-1;PROF.tut=1;profSave();$('coach').classList.add('hidden');document.querySelectorAll('.tutp').forEach(e=>e.classList.remove('tutp'))}
+function tutStart(){if(PROF.tut2)return;TUT.step=0;TUT.t=0;setTimeout(()=>{if(TUT.step>=0)tutMark()},60)}
+function tutEnd(){TUT.step=-1;document.body.classList.remove('coachOn');PROF.tut=1;PROF.tut2=1;profSave();$('coach').classList.add('hidden');document.querySelectorAll('.tutp').forEach(e=>e.classList.remove('tutp'))}
 function tutEv(ev){const S=TUTS[TUT.step];if(!S||S.done!==ev||G.state!==S.on&&ev!=='depart')return;TUT.step++;TUT.t=0;if(TUT.step>=TUTS.length){tutEnd();toast('Tutorial concluído','Ganhe pepitas e gaste na Oficina');return}tutMark()}
 function tutMark(){document.querySelectorAll('.tutp').forEach(e=>e.classList.remove('tutp'));const S=TUTS[TUT.step];if(!S||G.state!==S.on)return;
  if(S.done==='buy'){if(ringI>=0&&!ringE){const pk=ringItems[ringPick];if(pk&&pk.a==='buy'&&!pk.dis)document.querySelectorAll('#rdet .btn').forEach(e=>e.classList.add('tutp'));else document.querySelectorAll('#ring .ri:not(.no)').forEach(e=>e.classList.add('tutp'))}else document.querySelectorAll(selCar<0?'#stags button.car.hasE':'#clist .row.e').forEach(e=>e.classList.add('tutp'))}
  else if(S.done==='depart'){const b=$('bGo');if(b)b.classList.add('tutp')}}
-function tutTick(dt){const c=$('coach');if(TUT.step<0){if(!c.classList.contains('hidden'))c.classList.add('hidden');return}const S=TUTS[TUT.step],vis=G.state===S.on&&!G.paused;
- if(vis){TUT.t+=dt;if(S.done==='dyn'&&TUT.t>22){tutEv('dyn');return}const p=c.querySelector('p');if(p._s!==TUT.step){p._s=TUT.step;p.innerHTML=S.t;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop')}}
- c.classList.toggle('hidden',!vis)}
+function tutTick(dt){const c=$('coach');if(TUT.step<0){if(!c.classList.contains('hidden'))c.classList.add('hidden');return}const S=TUTS[TUT.step],vis=G.state===S.on&&!G.paused&&!G.cine;
+ if(vis){TUT.t+=dt;if(S.done==='dyn'&&TUT.t>22){tutEv('dyn');return}if(S.T&&TUT.t>S.T){tutEv(S.done);return}const p=c.querySelector('p'),tx=S.dyn?tutBuyText():S.t;if(p._s!==TUT.step||p._t!==tx){const nw=p._s!==TUT.step;p._s=TUT.step;p._t=tx;p.innerHTML=tx;if(!nw)return;c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop')}}
+ c.classList.toggle('hidden',!vis);document.body.classList.toggle('coachOn',vis)}
 /* ================= patente do maquinista (XP) e tarefas diárias/semanais ================= */
 const RANKS=['Aprendiz','Foguista','Guarda-freios','Maquinista','Maquinista-chefe','Chefe de linha','Inspetor','Superintendente','Barão dos trilhos','Lenda da ferrovia'];
 const LVMAX=20;
@@ -4369,14 +4388,16 @@ function renderCfg(){const fsOk=typeof fsCan==='function'&&fsCan()&&!fsApp();
   cfgRow('Gráficos',cfgSeg('gfx',['Leve','Médio','Alto'],POST.q),'Leve deixa o jogo mais rápido em celulares simples')+
   cfgRow('Câmera na estação',cfgSeg('side',['De lado','Normal'],PROF.sidecam===0?1:0),'Gira para ver o trem de lado, facilitando o toque nas peças')+
   (fsOk?cfgRow('Tela cheia',cfgSeg('fs',['Ligada','Desligada'],fsEl()?0:1)):'')+
-  cfgRow('Tutorial',`<button class="btn sec sm" id="cTut">${PROF.tut?'Ver de novo':'Ativado'}</button>`,'Mostra as dicas no primeiro contrato do Vale Dourado')+
+  cfgRow('Tutorial',`<button class="btn sec sm" id="cTut">${PROF.tut2?'Ver de novo':'Ativado'}</button>`,'Mostra as dicas no primeiro contrato do Vale Dourado')+
+  cfgRow('História',`<button class="btn sec sm" id="cStory">Rever cenas</button>`,'A abertura e os diálogos aparecem de novo nos contratos')+
   cfgRow('Apelido',`<button class="btn sec sm" id="cNick">${(typeof rkName==='function'&&rkName())||'Escolher'}</button>`,'Nome que aparece no ranking online')}
 function cfgClick(e){const b=e.target.closest('button');if(!b)return;auInit();
  const sg=b.closest('[data-s]');if(sg){const v=+b.dataset.v,s=sg.dataset.s;
   if(s==='mute')setMute(v===1);else if(s==='gfx'){POST.q=v;POST.auto=false;try{localStorage.setItem('fimdalinha.gfx',v)}catch(er){}gfxBtn();gfxApply()}
   else if(s==='side'){PROF.sidecam=v===1?0:1;profSave()}else if(s==='fs'){if(v===0)fsEnter();else fsExit();setTimeout(renderCfg,400)}
   sfx('click');renderCfg();return}
- if(b.id==='cTut'){PROF.tut=0;profSave();sfx('click');toast('Tutorial ativado','Aparece no primeiro contrato do Vale Dourado');renderCfg()}
+ if(b.id==='cStory'){sfx('click');storyReset();renderCfg()}
+ if(b.id==='cTut'){PROF.tut=0;PROF.tut2=0;profSave();sfx('click');toast('Tutorial ativado','Aparece no primeiro contrato do Vale Dourado');renderCfg()}
  else if(b.id==='cNick'){sfx('click');$('cfg').classList.add('hidden');if(typeof showRank2==='function')showRank2();else $('bRank').click()}}
 function cfgInput(e){const t=e.target;if(t.id!=='cMus'&&t.id!=='cSfx')return;const m=$('cMus').value/100,s=$('cSfx').value/100;auVol(m,s);$('vMus').value=m*100;$('vSfx').value=s*100;
  try{localStorage.setItem('fimdalinha.vol',JSON.stringify({m,s}))}catch(er){}if(t.id==='cSfx')sfx('coin',.08)}
@@ -4415,6 +4436,126 @@ function menuBind(){
  $('bHowBack').onclick=()=>{sfx('close');$('howOv').classList.add('hidden');showTitle()};
  $('bPCfg').onclick=()=>{sfx('click');showCfg('pause')};
  $('tNext').onclick=()=>{const el=$('tNext');auInit();sfx('click');showRoute(+el.dataset.w,+el.dataset.k)}}
+/* ================= história: retratos, diálogos, cena de abertura e capítulos ================= */
+const INK='#2a1a10',PAPER='#f3e4c2';
+/* rosto de perfil (virado para a direita) usado por todos os retratos */
+const PFACE='M36 98C34 88 30 82 28 72C22 52 30 30 52 28C66 27 74 36 75 46L76 52C77 55 82 60 83 62L78 64C79 66 80 68 78 69C80 71 79 73 77 73C78 76 77 80 72 81C68 82 64 85 62 94L62 98Z';
+const PSHOU='M10 122C14 102 32 94 48 94C66 94 84 101 90 122Z';
+const PORTS={
+ ester:{n:'Dona Ester',r:'Diretora da Companhia',g:`<circle cx="31" cy="38" r="11"/><path d="M27 44C26 28 44 22 60 26C70 28 74 34 75 42C62 36 44 38 34 50Z"/><path d="M50 86L66 84L68 100L48 102Z"/><path d="${PSHOU}"/><path d="${PFACE}"/><circle cx="58" cy="99" r="3.2" fill="#c9a24a"/><circle cx="70" cy="49" r="4.2" fill="none" stroke="${PAPER}" stroke-width="1.4"/><path d="M66 50C60 60 56 70 58 84" fill="none" stroke="${PAPER}" stroke-width=".9" stroke-dasharray="1.5 1.5"/>`},
+ tonico:{n:'Tonico',r:'Mecânico',g:`<path d="${PSHOU}"/><path d="${PFACE}"/><path d="M24 46C22 26 46 18 66 26L90 38L88 42L70 40C58 36 40 38 28 50Z"/><circle cx="56" cy="31" r="5.5" fill="none" stroke="${PAPER}" stroke-width="1.6"/><circle cx="45" cy="31" r="5.5" fill="none" stroke="${PAPER}" stroke-width="1.6"/><path d="M42 96L66 92L70 104L56 110L40 104Z"/><g transform="rotate(-32 24 100)"><rect x="6" y="97" width="44" height="7" rx="3"/><circle cx="7" cy="100.5" r="8"/><circle cx="4" cy="100.5" r="3.6" fill="${PAPER}"/></g>`},
+ barao:{n:'Barão Ferrugem',r:'Dono do Trem Saqueador',g:`<path d="${PSHOU}"/><path d="${PFACE}"/><rect x="34" y="2" width="36" height="30" rx="2"/><path d="M24 34C24 29 82 27 84 32C84 36 26 38 24 34Z"/><rect x="34" y="22" width="36" height="5" fill="#8a5a2a"/><circle cx="52" cy="24.5" r="3.6" fill="none" stroke="${PAPER}" stroke-width="1.2" stroke-dasharray="1.6 1.2"/><circle cx="70" cy="49" r="5" fill="none" stroke="${PAPER}" stroke-width="1.6"/><path d="M65 52C58 64 54 76 56 92" fill="none" stroke="${PAPER}" stroke-width=".9"/><path d="M76 65C82 64 88 62 92 56C93 60 91 66 86 68C82 70 78 69 76 67Z"/><path d="M44 90L52 104L58 92L64 104L70 90Z" fill="${PAPER}" opacity=".9"/>`},
+ avo:{n:'Joaquim Ferraz',r:'Seu avô',g:`<path d="${PSHOU}"/><path d="${PFACE}"/><path d="M24 44C22 24 46 16 68 26C76 30 80 34 82 40L70 40C58 38 40 40 28 50Z"/><rect x="30" y="36" width="44" height="5" rx="2" fill="#8a5a2a"/><path d="M60 70C66 72 74 72 79 69C80 78 78 88 70 96C64 98 60 92 58 84Z"/><path d="M78 69L90 70L90 74L80 74Z"/><rect x="86" y="64" width="7" height="8" rx="2"/>`},
+ diario:{n:'Diário do avô',r:'Página encontrada',diary:1},
+ narr:{n:'',r:''}};
+function portSVG(id){const P=PORTS[id];if(!P||!P.g&&!P.diary)return'';
+ if(P.diary)return`<svg viewBox="0 0 100 124" class="cam"><defs><radialGradient id="cpd" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#f6e7c6"/><stop offset="1" stop-color="#cfb184"/></radialGradient></defs><ellipse cx="50" cy="62" rx="46" ry="58" fill="url(#cpd)"/><g transform="translate(18 30)"><path d="M2 6C14 2 26 4 32 10C38 4 50 2 62 6L62 62C50 58 38 60 32 66C26 60 14 58 2 62Z" fill="#fff6dc" stroke="${INK}" stroke-width="2.4"/><path d="M32 10L32 66" stroke="${INK}" stroke-width="1.6"/>${[18,26,34,42,50].map(y=>`<path d="M8 ${y}C16 ${y-2} 22 ${y-1} 28 ${y}M36 ${y}C44 ${y-1} 50 ${y-2} 58 ${y}" stroke="#7a5a3a" stroke-width="1.3" fill="none"/>`).join('')}</g><ellipse cx="50" cy="62" rx="46" ry="58" fill="none" stroke="#c9a24a" stroke-width="5"/><ellipse cx="50" cy="62" rx="41" ry="53" fill="none" stroke="${INK}" stroke-width="1" opacity=".5"/></svg>`;
+ return`<svg viewBox="0 0 100 124" class="cam"><defs><radialGradient id="cpg${id}" cx=".55" cy=".4" r=".65"><stop offset="0" stop-color="#f8ecd0"/><stop offset="1" stop-color="#d9bd8c"/></radialGradient><clipPath id="cpc${id}"><ellipse cx="50" cy="62" rx="46" ry="58"/></clipPath></defs><ellipse cx="50" cy="62" rx="46" ry="58" fill="url(#cpg${id})"/><g clip-path="url(#cpc${id})" fill="${INK}" transform="translate(2 4)">${P.g}</g><ellipse cx="50" cy="62" rx="46" ry="58" fill="none" stroke="#c9a24a" stroke-width="5"/><ellipse cx="50" cy="62" rx="41" ry="53" fill="none" stroke="${INK}" stroke-width="1" opacity=".5"/></svg>`}
+
+/* ---------- textos da história ---------- */
+const PRO_SHOTS=[
+ {t:'1889. A Linha Mestra corta o continente: oito regiões, mil curvas, e nenhum trem jamais chegou ao fim dela.',a:95,b:70,z0:.55,z1:.62,lat:-6},
+ {t:'Dizem que no Fim da Linha o ouro brota do chão como água. Muitos partiram para lá. Nenhum voltou.',a:45,b:28,z0:.7,z1:.8,lat:6},
+ {t:'Um deles foi Joaquim Ferraz, o maior maquinista da Companhia. O seu avô.',a:-4,b:2,z0:1.35,z1:1.6,lat:0},
+ {t:'Vinte anos depois, a velha locomotiva dele saiu do galpão. E agora ela é sua.',a:2,b:6,z0:1.7,z1:1.95,lat:0}];
+const STORY={
+ '0:0:start':[['ester','Então você é o neto do Joaquim. Sou Ester, diretora da Companhia Ferroviária. Preciso de alguém corajoso, e você tem o sobrenome certo.'],
+  ['ester','As criaturas das terras selvagens começaram a atacar os trens, e ninguém sabe por quê. Leve o ouro da Mina Velha até a Lagoa Azul e prove o seu valor.'],
+  ['tonico','E eu sou o Tonico, mecânico desta lata velha! Foi seu avô quem me ensinou tudo.'],
+  ['tonico','Por enquanto ela só tem uma metralhadora, mas a gente melhora pelo caminho. Vem, vou te mostrar como montar as defesas.']],
+ '0:1:start':[['tonico','Olha o que chegou da Companhia: um Canhão! Ele bate forte e de longe, ótimo contra bicho de casca grossa.'],
+  ['ester','O Moinho Alto pediu socorro. Um bandido está atacando quem passa pelos trilhos. Resolva isso para mim.']],
+ '0:2:start':[['tonico','Montei um Lança-chamas com as sobras da caldeira. Perfeito para quando eles vêm em bando.'],
+  ['ester','Recebi um telegrama estranho: o Cervo Rei, que nunca sai da floresta, fechou a linha para o desfiladeiro.']],
+ '0:2:boss':[['tonico','Aquilo é o Cervo Rei! Os mais velhos dizem que ele protege o vale... Por que está atacando a gente?']],
+ '0:2:end':[['diario','“O vale está inquieto. Ouço explosões vindas das montanhas. Alguém está cavando onde não devia.” — J. F.'],
+  ['tonico','É a letra do seu avô! Ele passou por aqui. Estamos no caminho certo.']],
+ '1:0:start':[['ester','A Companhia confia em você agora. Mandei uma Bobina Tesla: raios que pulam de um inimigo para o outro.'],
+  ['tonico','Cuidado nas pontes do cânion. Os bichos sobem pelos dois lados.']],
+ '1:1:start':[['barao','Ora, ora. O netinho do Joaquim Ferraz, no trem velho do avô. Que comovente.'],
+  ['barao','Sou o Barão Ferrugem. Esta ferrovia vai ser minha, e o que existe no Fim da Linha também. Saia do meu caminho.'],
+  ['tonico','É o dono do Trem Saqueador! Prepare as torres de trás: ele ataca pela retaguarda!']],
+ '1:2:start':[['tonico','Chegou a Balista: flechas de aço que atravessam uma fileira inteira de inimigos.']],
+ '1:2:boss':[['tonico','O Cacto Colossal... Olha os trilhos de mina arrancados em volta dele. As máquinas do Barão estão cavando por aqui.']],
+ '1:2:end':[['diario','“Encontrei túneis novos, abertos por máquinas a vapor. As criaturas fogem deles... ou acordam furiosas.” — J. F.']],
+ '2:0:start':[['tonico','Montei um Congelador. Ele deixa os inimigos lentos: ideal para segurar as feras do gelo.'],
+  ['ester','A nevasca fechou a serra, e o Barão já passou por aqui. Siga as marcas do trem dele.']],
+ '2:1:start':[['barao','Ainda inteiro? Os lobos da montanha vão terminar o que os meus piratas começaram.']],
+ '2:2:boss':[['tonico','O Yeti Ancião! O barulho das escavações acordou até ele.']],
+ '2:2:end':[['diario','“Lá no alto vi o que o Barão procura: um brilho dourado no fundo da montanha. Ele não vai parar.” — J. F.']],
+ '3:0:start':[['tonico','O Morteiro chegou da Forja Antiga. Ele atira por cima de tudo, de bem longe.'],
+  ['ester','Vocês vão entrar na montanha. É lá que o Barão está cavando. Tome cuidado.']],
+ '3:1:start':[['barao','Você chegou longe, garoto. Mas a montanha é minha: cada pedra, cada veio de ouro.']],
+ '3:2:boss':[['tonico','O Dragão de Magma! As máquinas do Barão abriram o lago de lava, e ele está furioso!']],
+ '3:2:end':[['diario','“O Barão me ofereceu sociedade. Recusei. Agora ele me persegue. Vou pelo pântano, onde as máquinas dele afundam.” — J. F.'],
+  ['tonico','Seu avô fugiu pelo pântano... Então ele conseguiu passar!']],
+ '4:0:start':[['ester','Ninguém volta do Pântano Assombrado. Mantenha os lampiões acesos: alguns inimigos só aparecem perto da luz.']],
+ '4:1:start':[['tonico','Está ouvindo? Parece um apito... igual ao da nossa locomotiva. Deve ser o vento.']],
+ '4:2:boss':[['tonico','A Bruxa do Brejo! E atrás dela tem um vagão velho afundado... com o símbolo da Companhia!']],
+ '4:2:end':[['diario','“Deixei um vagão no brejo para despistar o Barão. Sigo para o mar: o Fim da Linha fica além da costa.” — J. F.']],
+ '5:0:start':[['ester','Você passou do ponto mais longe que um trem da Companhia já chegou. Daqui em diante, o mapa é o diário do seu avô.']],
+ '5:1:start':[['barao','Você achou o diário do velho, não achou? Me entregue e eu deixo você voltar para casa.'],
+  ['tonico','Nem pensar, Barão!']],
+ '5:2:boss':[['tonico','O Senhor das Marés subiu da baía! Atire em tudo!']],
+ '5:2:end':[['diario','“Uma cidade inteira de máquinas. O Barão construiu tudo isso para chegar antes de mim.” — J. F.']],
+ '6:0:start':[['tonico','A cidade do Barão... Olha essas fábricas. Ele transformou o vale inteiro em ferrugem.']],
+ '6:1:start':[['barao','Bem-vindo à minha cidade! Daqui sai o metal do meu Colosso. Ninguém passa por ele.']],
+ '6:2:boss':[['barao','Colosso! Esmague esse trem de brinquedo!'],['tonico','É agora ou nunca!']],
+ '6:2:end':[['barao','Impossível! Isso não acabou, Ferraz... O Fim da Linha é MEU!'],
+  ['diario','Última página: “Se alguém da família ler isto, venha até o fim. Estarei esperando na última estação.” — J. F.']],
+ '7:0:start':[['tonico','O céu aqui tem outra cor... Acho que estamos perto, chefe.']],
+ '7:1:start':[['ester','Toda a Companhia está torcendo por você. Leve a carga até o fim.']],
+ '7:2:boss':[['tonico','Um dragão de cristal guarda a última estação! O Barão deve ter acordado ele também.']],
+ '7:2:end':[['narr','Na última estação há uma casinha de madeira. E na plataforma, um velho de quepe de maquinista.'],
+  ['avo','Eu sabia que aquele apito era o meu. Demorou, hein, neto?'],
+  ['avo','O Fim da Linha não é ouro. É onde a ferrovia termina e as histórias começam. A sua acabou de começar.'],
+  ['tonico','Seu Joaquim! Bom... alguém precisa levar a gente de volta. Quem dirige?'],
+  ['narr','Fim. Obrigado por jogar Fim da Linha!']]};
+
+/* ---------- interface ---------- */
+const CUT={on:false,tgt:null,zoom:1};
+function storyUI(){if($('dlg'))return;document.body.insertAdjacentHTML('beforeend',`
+<div id="cine" class="hidden"><i class="lbT"></i><i class="lbB"></i><div id="cineCap"></div><button id="cineSkip" class="btn sec sm">Pular ▸▸</button></div>
+<div id="chap" class="hidden"><small></small><b></b><span></span></div>
+<div id="dlg" class="hidden"><div class="dp"></div><div class="db"><div class="dn"><b></b><small></small></div><p></p><em>toque para continuar ▸</em></div><button id="dlgSkip" class="btn sec sm">Pular</button></div>`)}
+let storyBusy=false;
+function storySeen(k){PROF.story=PROF.story||{};return!!PROF.story[k]}
+function storyMark(k){PROF.story=PROF.story||{};PROF.story[k]=1;profSave()}
+function cineOn(on){document.body.classList.toggle('cine',on);$('cine').classList.toggle('hidden',!on);if(on){hud(false)}}
+const waitMs=ms=>new Promise(r=>setTimeout(r,ms));
+/* espera um toque/clique (ou o tempo acabar); devolve 'skip' se apertaram Pular */
+function waitTap(el,ms,skipBtn){return new Promise(res=>{let done=false;const fin=v=>{if(done)return;done=true;clearTimeout(t);el.removeEventListener('pointerdown',on);if(skipBtn)skipBtn.onclick=null;removeEventListener('keydown',kb);res(v)};
+ const on=e=>{if(e.target.closest&&e.target.closest('button'))return;fin('tap')};const kb=e=>{if(e.key===' '||e.key==='Enter')fin('tap');if(e.key==='Escape')fin('skip')};
+ const t=ms?setTimeout(()=>fin('time'),ms):0;el.addEventListener('pointerdown',on);addEventListener('keydown',kb);if(skipBtn)skipBtn.onclick=()=>{sfx('click');fin('skip')}})}
+/* escreve o texto letra por letra; um toque completa */
+async function typeIn(p,txt,el){p.textContent='';let i=0,full=false;const on=e=>{if(e.target.closest&&e.target.closest('button'))return;full=true};el.addEventListener('pointerdown',on);
+ while(i<txt.length&&!full){i+=2;p.textContent=txt.slice(0,i);await waitMs(18)}p.textContent=txt;el.removeEventListener('pointerdown',on);await waitMs(120)}
+async function playDialog(lines){if(!lines||!lines.length)return;storyUI();const D=$('dlg'),pp=D.querySelector('.dp'),nb=D.querySelector('.dn b'),ns=D.querySelector('.dn small'),p=D.querySelector('p');
+ D.classList.remove('hidden');for(const[who,txt]of lines){const P=PORTS[who]||PORTS.narr;D.className='who-'+who;pp.innerHTML=portSVG(who);nb.textContent=P.n;ns.textContent=P.r;
+  D.classList.remove('pop');void D.offsetWidth;D.classList.add('pop');sfx(who==='diario'?'tab':'click',.35);
+  await typeIn(p,txt,D);const r=await waitTap(D,0,$('dlgSkip'));if(r==='skip')break}
+ D.className='hidden'}
+async function chapterCard(wi){storyUI();const C=$('chap'),w=WORLDS[wi];C.querySelector('small').textContent='Capítulo '+(wi+1);C.querySelector('b').textContent=w.name;C.querySelector('span').textContent=w.sub;
+ C.style.setProperty('--c1',w.col);C.classList.remove('hidden','out');void C.offsetWidth;C.classList.add('in');sfx('whistle',.5);await waitTap(C,2600);C.classList.add('out');await waitMs(500);C.classList.add('hidden');C.classList.remove('in','out')}
+/* cena de abertura: câmera passeando pelo trilho em sépia, com narração */
+async function prologue(){storyUI();cineOn(true);const cap=$('cineCap'),root=$('cine');CUT.on=true;CUT.tgt=V3(0,0,0);const s0=G.s;let skip=false;
+ for(const sh of PRO_SHOTS){if(skip)break;const T0=performance.now(),dur=6500;let alive=true;
+  (function cam(){if(!alive)return;const f=clamp((performance.now()-T0)/dur,0,1),e=f*f*(3-2*f),s=s0+lerp(sh.a,sh.b,e),p=tpos(s,{});CUT.tgt.set(p.x-p.tz*sh.lat,p.y,p.z+p.tx*sh.lat);CUT.zoom=lerp(sh.z0,sh.z1,e);requestAnimationFrame(cam)})();
+  cap.classList.remove('show');void cap.offsetWidth;cap.classList.add('show');await typeIn(cap,sh.t,root);
+  const r=await waitTap(root,4200,$('cineSkip'));alive=false;if(r==='skip')skip=true;cap.classList.remove('show');await waitMs(skip?0:350)}
+ CUT.on=false;cineOn(false);document.body.classList.remove('sepia')}
+/* roda a história de um momento do contrato (uma vez só) */
+async function storyRun(wi,k,when){const key=wi+':'+k+':'+when;if(storyBusy||k==null)return;const lines=STORY[key];const chap=when==='start'&&k===0&&!storySeen('cap'+wi);
+ if(!lines&&!chap)return;if(lines&&storySeen(key)&&!chap)return;storyBusy=true;const wasP=G.paused;if(when==='boss')G.paused=true;
+ try{G.cine=true;hud(false);document.body.classList.add('talk');
+  if(wi===0&&k===0&&when==='start'&&!storySeen('pro')){document.body.classList.add('sepia');await prologue();storyMark('pro')}
+  if(chap){await chapterCard(wi);storyMark('cap'+wi)}
+  if(lines&&!storySeen(key)){let bo=null;if(when==='boss'){bo=G.boss||G.enemies.find(e=>e.d&&e.d.boss&&!e.dead);if(bo){const c=G.cars[0];CUT.tgt=V3(lerp(bo.x,c.cx,.3),lerp(bo.y,c.cy,.3)+1,lerp(bo.z,c.cz,.3));CUT.zoom=1.35;CUT.on=true}}
+   await playDialog(lines);CUT.on=false;storyMark(key)}}
+ finally{storyBusy=false;G.cine=false;CUT.on=false;document.body.classList.remove('talk');if(when==='boss')G.paused=wasP;if(G.state==='play'||G.state==='station')hud(true)}}
+function storyReset(){PROF.story={};profSave();toast('História reiniciada','As cenas aparecem de novo nos contratos')}
+
+setTimeout(()=>{storyUI();const f=document.querySelector('#coach .face');if(f)f.innerHTML=portSVG('tonico')},0);
 /* ================= pós-processamento estilo HD-2D ================= */
 /* tilt-shift (bordas desfocadas como maquete), bloom suave, gradação de cor, vinheta e névoa de altura */
 var POST={q:2,on:true,ok:false,fy:.5,ft:[],auto:true};
@@ -4648,7 +4789,7 @@ function ringPos(){const r=$('ring');if(!tokPos(_v))return;_v.project(camera);
 /* executa a opção escolhida no círculo */
 function ringDo(it){if(!it||it.dis)return;const sl=G.slots[ringI],a=it.a;
  if(a==='buy'){if(sl&&!sl.tur&&spend(tCost(it.t))){setTurret(sl,it.t,1,'near');popTurret(sl,'buy');sfx('build');ringClose();tutEv('buy')}}
- else if(a==='up'){if(sl&&sl.tur&&sl.tur.lvl<3&&spend(upCost(sl.tur.type,sl.tur.lvl))){setTurret(sl,sl.tur.type,sl.tur.lvl+1);popTurret(sl,'up');sfx('upg')}}
+ else if(a==='up'){if(sl&&sl.tur&&sl.tur.lvl<3&&spend(upCost(sl.tur.type,sl.tur.lvl))){setTurret(sl,sl.tur.type,sl.tur.lvl+1);popTurret(sl,'up');sfx('upg');tutEv('upg')}}
  else if(a==='spec'){const lv=+it.d.match(/"(\d)"/)[1];if(sl&&sl.tur&&sl.tur.lvl===3&&spend(specCost(sl.tur.type))){const aa=TTYPES[sl.tur.type].lv[lv-1].air;setTurret(sl,sl.tur.type,lv,aa?'air':null);popTurret(sl);specFx(sl);sfx('upg');G.specN=(G.specN||0)+1;if(typeof achGive==='function'&&G.slots.filter(s=>s.tur&&s.tur.lvl>3).length>=3)achGive('spec3');ringPick=-1}}
  else if(a==='sell'){if(sl&&sl.tur){G.gold+=sellValue(sl.tur);setTurret(sl,null);sfx('buy');ringClose()}}
  else if(a==='prio'){if(sl&&sl.tur){sl.tur.prio=it.d.match(/"(\w+)"/)[1];sfx('click')}}
