@@ -18,8 +18,9 @@ Dois modos, escolhidos no menu principal (as telas deslizam de uma para a outra)
   - **Traseira:** porta traseira (mural), para-choque traseiro, lanternas e luz de freio
   - **Luzes:** luzes de marcação, efeito das luzes e neon de baixo
 
-  A navegação é por setas, no estilo NFSU2: uma linha para a área, outra para a
-  peça e outra para o formato. Cada formato é comprado uma vez, e depois a cor é
+  A navegação é por setas, no estilo NFSU2: duas faixas finas para a área e a
+  peça, e um cartão grande para o formato (dá para arrastar o dedo para o lado
+  para trocar de formato). Cada formato é comprado uma vez, e depois a cor é
   escolhida de graça. Dá para ver no caminhão antes de comprar; a câmera vai até a
   peça. Cada formato instalado soma "estilo", um bônus em % no frete da carreira
 

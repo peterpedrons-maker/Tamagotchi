@@ -39,7 +39,7 @@ import {
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.16 · painel";
+const VERSION = "0.17 · oficina limpa";
 
 /** Stations along the route ribbon: position, kanji, name. */
 
@@ -504,10 +504,19 @@ export class Game {
         this.showMain();
         return;
       }
+      if (this.screenId === "shop") this.shopSwipe = { x: e.clientX, y: e.clientY, id: e.pointerId };
       if (this.state !== "play" || this.paused) return;
       this.touch = { x: e.clientX, y: e.clientY, id: e.pointerId };
     });
     area.addEventListener("pointerup", (e) => {
+      // workshop: swipe sideways to flip through the shapes
+      const sw = this.shopSwipe;
+      this.shopSwipe = null;
+      if (sw && sw.id === e.pointerId && this.screenId === "shop") {
+        const dx = e.clientX - sw.x;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - sw.y) * 1.3) this.shopActions()[dx < 0 ? "s-next" : "s-prev"]?.();
+        return;
+      }
       const t = this.touch;
       this.touch = null;
       if (!t || t.id !== e.pointerId || this.state !== "play" || this.paused) return;
@@ -758,7 +767,7 @@ export class Game {
    * whole truck), `y`/`z` = the point looked at.
    */
   private static SHOP_VIEW: Record<Slot, { a: number; r: number; y: number; z: number; h?: number }> = {
-    cab: { a: 2.55, r: 0, y: 2, z: 0 },
+    cab: { a: 2.55, r: 0, y: 2, z: -1.6 },
     grille: { a: 3.0, r: 7.5, y: 1.8, z: -5.6 },
     headlights: { a: 2.8, r: 7.5, y: 1.8, z: -5.6 },
     fbumper: { a: 2.7, r: 8.5, y: 1.0, z: -6.0, h: 0.6 },
@@ -780,6 +789,10 @@ export class Game {
   };
 
   private shopAngle = 0.4;
+  /** direction the shape card slides in from on the next redraw */
+  private shopSlide: "" | "l" | "r" = "";
+  private shopFlash = false;
+  private shopSwipe: { x: number; y: number; id: number } | null = null;
   private shopDist = 0;
   private shopLook = new THREE.Vector3();
   /** The workshop interior (built the first time the shop opens). */
@@ -840,33 +853,49 @@ export class Game {
     else if (owned) act = `<button class="big-btn" data-a="act">INSTALAR</button>`;
     else if (shape.price <= this.wallet) act = `<button class="big-btn buy" data-a="act">COMPRAR E INSTALAR · ${yen(shape.price)}</button>`;
     else act = `<button class="big-btn alt" data-a="act" disabled>FALTAM ${yen(shape.price - this.wallet)}</button>`;
-    const arrows = (cls: string, prev: string, next: string, mid: string) =>
-      `<div class="sel-row ${cls}"><button class="sel-arrow" data-a="${prev}">◀</button><div class="sel-mid">${mid}</div><button class="sel-arrow" data-a="${next}">▶</button></div>`;
-    const dots = (n: number, i: number) => `<span class="sel-dots">${Array.from({ length: n }, (_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</span>`;
+    const dots = (n: number, k: number) => `<span class="ns-dots">${Array.from({ length: n }, (_, q) => `<i class="${q === k ? "on" : ""}"></i>`).join("")}</span>`;
+    const strip = (cls: string, prev: string, next: string, mid: string) =>
+      `<div class="nav-strip ${cls}"><button class="chev" data-a="${prev}" aria-label="anterior">‹</button><div class="ns-mid">${mid}</div><button class="chev" data-a="${next}" aria-label="próximo">›</button></div>`;
+    const slide = this.shopSlide;
+    this.shopSlide = "";
     this.screen(
       "shop",
       "title sub shop",
       `<div class="shop-top">
-        <button class="shop-back" data-a="back">◀</button>
+        <button class="shop-back" data-a="back" aria-label="voltar">◀</button>
         <div class="shop-title"><span class="jp">整備工場</span>OFICINA</div>
-        <span class="wallet-chip"><span class="jp">財布</span> ${yen(this.wallet)}</span>
+        <div class="shop-chips">
+          <span class="wallet-chip"><span class="jp">財布</span> ${yen(this.wallet)}</span>
+          <span class="style-chip${this.shopFlash ? " flash" : ""}"><span class="jp">粋</span> ESTILO +${style}%<i style="width:${(style / MAX_STYLE) * 100}%"></i></span>
+        </div>
       </div>
       <div class="shop-panel">
-        <div class="shop-style">
-          <span class="ss-label">ESTILO</span>
-          <span class="ss-bar"><i style="width:${(style / MAX_STYLE) * 100}%"></i></span>
-          <span class="ss-val">+${style}% no frete</span>
+        ${strip("area", "a-prev", "a-next", `<span class="jp">${area.jp}</span><b>${area.label.toUpperCase()}</b>${dots(AREAS.length, areaIdx)}`)}
+        ${strip("part", "p-prev", "p-next", `<b>${def.label}</b><span class="ns-n">${partIdx + 1}/${parts.length}</span>`)}
+        <div class="shape-card${slide ? ` slide-${slide}` : ""}">
+          <button class="chev big" data-a="s-prev" aria-label="formato anterior">‹</button>
+          <div class="sh-mid">
+            <div class="sh-name">${shape.name}</div>
+            <div class="sh-meta">${status}<span class="sh-style">${shape.style ? `estilo +${shape.style}%` : "de fábrica"}</span></div>
+            <div class="sh-desc">${shape.desc}</div>
+            <div class="sh-pos"><i style="width:${((shapeIdx + 1) / def.shapes.length) * 100}%"></i></div>
+            <div class="sh-n">${shapeIdx + 1} / ${def.shapes.length}</div>
+          </div>
+          <button class="chev big" data-a="s-next" aria-label="próximo formato">›</button>
         </div>
-        ${arrows("area", "a-prev", "a-next", `<span class="sel-jp">${area.jp}</span><b>${area.label.toUpperCase()}</b>${dots(AREAS.length, areaIdx)}`)}
-        ${arrows("part", "p-prev", "p-next", `<b>${def.label}</b><span class="sel-sub"><span class="jp">${def.jp}</span> · ${partIdx + 1}/${parts.length}</span>`)}
-        ${arrows("shape", "s-prev", "s-next", `<b>${shape.name}</b><span class="sel-sub">${shape.style ? `estilo +${shape.style}%` : "de fábrica"} · ${shapeIdx + 1}/${def.shapes.length}</span>${status}`)}
-        <div class="shop-desc">${shape.desc}</div>
         ${colours}
         ${act}
       </div>`,
       this.shopActions(),
       animate,
     );
+    this.shopFlash = false;
+    // keep the chosen colour in view (the row is rebuilt on every change)
+    setTimeout(() => {
+      const row = this.hud.overlayBody.querySelector<HTMLElement>(".sc-row");
+      const on = row?.querySelector<HTMLElement>(".sc.on");
+      if (row && on) row.scrollLeft = on.offsetLeft - row.offsetLeft - row.clientWidth / 2 + on.offsetWidth / 2;
+    }, animate ? 200 : 0);
   }
 
   private shopActions(): Record<string, () => void> {
@@ -878,14 +907,17 @@ export class Game {
       this.tryFit(null);
       this.shopSlot = s;
       this.sfx.click();
+      navigator.vibrate?.(6);
       this.showShop(false);
     };
     const goShape = (d: number) => {
       const fit = this.shopFit();
       const i = def.shapes.findIndex((p) => p.key === fit.s);
       const next = def.shapes[step(def.shapes.length, i, d)];
+      this.shopSlide = d > 0 ? "r" : "l";
       this.tryFit({ s: next.key, c: fit.c });
       this.sfx.click();
+      navigator.vibrate?.(6);
       this.showShop(false);
     };
     const a: Record<string, () => void> = {
@@ -943,8 +975,9 @@ export class Game {
     this.garage.look[this.shopSlot] = { ...fit };
     saveGarage(this.garage);
     this.trying = null;
+    this.shopFlash = true;
     this.showShop(false);
-    this.hud.overlayBody.querySelector(".shop-style")?.classList.add("flash");
+    navigator.vibrate?.([20, 40, 20]);
   }
 
   private leaveShop(): void {
@@ -1714,7 +1747,7 @@ export class Game {
       this.shopDist = this.shopDist ? this.shopDist + (want - this.shopDist) * k : want;
       const r = this.shopDist;
       const close = view.r ? 1 : 0;
-      this.v1.set(0, view.y, view.z * close);
+      this.v1.set(0, view.y, view.z);
       this.shopLook.lerp(this.v1, this.shopLook.lengthSq() ? k : 1);
       const fov = portrait ? 58 : 50;
       // behind the truck is +z, its right-hand side +x
