@@ -3048,6 +3048,8 @@ const SPEC={
 const RNG_K=r=>Math.round((r*1.25+3)*10)/10;
 for(const k in TTYPES)for(const L of TTYPES[k].lv)L.range=RNG_K(L.range);
 for(const k in SPEC)for(const L of SPEC[k])L.range=RNG_K(L.range);
+/* com mais alcance as torres atiram por mais tempo: dano 15% menor compensa */
+const DMG_K=.85;for(const L of [...Object.values(TTYPES).flatMap(t=>t.lv),...Object.values(SPEC).flat()]){if(L.dmg)L.dmg=Math.round(L.dmg*DMG_K*10)/10;if(L.fdmg)L.fdmg=Math.round(L.fdmg*DMG_K*10)/10;if(L.burn)L.burn=Math.round(L.burn*DMG_K*10)/10}
 for(const k in SPEC)TTYPES[k].lv.push(...SPEC[k]);
 const specCost=t=>Math.round(TTYPES[t].cost*2.4*discM());
 const specName=t=>t.lvl>3?TTYPES[t.type].lv[t.lvl-1].name:TTYPES[t.type].name;
