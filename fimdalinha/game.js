@@ -3044,6 +3044,10 @@ const SPEC={
  mor:[{name:'Bombardeio',sp:'salvo',desc:'Três granadas de uma vez, espalhadas em volta do alvo.',range:33,min:7,dmg:120,rate:.42,splash:4.5,salvo:3},
       {name:'Incendiário',sp:'inc',desc:'A granada deixa um campo de fogo que queima por alguns segundos.',range:32,min:7,dmg:150,rate:.45,splash:5,pool:1}],
 };
+/* o trem cresceu (TS), então o alcance acompanha: toda torre alcança quem ataca o vagão vizinho */
+const RNG_K=r=>Math.round((r*1.25+3)*10)/10;
+for(const k in TTYPES)for(const L of TTYPES[k].lv)L.range=RNG_K(L.range);
+for(const k in SPEC)for(const L of SPEC[k])L.range=RNG_K(L.range);
 for(const k in SPEC)TTYPES[k].lv.push(...SPEC[k]);
 const specCost=t=>Math.round(TTYPES[t].cost*2.4*discM());
 const specName=t=>t.lvl>3?TTYPES[t.type].lv[t.lvl-1].name:TTYPES[t.type].name;
