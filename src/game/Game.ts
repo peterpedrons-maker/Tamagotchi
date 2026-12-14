@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { type CarSpec, makeCar, pickCarSpec } from "./models";
-import { Cockpit } from "./cockpit";
 import { glowTex, makeTruck, setEnvironment, type TruckModel } from "./truck";
 import { CAR_LEN, makeTrain, type Train } from "./railway";
 import { setTextureTime } from "./pixel";
@@ -40,7 +39,7 @@ import {
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.11 · cabine";
+const VERSION = "0.10 · modos";
 
 /** Stations along the route ribbon: position, kanji, name. */
 const STATIONS = routeStations();
@@ -89,11 +88,7 @@ const CAMERAS = [
   { id: "front", label: "FRENTE" },
   { id: "orbit", label: "CINEMA" },
   { id: "cab", label: "PARA-CHOQUE" },
-  { id: "cockpit", label: "CABINE" },
 ] as const;
-
-/** Cameras that cut instead of gliding from the previous one. */
-const CUT = new Set<string>(["cab", "cockpit"]);
 
 function loadCamMode(): number {
   try {
@@ -197,9 +192,6 @@ export class Game {
   private sky: THREE.Group | null = null;
   private envTex: THREE.Texture | null = null;
   private truck: TruckModel;
-  /** The driver's-seat view (8th camera), drawn over the world. */
-  private cockpit = new Cockpit();
-  private mirrorTurn = 0;
   private cars: Car[] = [];
   private trains: Train[] = [];
   private hudEl!: HTMLElement;
@@ -257,9 +249,6 @@ export class Game {
   };
 
   private v1 = new THREE.Vector3();
-  private v2 = new THREE.Vector3();
-  private q1 = new THREE.Quaternion();
-  private m1 = new THREE.Matrix4();
   private needle!: HTMLElement;
   private routeFill!: HTMLElement;
 
@@ -408,7 +397,6 @@ export class Game {
     this.hemi.intensity = p.hemi;
     this.sun.color.setHex(p.sun);
     this.sun.intensity = p.sunPower;
-    this.cockpit.setLights(this.hemi.color, this.hemi.groundColor, p.hemi, this.sun.color, p.sunPower, !!p.night);
     // the shadow-casting light sits above the truck in the sun's direction (never too low)
     this.sunOffset.set(p.sunDir[0], Math.max(0.55, p.sunDir[1]), p.sunDir[2]).normalize().multiplyScalar(140);
     this.headlight.visible = p.night;
@@ -1372,14 +1360,13 @@ export class Game {
         a.look.lerpVectors(b.look, a.look, k);
         a.fov = b.fov + (a.fov - b.fov) * k;
       }
-      if (CAMERAS[this.camMode].id === "cockpit") this.cockpitPose(dt);
-      else camera.position.copy(a.pos);
-      if (CAMERAS[this.camMode].id !== "cockpit" && this.shake > 0) {
+      camera.position.copy(a.pos);
+      if (this.shake > 0) {
         const k = this.shake * 0.5;
         camera.position.x += (this.rand() - 0.5) * k;
         camera.position.y += (this.rand() - 0.5) * k;
       }
-      if (CAMERAS[this.camMode].id !== "cockpit") camera.lookAt(a.look);
+      camera.lookAt(a.look);
       if (Math.abs(camera.fov - a.fov) > 0.05) {
         camera.fov = a.fov;
         camera.updateProjectionMatrix();
@@ -1396,67 +1383,10 @@ export class Game {
     for (const c of this.chunks) c.group.visible = c.s1 > this.s - 60 && c.s0 < this.s + 560;
 
     setTextureTime(this.time);
-    const inCab = this.state !== "title" && CAMERAS[this.camMode].id === "cockpit";
-    if (inCab) this.renderMirror();
-    truck.group.visible = !inCab;
-    const overlay = inCab ? this.cockpit : null;
-    if (this.retroOn) this.retro.render(this.renderer, this.scene, camera, overlay?.scene, overlay?.camera);
-    else {
-      this.renderer.render(this.scene, camera);
-      if (overlay) this.renderOverlay(overlay.scene, overlay.camera);
-    }
-    truck.group.visible = true;
+    if (this.retroOn) this.retro.render(this.renderer, this.scene, camera);
+    else this.renderer.render(this.scene, camera);
     this.updateHud();
     if (this.state === "play") this.sfx.updateEngine(this.speed / GEARS[2]);
-  }
-
-  /**
-   * Driver's seat: the cockpit scene is posed in truck-local space, and the
-   * world camera is that same pose carried by the truck.
-   */
-  private cockpitPose(dt: number): void {
-    const { truck, camera, cockpit } = this;
-    truck.group.updateMatrixWorld(true);
-    const kmh = this.speed * 3.6;
-    this.v1.copy(this.sunOffset).normalize().applyQuaternion(this.q1.copy(truck.group.quaternion).invert());
-    cockpit.update(dt, this.latVel, kmh, this.time, this.speed, this.v1, camera.aspect);
-    const cc = cockpit.camera;
-    if (this.shake > 0) {
-      cc.position.x += (this.rand() - 0.5) * this.shake * 0.06;
-      cc.position.y += (this.rand() - 0.5) * this.shake * 0.06;
-    }
-    cc.updateMatrix();
-    this.m1.multiplyMatrices(truck.group.matrixWorld, cc.matrix);
-    this.m1.decompose(camera.position, camera.quaternion, this.v2);
-    this.camPose.fov = cc.fov;
-  }
-
-  /** Draws the cockpit over the frame just rendered, on a cleared depth buffer. */
-  private renderOverlay(scene: THREE.Scene, cam: THREE.Camera): void {
-    const r = this.renderer;
-    const auto = r.autoClear;
-    const shadows = r.shadowMap.autoUpdate;
-    r.autoClear = false;
-    r.shadowMap.autoUpdate = false;
-    r.clearDepth();
-    r.render(scene, cam);
-    r.autoClear = auto;
-    r.shadowMap.autoUpdate = shadows;
-  }
-
-  /** One fender mirror per frame: a tiny render of the road behind, with the truck in it. */
-  private renderMirror(): void {
-    const { truck, renderer } = this;
-    const m = this.cockpit.mirrors[this.mirrorTurn++ % this.cockpit.mirrors.length];
-    truck.group.updateMatrixWorld(true);
-    m.cam.position.copy(m.from).applyMatrix4(truck.group.matrixWorld);
-    m.cam.lookAt(this.v2.copy(m.to).applyMatrix4(truck.group.matrixWorld));
-    const shadows = renderer.shadowMap.autoUpdate;
-    renderer.shadowMap.autoUpdate = false;
-    renderer.setRenderTarget(m.target);
-    renderer.render(this.scene, m.cam);
-    renderer.setRenderTarget(null);
-    renderer.shadowMap.autoUpdate = shadows;
   }
 
   /** Where camera mode `mode` wants to be this frame (track-relative, follows the truck). */
@@ -1501,12 +1431,6 @@ export class Game {
         out.fov = portrait ? 70 : 52;
         break;
       }
-      case "cockpit":
-        // posed by cockpitPose(); this only keeps blends and the fov sane
-        track.pos(s + 2, this.lat, out.pos, 3);
-        track.pos(s + 40, this.lat, out.look, 2.2);
-        out.fov = this.cockpit.camera.fov;
-        break;
       case "cab":
         // low "bumper" view just ahead of the cab
         track.pos(s + 6.1, this.lat + 0.4, out.pos, 2.7);
@@ -1525,7 +1449,7 @@ export class Game {
     if (this.state !== "play") return;
     this.camPrev = this.camMode;
     this.camMode = (this.camMode + 1) % CAMERAS.length;
-    this.camBlend = CUT.has(CAMERAS[this.camMode].id) || CUT.has(CAMERAS[this.camPrev].id) ? 1 : 0;
+    this.camBlend = CAMERAS[this.camMode].id === "cab" || CAMERAS[this.camPrev].id === "cab" ? 1 : 0;
     try {
       localStorage.setItem("dekotora-cam", String(this.camMode));
     } catch {

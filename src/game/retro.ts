@@ -66,20 +66,9 @@ export class RetroFilter {
     (this.mat.uniforms.size.value as THREE.Vector2).set(lw, lh);
   }
 
-  /** `overlay` (e.g. the cockpit) is drawn over the scene on a cleared depth buffer. */
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, overlay?: THREE.Scene, overlayCam?: THREE.Camera): void {
+  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void {
     renderer.setRenderTarget(this.target);
     renderer.render(scene, camera);
-    if (overlay && overlayCam) {
-      const auto = renderer.autoClear;
-      const shadows = renderer.shadowMap.autoUpdate;
-      renderer.autoClear = false;
-      renderer.shadowMap.autoUpdate = false;
-      renderer.clearDepth();
-      renderer.render(overlay, overlayCam);
-      renderer.autoClear = auto;
-      renderer.shadowMap.autoUpdate = shadows;
-    }
     renderer.setRenderTarget(null);
     renderer.render(this.scene, this.cam);
   }
