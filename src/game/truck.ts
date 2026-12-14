@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GeoBuilder } from "./geo";
 import { basic, canvasTexture, lambert } from "./materials";
 import { blobShadow, vertexMat } from "./models";
-import { DEFAULT_LOOK, type TruckLook } from "./garage";
+import { type Colour, colourOf, DEFAULT_LOOK, type Slot, type TruckLook } from "./garage";
 
 /**
  * The player's dekotora: a Japanese cab-over truck with an aluminium wing box,
@@ -20,6 +20,10 @@ export interface TruckModel {
   glowMats: THREE.PointsMaterial[];
   brakeMat: THREE.MeshBasicMaterial;
   brakeGlow: THREE.PointsMaterial;
+  /** marker lamp pattern ("efeito das luzes") */
+  effect: string;
+  /** underglow neon: tube material, ground pools, colours and pattern */
+  neon: { mode: string; hues: THREE.Color[]; tubes: THREE.MeshBasicMaterial | null; pools: THREE.MeshBasicMaterial[] };
 }
 
 // ---------------------------------------------------------------------------
@@ -112,14 +116,24 @@ function goldCloud(g: G, x: number, y: number, s: number): void {
   g.fillRect(x - 1.3 * s, y, 4 * s, 0.9 * s);
 }
 
+/** Colour of the mural frames (set just before a mural is painted). */
+let frameCol = "#f6cf48";
+
+function shade(hex: string, k: number): string {
+  const c = new THREE.Color(hex);
+  if (k > 0) c.lerp(new THREE.Color(1, 1, 1), k);
+  else c.multiplyScalar(1 + k);
+  return `#${c.getHexString()}`;
+}
+
 function frame(g: G, w: number, h: number): void {
-  g.strokeStyle = "#6e430c";
+  g.strokeStyle = shade(frameCol, -0.6);
   g.lineWidth = 6;
   g.strokeRect(3, 3, w - 6, h - 6);
-  g.strokeStyle = "#f6cf48";
+  g.strokeStyle = frameCol;
   g.lineWidth = 3;
   g.strokeRect(3, 3, w - 6, h - 6);
-  g.strokeStyle = "#fff4c2";
+  g.strokeStyle = shade(frameCol, 0.6);
   g.lineWidth = 1;
   g.strokeRect(5, 5, w - 10, h - 10);
 }
@@ -258,9 +272,74 @@ function drawRearKoi(g: G): void {
   g.fillRect(49.5, 6, 1, 104);
 }
 
+/** The cab's stripe design, across the face and both doors (y = 56..112 of 120). */
+function stripes(g: G, w: number, P: Colour, design: string): void {
+  const s1 = P.s1 ?? "#1f4fa8";
+  const s2 = P.s2 ?? "#c8282b";
+  switch (design) {
+    case "double":
+      g.fillStyle = s1;
+      g.fillRect(0, 58, w, 5);
+      g.fillRect(0, 66, w, 5);
+      g.fillStyle = s2;
+      g.fillRect(0, 74, w, 2);
+      break;
+    case "wide":
+      g.fillStyle = s1;
+      g.fillRect(0, 56, w, 18);
+      g.fillStyle = s2;
+      g.fillRect(0, 63.5, w, 3);
+      break;
+    case "wave":
+      g.fillStyle = s1;
+      g.beginPath();
+      g.moveTo(0, 74);
+      for (let x = 0; x <= w; x += 2) g.lineTo(x, 61 + Math.sin(x / 7) * 3.5);
+      g.lineTo(w, 74);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = s2;
+      g.lineWidth = 2;
+      g.beginPath();
+      for (let x = 0; x <= w; x += 2) g.lineTo(x, 76 + Math.sin(x / 7 + 1.2) * 2);
+      g.stroke();
+      break;
+    case "flames": {
+      g.fillStyle = s2;
+      g.fillRect(0, 104, w, 8);
+      for (const [col, k] of [
+        [s2, 1],
+        [s1, 0.62],
+      ] as const) {
+        g.fillStyle = col;
+        g.beginPath();
+        g.moveTo(0, 112);
+        for (let x = 0; x < w; x += 12) {
+          const h = (28 + ((x * 7) % 17)) * k;
+          g.quadraticCurveTo(x + 2, 112 - h * 0.5, x + 6, 112 - h);
+          g.quadraticCurveTo(x + 7, 112 - h * 0.45, x + 12, 112 - 4 * k);
+        }
+        g.lineTo(w, 112);
+        g.closePath();
+        g.fill();
+      }
+      break;
+    }
+    case "plain":
+      g.fillStyle = s2;
+      g.fillRect(0, 66, w, 2);
+      break;
+    default:
+      g.fillStyle = s1;
+      g.fillRect(0, 60, w, 9);
+      g.fillStyle = s2;
+      g.fillRect(0, 70, w, 3);
+  }
+}
+
 /** Cab face: tinted windscreen with sun strip, white cab, stripes, headlights. */
-function drawCabFront(g: G, P: Paint): void {
-  g.fillStyle = P.body;
+function drawCabFront(g: G, P: Colour, stripe: string): void {
+  g.fillStyle = P.hex;
   g.fillRect(0, 0, 120, 120);
   // windscreen
   const ws = g.createLinearGradient(0, 8, 0, 52);
@@ -304,39 +383,10 @@ function drawCabFront(g: G, P: Paint): void {
   g.moveTo(68, 52);
   g.lineTo(98, 44);
   g.stroke();
-  // blue & red stripes
-  g.fillStyle = P.s1;
-  g.fillRect(0, 60, 120, 9);
-  g.fillStyle = P.s2;
-  g.fillRect(0, 70, 120, 3);
-  // grille
-  const gr = g.createLinearGradient(0, 76, 0, 100);
-  gr.addColorStop(0, "#f2f5f8");
-  gr.addColorStop(0.5, "#8d97a2");
-  gr.addColorStop(1, "#e4e9ee");
-  g.fillStyle = gr;
-  g.fillRect(24, 76, 72, 26);
-  g.fillStyle = "#2b2f36";
-  for (let y = 79; y < 100; y += 4) g.fillRect(27, y, 66, 2);
-  g.fillStyle = "#f6cf48";
-  g.beginPath();
-  g.arc(60, 89, 5, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "#c8202a";
-  g.beginPath();
-  g.arc(60, 89, 3, 0, Math.PI * 2);
-  g.fill();
-  // quad headlights + amber indicators
-  for (const x of [4, 100]) {
-    g.fillStyle = "#c9ced4";
-    g.fillRect(x, 78, 16, 22);
-    g.fillStyle = "#fffbe6";
-    g.fillRect(x + 2, 80, 12, 8);
-    g.fillRect(x + 2, 90, 12, 8);
-    g.fillStyle = "rgba(160,190,220,0.6)";
-    g.fillRect(x + 3, 81, 4, 3);
-    g.fillRect(x + 3, 91, 4, 3);
-  }
+  stripes(g, 120, P, stripe);
+  // grille opening and headlight recesses (the parts themselves are separate meshes)
+  g.fillStyle = "#1a1c20";
+  g.fillRect(22, 74, 76, 30);
   g.fillStyle = "#f59a1a";
   g.fillRect(4, 104, 16, 6);
   g.fillRect(100, 104, 16, 6);
@@ -346,8 +396,8 @@ function drawCabFront(g: G, P: Paint): void {
 }
 
 /** Cab door: window and door on the left of the image (the front of the cab). */
-function drawCabSide(g: G, P: Paint): void {
-  g.fillStyle = P.body;
+function drawCabSide(g: G, P: Colour, stripe: string): void {
+  g.fillStyle = P.hex;
   g.fillRect(0, 0, 110, 120);
   // door window and quarter glass
   g.fillStyle = "#15171b";
@@ -369,12 +419,9 @@ function drawCabSide(g: G, P: Paint): void {
   g.fillStyle = "#33505f";
   g.fillRect(86, 12, 16, 32);
   // stripes, matching the face
-  g.fillStyle = P.s1;
-  g.fillRect(0, 60, 110, 9);
-  g.fillStyle = P.s2;
-  g.fillRect(0, 70, 110, 3);
+  stripes(g, 110, P, stripe);
   // door shut lines, handle, little sakura crest
-  g.strokeStyle = P.line;
+  g.strokeStyle = P.line ?? "#8e8f8c";
   g.lineWidth = 1;
   g.strokeRect(4.5, 4.5, 78, 104);
   g.fillStyle = "#9aa2aa";
@@ -398,20 +445,20 @@ function drawCabSide(g: G, P: Paint): void {
 }
 
 /** Rear andon (light box) with the truck's name. */
-function drawAndon(g: G, a: Andon): void {
+function drawAndon(g: G, text: string, c: Colour): void {
   const bg = g.createLinearGradient(0, 0, 0, 26);
-  bg.addColorStop(0, a.top);
-  bg.addColorStop(1, a.bottom);
+  bg.addColorStop(0, c.hex);
+  bg.addColorStop(1, c.s1 ?? c.hex);
   g.fillStyle = bg;
   g.fillRect(0, 0, 128, 26);
   g.strokeStyle = "#f6cf48";
   g.lineWidth = 2;
   g.strokeRect(2, 2, 124, 22);
-  g.fillStyle = a.ink;
-  g.font = "bold 17px 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif";
+  g.fillStyle = c.ink ?? "#fff1a8";
+  g.font = `bold ${text.length > 3 ? 15 : 17}px 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif`;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(a.text, 64, 14);
+  g.fillText(text, 64, 14);
 }
 
 /** Side mural: red and white rays from a huge rising sun. */
@@ -766,55 +813,379 @@ function drawRearTiger(g: G): void {
   g.fillRect(49.5, 6, 1, 104);
 }
 
-interface Paint {
-  body: string;
-  s1: string;
-  s2: string;
-  line: string;
+/** Side mural: golden folding fans over a red ground with waves. */
+function drawSideFans(g: G): void {
+  const bg = g.createLinearGradient(0, 0, 0, 84);
+  bg.addColorStop(0, "#9a1018");
+  bg.addColorStop(1, "#d42a2a");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 256, 84);
+  // seigaiha (wave scales) pattern, faint
+  g.strokeStyle = "rgba(255,210,120,0.25)";
+  g.lineWidth = 1;
+  for (let y = 0; y < 90; y += 8) {
+    for (let x = (y / 8) % 2 ? 8 : 0; x < 270; x += 16) {
+      for (const r of [7, 4.5, 2]) {
+        g.beginPath();
+        g.arc(x, y, r, Math.PI, 0);
+        g.stroke();
+      }
+    }
+  }
+  const fan = (cx: number, cy: number, r: number, a: number, face: string) => {
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(a);
+    const n = 12;
+    for (let k = 0; k < n; k++) {
+      const a0 = Math.PI * (1.1 + (k / n) * 0.8);
+      const a1 = Math.PI * (1.1 + ((k + 1) / n) * 0.8);
+      g.fillStyle = k % 2 ? face : shade(face, -0.18);
+      g.beginPath();
+      g.moveTo(Math.cos(a0) * r * 0.3, Math.sin(a0) * r * 0.3);
+      g.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
+      g.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
+      g.lineTo(Math.cos(a1) * r * 0.3, Math.sin(a1) * r * 0.3);
+      g.closePath();
+      g.fill();
+    }
+    g.strokeStyle = "#5a3208";
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.arc(0, 0, r, Math.PI * 1.1, Math.PI * 1.9);
+    g.stroke();
+    g.fillStyle = "#d5141e";
+    g.beginPath();
+    g.arc(0, -r * 0.62, r * 0.16, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#3a2008";
+    for (let k = 0; k <= n; k++) {
+      const a0 = Math.PI * (1.1 + (k / n) * 0.8);
+      g.fillRect(Math.cos(a0) * r * 0.28 - 0.5, Math.sin(a0) * r * 0.28 - 0.5, 1, 1);
+    }
+    g.restore();
+  };
+  fan(48, 66, 44, -0.25, "#f3c53c");
+  fan(128, 58, 38, 0.1, "#f4f0e0");
+  fan(206, 70, 46, 0.3, "#f3c53c");
+  fan(90, 84, 30, 0.6, "#f2a0c0");
+  fan(168, 86, 30, -0.5, "#f2a0c0");
+  petals(g, 256, 84, 18, 41);
+  frame(g, 256, 84);
 }
 
-const PAINTS: Record<string, Paint> = {
-  "paint-white": { body: "#f4f3ee", s1: "#1f4fa8", s2: "#c8282b", line: "#8e8f8c" },
-  "paint-red": { body: "#c41e2a", s1: "#f6cf48", s2: "#1a1a1e", line: "#7a1018" },
-  "paint-jade": { body: "#1f7a5c", s1: "#f4f3ee", s2: "#f6cf48", line: "#0f4a38" },
-  "paint-navy": { body: "#1d2f6b", s1: "#f4f3ee", s2: "#d5141e", line: "#0e1a40" },
-  "paint-black": { body: "#18181c", s1: "#f6cf48", s2: "#c8202a", line: "#3a3a40" },
-};
-
-interface Andon {
-  text: string;
-  top: string;
-  bottom: string;
-  ink: string;
+/** Side mural: Raijin's storm, black clouds and golden lightning. */
+function drawSideThunder(g: G): void {
+  const bg = g.createLinearGradient(0, 0, 0, 84);
+  bg.addColorStop(0, "#140f2e");
+  bg.addColorStop(1, "#3a1f6a");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 256, 84);
+  let sd = 9;
+  const rnd = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);
+  // swirling clouds
+  for (let k = 0; k < 14; k++) {
+    const x = rnd() * 256;
+    const y = 8 + rnd() * 40;
+    const r = 8 + rnd() * 12;
+    g.fillStyle = k % 2 ? "#2c2650" : "#463c78";
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = "#7a6ab8";
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.arc(x, y, r * 0.6, 0.4, Math.PI * 1.6);
+    g.stroke();
+  }
+  const bolt = (x: number, y: number, len: number) => {
+    g.strokeStyle = "#fff6b0";
+    g.lineWidth = 3.4;
+    g.shadowColor = "#ffd23a";
+    g.shadowBlur = 6;
+    g.beginPath();
+    g.moveTo(x, y);
+    let cx = x;
+    let cy = y;
+    while (cy < y + len) {
+      cx += (rnd() - 0.5) * 18;
+      cy += 6 + rnd() * 6;
+      g.lineTo(cx, cy);
+    }
+    g.stroke();
+    g.shadowBlur = 0;
+    g.strokeStyle = "#f3c53c";
+    g.lineWidth = 1.2;
+    g.stroke();
+  };
+  bolt(40, 20, 64);
+  bolt(120, 30, 56);
+  bolt(200, 16, 70);
+  bolt(160, 40, 40);
+  // taiko drums ring of Raijin
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    const x = 84 + Math.cos(a) * 22;
+    const y = 34 + Math.sin(a) * 16;
+    g.fillStyle = "#c8202a";
+    g.beginPath();
+    g.arc(x, y, 5, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#f3c53c";
+    g.beginPath();
+    g.arc(x, y, 2.4, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = "#f3c53c";
+  g.font = "bold 20px 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("雷神", 226, 66);
+  frame(g, 256, 84);
 }
 
-const ANDONS: Record<string, Andon> = {
-  "andon-tokaido": { text: "東海道 丸", top: "#d61f2a", bottom: "#8d0f17", ink: "#fff1a8" },
-  "andon-ichiban": { text: "一番星", top: "#2a4aa0", bottom: "#121f55", ink: "#fff1a8" },
-  "andon-yume": { text: "夢街道", top: "#8a2ab0", bottom: "#3f0d5a", ink: "#ffe0f0" },
-  "andon-otoko": { text: "男一匹", top: "#2a2a30", bottom: "#0c0c0e", ink: "#f6cf48" },
-};
+/** Rear doors: rising sun rays. */
+function drawRearSun(g: G): void {
+  rays(g, 50, 70, 140, 28, "#c8202a", "#f6ead0");
+  g.fillStyle = "#d5141e";
+  g.beginPath();
+  g.arc(50, 70, 24, 0, Math.PI * 2);
+  g.fill();
+  goldCloud(g, 16, 22, 5);
+  goldCloud(g, 70, 30, 4);
+  g.fillStyle = "#14141a";
+  g.fillRect(40, 92, 20, 18);
+  g.fillStyle = "#f6cf48";
+  g.font = "bold 13px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("旭", 50, 101);
+  frame(g, 100, 116);
+  g.fillStyle = "rgba(0,0,0,0.35)";
+  g.fillRect(49.5, 6, 1, 104);
+}
+
+/** Rear doors: a rough sea climbing the doors. */
+function drawRearWaves(g: G): void {
+  const sky = g.createLinearGradient(0, 0, 0, 116);
+  sky.addColorStop(0, "#f2e6c0");
+  sky.addColorStop(1, "#c9d8e0");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 100, 116);
+  g.fillStyle = "#d5141e";
+  g.beginPath();
+  g.arc(72, 24, 12, 0, Math.PI * 2);
+  g.fill();
+  waves(g, 40, 100, 116, 16, 13);
+  goldCloud(g, 16, 18, 4);
+  frame(g, 100, 116);
+  g.fillStyle = "rgba(0,0,0,0.35)";
+  g.fillRect(49.5, 6, 1, 104);
+}
+
+/** Front grille in the chosen plating (one texture per design and colour). */
+function drawGrille(g: G, design: string, metal: string): void {
+  const W = 96;
+  const H = 36;
+  const hi = shade(metal, 0.55);
+  const lo = shade(metal, -0.45);
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, hi);
+  gr.addColorStop(0.5, lo);
+  gr.addColorStop(1, hi);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = "#16181c";
+  switch (design) {
+    case "honeycomb":
+      g.fillRect(4, 4, W - 8, H - 8);
+      g.fillStyle = gr;
+      for (let y = 5; y < H - 4; y += 5) {
+        for (let x = 5 + ((y / 5) % 2) * 3; x < W - 5; x += 6) {
+          g.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2;
+            g.lineTo(x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6);
+          }
+          g.closePath();
+          g.fill();
+        }
+      }
+      g.fillStyle = "#16181c";
+      for (let y = 5; y < H - 4; y += 5) for (let x = 5 + ((y / 5) % 2) * 3; x < W - 5; x += 6) g.fillRect(x - 1, y - 1, 2, 2);
+      break;
+    case "vertical":
+      for (let x = 6; x < W - 6; x += 7) g.fillRect(x, 4, 3, H - 8);
+      break;
+    case "mesh":
+      g.fillRect(4, 4, W - 8, H - 8);
+      g.strokeStyle = hi;
+      g.lineWidth = 1.4;
+      for (let k = -H; k < W; k += 6) {
+        g.beginPath();
+        g.moveTo(k, 4);
+        g.lineTo(k + H, H - 4);
+        g.moveTo(k + H, 4);
+        g.lineTo(k, H - 4);
+        g.stroke();
+      }
+      g.strokeStyle = metal;
+      g.lineWidth = 4;
+      g.strokeRect(2, 2, W - 4, H - 4);
+      break;
+    case "emblem":
+      for (let y = 5; y < H - 4; y += 4) g.fillRect(4, y, W - 8, 2);
+      rays(g, W / 2, H / 2, 40, 16, "rgba(200,32,42,0.85)", "rgba(246,207,72,0.85)");
+      g.fillStyle = metal;
+      g.fillRect(0, 0, W, 3);
+      g.fillRect(0, H - 3, W, 3);
+      g.fillStyle = "#f6cf48";
+      g.beginPath();
+      g.arc(W / 2, H / 2, 11, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#c8202a";
+      g.beginPath();
+      g.arc(W / 2, H / 2, 8, 0, Math.PI * 2);
+      g.fill();
+      break;
+    default:
+      // horizontal slats (also under the lamp row of the "lamps" grille)
+      for (let y = 4; y < H - 3; y += 5) g.fillRect(4, y, W - 8, 2.5);
+      if (design === "slats") {
+        g.fillStyle = "#f6cf48";
+        g.beginPath();
+        g.arc(W / 2, H / 2, 6, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#c8202a";
+        g.beginPath();
+        g.arc(W / 2, H / 2, 3.6, 0, Math.PI * 2);
+        g.fill();
+      }
+  }
+}
+
+/** One headlight cluster (left side; mirrored for the right), on a transparent ground. */
+function drawHeadlight(g: G, design: string, lens: string): void {
+  const W = 32;
+  const H = 44;
+  g.clearRect(0, 0, W, H);
+  const chromeRim = (draw: () => void) => {
+    g.fillStyle = "#c9ced4";
+    draw();
+  };
+  const glass = (x: number, y: number, w: number, h: number) => {
+    g.fillStyle = lens;
+    g.fillRect(x, y, w, h);
+    g.fillStyle = "rgba(255,255,255,0.55)";
+    g.fillRect(x + 1, y + 1, Math.max(2, w * 0.3), Math.max(2, h * 0.3));
+  };
+  const disc = (x: number, y: number, r: number) => {
+    g.fillStyle = "#c9ced4";
+    g.beginPath();
+    g.arc(x, y, r + 2, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = lens;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "rgba(255,255,255,0.6)";
+    g.beginPath();
+    g.arc(x - r * 0.35, y - r * 0.35, r * 0.35, 0, Math.PI * 2);
+    g.fill();
+  };
+  switch (design) {
+    case "round4":
+      disc(9, 15, 6.5);
+      disc(23, 15, 6.5);
+      g.fillStyle = "#f59a1a";
+      g.fillRect(4, 30, 24, 6);
+      break;
+    case "rect":
+      chromeRim(() => g.fillRect(1, 8, 30, 22));
+      glass(3, 10, 26, 18);
+      g.fillStyle = "#f59a1a";
+      g.fillRect(4, 33, 24, 5);
+      break;
+    case "tiger":
+      g.fillStyle = "#c9ced4";
+      g.beginPath();
+      g.moveTo(1, 10);
+      g.lineTo(31, 18);
+      g.lineTo(31, 32);
+      g.lineTo(1, 28);
+      g.closePath();
+      g.fill();
+      g.fillStyle = lens;
+      g.beginPath();
+      g.moveTo(3, 13);
+      g.lineTo(29, 20);
+      g.lineTo(29, 30);
+      g.lineTo(3, 26);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "rgba(255,255,255,0.55)";
+      g.fillRect(5, 15, 8, 3);
+      g.fillStyle = "#f59a1a";
+      g.fillRect(4, 34, 24, 5);
+      break;
+    case "biground":
+      disc(16, 18, 12);
+      g.fillStyle = "#f59a1a";
+      g.fillRect(6, 35, 20, 5);
+      break;
+    default:
+      chromeRim(() => g.fillRect(1, 2, 30, 34));
+      glass(4, 5, 24, 13);
+      glass(4, 21, 24, 13);
+      g.fillStyle = "#f59a1a";
+      g.fillRect(4, 38, 24, 5);
+  }
+}
+
+/** Mud flap with a kanji. */
+function drawFlap(g: G, kanji: string, c: Colour): void {
+  g.fillStyle = c.hex;
+  g.fillRect(0, 0, 32, 36);
+  g.fillStyle = c.ink ?? "#ffffff";
+  g.font = "bold 15px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(kanji, 16, 18);
+  g.strokeStyle = "#f6cf48";
+  g.lineWidth = 1.5;
+  g.strokeRect(2, 2, 28, 32);
+}
 
 const SIDES: Record<string, (g: G) => void> = {
-  "side-fuji": drawSideFuji,
-  "side-sun": drawSideSun,
-  "side-wave": drawSideWave,
-  "side-koi": drawSideKoi,
-  "side-moon": drawSideMoon,
+  fuji: drawSideFuji,
+  sun: drawSideSun,
+  wave: drawSideWave,
+  koi: drawSideKoi,
+  moon: drawSideMoon,
+  fans: drawSideFans,
+  thunder: drawSideThunder,
 };
 
 const REARS: Record<string, (g: G) => void> = {
-  "rear-koi": drawRearKoi,
-  "rear-fuji": drawRearFuji,
-  "rear-tiger": drawRearTiger,
+  koi: drawRearKoi,
+  fuji: drawRearFuji,
+  tiger: drawRearTiger,
+  sun: drawRearSun,
+  waves: drawRearWaves,
 };
 
-const LAMP_SETS: Record<string, number[]> = {
-  "lamps-rainbow": [0xffb020, 0xff3b2e, 0x4fe36a, 0x3aa0ff, 0xffe14a, 0xff6ad5],
-  "lamps-amber": [0xffb020, 0xffc640, 0xff9a10],
-  "lamps-ruby": [0xff3b2e, 0xff6a2a, 0xff2050],
-  "lamps-ice": [0x3aa0ff, 0xbfe6ff, 0x6ac8ff],
+const ANDON_TEXT: Record<string, string> = {
+  tokaido: "東海道 丸",
+  ichiban: "一番星",
+  yume: "夢街道",
+  otoko: "男一匹",
+  hokuto: "北斗星",
+  bakuso: "爆走一番",
+  aishu: "哀愁",
+  tenka: "天下御免",
 };
+
+const FLAP_TEXT: Record<string, string> = { yume: "夢", otoko: "男", ryu: "龍", samurai: "侍", matsuri: "祭", hana: "華" };
 
 /** Painted textures are made once per variant and shared between rebuilds. */
 const texCache = new Map<string, THREE.CanvasTexture>();
@@ -826,19 +1197,6 @@ function cachedTex(key: string, w: number, h: number, draw: (g: G) => void): THR
   }
   return t;
 }
-
-const flapTex = canvasTexture(32, 36, (g) => {
-  g.fillStyle = "#c8202a";
-  g.fillRect(0, 0, 32, 36);
-  g.fillStyle = "#ffffff";
-  g.font = "bold 13px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText("夢", 16, 18);
-  g.strokeStyle = "#f6cf48";
-  g.lineWidth = 1.5;
-  g.strokeRect(2, 2, 28, 32);
-});
 
 export const glowTex = canvasTexture(
   32,
@@ -854,25 +1212,35 @@ export const glowTex = canvasTexture(
   1,
 );
 
-// chrome and glass reflect a soft sky environment (set by setEnvironment)
-// (one material per plating: plain chrome, or gold for the "Tudo dourado" part)
-const chromeMats = new Map<string, THREE.MeshStandardMaterial>();
+/** Soft pool of light on the ground under the underglow neon. */
+const poolTex = canvasTexture(
+  32,
+  32,
+  (g) => {
+    const grd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grd.addColorStop(0, "rgba(255,255,255,1)");
+    grd.addColorStop(0.55, "rgba(255,255,255,0.7)");
+    grd.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 32, 32);
+  },
+  1,
+);
+
+// chrome and glass reflect a soft environment (set by setEnvironment); every
+// plating (chrome, gold, black chrome, anodised colours) is a vertex tint
 let envTex: THREE.Texture | null = null;
-function chromeMat(gold: boolean): THREE.MeshStandardMaterial {
-  const key = gold ? "gold" : "chrome";
-  let m = chromeMats.get(key);
-  if (!m) {
-    m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.92, roughness: gold ? 0.26 : 0.2, flatShading: true, envMapIntensity: 1.05, color: gold ? 0xffc24a : 0xffffff, envMap: envTex });
-    chromeMats.set(key, m);
-  }
-  return m;
+let chromeMaterial: THREE.MeshStandardMaterial | null = null;
+function chromeMat(): THREE.MeshStandardMaterial {
+  chromeMaterial ??= new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.92, roughness: 0.22, flatShading: true, envMapIntensity: 1.05, envMap: envTex });
+  return chromeMaterial;
 }
 
 export function setEnvironment(env: THREE.Texture): void {
   envTex = env;
-  for (const m of chromeMats.values()) {
-    m.envMap = env;
-    m.needsUpdate = true;
+  if (chromeMaterial) {
+    chromeMaterial.envMap = env;
+    chromeMaterial.needsUpdate = true;
   }
 }
 
@@ -889,79 +1257,51 @@ function plane(w: number, h: number, mat: THREE.Material, x: number, y: number, 
   return m;
 }
 
+const hexNum = (h: string) => new THREE.Color(h).getHex();
+
+type V3 = [number, number, number];
+type LampDir = "x" | "z" | "y";
+type LampSpot = [x: number, y: number, z: number, dir: LampDir, r: number];
+
 export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
   const group = new THREE.Group();
   const own: THREE.Material[] = [];
-  const paint = PAINTS[look.paint] ?? PAINTS["paint-white"];
-  const gold = look.chrome === "chrome-gold";
+  const col = (s: Slot) => colourOf(s, look[s].c);
+  const key = (s: Slot) => look[s].s;
+  const paint = col("cab");
   const body = new GeoBuilder();
   const shiny = new GeoBuilder();
+  /** always-lit bits (lenses of light bars) */
+  const bright = new GeoBuilder();
   const C = 0xc9cfd6; // chrome tint
   const CH = 0xf2f4f7;
   const GOLD = 0xf0c23a;
   const TIRE = 0x1a1a1d;
-  const AX: [number, number, number] = [0, 0, Math.PI / 2];
-  const AZ: [number, number, number] = [Math.PI / 2, 0, 0];
-
-  // chassis, wheels (dual rear axles), fuel tank, air tanks
-  body.box(2.0, 0.45, 10.4, 0x1f2023, [0, 0.95, 0]);
-  const wheel = (x: number, z: number, dual: boolean) => {
-    const out = Math.sign(x);
-    body.cyl(0.55, 0.55, dual ? 0.64 : 0.42, 18, TIRE, [x, 0.55, z], AX);
-    body.cyl(0.42, 0.42, dual ? 0.66 : 0.44, 18, 0x2a2a2e, [x, 0.55, z], AX);
-    shiny.cyl(0.36, 0.36, 0.05, 16, CH, [x + out * (dual ? 0.33 : 0.22), 0.55, z], AX);
-    shiny.cyl(0.14, 0.2, 0.16, 10, C, [x + out * (dual ? 0.38 : 0.27), 0.55, z], AX);
-    // hub nut ring
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      shiny.box(0.05, 0.05, 0.05, CH, [x + out * (dual ? 0.37 : 0.26), 0.55 + Math.sin(a) * 0.25, z + Math.cos(a) * 0.25]);
-    }
+  const AX: V3 = [0, 0, Math.PI / 2];
+  const AZ: V3 = [Math.PI / 2, 0, 0];
+  /** Plating of a part: metals go on the reflective builder, white paint on the body. */
+  const metal = (s: Slot) => {
+    const c = col(s);
+    const m = hexNum(c.hex);
+    const hi = new THREE.Color(m).lerp(new THREE.Color(1, 1, 1), 0.3).getHex();
+    const b = c.id === "white" ? body : shiny;
+    /** accent for tips and trims: gold, or chrome on gold parts */
+    const accent = c.id === "gold" ? CH : GOLD;
+    return { b, m, hi, accent };
   };
-  for (const x of [-1.03, 1.03]) {
-    wheel(x, -3.75, false);
-    wheel(x * 0.98, 2.45, true);
-    wheel(x * 0.98, 3.75, true);
-  }
+  const lampSpots: LampSpot[] = [];
+  const spot = (x: number, y: number, z: number, dir: LampDir, r = 0.08) => lampSpots.push([x, y, z, dir, r]);
+  const row = (x0: number, x1: number, step: number, y: number, z: number, dir: LampDir, r = 0.08) => {
+    for (let x = x0; x <= x1 + 1e-6; x += step) spot(x, y, z, dir, r);
+  };
+
+  // ------------------------------------------------------------------------
+  // chassis, cab shell, wing box (not customisable)
+  // ------------------------------------------------------------------------
+  body.box(2.0, 0.45, 10.4, 0x1f2023, [0, 0.95, 0]);
   shiny.cyl(0.33, 0.33, 1.5, 14, CH, [-1.0, 1.0, -1.7], AZ);
   shiny.cyl(0.2, 0.2, 0.9, 10, C, [1.0, 1.0, -1.4], AZ);
-
-  // cab shell (faces are covered by the painted planes below)
-  body.rbox(2.46, 2.5, 2.25, 0.16, new THREE.Color(paint.body).getHex(), [0, 2.42, -4.42]);
-  // big chrome front bumper with fog lamps and a lip
-  shiny.rbox(2.8, 0.55, 0.5, 0.16, C, [0, 0.86, -5.7]);
-  shiny.rbox(2.9, 0.12, 0.56, 0.05, CH, [0, 1.17, -5.7]);
-  shiny.rbox(2.5, 0.14, 0.4, 0.05, CH, [0, 0.52, -5.78]);
-  // chrome sun visor over the windscreen, with a lamp row
-  shiny.rbox(2.7, 0.18, 0.8, 0.07, CH, [0, 3.72, -5.4], [0.32, 0, 0]);
-  // fender mirrors on long stays, under-mirror
-  for (const x of [-1.38, 1.38]) {
-    shiny.cyl(0.025, 0.025, 1.0, 6, C, [x, 2.0, -5.6], [0.62, 0, 0]);
-    body.rbox(0.18, 0.34, 0.08, 0.03, 0x1b1c1f, [x, 2.45, -5.92]);
-    shiny.rbox(0.2, 0.36, 0.04, 0.02, C, [x, 2.45, -5.87]);
-  }
-  // roof: chrome crown with andon frame
-  shiny.rbox(2.36, 0.5, 0.9, 0.1, C, [0, 3.98, -4.75]);
-  shiny.rbox(2.5, 0.08, 1.0, 0.03, CH, [0, 4.25, -4.75]);
-  // yamato exhaust stacks behind the cab, with gold tips
-  for (const x of [-1.07, 1.07]) {
-    shiny.cyl(0.12, 0.12, 3.7, 10, CH, [x, 3.0, -3.12]);
-    shiny.cyl(0.15, 0.12, 0.3, 10, GOLD, [x, 4.95, -3.12]);
-    if (look.chrome === "chrome-stacks") {
-      // a second, taller pair just behind
-      shiny.cyl(0.12, 0.12, 4.3, 10, CH, [x, 3.3, -2.8]);
-      shiny.cyl(0.15, 0.12, 0.3, 10, GOLD, [x, 5.55, -2.8]);
-      shiny.box(0.1, 0.08, 0.36, C, [x, 4.2, -2.96]);
-    }
-  }
-  if (look.chrome === "chrome-crown") {
-    // tall chrome crown over the cab, with swept fins
-    shiny.rbox(2.6, 1.0, 0.36, 0.1, C, [0, 4.72, -5.02]);
-    shiny.rbox(2.8, 0.12, 0.42, 0.05, CH, [0, 5.24, -5.02]);
-    for (const x of [-1.42, 1.42]) shiny.rbox(0.1, 1.2, 0.34, 0.04, CH, [x, 4.66, -5.02], [0, 0, x > 0 ? -0.4 : 0.4]);
-    shiny.rbox(0.16, 0.9, 0.3, 0.05, GOLD, [0, 4.72, -5.2]);
-  }
-
-  // aluminium wing box with chrome trims and corner posts
+  body.rbox(2.46, 2.5, 2.25, 0.16, hexNum(paint.hex), [0, 2.42, -4.42]);
   shiny.rbox(2.5, 2.95, 8.1, 0.1, 0xa9b1ba, [0, 2.78, 1.45]);
   for (const x of [-1.27, 1.27]) {
     shiny.rbox(0.1, 0.16, 8.15, 0.04, CH, [x, 4.24, 1.45]);
@@ -981,31 +1321,418 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
   for (const x of [1.02, 1.32]) shiny.cyl(0.03, 0.03, 2.9, 6, CH, [x, 2.6, 5.66]);
   for (let y = 1.3; y < 4.0; y += 0.35) shiny.cyl(0.022, 0.022, 0.32, 5, CH, [1.17, y, 5.66], AX);
   shiny.rbox(2.55, 0.68, 0.34, 0.1, C, [0, 4.76, 5.36]);
-  // side guards ("sode"): chrome skirts between the wheels
-  for (const x of [-1.25, 1.25]) {
-    shiny.rbox(0.14, 0.42, 4.6, 0.07, C, [x, 1.06, -0.55]);
-    shiny.rbox(0.16, 0.08, 4.62, 0.03, GOLD, [x, 1.3, -0.55]);
+
+  // ------------------------------------------------------------------------
+  // wheels
+  // ------------------------------------------------------------------------
+  {
+    const w = metal("wheels");
+    const design = key("wheels");
+    const wheel = (x: number, z: number, dual: boolean) => {
+      const out = Math.sign(x);
+      const face = x + out * (dual ? 0.33 : 0.22);
+      body.cyl(0.55, 0.55, dual ? 0.64 : 0.42, 18, TIRE, [x, 0.55, z], AX);
+      body.cyl(0.42, 0.42, dual ? 0.66 : 0.44, 18, 0x2a2a2e, [x, 0.55, z], AX);
+      const nuts = (rad: number) => {
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          w.b.box(0.05, 0.05, 0.05, w.hi, [face + out * 0.04, 0.55 + Math.sin(a) * rad, z + Math.cos(a) * rad]);
+        }
+      };
+      switch (design) {
+        case "spokes":
+        case "star": {
+          const n = design === "star" ? 5 : 6;
+          body.cyl(0.36, 0.36, 0.04, 16, 0x15161a, [face, 0.55, z], AX);
+          w.b.cyl(0.38, 0.38, 0.05, 16, w.m, [face - out * 0.01, 0.55, z], AX);
+          for (let k = 0; k < n; k++) {
+            const a = (k / n) * Math.PI * 2;
+            w.b.box(0.06, design === "star" ? 0.16 : 0.07, 0.34, w.hi, [face + out * 0.03, 0.55 + Math.sin(a) * 0.17, z + Math.cos(a) * 0.17], [-a, 0, 0]);
+          }
+          w.b.cyl(0.1, 0.13, 0.14, 10, w.hi, [face + out * 0.06, 0.55, z], AX);
+          break;
+        }
+        case "vented":
+          w.b.cyl(0.36, 0.36, 0.05, 16, w.m, [face, 0.55, z], AX);
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * Math.PI * 2 + 0.2;
+            body.cyl(0.06, 0.06, 0.06, 8, 0x111114, [face + out * 0.01, 0.55 + Math.sin(a) * 0.24, z + Math.cos(a) * 0.24], AX);
+          }
+          w.b.cyl(0.12, 0.16, 0.12, 10, w.hi, [face + out * 0.05, 0.55, z], AX);
+          break;
+        case "dome":
+          w.b.ico(0.38, w.m, [face, 0.55, z], [0.32, 1, 1]);
+          w.b.cyl(0.06, 0.08, 0.06, 8, w.accent, [face + out * 0.12, 0.55, z], AX);
+          break;
+        default:
+          w.b.cyl(0.36, 0.36, 0.05, 16, w.hi, [face, 0.55, z], AX);
+          w.b.cyl(0.14, 0.2, 0.16, 10, w.m, [face + out * 0.05, 0.55, z], AX);
+          nuts(0.25);
+      }
+    };
+    for (const x of [-1.03, 1.03]) {
+      wheel(x, -3.75, false);
+      wheel(x * 0.98, 2.45, true);
+      wheel(x * 0.98, 3.75, true);
+    }
   }
-  // fishtail rear bumper: layered chrome with swept-up fins
-  shiny.rbox(2.9, 0.64, 0.52, 0.16, C, [0, 0.86, 5.8]);
-  shiny.rbox(3.0, 0.12, 0.58, 0.05, CH, [0, 1.22, 5.8]);
-  shiny.rbox(2.4, 0.16, 0.32, 0.05, CH, [0, 0.43, 5.84]);
-  for (const x of [-1.55, 1.55]) shiny.rbox(0.42, 0.14, 0.5, 0.05, CH, [x, 1.36, 5.8], [0, 0, x > 0 ? 0.45 : -0.45]);
 
-  group.add(new THREE.Mesh(body.build(), vertexMat));
-  group.add(new THREE.Mesh(shiny.build(), chromeMat(gold)));
+  // ------------------------------------------------------------------------
+  // front bumper
+  // ------------------------------------------------------------------------
+  {
+    const m = metal("fbumper");
+    switch (key("fbumper")) {
+      case "funadeco":
+        m.b.rbox(3.0, 0.8, 0.8, 0.3, m.m, [0, 0.82, -5.85]);
+        m.b.rbox(3.1, 0.12, 0.86, 0.05, m.hi, [0, 1.26, -5.85]);
+        m.b.rbox(2.6, 0.2, 0.7, 0.08, m.hi, [0, 0.38, -5.95]);
+        for (const x of [-1.55, 1.55]) m.b.rbox(0.3, 0.7, 0.6, 0.12, m.m, [x, 0.86, -5.75], [0, x > 0 ? 0.4 : -0.4, 0]);
+        row(-1.25, 1.25, 0.25, 0.82, -6.26, "z", 0.075);
+        row(-1.0, 1.0, 0.25, 1.06, -6.22, "z", 0.06);
+        break;
+      case "sandan":
+        m.b.rbox(3.0, 0.28, 0.9, 0.08, m.m, [0, 0.55, -5.85]);
+        m.b.rbox(2.9, 0.3, 0.7, 0.08, m.hi, [0, 0.86, -5.75]);
+        m.b.rbox(2.8, 0.25, 0.5, 0.08, m.m, [0, 1.15, -5.65]);
+        row(-1.3, 1.3, 0.26, 0.55, -6.31, "z", 0.07);
+        row(-1.2, 1.2, 0.3, 0.86, -6.11, "z", 0.07);
+        row(-1.1, 1.1, 0.275, 1.15, -5.91, "z", 0.06);
+        break;
+      case "kaku":
+        m.b.rbox(2.9, 0.75, 0.6, 0.05, m.m, [0, 0.85, -5.75]);
+        m.b.rbox(2.95, 0.08, 0.64, 0.02, m.hi, [0, 1.24, -5.75]);
+        row(-1.2, 1.2, 0.3, 0.7, -6.06, "z", 0.08);
+        row(-1.2, 1.2, 0.3, 1.0, -6.06, "z", 0.08);
+        break;
+      case "spoiler":
+        m.b.rbox(2.8, 0.45, 0.5, 0.14, m.m, [0, 0.92, -5.7]);
+        m.b.rbox(3.0, 0.06, 0.9, 0.02, m.hi, [0, 0.62, -5.85]);
+        row(-1.2, 1.2, 0.3, 0.92, -5.96, "z", 0.07);
+        break;
+      default:
+        m.b.rbox(2.8, 0.55, 0.5, 0.16, m.m, [0, 0.86, -5.7]);
+        m.b.rbox(2.9, 0.12, 0.56, 0.05, m.hi, [0, 1.17, -5.7]);
+        m.b.rbox(2.5, 0.14, 0.4, 0.05, m.hi, [0, 0.52, -5.78]);
+        row(-1.2, 1.2, 0.3, 0.86, -5.97, "z", 0.08);
+        if (key("fbumper") === "wings") {
+          for (const x of [-1.6, 1.6]) {
+            m.b.rbox(0.42, 0.14, 0.5, 0.05, m.hi, [x, 1.3, -5.7], [0, 0, x > 0 ? 0.45 : -0.45]);
+            m.b.rbox(0.1, 0.62, 0.1, 0.03, m.m, [x * 0.92, 1.5, -5.7]);
+            spot(x * 0.92, 1.88, -5.76, "z", 0.07);
+            spot(x * 0.92, 1.6, -5.76, "z", 0.06);
+          }
+        }
+    }
+  }
 
+  // ------------------------------------------------------------------------
+  // grille and headlights (over the painted cab face)
+  // ------------------------------------------------------------------------
+  {
+    const m = metal("grille");
+    const design = key("grille");
+    const big = design === "emblem";
+    const gw = big ? 1.5 : 1.42;
+    const gh = big ? 0.62 : 0.52;
+    m.b.rbox(gw + 0.1, gh + 0.1, 0.07, 0.03, m.m, [0, 1.835, -5.575]);
+    const gTex = cachedTex(`grille-${design}-${col("grille").id}`, 96, 36, (g) => drawGrille(g, design, col("grille").hex));
+    const gMat = lambert({ map: gTex, flatShading: false });
+    own.push(gMat);
+    group.add(plane(gw, gh, gMat, 0, 1.835, -5.615, Math.PI));
+    if (design === "lamps") row(-0.6, 0.6, 0.15, 1.835, -5.63, "z", 0.045);
+    const lens = col("headlights");
+    const hTex = cachedTex(`head-${key("headlights")}-${lens.id}`, 32, 44, (g) => drawHeadlight(g, key("headlights"), lens.hex));
+    const hMat = lambert({ map: hTex, flatShading: false, transparent: true, alphaTest: 0.5 });
+    own.push(hMat);
+    // seen from the front the truck's left (-x) is on the right of the picture
+    group.add(plane(0.34, 0.46, hMat, 0.944, 1.86, -5.558, Math.PI));
+    group.add(plane(0.34, 0.46, hMat, -0.944, 1.86, -5.558, Math.PI, true));
+  }
+
+  // ------------------------------------------------------------------------
+  // sun visor
+  // ------------------------------------------------------------------------
+  {
+    const m = metal("visor");
+    switch (key("visor")) {
+      case "long":
+        m.b.rbox(2.9, 0.16, 1.3, 0.06, m.m, [0, 3.74, -5.6], [0.25, 0, 0]);
+        row(-1.25, 1.25, 0.25, 3.92, -6.24, "z", 0.07);
+        break;
+      case "double":
+        m.b.rbox(2.7, 0.18, 0.8, 0.07, m.m, [0, 3.72, -5.4], [0.32, 0, 0]);
+        m.b.rbox(2.8, 0.14, 0.9, 0.06, m.hi, [0, 4.05, -5.5], [0.32, 0, 0]);
+        row(-1.15, 1.15, 0.23, 3.83, -5.78, "z", 0.07);
+        row(-1.2, 1.2, 0.24, 4.18, -5.93, "z", 0.065);
+        break;
+      case "wing":
+        m.b.rbox(3.3, 0.14, 1.0, 0.06, m.m, [0, 3.74, -5.45], [0.3, 0, 0]);
+        for (const x of [-1.65, 1.65]) m.b.rbox(0.08, 0.42, 0.9, 0.03, m.hi, [x, 3.62, -5.45], [0.3, 0, 0]);
+        row(-1.44, 1.44, 0.24, 3.9, -5.93, "z", 0.07);
+        break;
+      case "none":
+        break;
+      default:
+        m.b.rbox(2.7, 0.18, 0.8, 0.07, m.m, [0, 3.72, -5.4], [0.32, 0, 0]);
+        row(-1.15, 1.15, 0.23, 3.83, -5.78, "z", 0.07);
+        if (key("visor") === "lamps") row(-1.1, 1.1, 0.22, 3.62, -5.76, "z", 0.06);
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // cab roof
+  // ------------------------------------------------------------------------
+  const andonC = col("andon");
+  const andonTex = cachedTex(`andon-${key("andon")}-${andonC.id}`, 128, 26, (g) => drawAndon(g, ANDON_TEXT[key("andon")] ?? "東海道 丸", andonC));
+  const andon = basic({ map: andonTex });
+  own.push(andon);
+  {
+    const m = metal("roof");
+    const design = key("roof");
+    m.b.rbox(2.36, 0.5, 0.9, 0.1, m.m, [0, 3.98, -4.75]);
+    m.b.rbox(2.5, 0.08, 1.0, 0.03, m.hi, [0, 4.25, -4.75]);
+    group.add(plane(2.2, 0.42, andon, 0, 3.98, -5.21, Math.PI));
+    row(-1.1, 1.1, 0.22, 4.31, -5.22, "z", 0.06);
+    if (design === "crown") {
+      m.b.rbox(2.6, 1.0, 0.36, 0.1, m.m, [0, 4.72, -5.02]);
+      m.b.rbox(2.8, 0.12, 0.42, 0.05, m.hi, [0, 5.24, -5.02]);
+      for (const x of [-1.42, 1.42]) m.b.rbox(0.1, 1.2, 0.34, 0.04, m.hi, [x, 4.66, -5.02], [0, 0, x > 0 ? -0.4 : 0.4]);
+      m.b.rbox(0.16, 0.9, 0.3, 0.05, m.accent, [0, 4.72, -5.2]);
+      row(-1.15, 1.15, 0.23, 4.95, -5.22, "z", 0.08);
+      row(-1.15, 1.15, 0.23, 4.5, -5.22, "z", 0.07);
+    } else if (design === "horns") {
+      m.b.rbox(1.6, 0.12, 0.5, 0.04, m.m, [0, 4.33, -4.7]);
+      for (const [x, len] of [
+        [-0.5, 0.9],
+        [0, 1.15],
+        [0.5, 0.75],
+      ]) {
+        m.b.cyl(0.17, 0.04, len, 12, m.hi, [x, 4.5, -4.6 - len / 2], [-Math.PI / 2, 0, 0]);
+        m.b.cyl(0.18, 0.18, 0.03, 12, m.accent, [x, 4.5, -4.6 - len], [Math.PI / 2, 0, 0]);
+      }
+    } else if (design === "double") {
+      m.b.rbox(2.3, 0.5, 0.55, 0.08, m.m, [0, 4.56, -4.9]);
+      m.b.rbox(2.42, 0.07, 0.6, 0.03, m.hi, [0, 4.84, -4.9]);
+      group.add(plane(2.1, 0.4, andon, 0, 4.56, -5.185, Math.PI));
+      row(-1.05, 1.05, 0.21, 4.88, -5.2, "z", 0.06);
+    } else if (design === "lightbar") {
+      m.b.rbox(2.4, 0.32, 0.3, 0.08, m.m, [0, 4.46, -4.85]);
+      for (const x of [-0.9, -0.3, 0.3, 0.9]) {
+        m.b.cyl(0.16, 0.16, 0.1, 14, m.hi, [x, 4.46, -5.02], AZ);
+        bright.cyl(0.12, 0.12, 0.1, 14, 0xfff4cf, [x, 4.46, -5.06], AZ);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // fender mirrors
+  // ------------------------------------------------------------------------
+  {
+    const m = metal("mirrors");
+    const design = key("mirrors");
+    for (const x of [-1.38, 1.38]) {
+      if (design === "bus") {
+        m.b.cyl(0.03, 0.03, 1.2, 6, m.m, [x * 1.02, 2.3, -5.9], [1.05, 0, 0]);
+        m.b.cyl(0.03, 0.03, 0.5, 6, m.m, [x, 1.75, -5.55], [0.3, 0, 0]);
+        body.cyl(0.22, 0.22, 0.06, 14, 0x1b1c1f, [x * 1.05, 2.6, -6.38], AZ);
+        m.b.cyl(0.24, 0.24, 0.04, 14, m.hi, [x * 1.05, 2.6, -6.34], AZ);
+        continue;
+      }
+      m.b.cyl(0.025, 0.025, 1.0, 6, m.m, [x, 2.0, -5.6], [0.62, 0, 0]);
+      if (design === "double") {
+        m.b.cyl(0.025, 0.025, 0.9, 6, m.m, [x, 2.15, -5.55], [0.3, 0, 0]);
+        body.rbox(0.24, 0.46, 0.08, 0.03, 0x1b1c1f, [x, 2.5, -5.94]);
+        m.b.rbox(0.26, 0.48, 0.04, 0.02, m.hi, [x, 2.5, -5.89]);
+      } else {
+        body.rbox(0.18, 0.34, 0.08, 0.03, 0x1b1c1f, [x, 2.45, -5.92]);
+        m.b.rbox(0.2, 0.36, 0.04, 0.02, m.hi, [x, 2.45, -5.87]);
+      }
+      if (design === "lamps") {
+        for (let t = -0.4; t <= 0.41; t += 0.2) spot(x + Math.sign(x) * 0.05, 2.0 + 0.814 * t, -5.6 - 0.581 * t, "x", 0.05);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // exhaust stacks
+  // ------------------------------------------------------------------------
+  {
+    const m = metal("stacks");
+    const design = key("stacks");
+    for (const x of [-1.07, 1.07]) {
+      switch (design) {
+        case "none":
+          break;
+        case "tall":
+          m.b.cyl(0.12, 0.12, 4.6, 10, m.m, [x, 3.45, -3.12]);
+          m.b.cyl(0.15, 0.12, 0.3, 10, m.accent, [x, 5.85, -3.12]);
+          break;
+        case "bent":
+          m.b.cyl(0.12, 0.12, 3.5, 10, m.m, [x, 2.9, -3.12]);
+          m.b.cyl(0.12, 0.12, 0.8, 10, m.m, [x, 4.9, -2.81], [0.9, 0, 0]);
+          m.b.cyl(0.15, 0.12, 0.26, 10, m.accent, [x, 5.15, -2.5], [0.9, 0, 0]);
+          break;
+        case "fat":
+          m.b.cyl(0.2, 0.2, 3.6, 12, m.m, [x, 2.95, -3.12]);
+          m.b.cyl(0.28, 0.2, 0.36, 12, m.accent, [x, 4.92, -3.12]);
+          break;
+        default:
+          m.b.cyl(0.12, 0.12, 3.7, 10, m.m, [x, 3.0, -3.12]);
+          m.b.cyl(0.15, 0.12, 0.3, 10, m.accent, [x, 4.95, -3.12]);
+          if (design === "quad") {
+            m.b.cyl(0.12, 0.12, 4.3, 10, m.m, [x, 3.3, -2.8]);
+            m.b.cyl(0.15, 0.12, 0.3, 10, m.accent, [x, 5.55, -2.8]);
+            m.b.box(0.1, 0.08, 0.36, m.hi, [x, 4.2, -2.96]);
+          }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // side guards ("sode" bumpers) between the wheels
+  // ------------------------------------------------------------------------
+  {
+    const m = metal("guard");
+    for (const x of [-1.25, 1.25]) {
+      switch (key("guard")) {
+        case "funadeco":
+          m.b.rbox(0.32, 0.75, 4.7, 0.16, m.m, [x * 1.04, 0.98, -0.55]);
+          m.b.rbox(0.36, 0.1, 4.74, 0.04, m.accent, [x * 1.04, 1.38, -0.55]);
+          break;
+        case "bars":
+          m.b.rbox(0.1, 0.08, 4.6, 0.03, m.m, [x, 1.32, -0.55]);
+          m.b.rbox(0.1, 0.08, 4.6, 0.03, m.m, [x, 0.78, -0.55]);
+          for (let z = -2.75; z <= 1.66; z += 0.35) m.b.box(0.06, 0.54, 0.06, m.hi, [x, 1.05, z]);
+          break;
+        case "double":
+          m.b.rbox(0.12, 0.14, 4.6, 0.05, m.m, [x, 1.25, -0.55]);
+          m.b.rbox(0.12, 0.14, 4.6, 0.05, m.m, [x, 0.9, -0.55]);
+          break;
+        case "plain":
+          m.b.box(0.08, 0.6, 4.6, m.m, [x, 0.98, -0.55]);
+          break;
+        default:
+          m.b.rbox(0.14, 0.42, 4.6, 0.07, m.m, [x, 1.06, -0.55]);
+          m.b.rbox(0.16, 0.08, 4.62, 0.03, m.accent, [x, 1.3, -0.55]);
+      }
+    }
+    // lamps along the guards (both sides)
+    const g = key("guard");
+    const gx = g === "funadeco" ? 1.47 : 1.33;
+    const gy = g === "bars" ? 1.32 : g === "double" ? 1.25 : g === "funadeco" ? 1.0 : 1.06;
+    for (let z = -2.6; z <= 1.6; z += 0.38) {
+      spot(-gx, gy, z, "x", 0.07);
+      spot(gx, gy, z, "x", 0.07);
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // rear bumper and tail lamps
+  // ------------------------------------------------------------------------
+  let face = 6.06;
+  let tailY = 0.98;
+  {
+    const m = metal("rbumper");
+    switch (key("rbumper")) {
+      case "sandan":
+        m.b.rbox(2.8, 0.25, 0.5, 0.08, m.m, [0, 1.2, 5.75]);
+        m.b.rbox(2.9, 0.3, 0.7, 0.08, m.hi, [0, 0.9, 5.85]);
+        m.b.rbox(3.0, 0.28, 0.9, 0.08, m.m, [0, 0.6, 5.95]);
+        face = 6.2;
+        tailY = 0.9;
+        row(-1.3, 1.3, 0.2, 0.6, 6.41, "z", 0.065);
+        row(-1.2, 1.2, 0.24, 1.2, 6.01, "z", 0.06);
+        break;
+      case "straight":
+        m.b.rbox(2.7, 0.45, 0.45, 0.12, m.m, [0, 0.85, 5.78]);
+        m.b.rbox(2.8, 0.08, 0.5, 0.03, m.hi, [0, 1.1, 5.78]);
+        face = 6.0;
+        tailY = 0.85;
+        break;
+      case "kaku":
+        m.b.rbox(2.9, 0.8, 0.6, 0.05, m.m, [0, 0.9, 5.8]);
+        m.b.rbox(2.95, 0.08, 0.64, 0.02, m.hi, [0, 1.32, 5.8]);
+        face = 6.1;
+        tailY = 1.1;
+        row(-1.32, 1.32, 0.22, 0.72, 6.11, "z", 0.07);
+        break;
+      default:
+        m.b.rbox(2.9, 0.64, 0.52, 0.16, m.m, [0, 0.86, 5.8]);
+        m.b.rbox(3.0, 0.12, 0.58, 0.05, m.hi, [0, 1.22, 5.8]);
+        m.b.rbox(2.4, 0.16, 0.32, 0.05, m.hi, [0, 0.43, 5.84]);
+        for (const x of [-1.55, 1.55]) m.b.rbox(0.42, 0.14, 0.5, 0.05, m.hi, [x, 1.36, 5.8], [0, 0, x > 0 ? 0.45 : -0.45]);
+        row(-1.3, 1.3, 0.2, 0.62, 6.08, "z", 0.065);
+        if (key("rbumper") === "bigwings") {
+          for (const x of [-1.62, 1.62]) {
+            m.b.rbox(0.14, 1.2, 0.46, 0.05, m.m, [x, 1.9, 5.8], [0, 0, x > 0 ? -0.25 : 0.25]);
+            m.b.rbox(0.18, 0.08, 0.5, 0.03, m.accent, [x - Math.sign(x) * 0.14, 2.5, 5.8]);
+            for (let k = 0; k < 4; k++) spot(x - Math.sign(x) * (0.03 + k * 0.07), 1.5 + k * 0.27, 6.04, "z", 0.065);
+          }
+        }
+    }
+    // mud flaps behind the rear wheels
+    const fc = col("flaps");
+    const flapTex = cachedTex(`flap-${key("flaps")}-${fc.id}`, 32, 36, (g) => drawFlap(g, FLAP_TEXT[key("flaps")] ?? "夢", fc));
+    const flapMat = lambert({ map: flapTex, flatShading: false, side: THREE.DoubleSide });
+    own.push(flapMat);
+    for (const x of [-1.0, 1.0]) group.add(plane(0.78, 0.9, flapMat, x, 0.56, 4.62));
+  }
+  const tail = new GeoBuilder();
+  const tailPts: number[] = [];
+  {
+    const c = col("tail");
+    const red = hexNum(c.hex);
+    const alt = c.hues ? hexNum(c.hues[1]) : red;
+    const z = face + 0.01;
+    const round = (xs: number[], y: number, r: number) =>
+      xs.forEach((x, i) => {
+        tail.cyl(r, r, 0.08, 14, Math.abs(x) > 1.0 && i % 2 === 0 ? alt : red, [x, y, z], AZ);
+        tailPts.push(x, y, z + 0.07);
+      });
+    switch (key("tail")) {
+      case "round8":
+        round([-1.3, -1.06, -0.82, -0.58, 0.58, 0.82, 1.06, 1.3], tailY, 0.1);
+        break;
+      case "rect":
+        for (const x of [-1.08, -0.6, 0.6, 1.08]) {
+          tail.box(0.4, 0.22, 0.08, Math.abs(x) > 1 ? alt : red, [x, tailY, z]);
+          tailPts.push(x, tailY, z + 0.07);
+        }
+        break;
+      case "stacked":
+        round([-1.24, -1.0, -0.76, 0.76, 1.0, 1.24], tailY + 0.11, 0.09);
+        round([-1.24, -1.0, -0.76, 0.76, 1.0, 1.24], tailY - 0.11, 0.09);
+        break;
+      case "big":
+        round([-1.12, -0.7, 0.7, 1.12], tailY, 0.17);
+        break;
+      default:
+        round([-1.24, -0.95, -0.66, 0.66, 0.95, 1.24], tailY, 0.12);
+    }
+  }
+
+  // ------------------------------------------------------------------------
   // painted faces
+  // ------------------------------------------------------------------------
   const flat = (map: THREE.Texture) => {
     const m = lambert({ map, flatShading: false });
     own.push(m);
     return m;
   };
-  const cabFront = cachedTex(`front-${look.paint}`, 120, 120, (g) => drawCabFront(g, paint));
-  const cabSide = cachedTex(`side-${look.paint}`, 110, 120, (g) => drawCabSide(g, paint));
-  const sideMural = cachedTex(look.side, 256, 84, SIDES[look.side] ?? drawSideFuji);
-  const rearMural = cachedTex(look.rear, 100, 116, REARS[look.rear] ?? drawRearKoi);
-  const andonTex = cachedTex(look.andon, 128, 26, (g) => drawAndon(g, ANDONS[look.andon] ?? ANDONS["andon-tokaido"]));
+  const stripe = key("cab");
+  const cabFront = cachedTex(`front-${paint.id}-${stripe}`, 120, 120, (g) => drawCabFront(g, paint, stripe));
+  const cabSide = cachedTex(`side-${paint.id}-${stripe}`, 110, 120, (g) => drawCabSide(g, paint, stripe));
+  const frameSide = col("side");
+  const sideMural = cachedTex(`mural-${key("side")}-${frameSide.id}`, 256, 84, (g) => {
+    frameCol = frameSide.hex;
+    (SIDES[key("side")] ?? drawSideFuji)(g);
+  });
+  const frameRear = col("rear");
+  const rearMural = cachedTex(`rear-${key("rear")}-${frameRear.id}`, 100, 116, (g) => {
+    frameCol = frameRear.hex;
+    (REARS[key("rear")] ?? drawRearKoi)(g);
+  });
   group.add(plane(2.36, 2.42, flat(cabFront), 0, 2.42, -5.552, Math.PI));
   // the door is drawn on the left of the image: mirror it on the right-hand side
   group.add(plane(2.12, 2.42, flat(cabSide), 1.234, 2.42, -4.42, Math.PI / 2, true));
@@ -1014,63 +1741,60 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
   group.add(plane(7.75, 2.6, side, 1.257, 2.78, 1.45, Math.PI / 2));
   group.add(plane(7.75, 2.6, side, -1.257, 2.78, 1.45, -Math.PI / 2));
   group.add(plane(2.3, 2.72, flat(rearMural), 0, 2.76, 5.512));
-  const andon = basic({ map: andonTex });
-  own.push(andon);
   group.add(plane(2.35, 0.48, andon, 0, 4.76, 5.535));
-  group.add(plane(2.2, 0.42, andon, 0, 3.98, -5.21, Math.PI));
-  const flapMat = lambert({ map: flapTex, flatShading: false, side: THREE.DoubleSide });
-  own.push(flapMat);
-  for (const x of [-1.0, 1.0]) group.add(plane(0.78, 0.9, flapMat, x, 0.56, 4.62));
+
+  group.add(new THREE.Mesh(body.build(), vertexMat));
+  group.add(new THREE.Mesh(shiny.build(), chromeMat()));
+  const brightMat = basic({ vertexColors: true });
+  own.push(brightMat);
+  group.add(new THREE.Mesh(bright.build(), brightMat));
 
   // ------------------------------------------------------------------------
-  // round marker lamps in 3 chasing groups (+ glow halos)
+  // marker lamps in 3 groups (+ glow halos), animated by animateTruck
   // ------------------------------------------------------------------------
+  // the fixed rows: top edges of the box, box crown, rear frame, posts, andon box
+  for (let z = -2.2; z <= 5.3; z += 0.55) {
+    spot(-1.33, 4.38, z, "x", 0.09);
+    spot(1.33, 4.38, z, "x", 0.09);
+  }
+  row(-1.2, 1.2, 0.24, 4.62, -2.28, "z", 0.08);
+  row(-1.15, 1.15, 0.23, 4.36, 5.64, "z", 0.08);
+  for (let y = 1.5; y <= 4.1; y += 0.32) {
+    spot(-1.27, y, 5.58, "z", 0.07);
+    spot(1.27, y, 5.58, "z", 0.07);
+  }
+  row(-1.1, 1.1, 0.275, 5.12, 5.36, "y", 0.07);
+  const lampKind = key("lamps");
+  if (lampKind === "loaded") {
+    // a second ring round the bottom of the box and up its front corners
+    for (let z = -2.2; z <= 5.3; z += 0.55) {
+      spot(-1.33, 1.45, z, "x", 0.08);
+      spot(1.33, 1.45, z, "x", 0.08);
+    }
+    for (let y = 1.7; y <= 4.0; y += 0.33) {
+      spot(-1.36, y, -2.58, "x", 0.07);
+      spot(1.36, y, -2.58, "x", 0.07);
+    }
+  }
   const groups = [new GeoBuilder(), new GeoBuilder(), new GeoBuilder()];
   const halos: number[][] = [[], [], []];
   const haloCols: number[][] = [[], [], []];
-  const hues = LAMP_SETS[look.lamps] ?? LAMP_SETS["lamps-rainbow"];
+  const hues = (col("lamps").hues ?? [col("lamps").hex]).map(hexNum);
   const tmp = new THREE.Color();
-  let k = 0;
-  /** dir: "x" lamps face sideways, "z" face back/forward, "y" sit on top. */
-  const lamp = (x: number, y: number, z: number, dir: "x" | "z" | "y", r = 0.09, hue?: number) => {
+  const scale = lampKind === "big" ? 1.35 : 1;
+  lampSpots.forEach(([x, y, z, dir, r0], k) => {
     const gi = k % 3;
-    const h = hue ?? hues[k % hues.length];
+    const h = hues[k % hues.length];
+    const r = r0 * scale;
     const rot = dir === "x" ? AX : dir === "z" ? AZ : undefined;
-    groups[gi].cyl(r, r, 0.07, 10, h, [x, y, z], rot);
-    halos[gi].push(x + (dir === "x" ? Math.sign(x) * 0.06 : 0), y + (dir === "y" ? 0.05 : 0), z + (dir === "z" ? Math.sign(z) * 0.06 : 0));
+    if (lampKind === "square") groups[gi].box(r * 1.8, 0.07, r * 1.8, h, [x, y, z], rot);
+    else if (lampKind === "bullet") groups[gi].cyl(r * 0.7, r, 0.22, 10, h, [x, y, z], rot);
+    else groups[gi].cyl(r, r, 0.07, 10, h, [x, y, z], rot);
+    const out = lampKind === "bullet" ? 0.14 : 0.06;
+    halos[gi].push(x + (dir === "x" ? Math.sign(x) * out : 0), y + (dir === "y" ? out : 0), z + (dir === "z" ? Math.sign(z) * out : 0));
     tmp.setHex(h);
     haloCols[gi].push(tmp.r, tmp.g, tmp.b);
-    k++;
-  };
-  // along the top edges of the box and the side guards
-  for (let z = -2.2; z <= 5.3; z += 0.55) {
-    lamp(-1.33, 4.38, z, "x");
-    lamp(1.33, 4.38, z, "x");
-  }
-  for (let z = -2.6; z <= 1.6; z += 0.38) {
-    lamp(-1.33, 1.06, z, "x", 0.07);
-    lamp(1.33, 1.06, z, "x", 0.07);
-  }
-  // box crown and cab crown, facing back / forward
-  for (let x = -1.2; x <= 1.21; x += 0.24) lamp(x, 4.62, -2.28, "z", 0.08);
-  for (let x = -1.1; x <= 1.11; x += 0.22) lamp(x, 4.31, -5.22, "z", 0.06);
-  for (let x = -1.15; x <= 1.16; x += 0.23) lamp(x, 3.83, -5.78, "z", 0.07);
-  if (look.chrome === "chrome-crown") {
-    for (let x = -1.15; x <= 1.16; x += 0.23) {
-      lamp(x, 4.95, -5.22, "z", 0.08);
-      lamp(x, 4.5, -5.22, "z", 0.07);
-    }
-  }
-  // rear frame top, both rear posts, andon box edge
-  for (let x = -1.15; x <= 1.16; x += 0.23) lamp(x, 4.36, 5.64, "z", 0.08);
-  for (let y = 1.5; y <= 4.1; y += 0.32) {
-    lamp(-1.27, y, 5.58, "z", 0.07);
-    lamp(1.27, y, 5.58, "z", 0.07);
-  }
-  for (let x = -1.1; x <= 1.11; x += 0.275) lamp(x, 5.12, 5.36, "y", 0.07);
-  // front bumper and rear bumper lamp rows
-  for (let x = -1.2; x <= 1.21; x += 0.3) lamp(x, 0.86, -5.97, "z", 0.08, hues[0]);
-  for (let x = -1.3; x <= 1.31; x += 0.2) lamp(x, 0.62, 6.08, "z", 0.065);
+  });
   const lightMats = groups.map(() => basic({ vertexColors: true }));
   own.push(...lightMats);
   groups.forEach((gb, i) => group.add(new THREE.Mesh(gb.build(), lightMats[i])));
@@ -1085,13 +1809,7 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
     group.add(p);
   });
 
-  // round tail / brake lamps on the rear bumper
-  const tail = new GeoBuilder();
-  const tailPts: number[] = [];
-  for (const x of [-1.24, -0.95, -0.66, 0.66, 0.95, 1.24]) {
-    tail.cyl(0.12, 0.12, 0.08, 14, 0xff2a1a, [x, 0.98, 6.07], AZ);
-    tailPts.push(x, 0.98, 6.14);
-  }
+  // tail / brake lamps
   const brakeMat = basic({ vertexColors: true, color: 0x777777 });
   own.push(brakeMat);
   group.add(new THREE.Mesh(tail.build(), brakeMat));
@@ -1103,10 +1821,96 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
   group.add(bp);
   own.push(brakeGlow);
 
+  // ------------------------------------------------------------------------
+  // underglow neon: tubes under the chassis and pools of light on the ground
+  // ------------------------------------------------------------------------
+  const neon: TruckModel["neon"] = { mode: key("neon"), hues: (col("neon").hues ?? [col("neon").hex]).map((h) => new THREE.Color(h)), tubes: null, pools: [] };
+  if (neon.mode !== "none") {
+    const tubeMat = basic({ color: neon.hues[0] });
+    own.push(tubeMat);
+    const tubes = new GeoBuilder();
+    for (const x of [-0.98, 0.98]) tubes.box(0.06, 0.06, 10, 0xffffff, [x, 0.68, 0]);
+    for (const z of [-5.1, 5.1]) tubes.box(1.9, 0.06, 0.06, 0xffffff, [0, 0.68, z]);
+    group.add(new THREE.Mesh(tubes.build(), tubeMat));
+    neon.tubes = tubeMat;
+    // pools spill out on both sides of the truck, where they can be seen
+    const poolGeo = new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2);
+    for (let i = 0; i < 5; i++) {
+      const m = new THREE.MeshBasicMaterial({ map: poolTex, color: neon.hues[0], transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending });
+      own.push(m);
+      for (const x of [-1.25, 0, 1.25]) {
+        const pool = new THREE.Mesh(poolGeo, m);
+        pool.position.set(x, 0.05, -4.6 + i * 2.3);
+        pool.renderOrder = 1;
+        pool.userData.sharedGeometry = !(i === 0 && x === 0);
+        group.add(pool);
+      }
+      neon.pools.push(m);
+    }
+  }
+
   const shadow = blobShadow(2.7, 11.6);
   shadow.userData.sharedGeometry = true;
   group.add(shadow);
-  return { group, own, lightMats, glowMats, brakeMat, brakeGlow };
+  return { group, own, lightMats, glowMats, brakeMat, brakeGlow, effect: key("effect"), neon };
+}
+
+const tmpCol = new THREE.Color();
+
+/**
+ * Animates the marker lamps (per the "efeito" part) and the underglow neon.
+ * `size` scales the glow sprites (canvas size, PS1 buffer, night).
+ */
+export function animateTruck(t: TruckModel, time: number, size: number, night: boolean): void {
+  let lv: number[];
+  switch (t.effect) {
+    case "blink": {
+      const on = Math.floor(time * 2.4) % 2 === 0 ? 1 : 0.32;
+      lv = [on, on, on];
+      break;
+    }
+    case "alt": {
+      const p = Math.floor(time * 3) % 2;
+      lv = [0, 1, 2].map((i) => ((i % 2) === p ? 1 : 0.4));
+      break;
+    }
+    case "breathe": {
+      const v = 0.62 + 0.38 * Math.sin(time * 2.2);
+      lv = [v, v, v];
+      break;
+    }
+    case "steady":
+      lv = [1, 1, 1];
+      break;
+    default: {
+      const c = Math.floor(time * 6) % 3;
+      lv = [0, 1, 2].map((i) => (i === c ? 1 : 0.5));
+    }
+  }
+  const dim = night ? 0.5 : 0.3;
+  t.lightMats.forEach((m, i) => m.color.setScalar(lv[i]));
+  t.glowMats.forEach((m, i) => {
+    m.opacity = Math.max(0.08, dim + (0.85 - dim) * ((lv[i] - 0.5) / 0.5));
+    m.size = 0.85 * size;
+  });
+  const n = t.neon;
+  if (!n.tubes) return;
+  const hue = (k: number) => {
+    if (n.hues.length === 1) return tmpCol.copy(n.hues[0]);
+    const f = (((time * 0.5 + k) % n.hues.length) + n.hues.length) % n.hues.length;
+    const i = Math.floor(f);
+    return tmpCol.copy(n.hues[i]).lerp(n.hues[(i + 1) % n.hues.length], f - i);
+  };
+  const base = night ? 1 : 0.7;
+  n.pools.forEach((m, i) => {
+    let v = 1;
+    if (n.mode === "pulse") v = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 3));
+    if (n.mode === "chase") v = 0.25 + 0.75 * Math.max(0, Math.cos(((time * 1.6 - i / 5) % 1) * Math.PI * 2));
+    m.color.copy(hue(i * 0.15));
+    m.opacity = base * v;
+  });
+  const tv = n.mode === "pulse" ? 0.55 + 0.45 * Math.sin(time * 3) : 1;
+  n.tubes.color.copy(hue(0)).multiplyScalar(tv);
 }
 
 /** Frees a truck's geometries and its own materials (shared textures stay cached). */

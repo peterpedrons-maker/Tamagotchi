@@ -109,6 +109,7 @@ export class GeoBuilder {
   }
 
   build(): THREE.BufferGeometry {
+    if (!this.parts.length) return new THREE.BufferGeometry();
     const merged = mergeGeometries(this.parts, false);
     if (!merged) throw new Error("GeoBuilder: merge failed");
     merged.computeBoundingSphere();

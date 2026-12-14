@@ -8,12 +8,19 @@ Dois modos, escolhidos no menu principal (as telas deslizam de uma para a outra)
 - **Carreira:** a viagem de Tóquio a Osaka, etapa por etapa, com frete, carteira e recordes
 - **Modo livre:** você monta a viagem (paisagem, horário, estação, trânsito e distância),
   uma estrada nova a cada partida, sem frete nem pressa
-- **Oficina:** o dinheiro da carreira compra peças para o caminhão (`src/game/garage.ts`):
-  pintura da cabine, mural lateral, porta traseira, cor das luzes, placa andon e cromados
-  (quatro escapamentos, coroa alta ou tudo dourado). Dá para experimentar cada peça no
-  caminhão antes de comprar, e cada peça instalada soma "estilo", um bônus em % no frete
-  das entregas da carreira. A oficina é um galpão por dentro (`src/game/workshop.ts`),
-  com a câmera girando até a parte do caminhão que está sendo trocada
+- **Oficina:** uma garagem de tuning onde o dinheiro da carreira compra peças
+  (`src/game/garage.ts`, interior em `src/game/workshop.ts`). O caminhão é dividido em
+  19 peças com os nomes reais, em quatro áreas:
+  - **Frente:** pintura da cabine, grade frontal, faróis, para-choque dianteiro,
+    viseira, teto da cabine, retrovisores e letreiro (andon)
+  - **Lateral:** painel lateral (mural), saia lateral, escapamentos, rodas e para-lamas
+  - **Traseira:** porta traseira (mural), para-choque traseiro, lanternas e luz de freio
+  - **Luzes:** luzes de marcação, efeito das luzes e neon de baixo
+
+  A navegação é por setas, no estilo NFSU2: uma linha para a área, outra para a
+  peça e outra para o formato. Cada formato é comprado uma vez, e depois a cor é
+  escolhida de graça. Dá para ver no caminhão antes de comprar; a câmera vai até a
+  peça. Cada formato instalado soma "estilo", um bônus em % no frete da carreira
 
 A carreira é uma viagem tranquila de Tóquio a Osaka pela Tōkaidō, dividida em 6 etapas
 (`src/game/stages.ts`), cada uma com paisagem, carga, horário do dia e trânsito próprios:
@@ -69,7 +76,8 @@ que paga os enfeites da oficina.
   para-choque
 - A estrada e as casas japonesas são feitas por código; carros, caminhões,
   árvores, casas e prédios das cidades são modelos CC0 (Kenney e Quaternius)
-- Rádio do caminhão com músicas japonesas do Maou-Damashii (音楽：魔王魂) e efeitos
+- Rádio do caminhão com músicas japonesas do Maou-Damashii (音楽：魔王魂), com voz
+  (J-pop e anime) e instrumentais, e efeitos
   sonoros gravados; créditos em `public/audio/CREDITS.txt`
 
 ## Rodar localmente

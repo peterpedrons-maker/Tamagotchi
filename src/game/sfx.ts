@@ -12,12 +12,18 @@ export interface Track {
 
 /** Menu / arrival music. */
 const MENU: Track = { file: "shiroi-kiro.mp3", title: "Shiroi Kiro (白い帰路)", artist: "Maou-Damashii" };
-/** Radio playlist: Japanese tracks by Maou-Damashii (music: 魔王魂). */
+/** Radio playlist: Japanese songs (with vocals) and instrumentals by Maou-Damashii (music: 魔王魂). */
 const PLAYLIST: Track[] = [
+  { file: "yoake-no-highway.mp3", title: "Yoake no Highway (夜明けのHighway)", artist: "Maou-Damashii" },
   { file: "hatsumode.mp3", title: "Hatsumōde (初詣)", artist: "Maou-Damashii" },
+  { file: "sakurabiyori.mp3", title: "Sakurabiyori (桜日和)", artist: "Maou-Damashii" },
   { file: "wa-no-wa.mp3", title: "Wa no Wa (和の輪)", artist: "Maou-Damashii" },
+  { file: "tsuki-to-okami.mp3", title: "Tsuki to Ōkami (月と狼)", artist: "Maou-Damashii" },
   { file: "yuhi-no-oka.mp3", title: "Yūhi no Shizumu Oka e (夕日の沈む丘へ)", artist: "Maou-Damashii" },
+  { file: "shirogane-no-kobune.mp3", title: "Shirogane no Kobune (白銀の小舟)", artist: "Maou-Damashii" },
   { file: "yureru-chochin.mp3", title: "Yureru Chōchin (揺れる提灯)", artist: "Maou-Damashii" },
+  { file: "shinkiro.mp3", title: "Sore wa Shinkirō Datta (それは蜃気楼だった)", artist: "Maou-Damashii" },
+  { file: "karenai-hana.mp3", title: "Karenai Hana (枯れない花)", artist: "Maou-Damashii" },
   MENU,
 ];
 

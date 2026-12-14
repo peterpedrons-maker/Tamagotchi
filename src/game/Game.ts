@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { type CarSpec, makeCar, pickCarSpec } from "./models";
-import { disposeTruck, glowTex, makeTruck, setEnvironment, type TruckModel } from "./truck";
-import { type Garage, loadGarage, MAX_STYLE, part, saveGarage, type Slot, SLOTS, slotParts, styleOf, type TruckLook } from "./garage";
+import { animateTruck, disposeTruck, glowTex, makeTruck, setEnvironment, type TruckModel } from "./truck";
+import { AREAS, cloneLook, colourOf, type Fit, type Garage, loadGarage, MAX_STYLE, PALETTES as PART_PALETTES, saveGarage, shapeOf, type Slot, SLOT, slotsOf, styleOf, type TruckLook } from "./garage";
 import { CAR_LEN, makeTrain, type Train } from "./railway";
 import { setTextureTime } from "./pixel";
 import { Sfx, type Track as Song } from "./sfx";
@@ -41,7 +41,7 @@ import {
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.13 · garagem";
+const VERSION = "0.14 · peças";
 
 /** Stations along the route ribbon: position, kanji, name. */
 const STATIONS = routeStations();
@@ -196,8 +196,8 @@ export class Game {
   private truck!: TruckModel;
   /** Workshop: parts owned and fitted; `trying` is the part previewed in the shop. */
   private garage: Garage = loadGarage();
-  private shopSlot: Slot = "paint";
-  private trying: string | null = null;
+  private shopSlot: Slot = "cab";
+  private trying: Fit | null = null;
   private cars: Car[] = [];
   private trains: Train[] = [];
   private hudEl!: HTMLElement;
@@ -552,6 +552,7 @@ export class Game {
       if (e.key === "f" || e.key === "F") this.toggleRetro();
       if (this.state !== "play") {
         if (this.screenId === "press" && (e.key === " " || e.key === "Enter")) this.showMain();
+        else if (this.screenId === "shop" && e.key !== "Escape" && e.key !== "Backspace") this.shopKey(e.key);
         else if (e.key === "Escape" || e.key === "Backspace") {
           if (this.screenId === "howto") this.showOptions();
           else if (this.screenId === "shop") this.leaveShop();
@@ -767,57 +768,97 @@ export class Game {
 
   // --- workshop -----------------------------------------------------------------
 
-  /** Where the shop camera looks for each slot: 0 = behind the truck, π = in front. */
-  private static SHOP_VIEW: Record<Slot, number> = {
-    paint: 2.45,
-    side: 1.75,
-    rear: 0.55,
-    lamps: 0.95,
-    andon: 0.25,
-    chrome: 2.75,
+  /**
+   * Where the shop camera looks for each part: `a` = angle round the truck
+   * (0 = behind, π = in front, π/2 = right-hand side), `r` = distance (0 = the
+   * whole truck), `y`/`z` = the point looked at.
+   */
+  private static SHOP_VIEW: Record<Slot, { a: number; r: number; y: number; z: number }> = {
+    cab: { a: 2.55, r: 0, y: 2, z: 0 },
+    grille: { a: 3.0, r: 7.5, y: 1.8, z: -5.6 },
+    headlights: { a: 2.8, r: 7.5, y: 1.8, z: -5.6 },
+    fbumper: { a: 2.7, r: 8.5, y: 1.0, z: -5.8 },
+    visor: { a: 2.75, r: 8.5, y: 3.6, z: -5.4 },
+    roof: { a: 2.6, r: 9.5, y: 4.2, z: -4.8 },
+    mirrors: { a: 2.35, r: 8.5, y: 2.3, z: -5.6 },
+    andon: { a: 2.95, r: 9, y: 4.0, z: -5.0 },
+    side: { a: 1.62, r: 0, y: 2.8, z: 1.2 },
+    guard: { a: 1.62, r: 10, y: 1.1, z: -0.5 },
+    stacks: { a: 2.1, r: 10, y: 3.6, z: -3.1 },
+    wheels: { a: 1.8, r: 8, y: 0.7, z: -3.4 },
+    flaps: { a: 0.85, r: 8, y: 0.7, z: 4.4 },
+    rear: { a: 0.28, r: 11, y: 2.7, z: 5.5 },
+    rbumper: { a: 0.35, r: 8.5, y: 1.0, z: 5.9 },
+    tail: { a: 0.18, r: 7.5, y: 1.0, z: 6.0 },
+    lamps: { a: 0.95, r: 0, y: 2, z: 0 },
+    effect: { a: 1.25, r: 0, y: 2, z: 0 },
+    neon: { a: 1.25, r: 13, y: 0.6, z: 0 },
   };
 
   private shopAngle = 0.4;
+  private shopDist = 0;
+  private shopLook = new THREE.Vector3();
   /** The workshop interior (built the first time the shop opens). */
   private workshop: Workshop | null = null;
   private preShopFov = 0;
 
-  /** The workshop: pick a slot, try parts on the truck, buy and fit them. */
+  /** The fit shown on the current part: the preview if any, else what is fitted. */
+  private shopFit(): Fit {
+    return this.trying ?? this.garage.look[this.shopSlot];
+  }
+
+  /**
+   * The workshop, NFSU2-style: one row of arrows per level — area (front, side,
+   * rear, lights), the part, its shape — then the colours of that shape.
+   */
   private showShop(animate = true): void {
+    const def = SLOT[this.shopSlot];
     if (this.screenId !== "shop") {
       this.preShopFov = this.camera.fov;
-      this.shopAngle = Game.SHOP_VIEW[this.shopSlot] + 0.9;
+      this.shopAngle = Game.SHOP_VIEW[this.shopSlot].a + 0.9;
+      this.shopDist = 0;
+      this.shopLook.set(0, 0, 0);
     }
     this.workshop ??= new Workshop();
     setEnvironment(this.workshop.environment(this.renderer));
     this.toMenus();
-    const slot = this.shopSlot;
-    const fitted = this.garage.look[slot];
-    const sel = part(this.trying ?? fitted)!;
-    const owned = this.garage.owned.includes(sel.id);
+    const area = AREAS.find((a) => a.id === def.area)!;
+    const areaIdx = AREAS.indexOf(area);
+    const parts = slotsOf(def.area);
+    const partIdx = parts.indexOf(def);
+    const fitted = this.garage.look[this.shopSlot];
+    const fit = this.shopFit();
+    const shape = shapeOf(this.shopSlot, fit.s)!;
+    const shapeIdx = def.shapes.indexOf(shape);
+    const owned = this.garage.owned.includes(shape.id);
     const style = styleOf(this.garage.look);
-    const tabs = SLOTS.map(
-      (s) => `<button class="shop-tab${s.id === slot ? " on" : ""}" data-a="t-${s.id}"><span class="jp">${s.jp}</span>${s.label}</button>`,
-    ).join("");
-    const cards = slotParts(slot)
-      .map((p) => {
-        const has = this.garage.owned.includes(p.id);
-        const state = p.id === fitted ? `<span class="pc-state on">EM USO</span>` : has ? `<span class="pc-state">✔ SEU</span>` : `<span class="pc-price">${yen(p.price)}</span>`;
-        const sw = p.swatch.map((c) => `<i style="background:${c}"></i>`).join("");
-        return `<button class="part-card${p.id === sel.id ? " sel" : ""}${!has && p.price > this.wallet ? " dear" : ""}" data-a="p-${p.id}">
-          <span class="pc-sw">${sw}</span>
-          <span class="pc-name">${p.name}</span>
-          <span class="pc-style">${p.style ? `estilo +${p.style}%` : "de fábrica"}</span>
-          ${state}
-        </button>`;
-      })
-      .join("");
+    const palette = PART_PALETTES[def.palette];
+    const status = owned
+      ? fitted.s === fit.s
+        ? `<span class="sh-tag on">INSTALADO</span>`
+        : `<span class="sh-tag">✔ SEU</span>`
+      : `<span class="sh-price${shape.price > this.wallet ? " dear" : ""}">${yen(shape.price)}</span>`;
+    const colours =
+      def.palette === "none"
+        ? ""
+        : `<div class="shop-colours">
+            <span class="sc-label">COR <b>${colourOf(this.shopSlot, fit.c).name}</b></span>
+            <div class="sc-row">${palette
+              .map((c) => {
+                const fill = c.hues ? `linear-gradient(135deg, ${c.hues.join(", ")})` : c.s1 ? `linear-gradient(180deg, ${c.hex} 55%, ${c.s1} 55%)` : c.hex;
+                return `<button class="sc${c.id === fit.c ? " on" : ""}" data-a="c-${c.id}" style="background:${fill}" aria-label="${c.name}"></button>`;
+              })
+              .join("")}</div>
+          </div>`;
+    const same = fitted.s === fit.s && fitted.c === fit.c;
     let act: string;
-    if (sel.id === fitted) act = `<button class="big-btn alt" data-a="act" disabled>EM USO NO CAMINHÃO</button>`;
-    else if (owned) act = `<button class="big-btn" data-a="act">USAR ESTA PEÇA</button>`;
-    else if (sel.price <= this.wallet) act = `<button class="big-btn buy" data-a="act">COMPRAR · ${yen(sel.price)}</button>`;
-    else act = `<button class="big-btn alt" data-a="act" disabled>FALTAM ${yen(sel.price - this.wallet)}</button>`;
-    const prevScroll = this.hud.overlayBody.querySelector<HTMLElement>(".shop-parts")?.scrollLeft ?? 0;
+    if (same) act = `<button class="big-btn alt" data-a="act" disabled>INSTALADO NO CAMINHÃO</button>`;
+    else if (owned) act = `<button class="big-btn" data-a="act">INSTALAR</button>`;
+    else if (shape.price <= this.wallet) act = `<button class="big-btn buy" data-a="act">COMPRAR E INSTALAR · ${yen(shape.price)}</button>`;
+    else act = `<button class="big-btn alt" data-a="act" disabled>FALTAM ${yen(shape.price - this.wallet)}</button>`;
+    const arrows = (cls: string, prev: string, next: string, mid: string) =>
+      `<div class="sel-row ${cls}"><button class="sel-arrow" data-a="${prev}">◀</button><div class="sel-mid">${mid}</div><button class="sel-arrow" data-a="${next}">▶</button></div>`;
+    const dots = (n: number, i: number) => `<span class="sel-dots">${Array.from({ length: n }, (_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</span>`;
     this.screen(
       "shop",
       "title sub shop",
@@ -832,72 +873,90 @@ export class Game {
           <span class="ss-bar"><i style="width:${(style / MAX_STYLE) * 100}%"></i></span>
           <span class="ss-val">+${style}% no frete</span>
         </div>
-        <div class="shop-tabs">${tabs}</div>
-        <div class="shop-parts">${cards}</div>
-        <div class="shop-desc"><b>${sel.name}</b> ${sel.desc}</div>
+        ${arrows("area", "a-prev", "a-next", `<span class="sel-jp">${area.jp}</span><b>${area.label.toUpperCase()}</b>${dots(AREAS.length, areaIdx)}`)}
+        ${arrows("part", "p-prev", "p-next", `<b>${def.label}</b><span class="sel-sub"><span class="jp">${def.jp}</span> · ${partIdx + 1}/${parts.length}</span>`)}
+        ${arrows("shape", "s-prev", "s-next", `<b>${shape.name}</b><span class="sel-sub">${shape.style ? `estilo +${shape.style}%` : "de fábrica"} · ${shapeIdx + 1}/${def.shapes.length}</span>${status}`)}
+        <div class="shop-desc">${shape.desc}</div>
+        ${colours}
         ${act}
       </div>`,
       this.shopActions(),
       animate,
     );
-    const list = this.hud.overlayBody.querySelector<HTMLElement>(".shop-parts");
-    if (list) {
-      list.scrollLeft = prevScroll;
-      const card = list.querySelector<HTMLElement>(".part-card.sel");
-      if (card && (card.offsetLeft < list.scrollLeft || card.offsetLeft + card.offsetWidth > list.scrollLeft + list.clientWidth)) {
-        list.scrollLeft = card.offsetLeft - 8;
-      }
-    }
   }
 
   private shopActions(): Record<string, () => void> {
+    const def = SLOT[this.shopSlot];
+    const areaIdx = AREAS.findIndex((a) => a.id === def.area);
+    const parts = slotsOf(def.area);
+    const step = (n: number, i: number, d: number) => (i + d + n) % n;
+    const goSlot = (s: Slot) => {
+      this.tryFit(null);
+      this.shopSlot = s;
+      this.sfx.click();
+      this.showShop(false);
+    };
+    const goShape = (d: number) => {
+      const fit = this.shopFit();
+      const i = def.shapes.findIndex((p) => p.key === fit.s);
+      const next = def.shapes[step(def.shapes.length, i, d)];
+      this.tryFit({ s: next.key, c: fit.c });
+      this.sfx.click();
+      this.showShop(false);
+    };
     const a: Record<string, () => void> = {
       back: () => this.leaveShop(),
       act: () => this.shopAct(),
+      "a-prev": () => goSlot(slotsOf(AREAS[step(AREAS.length, areaIdx, -1)].id)[0].id),
+      "a-next": () => goSlot(slotsOf(AREAS[step(AREAS.length, areaIdx, 1)].id)[0].id),
+      "p-prev": () => goSlot(parts[step(parts.length, parts.indexOf(def), -1)].id),
+      "p-next": () => goSlot(parts[step(parts.length, parts.indexOf(def), 1)].id),
+      "s-prev": () => goShape(-1),
+      "s-next": () => goShape(1),
     };
-    for (const s of SLOTS) {
-      a[`t-${s.id}`] = () => {
-        this.shopSlot = s.id;
-        this.tryPart(null);
+    for (const c of PART_PALETTES[def.palette]) {
+      a[`c-${c.id}`] = () => {
+        this.tryFit({ s: this.shopFit().s, c: c.id });
         this.showShop(false);
       };
-    }
-    for (const s of SLOTS) {
-      for (const p of slotParts(s.id)) {
-        a[`p-${p.id}`] = () => {
-          this.tryPart(p.id === this.garage.look[s.id] ? null : p.id);
-          this.showShop(false);
-        };
-      }
     }
     return a;
   }
 
-  /** Shows a part on the truck without buying it (null: back to the fitted parts). */
-  private tryPart(id: string | null): void {
-    if (id === this.trying) return;
-    this.trying = id;
-    const look = { ...this.garage.look };
-    if (id) look[part(id)!.slot] = id;
+  /** Keyboard in the shop: ←/→ shape, ↑/↓ part, Enter installs. */
+  private shopKey(k: string): void {
+    const map: Record<string, string> = { ArrowLeft: "s-prev", ArrowRight: "s-next", ArrowUp: "p-prev", ArrowDown: "p-next", Enter: "act", q: "a-prev", e: "a-next" };
+    const act = map[k];
+    if (act) this.shopActions()[act]?.();
+  }
+
+  /** Shows a fit on the current part without buying it (null: back to what is fitted). */
+  private tryFit(fit: Fit | null): void {
+    const fitted = this.garage.look[this.shopSlot];
+    if (fit && fit.s === fitted.s && fit.c === fitted.c) fit = null;
+    if (fit === this.trying || (fit && this.trying && fit.s === this.trying.s && fit.c === this.trying.c)) return;
+    this.trying = fit;
+    const look = cloneLook(this.garage.look);
+    if (fit) look[this.shopSlot] = { ...fit };
     this.setTruck(look);
   }
 
   private shopAct(): void {
-    const id = this.trying;
-    if (!id) return;
-    const p = part(id)!;
-    if (!this.garage.owned.includes(id)) {
-      if (p.price > this.wallet) return;
-      this.wallet -= p.price;
+    const fit = this.trying;
+    if (!fit) return;
+    const shape = shapeOf(this.shopSlot, fit.s)!;
+    if (!this.garage.owned.includes(shape.id)) {
+      if (shape.price > this.wallet) return;
+      this.wallet -= shape.price;
       try {
         localStorage.setItem(WALLET_KEY, String(this.wallet));
       } catch {
         /* storage unavailable */
       }
-      this.garage.owned.push(id);
-      this.sfx.horn();
+      this.garage.owned.push(shape.id);
     }
-    this.garage.look[p.slot] = id;
+    this.sfx.horn();
+    this.garage.look[this.shopSlot] = { ...fit };
     saveGarage(this.garage);
     this.trying = null;
     this.showShop(false);
@@ -905,7 +964,7 @@ export class Game {
   }
 
   private leaveShop(): void {
-    this.tryPart(null);
+    this.tryFit(null);
     if (this.envTex) setEnvironment(this.envTex);
     if (this.preShopFov) {
       this.camera.fov = this.preShopFov;
@@ -1543,15 +1602,11 @@ export class Game {
     // on the yard the truck points along its path; on the road it just leans into lane changes
     const steer = this.phase === "road" ? this.latVel * 0.02 : Math.atan2(this.latVel, Math.max(2, this.speed));
     truck.group.rotation.set(Math.atan(track.slopeAt(this.s)), -track.headingAt(this.s) - steer, this.latVel * 0.008);
-    const chase = Math.floor(this.time * 6) % 3;
-    truck.lightMats.forEach((m, i) => m.color.setScalar(i === chase ? 1 : 0.5));
     // point sprites are sized for the canvas; shrink them for the 240-line PS1 buffer
     const pk = this.retroOn ? Math.min(1, 240 / Math.max(1, this.renderer.domElement.height)) : 1;
     const nightGlow = this.palette.night ? 1.6 : 1;
-    truck.glowMats.forEach((m, i) => {
-      m.opacity = i === chase ? 0.85 : this.palette.night ? 0.5 : 0.3;
-      m.size = 0.85 * pk * nightGlow;
-    });
+    const inGarage = this.state === "title" && this.screenId === "shop";
+    animateTruck(truck, this.time, pk * nightGlow, this.palette.night || inGarage);
     if (this.headlight.visible) {
       track.pos(this.s + 6, this.lat, this.headlight.position, 2.6);
       track.pos(this.s + 34, this.lat * 0.9, this.headlight.target.position, 0);
@@ -1580,18 +1635,30 @@ export class Game {
       ws.update(this.time);
     } else if (truck.group.parent !== this.scene) this.scene.add(truck.group);
     if (inShop) {
-      // swing round to the part being changed, with a gentle sway
-      const target = Game.SHOP_VIEW[this.shopSlot] + Math.sin(this.time * 0.35) * 0.18;
-      this.shopAngle += (target - this.shopAngle) * Math.min(1, dt * 2.2);
+      // swing round to the part being changed, with a gentle sway; close-ups for small parts
+      const view = Game.SHOP_VIEW[this.shopSlot];
+      const target = view.a + Math.sin(this.time * 0.35) * (view.r ? 0.08 : 0.18);
+      const k = Math.min(1, dt * 2.2);
+      this.shopAngle += (target - this.shopAngle) * k;
       const a = this.shopAngle;
       const portrait = camera.aspect < 1;
       // side-on views need more distance to fit the whole truck on a narrow screen
       const side = Math.abs(Math.sin(a));
-      const r = portrait ? 17 + side * 6 : 15 + side * 2;
+      const far = portrait ? 17 + side * 6 : 15 + side * 2;
+      const want = view.r ? view.r * (portrait ? 1.7 : 1) : far;
+      this.shopDist = this.shopDist ? this.shopDist + (want - this.shopDist) * k : want;
+      const r = this.shopDist;
+      const close = view.r ? 1 : 0;
+      this.v1.set(0, view.y, view.z * close);
+      this.shopLook.lerp(this.v1, this.shopLook.lengthSq() ? k : 1);
       const fov = portrait ? 58 : 50;
       // behind the truck is +z, its right-hand side +x
-      camera.position.set(Math.sin(a) * r * 0.8, portrait ? 7 : 4.6, Math.cos(a) * r);
-      this.v1.set(0, portrait ? -2.2 : 1.3, 0);
+      const camY = close ? this.shopLook.y + 1.4 + r * 0.12 : portrait ? 7 : 4.6;
+      camera.position.set(Math.sin(a) * r * (close ? 1 : 0.8), camY, this.shopLook.z + Math.cos(a) * r);
+      this.v1.copy(this.shopLook);
+      if (!close) this.v1.y = portrait ? -2.2 : 1.3;
+      // portrait: the panel covers the bottom half, so aim low to lift the truck into the top half
+      else if (portrait) this.v1.y -= r * 0.22;
       if (!portrait) {
         // the parts panel sits on the right: aim to the right so the truck shows on the left
         this.v2.subVectors(this.v1, camera.position).cross(camera.up).normalize();
