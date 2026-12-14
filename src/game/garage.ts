@@ -166,6 +166,12 @@ export const SLOTS: SlotDef[] = [
     ["wave", "Faixa de ondas", "Faixa ondulada, como as ondas de Hokusai.", 18000, 3],
     ["flames", "Chamas", "Labaredas subindo da base da cabine.", 26000, 4],
     ["plain", "Lisa", "Só a cor, com um filete fino.", 6000, 1],
+    ["sakura", "Faixa de sakura", "Faixa com flores de cerejeira.", 16000, 3],
+    ["seigaiha", "Seigaiha", "Faixa com o padrão de escamas de onda (青海波).", 18000, 3],
+    ["rays", "Raios do sol", "Raios saindo dos cantos de baixo da cabine.", 22000, 4],
+    ["checker", "Ichimatsu", "Faixa xadrez tradicional (市松).", 14000, 2],
+    ["tiger", "Listras de tigre", "Listras pontudas subindo pela cabine.", 24000, 4],
+    ["kumadori", "Kumadori", "Traços curvos como a maquiagem do kabuki (隈取).", 26000, 4],
   ]),
   slot("grille", "front", "Grade frontal", "グリル", "metal", "chrome", [
     ["slats", "Lâminas horizontais", "A grade de fábrica, com o emblema no meio.", 0, 0],
@@ -174,6 +180,9 @@ export const SLOTS: SlotDef[] = [
     ["mesh", "Malha diagonal", "Malha cruzada em diagonal.", 15000, 2],
     ["emblem", "Emblema grande", "Grade larga com um sol dourado enorme.", 24000, 3],
     ["lamps", "Grade de luzes", "Lâminas com uma fileira de lâmpadas.", 30000, 4],
+    ["twin", "Dois andares", "Duas fileiras de lâminas com uma barra no meio.", 16000, 2],
+    ["kanji", "Kanji 一番", "Grade com o kanji 一番 em dourado.", 22000, 3],
+    ["dots", "Perfurada", "Chapa cheia de furos redondos.", 14000, 2],
   ]),
   slot("headlights", "front", "Faróis", "ヘッドライト", "lens", "white", [
     ["square", "Quadrados duplos", "Dois faróis quadrados de cada lado.", 0, 0],
@@ -181,6 +190,9 @@ export const SLOTS: SlotDef[] = [
     ["rect", "Retangular único", "Um farol largo de cada lado.", 10000, 1],
     ["tiger", "Olho de tigre", "Faróis inclinados de olhar bravo.", 18000, 3],
     ["biground", "Redondo grande", "Um farolzão redondo com aro cromado.", 16000, 2],
+    ["six", "Seis redondos", "Três faróis pequenos em cima de três.", 16000, 3],
+    ["oval", "Olho de gato", "Faróis ovais deitados.", 12000, 2],
+    ["guard", "Com grade protetora", "Quadrados duplos atrás de barras cromadas.", 14000, 2],
   ]),
   slot("fbumper", "front", "Para-choque dianteiro", "フロントバンパー", "metal", "chrome", [
     ["std", "Padrão", "Para-choque de fábrica com lâmpadas.", 0, 0],
@@ -189,6 +201,8 @@ export const SLOTS: SlotDef[] = [
     ["kaku", "Quadrado com luzes", "Bloco reto com duas fileiras de lâmpadas (角).", 26000, 4],
     ["spoiler", "Spoiler baixo", "Baixo, com lábio rente ao chão.", 18000, 2],
     ["wings", "Com asas", "Pontas viradas para cima com lâmpadas.", 28000, 4],
+    ["duckbill", "Bico de pato", "O centro avança como um bico (アヒル口).", 26000, 4],
+    ["bullbar", "Quebra-mato", "Para-choque com grade de tubos na frente.", 22000, 3],
   ]),
   slot("visor", "front", "Viseira", "サンバイザー", "metal", "chrome", [
     ["std", "Padrão", "Viseira cromada sobre o para-brisa, com lâmpadas.", 0, 0],
@@ -197,6 +211,8 @@ export const SLOTS: SlotDef[] = [
     ["lamps", "Com duas fileiras", "Duas fileiras de lâmpadas na borda.", 16000, 3],
     ["wing", "Asa larga", "Mais larga que a cabine, com aletas.", 22000, 3],
     ["none", "Sem viseira", "Para-brisa limpo.", 2000, 0],
+    ["fringe", "Com franja", "Viseira com lâminas penduradas na borda.", 18000, 3],
+    ["hood", "Capuz curvo", "Viseira arredondada que envolve o topo da cabine.", 20000, 3],
   ]),
   slot("roof", "front", "Teto da cabine", "キャブ屋根", "metal", "chrome", [
     ["std", "Coroa baixa", "A coroa de fábrica com o letreiro.", 0, 0],
@@ -204,12 +220,17 @@ export const SLOTS: SlotDef[] = [
     ["horns", "Buzinas yankee", "Três cornetas cromadas sobre o teto (ヤンキーホーン).", 26000, 4],
     ["double", "Letreiro duplo", "Dois letreiros empilhados.", 24000, 3],
     ["lightbar", "Barra de faróis", "Barra com faróis redondos grandes.", 22000, 3],
+    ["star", "Estrela", "Uma estrela cromada enorme sobre o teto (一番星).", 30000, 5],
+    ["deflector", "Defletor", "Defletor de ar alto com lâmpadas na borda.", 18000, 3],
+    ["triple", "Coroa tripla", "Três coroas em escada, cada uma com luzes.", 46000, 6],
   ]),
   slot("mirrors", "front", "Retrovisores", "ミラー", "metal", "chrome", [
     ["std", "Haste longa", "Retrovisores de para-lama em hastes finas.", 0, 0],
     ["double", "Haste dupla", "Duas hastes e espelho maior.", 8000, 1],
     ["bus", "Estilo ônibus", "Braço curvo para a frente e espelho redondo.", 14000, 2],
     ["lamps", "Com luzes", "Hastes cheias de lâmpadas.", 16000, 3],
+    ["big", "Espelhos grandes", "Espelhos altos com moldura grossa.", 10000, 1],
+    ["crown", "Com coroinha", "Cada espelho com uma coroinha de luzes.", 18000, 3],
   ]),
   slot("andon", "front", "Letreiro (andon)", "行灯", "andon", "red", [
     ["tokaido", "東海道 丸", "Tōkaidō-maru: o nome de estrada do caminhão.", 0, 0],
@@ -220,6 +241,12 @@ export const SLOTS: SlotDef[] = [
     ["bakuso", "爆走一番", "Bakusō ichiban: o mais veloz da estrada.", 12000, 2],
     ["aishu", "哀愁", "Aishū: a melancolia do estradeiro.", 10000, 2],
     ["tenka", "天下御免", "Tenka gomen: com licença do mundo inteiro.", 14000, 3],
+    ["ippiki", "一匹狼", "Ippiki ōkami: o lobo solitário.", 12000, 2],
+    ["naniwa", "浪花丸", "Naniwa-maru: o barco de Osaka.", 10000, 2],
+    ["inazuma", "稲妻", "Inazuma: o relâmpago.", 10000, 2],
+    ["ryuko", "竜虎", "Ryūko: o dragão e o tigre.", 14000, 3],
+    ["yozakura", "夜桜", "Yozakura: cerejeiras à noite.", 12000, 2],
+    ["fujin", "風神", "Fūjin: o deus do vento.", 12000, 2],
   ]),
   // --- side --------------------------------------------------------------------
   slot("side", "side", "Painel lateral (mural)", "サイドパネル", "frame", "gold", [
@@ -230,6 +257,12 @@ export const SLOTS: SlotDef[] = [
     ["moon", "Sakura ao luar", "Noite azul, lua cheia e galhos de cerejeira.", 38000, 5],
     ["fans", "Leques dourados", "Leques abertos sobre um fundo vermelho.", 30000, 4],
     ["thunder", "Raijin", "Raios e nuvens de tempestade do deus do trovão.", 36000, 5],
+    ["dragon", "Dragão e pérola", "Um dragão serpenteando atrás da pérola em chamas.", 44000, 6],
+    ["tiger", "Tigre no bambu", "O tigre espreitando no bambuzal.", 40000, 5],
+    ["castle", "Castelo e sakura", "Castelo japonês entre cerejeiras ao entardecer.", 36000, 5],
+    ["hanabi", "Fogos de verão", "Fogos de artifício sobre o rio (花火).", 32000, 4],
+    ["galaxy", "Via Láctea", "A estrada das estrelas (銀河).", 34000, 5],
+    ["torii", "Torii no mar", "O portal vermelho na maré ao pôr do sol.", 34000, 5],
   ]),
   slot("guard", "side", "Saia lateral", "サイドバンパー", "metal", "chrome", [
     ["std", "Padrão", "Saia cromada entre as rodas com filete dourado.", 0, 0],
@@ -237,6 +270,8 @@ export const SLOTS: SlotDef[] = [
     ["bars", "Grade de barras", "Trilhos com barras verticais.", 18000, 3],
     ["double", "Trilho duplo", "Dois trilhos cromados.", 14000, 2],
     ["plain", "Painel liso", "Painel baixo e liso.", 8000, 1],
+    ["fins", "Aletas", "Aletas inclinadas entre dois trilhos.", 20000, 3],
+    ["lamps", "Trilho de luzes", "Dois trilhos, cada um com lâmpadas.", 24000, 4],
   ]),
   slot("stacks", "side", "Escapamentos", "煙突", "metal", "chrome", [
     ["twin", "Duplo", "Duas chaminés atrás da cabine, pontas douradas.", 0, 0],
@@ -245,6 +280,8 @@ export const SLOTS: SlotDef[] = [
     ["bent", "Curvados", "Chaminés com a ponta virada para trás.", 20000, 3],
     ["fat", "Grossos", "Duas chaminés largas com bocas grandes.", 22000, 3],
     ["none", "Sem chaminés", "Escapamento por baixo.", 2000, 0],
+    ["rings", "Com anéis", "Chaminés com anéis dourados de enfeite.", 22000, 3],
+    ["six", "Seis chaminés", "Três de cada lado, em escada.", 34000, 5],
   ]),
   slot("wheels", "side", "Rodas", "ホイール", "metal", "chrome", [
     ["disc", "Disco", "Disco cromado com porcas.", 0, 0],
@@ -252,6 +289,9 @@ export const SLOTS: SlotDef[] = [
     ["star", "Estrela", "Cinco raios largos em estrela.", 16000, 2],
     ["vented", "Ventilada", "Disco com furos redondos.", 12000, 1],
     ["dome", "Calota abaulada", "Calota lisa e brilhante.", 18000, 3],
+    ["turbine", "Turbina", "Muitas pás curvas, como uma turbina.", 18000, 3],
+    ["mesh", "Malha", "Doze raios finos cruzados.", 16000, 2],
+    ["deep", "Aro fundo", "Aro largo e centro afundado.", 14000, 2],
   ]),
   slot("flaps", "side", "Para-lamas (lameiros)", "泥除け", "flap", "red", [
     ["yume", "夢", "Yume: sonho.", 0, 0],
@@ -260,6 +300,12 @@ export const SLOTS: SlotDef[] = [
     ["samurai", "侍", "Samurai.", 6000, 1],
     ["matsuri", "祭", "Matsuri: festa.", 6000, 1],
     ["hana", "華", "Hana: flor, esplendor.", 6000, 1],
+    ["oni", "鬼", "Oni: o demônio.", 6000, 1],
+    ["tora", "虎", "Tora: tigre.", 6000, 1],
+    ["sakura", "桜", "Sakura: cerejeira.", 6000, 1],
+    ["honoo", "炎", "Honō: chama.", 6000, 1],
+    ["tamashii", "魂", "Tamashii: alma.", 6000, 1],
+    ["iki", "粋", "Iki: estilo, elegância.", 6000, 1],
   ]),
   // --- rear --------------------------------------------------------------------
   slot("rear", "rear", "Porta traseira (mural)", "後扉", "frame", "gold", [
@@ -268,6 +314,11 @@ export const SLOTS: SlotDef[] = [
     ["tiger", "Olhos do tigre", "Listras de tigre e um olhar que assusta quem vem atrás.", 24000, 4],
     ["sun", "Sol nascente", "Raios vermelhos e brancos.", 16000, 2],
     ["waves", "Mar bravo", "Ondas e espuma subindo pela porta.", 22000, 3],
+    ["dragon", "Dragão", "Um dragão enrolado com a pérola.", 30000, 5],
+    ["hanabi", "Fogos", "Fogos de artifício sobre a cidade.", 22000, 3],
+    ["sakura", "Galho de sakura", "Um galho florido sobre fundo rosa.", 20000, 3],
+    ["torii", "Torii", "Portal vermelho no mar ao pôr do sol.", 24000, 4],
+    ["kanji", "男道", "Otokomichi: o caminho do homem, em letras de fogo.", 20000, 3],
   ]),
   slot("rbumper", "rear", "Para-choque traseiro", "リアバンパー", "metal", "chrome", [
     ["fishtail", "Rabo de peixe", "Camadas de cromo com aletas para cima.", 0, 0],
@@ -275,6 +326,8 @@ export const SLOTS: SlotDef[] = [
     ["straight", "Reto", "Simples e baixo.", 8000, 1],
     ["kaku", "Quadrado com luzes", "Bloco reto com duas fileiras de lâmpadas.", 24000, 4],
     ["bigwings", "Asas grandes", "Aletas altas com lâmpadas nas pontas.", 32000, 5],
+    ["funadeco", "Funadeco", "Fundo e curvo como um barco.", 30000, 5],
+    ["ladder", "Com escada", "Dois níveis com degraus de cromo no meio.", 22000, 3],
   ]),
   slot("tail", "rear", "Lanternas e luz de freio", "テールランプ", "tail", "red", [
     ["round6", "6 redondas", "Seis lanternas redondas.", 0, 0],
@@ -282,6 +335,8 @@ export const SLOTS: SlotDef[] = [
     ["rect", "Retangulares", "Quatro lanternas retangulares.", 8000, 1],
     ["stacked", "Duas fileiras", "Duas fileiras de lanternas pequenas.", 12000, 2],
     ["big", "Redondas grandes", "Quatro lanternas grandes.", 12000, 2],
+    ["row12", "Fileira longa", "Doze lanternas de ponta a ponta.", 16000, 3],
+    ["grid", "Grade de lanternas", "Duas grades de 3 por 2.", 14000, 2],
   ]),
   // --- lights ------------------------------------------------------------------
   slot("lamps", "lights", "Luzes de marcação", "マーカーランプ", "lamp", "rainbow", [
@@ -290,6 +345,8 @@ export const SLOTS: SlotDef[] = [
     ["bullet", "Bala", "Lâmpadas compridas em forma de bala.", 18000, 3],
     ["square", "Quadradas", "Lâmpadas quadradas.", 14000, 2],
     ["loaded", "Carregado", "Uma fileira a mais em volta do baú.", 30000, 5],
+    ["crystal", "Cristal", "Lâmpadas lapidadas como joias.", 22000, 3],
+    ["tri", "Triangulares", "Lâmpadas de três pontas.", 16000, 2],
   ]),
   slot("effect", "lights", "Efeito das luzes", "点滅", "none", "-", [
     ["chase", "Sequencial", "As luzes correm em sequência.", 0, 0],
@@ -297,12 +354,16 @@ export const SLOTS: SlotDef[] = [
     ["alt", "Alternado", "Metade pisca de cada vez.", 6000, 1],
     ["breathe", "Respiração", "Acendem e apagam devagar.", 8000, 1],
     ["steady", "Fixas", "Sempre acesas no máximo.", 4000, 1],
+    ["twinkle", "Cintilante", "Cada grupo pisca num ritmo diferente.", 8000, 2],
+    ["strobe", "Estrobo", "Flashes rápidos, de duas em duas.", 10000, 2],
   ]),
   slot("neon", "lights", "Neon de baixo (xenon)", "アンダーネオン", "neon", "pink", [
     ["none", "Sem neon", "Sem luz embaixo do caminhão.", 0, 0],
     ["steady", "Contínuo", "Tubos de neon acesos embaixo do chassi.", 20000, 3],
     ["pulse", "Pulsante", "O neon pulsa devagar.", 24000, 4],
     ["chase", "Sequencial", "A luz corre da frente para trás.", 28000, 4],
+    ["alt", "Alternado", "Frente e traseira acendem em turnos.", 24000, 4],
+    ["strobe", "Estrobo", "Flashes rápidos embaixo do caminhão.", 26000, 4],
   ]),
 ];
 

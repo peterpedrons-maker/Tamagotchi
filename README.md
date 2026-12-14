@@ -10,7 +10,8 @@ Dois modos, escolhidos no menu principal (as telas deslizam de uma para a outra)
   uma estrada nova a cada partida, sem frete nem pressa
 - **Oficina:** uma garagem de tuning onde o dinheiro da carreira compra peças
   (`src/game/garage.ts`, interior em `src/game/workshop.ts`). O caminhão é dividido em
-  19 peças com os nomes reais, em quatro áreas:
+  19 peças com os nomes reais, em quatro áreas, com 165 formatos no total (13 murais
+  laterais, 10 murais traseiros, 12 faixas de cabine, 14 letreiros, 12 lameiras...):
   - **Frente:** pintura da cabine, grade frontal, faróis, para-choque dianteiro,
     viseira, teto da cabine, retrovisores e letreiro (andon)
   - **Lateral:** painel lateral (mural), saia lateral, escapamentos, rodas e para-lamas

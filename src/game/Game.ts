@@ -41,7 +41,7 @@ import {
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.14 · peças";
+const VERSION = "0.15 · mais peças";
 
 /** Stations along the route ribbon: position, kanji, name. */
 const STATIONS = routeStations();
@@ -773,23 +773,23 @@ export class Game {
    * (0 = behind, π = in front, π/2 = right-hand side), `r` = distance (0 = the
    * whole truck), `y`/`z` = the point looked at.
    */
-  private static SHOP_VIEW: Record<Slot, { a: number; r: number; y: number; z: number }> = {
+  private static SHOP_VIEW: Record<Slot, { a: number; r: number; y: number; z: number; h?: number }> = {
     cab: { a: 2.55, r: 0, y: 2, z: 0 },
     grille: { a: 3.0, r: 7.5, y: 1.8, z: -5.6 },
     headlights: { a: 2.8, r: 7.5, y: 1.8, z: -5.6 },
-    fbumper: { a: 2.7, r: 8.5, y: 1.0, z: -5.8 },
+    fbumper: { a: 2.7, r: 8.5, y: 1.0, z: -6.0, h: 0.6 },
     visor: { a: 2.75, r: 8.5, y: 3.6, z: -5.4 },
     roof: { a: 2.6, r: 9.5, y: 4.2, z: -4.8 },
     mirrors: { a: 2.35, r: 8.5, y: 2.3, z: -5.6 },
     andon: { a: 2.95, r: 9, y: 4.0, z: -5.0 },
     side: { a: 1.62, r: 0, y: 2.8, z: 1.2 },
-    guard: { a: 1.62, r: 10, y: 1.1, z: -0.5 },
-    stacks: { a: 2.1, r: 10, y: 3.6, z: -3.1 },
-    wheels: { a: 1.8, r: 8, y: 0.7, z: -3.4 },
-    flaps: { a: 0.85, r: 8, y: 0.7, z: 4.4 },
+    guard: { a: 1.75, r: 9, y: 1.0, z: -0.5, h: 0.5 },
+    stacks: { a: 1.9, r: 9.5, y: 4.3, z: -3.1, h: 2.4 },
+    wheels: { a: 1.7, r: 6.5, y: 0.6, z: -3.4, h: 0.2 },
+    flaps: { a: 0.85, r: 7.5, y: 0.6, z: 4.4, h: 0.3 },
     rear: { a: 0.28, r: 11, y: 2.7, z: 5.5 },
-    rbumper: { a: 0.35, r: 8.5, y: 1.0, z: 5.9 },
-    tail: { a: 0.18, r: 7.5, y: 1.0, z: 6.0 },
+    rbumper: { a: 0.45, r: 7.5, y: 0.9, z: 6.0, h: 0.4 },
+    tail: { a: 0.22, r: 7, y: 1.0, z: 6.1, h: 0.5 },
     lamps: { a: 0.95, r: 0, y: 2, z: 0 },
     effect: { a: 1.25, r: 0, y: 2, z: 0 },
     neon: { a: 1.25, r: 13, y: 0.6, z: 0 },
@@ -1606,7 +1606,9 @@ export class Game {
     const pk = this.retroOn ? Math.min(1, 240 / Math.max(1, this.renderer.domElement.height)) : 1;
     const nightGlow = this.palette.night ? 1.6 : 1;
     const inGarage = this.state === "title" && this.screenId === "shop";
-    animateTruck(truck, this.time, pk * nightGlow, this.palette.night || inGarage);
+    // in the garage the halos shrink so close-ups show the parts, not a blur of light
+    const glow = inGarage ? (Game.SHOP_VIEW[this.shopSlot].r ? 0.42 : 0.7) : pk * nightGlow;
+    animateTruck(truck, this.time, glow, this.palette.night || inGarage);
     if (this.headlight.visible) {
       track.pos(this.s + 6, this.lat, this.headlight.position, 2.6);
       track.pos(this.s + 34, this.lat * 0.9, this.headlight.target.position, 0);
@@ -1653,8 +1655,15 @@ export class Game {
       this.shopLook.lerp(this.v1, this.shopLook.lengthSq() ? k : 1);
       const fov = portrait ? 58 : 50;
       // behind the truck is +z, its right-hand side +x
-      const camY = close ? this.shopLook.y + 1.4 + r * 0.12 : portrait ? 7 : 4.6;
+      const camY = close ? this.shopLook.y + (view.h ?? 1.4) + r * 0.12 : portrait ? 7 : 4.6;
       camera.position.set(Math.sin(a) * r * (close ? 1 : 0.8), camY, this.shopLook.z + Math.cos(a) * r);
+      // a work lamp between the camera and the part lights up dark bits under the box
+      const focus = this.workshop?.focus;
+      if (focus) {
+        focus.position.lerpVectors(this.shopLook, camera.position, 0.35);
+        focus.position.y += 0.6;
+        focus.intensity += ((close ? 9 : 0) - focus.intensity) * k;
+      }
       this.v1.copy(this.shopLook);
       if (!close) this.v1.y = portrait ? -2.2 : 1.3;
       // portrait: the panel covers the bottom half, so aim low to lift the truck into the top half

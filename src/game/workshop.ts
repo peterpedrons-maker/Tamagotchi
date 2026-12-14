@@ -205,6 +205,8 @@ const shaftTex = canvasTexture(
 
 export class Workshop {
   readonly scene = new THREE.Scene();
+  /** a work lamp held near the part being changed (close-ups only) */
+  readonly focus = new THREE.PointLight(0xfff4e0, 0, 16, 1);
   private ringMats: THREE.MeshBasicMaterial[] = [];
   private ringGlow: THREE.PointsMaterial[] = [];
   private neonGlow: THREE.PointsMaterial[] = [];
@@ -216,6 +218,7 @@ export class Workshop {
     scene.background = new THREE.Color(0x060709);
     scene.fog = new THREE.Fog(0x060709, 34, 70);
     scene.add(new THREE.HemisphereLight(0x9aa0c0, 0x3a3430, 0.95));
+    scene.add(this.focus);
     // four spotlights on the truck from the corners of the ceiling, one casting shadows
     const spots: [number, number, number, number][] = [
       [-8, H - 0.6, -9, 0xfff2dc],

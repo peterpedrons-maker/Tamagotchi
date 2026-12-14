@@ -329,6 +329,115 @@ function stripes(g: G, w: number, P: Colour, design: string): void {
       g.fillStyle = s2;
       g.fillRect(0, 66, w, 2);
       break;
+    case "sakura":
+      g.fillStyle = s1;
+      g.fillRect(0, 60, w, 11);
+      for (let x = 6; x < w; x += 15) {
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
+          g.fillStyle = "#f8b4cd";
+          g.beginPath();
+          g.arc(x + Math.cos(a) * 2.6, 65.5 + Math.sin(a) * 2.6, 2.2, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.fillStyle = "#f6cf48";
+        g.fillRect(x - 0.8, 64.7, 1.6, 1.6);
+      }
+      g.fillStyle = s2;
+      g.fillRect(0, 72, w, 2);
+      break;
+    case "seigaiha":
+      g.save();
+      g.beginPath();
+      g.rect(0, 57, w, 17);
+      g.clip();
+      g.fillStyle = s1;
+      g.fillRect(0, 57, w, 17);
+      for (let y = 60; y < 80; y += 4) {
+        for (let x = ((y - 60) / 4) % 2 ? 4 : 0; x < w + 8; x += 8) {
+          for (const [r, c] of [
+            [4, s2],
+            [2.8, s1],
+            [1.6, s2],
+          ] as const) {
+            g.fillStyle = c;
+            g.beginPath();
+            g.arc(x, y, r, Math.PI, 0);
+            g.fill();
+          }
+        }
+      }
+      g.restore();
+      g.fillStyle = s2;
+      g.fillRect(0, 74, w, 2);
+      break;
+    case "rays":
+      g.save();
+      g.beginPath();
+      g.rect(0, 56, w, 56);
+      g.clip();
+      for (const cx of [0, w]) {
+        for (let k = 0; k < 9; k++) {
+          const a0 = Math.PI + (k / 9) * Math.PI;
+          const a1 = a0 + Math.PI / 18;
+          g.fillStyle = k % 2 ? s1 : s2;
+          g.beginPath();
+          g.moveTo(cx, 112);
+          g.lineTo(cx + Math.cos(a0) * 90, 112 + Math.sin(a0) * 90);
+          g.lineTo(cx + Math.cos(a1) * 90, 112 + Math.sin(a1) * 90);
+          g.closePath();
+          g.fill();
+        }
+      }
+      g.restore();
+      break;
+    case "checker":
+      for (let y = 0; y < 2; y++) {
+        for (let x = 0; x < w; x += 6) {
+          g.fillStyle = (x / 6 + y) % 2 ? s1 : s2;
+          g.fillRect(x, 60 + y * 6, 6, 6);
+        }
+      }
+      g.fillStyle = s1;
+      g.fillRect(0, 73, w, 2);
+      break;
+    case "tiger":
+      for (let x = -10; x < w; x += 14) {
+        g.fillStyle = s2;
+        g.beginPath();
+        g.moveTo(x, 112);
+        g.lineTo(x + 9, 112);
+        g.lineTo(x + 14, 60);
+        g.closePath();
+        g.fill();
+        g.fillStyle = s1;
+        g.beginPath();
+        g.moveTo(x + 2, 112);
+        g.lineTo(x + 6, 112);
+        g.lineTo(x + 11, 78);
+        g.closePath();
+        g.fill();
+      }
+      break;
+    case "kumadori":
+      for (const [col, lw, dy] of [
+        [s1, 7, 0],
+        [s2, 3, 0],
+      ] as const) {
+        g.strokeStyle = col;
+        g.lineWidth = lw;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(-4, 100 + dy);
+        g.bezierCurveTo(w * 0.25, 52, w * 0.45, 96, w * 0.6, 64);
+        g.bezierCurveTo(w * 0.7, 46, w * 0.85, 80, w + 4, 58);
+        g.stroke();
+        g.beginPath();
+        g.moveTo(-4, 76);
+        g.quadraticCurveTo(w * 0.3, 64, w * 0.42, 74);
+        g.stroke();
+      }
+      break;
     default:
       g.fillStyle = s1;
       g.fillRect(0, 60, w, 9);
@@ -1048,6 +1157,30 @@ function drawGrille(g: G, design: string, metal: string): void {
       g.arc(W / 2, H / 2, 8, 0, Math.PI * 2);
       g.fill();
       break;
+    case "twin":
+      for (let y = 4; y < H - 3; y += 4.5) g.fillRect(4, y, W - 8, 2);
+      g.fillStyle = gr;
+      g.fillRect(0, H / 2 - 3, W, 6);
+      g.fillStyle = "#f6cf48";
+      g.fillRect(W / 2 - 14, H / 2 - 1.5, 28, 3);
+      break;
+    case "kanji":
+      for (let y = 4; y < H - 3; y += 5) g.fillRect(4, y, W - 8, 2.5);
+      g.fillStyle = "#15161a";
+      g.fillRect(W / 2 - 22, 6, 44, H - 12);
+      g.fillStyle = "#f6cf48";
+      g.font = "bold 20px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText("一番", W / 2, H / 2 + 1);
+      break;
+    case "dots":
+      for (let y = 6; y < H - 4; y += 5) for (let x = 6 + ((y / 5) % 2) * 2.5; x < W - 5; x += 5) {
+        g.beginPath();
+        g.arc(x, y, 1.7, 0, Math.PI * 2);
+        g.fill();
+      }
+      break;
     default:
       // horizontal slats (also under the lamp row of the "lamps" grille)
       for (let y = 4; y < H - 3; y += 5) g.fillRect(4, y, W - 8, 2.5);
@@ -1128,6 +1261,36 @@ function drawHeadlight(g: G, design: string, lens: string): void {
       g.fillStyle = "#f59a1a";
       g.fillRect(4, 34, 24, 5);
       break;
+    case "six":
+      for (const y of [11, 25]) for (const x of [6, 16, 26]) disc(x, y, 4);
+      g.fillStyle = "#f59a1a";
+      g.fillRect(4, 35, 24, 5);
+      break;
+    case "oval":
+      g.fillStyle = "#c9ced4";
+      g.beginPath();
+      g.ellipse(16, 19, 15, 10, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = lens;
+      g.beginPath();
+      g.ellipse(16, 19, 13, 8, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "rgba(255,255,255,0.6)";
+      g.beginPath();
+      g.ellipse(11, 16, 4, 2.5, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#f59a1a";
+      g.fillRect(4, 34, 24, 5);
+      break;
+    case "guard":
+      chromeRim(() => g.fillRect(1, 2, 30, 34));
+      glass(4, 5, 24, 13);
+      glass(4, 21, 24, 13);
+      g.fillStyle = "#e8ecf0";
+      for (let x = 5; x < 30; x += 5) g.fillRect(x, 3, 1.6, 32);
+      g.fillStyle = "#f59a1a";
+      g.fillRect(4, 38, 24, 5);
+      break;
     case "biground":
       disc(16, 18, 12);
       g.fillStyle = "#f59a1a";
@@ -1156,6 +1319,697 @@ function drawFlap(g: G, kanji: string, c: Colour): void {
   g.strokeRect(2, 2, 28, 32);
 }
 
+// ---------------------------------------------------------------------------
+// More murals (v0.15)
+// ---------------------------------------------------------------------------
+
+const JP = "'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif";
+
+function seeded(seed: number): () => number {
+  let s = seed;
+  return () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+}
+
+function vplate(g: G, x: number, y: number, chars: string[], size = 11): void {
+  const h = chars.length * (size + 4) + 6;
+  g.fillStyle = "#14141a";
+  g.fillRect(x, y, size + 4, h);
+  g.strokeStyle = "#f6cf48";
+  g.lineWidth = 1;
+  g.strokeRect(x + 0.5, y + 0.5, size + 3, h - 1);
+  g.fillStyle = "#f6cf48";
+  g.font = `bold ${size}px ${JP}`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  chars.forEach((c, i) => g.fillText(c, x + (size + 4) / 2, y + 3 + (size + 4) * (i + 0.5)));
+}
+
+function sakuraFlower(g: G, x: number, y: number, r: number, col = "#f8b4cd"): void {
+  g.fillStyle = col;
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
+    g.beginPath();
+    g.arc(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.5, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = "#e04f86";
+  g.beginPath();
+  g.arc(x, y, r * 0.22, 0, Math.PI * 2);
+  g.fill();
+}
+
+function stars(g: G, w: number, h: number, n: number, seed: number): void {
+  const rnd = seeded(seed);
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = i % 5 ? "rgba(255,255,255,0.8)" : "#fff6c0";
+    const s = rnd() < 0.15 ? 2 : 1;
+    g.fillRect(rnd() * w, rnd() * h, s, s);
+  }
+}
+
+function seam(g: G): void {
+  g.fillStyle = "rgba(0,0,0,0.35)";
+  g.fillRect(49.5, 6, 1, 104);
+}
+
+/** A dragon following a path of points (body tapers to the tail at the start). */
+function dragon(g: G, pts: [number, number][], r: number, body: string, belly: string, headScale = 1): void {
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const [x, y] = pts[i];
+    const k = 0.35 + 0.65 * (i / (n - 1));
+    g.fillStyle = body;
+    g.beginPath();
+    g.arc(x, y, r * k, 0, Math.PI * 2);
+    g.fill();
+  }
+  // scales and the spine fringe
+  for (let i = 1; i < n - 1; i += 2) {
+    const [x, y] = pts[i];
+    const k = 0.35 + 0.65 * (i / (n - 1));
+    g.strokeStyle = belly;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(x, y + r * k * 0.2, r * k * 0.55, 0.15 * Math.PI, 0.85 * Math.PI);
+    g.stroke();
+    const [px, py] = pts[i - 1];
+    const ang = Math.atan2(y - py, x - px) - Math.PI / 2;
+    g.fillStyle = "#e0381c";
+    g.beginPath();
+    g.moveTo(x + Math.cos(ang) * r * k * 0.8, y + Math.sin(ang) * r * k * 0.8);
+    g.lineTo(x + Math.cos(ang) * r * k * 1.5, y + Math.sin(ang) * r * k * 1.5);
+    g.lineTo(px + Math.cos(ang) * r * k * 0.8, py + Math.sin(ang) * r * k * 0.8);
+    g.closePath();
+    g.fill();
+  }
+  // head
+  const [hx, hy] = pts[n - 1];
+  const [qx, qy] = pts[n - 2];
+  g.save();
+  g.translate(hx, hy);
+  g.rotate(Math.atan2(hy - qy, hx - qx));
+  g.scale(headScale, headScale);
+  g.fillStyle = body;
+  g.beginPath();
+  g.ellipse(r * 0.6, 0, r * 1.5, r * 0.9, 0, 0, Math.PI * 2);
+  g.fill();
+  // snout and open jaw
+  g.fillStyle = belly;
+  g.beginPath();
+  g.moveTo(r * 1.4, r * 0.1);
+  g.lineTo(r * 2.6, r * 0.5);
+  g.lineTo(r * 1.2, r * 0.8);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#8a1010";
+  g.beginPath();
+  g.moveTo(r * 1.4, r * 0.15);
+  g.lineTo(r * 2.3, r * 0.45);
+  g.lineTo(r * 1.4, r * 0.55);
+  g.closePath();
+  g.fill();
+  // horns and whiskers
+  g.strokeStyle = "#f6cf48";
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(r * 0.2, -r * 0.6);
+  g.quadraticCurveTo(-r * 0.8, -r * 1.6, -r * 1.6, -r * 1.3);
+  g.moveTo(r * 0.6, -r * 0.7);
+  g.quadraticCurveTo(-r * 0.2, -r * 1.9, -r * 1.0, -r * 1.9);
+  g.stroke();
+  g.strokeStyle = "#ffffff";
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(r * 2.0, r * 0.1);
+  g.bezierCurveTo(r * 2.8, -r * 0.6, r * 3.2, r * 0.4, r * 3.8, -r * 0.3);
+  g.moveTo(r * 2.0, r * 0.6);
+  g.bezierCurveTo(r * 2.8, r * 1.4, r * 3.2, r * 0.8, r * 3.8, r * 1.5);
+  g.stroke();
+  // eye and mane
+  g.fillStyle = "#f6f040";
+  g.beginPath();
+  g.arc(r * 0.9, -r * 0.3, r * 0.28, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#111";
+  g.fillRect(r * 0.85, -r * 0.5, r * 0.12, r * 0.4);
+  g.fillStyle = "#e0381c";
+  for (let k = 0; k < 4; k++) {
+    g.beginPath();
+    g.moveTo(-r * 0.4, -r * 0.3 + k * r * 0.35);
+    g.lineTo(-r * 1.6, -r * 0.6 + k * r * 0.5);
+    g.lineTo(-r * 0.2, k * r * 0.35);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+}
+
+function pearl(g: G, x: number, y: number, r: number): void {
+  g.fillStyle = "rgba(255,120,40,0.85)";
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2;
+    g.beginPath();
+    g.moveTo(x + Math.cos(a - 0.3) * r, y + Math.sin(a - 0.3) * r);
+    g.quadraticCurveTo(x + Math.cos(a) * r * 2.4, y + Math.sin(a) * r * 2.4 - r, x + Math.cos(a + 0.3) * r, y + Math.sin(a + 0.3) * r);
+    g.fill();
+  }
+  const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r);
+  gr.addColorStop(0, "#ffffff");
+  gr.addColorStop(0.5, "#f6e07a");
+  gr.addColorStop(1, "#d89a1a");
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+}
+
+function drawSideDragon(g: G): void {
+  const sky = g.createLinearGradient(0, 0, 0, 84);
+  sky.addColorStop(0, "#14102a");
+  sky.addColorStop(0.6, "#3a1f4a");
+  sky.addColorStop(1, "#6a2a3a");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 256, 84);
+  // lightning-lit clouds
+  g.fillStyle = "rgba(200,190,230,0.25)";
+  const rnd = seeded(41);
+  for (let i = 0; i < 26; i++) {
+    g.beginPath();
+    g.arc(rnd() * 256, 50 + rnd() * 40, 8 + rnd() * 10, 0, Math.PI * 2);
+    g.fill();
+  }
+  goldCloud(g, 30, 18, 5);
+  goldCloud(g, 120, 70, 5);
+  goldCloud(g, 200, 18, 4);
+  const pts: [number, number][] = [];
+  for (let x = 16; x <= 192; x += 4) pts.push([x, 46 + Math.sin(x * 0.055 + 1.2) * 16]);
+  dragon(g, pts, 8, "#2f8a3a", "#c8e070");
+  pearl(g, 222, 30, 7);
+  frame(g, 256, 84);
+  vplate(g, 238, 40, ["龍"]);
+}
+
+function drawSideTiger(g: G): void {
+  g.fillStyle = "#e9e3b8";
+  g.fillRect(0, 0, 256, 84);
+  // bamboo grove
+  const rnd = seeded(17);
+  for (let i = 0; i < 14; i++) {
+    const x = 6 + i * 18 + rnd() * 8;
+    const w = 4 + rnd() * 3;
+    g.fillStyle = i % 2 ? "#6fa24a" : "#4f8a36";
+    g.fillRect(x, 0, w, 84);
+    g.fillStyle = "#2f5a22";
+    for (let y = 8 + rnd() * 10; y < 84; y += 16) g.fillRect(x - 1, y, w + 2, 1.5);
+    g.fillStyle = "#5e9a3a";
+    g.beginPath();
+    g.ellipse(x + w + 6, 14 + rnd() * 30, 8, 2.2, -0.4, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = "#8a7a4a";
+  g.fillRect(0, 72, 256, 12);
+  // tiger crouching, facing right
+  g.fillStyle = "#e88a1a";
+  g.beginPath();
+  g.ellipse(112, 54, 52, 16, -0.05, 0, Math.PI * 2);
+  g.fill();
+  for (const [x, f] of [
+    [72, 0],
+    [92, 1],
+    [140, 0],
+    [154, 1],
+  ]) {
+    g.fillStyle = f ? "#d07812" : "#e88a1a";
+    g.fillRect(x, 58, 10, 16);
+    g.fillStyle = "#f4f0e4";
+    g.fillRect(x - 1, 72, 12, 4);
+  }
+  // tail curling up
+  g.strokeStyle = "#e88a1a";
+  g.lineWidth = 5;
+  g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(62, 52);
+  g.bezierCurveTo(40, 46, 44, 18, 30, 20);
+  g.stroke();
+  // head
+  g.fillStyle = "#e88a1a";
+  g.beginPath();
+  g.arc(172, 40, 17, 0, Math.PI * 2);
+  g.fill();
+  for (const ex of [162, 182]) {
+    g.beginPath();
+    g.arc(ex, 25, 5, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = "#f4f0e4";
+  g.beginPath();
+  g.ellipse(176, 48, 10, 7, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#18181c";
+  // stripes over the body and face
+  for (let x = 74; x < 160; x += 10) {
+    g.beginPath();
+    g.moveTo(x, 39);
+    g.quadraticCurveTo(x + 5, 50, x - 1, 62);
+    g.lineTo(x + 3, 62);
+    g.quadraticCurveTo(x + 8, 50, x + 4, 39);
+    g.closePath();
+    g.fill();
+  }
+  for (const [x, y] of [
+    [160, 36],
+    [160, 44],
+    [184, 36],
+    [184, 44],
+  ]) g.fillRect(x - 3, y, 7, 2);
+  for (const ex of [166, 180]) {
+    g.fillStyle = "#d8f04a";
+    g.beginPath();
+    g.ellipse(ex, 38, 4, 2.6, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#111";
+    g.fillRect(ex - 0.6, 35.5, 1.2, 5);
+  }
+  g.fillStyle = "#c8202a";
+  g.beginPath();
+  g.moveTo(172, 45);
+  g.lineTo(180, 45);
+  g.lineTo(176, 49);
+  g.closePath();
+  g.fill();
+  frame(g, 256, 84);
+  vplate(g, 236, 12, ["猛", "虎"]);
+}
+
+function drawSideCastle(g: G): void {
+  const sky = g.createLinearGradient(0, 0, 0, 84);
+  sky.addColorStop(0, "#5a3a8a");
+  sky.addColorStop(0.5, "#e8705a");
+  sky.addColorStop(1, "#f6c86a");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 256, 84);
+  g.fillStyle = "#f6e070";
+  g.beginPath();
+  g.arc(190, 52, 14, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#7a4a7a";
+  g.beginPath();
+  g.moveTo(0, 62);
+  for (let x = 0; x <= 256; x += 16) g.lineTo(x, 52 + Math.sin(x * 0.07) * 6);
+  g.lineTo(256, 84);
+  g.lineTo(0, 84);
+  g.fill();
+  // castle: stone base, white walls, three roofs with gold ornaments
+  const cx = 100;
+  g.fillStyle = "#5a5a62";
+  g.beginPath();
+  g.moveTo(cx - 34, 70);
+  g.lineTo(cx - 26, 54);
+  g.lineTo(cx + 26, 54);
+  g.lineTo(cx + 34, 70);
+  g.fill();
+  const tiers: [number, number, number][] = [
+    [54, 26, 10],
+    [42, 20, 9],
+    [31, 14, 8],
+  ];
+  for (const [y, hw, h] of tiers) {
+    g.fillStyle = "#f4f2ea";
+    g.fillRect(cx - hw + 4, y - h, (hw - 4) * 2, h);
+    g.fillStyle = "#18181c";
+    for (let x = cx - hw + 8; x < cx + hw - 6; x += 6) g.fillRect(x, y - h + 3, 2, 3);
+    g.fillStyle = "#2a3a3e";
+    g.beginPath();
+    g.moveTo(cx - hw - 4, y - h + 1);
+    g.quadraticCurveTo(cx - hw + 2, y - h - 2, cx - hw + 6, y - h - 5);
+    g.lineTo(cx + hw - 6, y - h - 5);
+    g.quadraticCurveTo(cx + hw - 2, y - h - 2, cx + hw + 4, y - h + 1);
+    g.fill();
+  }
+  g.fillStyle = "#2a3a3e";
+  g.beginPath();
+  g.moveTo(cx - 10, 18);
+  g.lineTo(cx, 10);
+  g.lineTo(cx + 10, 18);
+  g.fill();
+  g.fillStyle = "#f6cf48";
+  g.fillRect(cx - 12, 15, 3, 3);
+  g.fillRect(cx + 9, 15, 3, 3);
+  // sakura trees in front
+  const rnd = seeded(23);
+  for (const tx of [26, 52, 150, 176, 216]) {
+    g.fillStyle = "#4a2a22";
+    g.fillRect(tx - 1.5, 66, 3, 14);
+    for (let k = 0; k < 14; k++) {
+      g.fillStyle = k % 3 ? "#f8b4cd" : "#f6d6e2";
+      g.beginPath();
+      g.arc(tx + (rnd() - 0.5) * 26, 62 + (rnd() - 0.5) * 12, 4 + rnd() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  petals(g, 256, 84, 26, 29);
+  frame(g, 256, 84);
+  vplate(g, 236, 12, ["天", "守"]);
+}
+
+function burst(g: G, x: number, y: number, r: number, col: string, n = 16): void {
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2;
+    for (let d = 0.3; d <= 1; d += 0.18) {
+      g.fillStyle = d > 0.85 ? "#ffffff" : col;
+      const s = d > 0.85 ? 1.6 : 1.2;
+      g.fillRect(x + Math.cos(a) * r * d - s / 2, y + Math.sin(a) * r * d - s / 2, s, s);
+    }
+  }
+  g.fillStyle = "#fff6c0";
+  g.fillRect(x - 1, y - 1, 2, 2);
+}
+
+function drawSideHanabi(g: G): void {
+  const sky = g.createLinearGradient(0, 0, 0, 84);
+  sky.addColorStop(0, "#060a20");
+  sky.addColorStop(1, "#1a2050");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 256, 84);
+  stars(g, 256, 50, 40, 5);
+  const shots: [number, number, number, string][] = [
+    [40, 24, 16, "#ff5a6a"],
+    [96, 16, 13, "#5ad0ff"],
+    [150, 26, 18, "#f6cf48"],
+    [205, 18, 12, "#9aff6a"],
+    [70, 40, 9, "#ff9a2a"],
+    [180, 42, 8, "#e07aff"],
+  ];
+  for (const [x, y, r, c] of shots) burst(g, x, y, r, c, 18);
+  // river and reflections
+  g.fillStyle = "#0c1640";
+  g.fillRect(0, 62, 256, 22);
+  for (const [x, , , c] of shots) {
+    g.fillStyle = c;
+    for (let y = 66; y < 82; y += 3) g.fillRect(x - 4 + ((y * 7) % 5), y, 8 - ((y * 3) % 4), 1);
+  }
+  // arched bridge with lanterns
+  g.strokeStyle = "#2a1a12";
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(110, 64);
+  g.quadraticCurveTo(150, 46, 190, 64);
+  g.stroke();
+  g.lineWidth = 1.5;
+  for (let x = 116; x <= 184; x += 8) {
+    const y = 64 - (1 - ((x - 150) / 40) ** 2) * 9;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x, y - 5);
+    g.stroke();
+  }
+  for (let x = 6; x < 100; x += 10) {
+    g.fillStyle = "#ff6a2a";
+    g.beginPath();
+    g.ellipse(x, 60, 2.5, 3.2, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  frame(g, 256, 84);
+  vplate(g, 236, 12, ["花", "火"]);
+}
+
+function drawSideGalaxy(g: G): void {
+  const sky = g.createLinearGradient(0, 0, 256, 84);
+  sky.addColorStop(0, "#050818");
+  sky.addColorStop(0.5, "#1a1048");
+  sky.addColorStop(1, "#070a22");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 256, 84);
+  const rnd = seeded(77);
+  // the Milky Way band, diagonal
+  for (let i = 0; i < 160; i++) {
+    const t = rnd();
+    const x = t * 256;
+    const y = 74 - t * 64 + (rnd() - 0.5) * 22;
+    const c = ["rgba(170,140,255,0.10)", "rgba(255,170,220,0.09)", "rgba(200,230,255,0.12)"][i % 3];
+    g.fillStyle = c;
+    g.beginPath();
+    g.arc(x, y, 3 + rnd() * 7, 0, Math.PI * 2);
+    g.fill();
+  }
+  stars(g, 256, 84, 130, 9);
+  for (let i = 0; i < 6; i++) {
+    const x = 20 + rnd() * 210;
+    const y = 8 + rnd() * 68;
+    g.fillStyle = "#ffffff";
+    g.fillRect(x - 3, y - 0.5, 6, 1);
+    g.fillRect(x - 0.5, y - 3, 1, 6);
+  }
+  // shooting star
+  const sg = g.createLinearGradient(150, 12, 200, 30);
+  sg.addColorStop(0, "rgba(255,255,255,0)");
+  sg.addColorStop(1, "#ffffff");
+  g.strokeStyle = sg;
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(150, 12);
+  g.lineTo(200, 30);
+  g.stroke();
+  // ringed planet
+  g.fillStyle = "#e88a5a";
+  g.beginPath();
+  g.arc(60, 30, 9, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = "#f6d6a0";
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.ellipse(60, 30, 16, 4, -0.3, 0, Math.PI * 2);
+  g.stroke();
+  frame(g, 256, 84);
+  vplate(g, 236, 12, ["銀", "河"]);
+}
+
+function torii(g: G, x: number, y: number, s: number): void {
+  g.fillStyle = "#d42a1a";
+  g.fillRect(x - 13 * s, y - 30 * s, 3.5 * s, 30 * s);
+  g.fillRect(x + 9.5 * s, y - 30 * s, 3.5 * s, 30 * s);
+  g.fillRect(x - 15 * s, y - 25 * s, 30 * s, 2.5 * s);
+  g.fillStyle = "#18181c";
+  g.beginPath();
+  g.moveTo(x - 20 * s, y - 33 * s);
+  g.quadraticCurveTo(x, y - 30 * s, x + 20 * s, y - 33 * s);
+  g.lineTo(x + 19 * s, y - 30 * s);
+  g.lineTo(x - 19 * s, y - 30 * s);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#d42a1a";
+  g.fillRect(x - 17 * s, y - 30 * s, 34 * s, 2.5 * s);
+  g.fillRect(x - 1.5 * s, y - 28 * s, 3 * s, 4 * s);
+}
+
+function drawSideTorii(g: G): void {
+  const sky = g.createLinearGradient(0, 0, 0, 60);
+  sky.addColorStop(0, "#f07a5a");
+  sky.addColorStop(0.7, "#f6c06a");
+  sky.addColorStop(1, "#f6e0a0");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 256, 60);
+  g.fillStyle = "#fff0b0";
+  g.beginPath();
+  g.arc(84, 52, 18, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#8a4a6a";
+  g.beginPath();
+  g.moveTo(0, 56);
+  g.lineTo(30, 44);
+  g.lineTo(60, 54);
+  g.lineTo(120, 46);
+  g.lineTo(160, 56);
+  g.lineTo(0, 60);
+  g.fill();
+  const sea = g.createLinearGradient(0, 56, 0, 84);
+  sea.addColorStop(0, "#3a5aa0");
+  sea.addColorStop(1, "#14285a");
+  g.fillStyle = sea;
+  g.fillRect(0, 56, 256, 28);
+  for (let y = 58; y < 84; y += 2.5) {
+    g.fillStyle = "rgba(255,230,150,0.8)";
+    const w = 30 - (y - 58) * 0.4;
+    g.fillRect(84 - w / 2 + ((y * 13) % 7) - 3, y, w * (0.5 + ((y * 7) % 5) / 10), 1);
+  }
+  torii(g, 168, 74, 1.25);
+  g.fillStyle = "rgba(212,42,26,0.35)";
+  g.fillRect(152, 74, 5, 8);
+  g.fillRect(180, 74, 5, 8);
+  for (const [x, y] of [
+    [40, 18],
+    [52, 24],
+    [210, 14],
+  ]) {
+    g.strokeStyle = "#3a2030";
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.moveTo(x - 4, y - 1.5);
+    g.quadraticCurveTo(x - 1.5, y + 1, x, y);
+    g.quadraticCurveTo(x + 1.5, y + 1, x + 4, y - 1.5);
+    g.stroke();
+  }
+  frame(g, 256, 84);
+  vplate(g, 236, 12, ["厳", "島"]);
+}
+
+function drawRearDragon(g: G): void {
+  const bg = g.createLinearGradient(0, 0, 0, 116);
+  bg.addColorStop(0, "#1a1030");
+  bg.addColorStop(1, "#5a1a2a");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 100, 116);
+  goldCloud(g, 18, 20, 4);
+  goldCloud(g, 70, 96, 5);
+  goldCloud(g, 24, 80, 4);
+  const pts: [number, number][] = [];
+  for (let t = 0; t <= 1; t += 0.025) {
+    const y = 108 - t * 82;
+    pts.push([50 + Math.sin(t * Math.PI * 3.2) * 28, y]);
+  }
+  dragon(g, pts, 6.5, "#2f8a3a", "#c8e070", 1.1);
+  pearl(g, 78, 14, 6);
+  frame(g, 100, 116);
+  seam(g);
+}
+
+function drawRearHanabi(g: G): void {
+  const sky = g.createLinearGradient(0, 0, 0, 116);
+  sky.addColorStop(0, "#060a20");
+  sky.addColorStop(1, "#22205a");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 100, 116);
+  stars(g, 100, 80, 30, 3);
+  burst(g, 34, 30, 20, "#ff5a6a", 20);
+  burst(g, 72, 46, 16, "#5ad0ff", 18);
+  burst(g, 30, 70, 10, "#f6cf48", 14);
+  burst(g, 76, 16, 9, "#9aff6a", 12);
+  g.fillStyle = "#0c1640";
+  g.fillRect(0, 92, 100, 24);
+  for (let x = 8; x < 100; x += 12) {
+    g.fillStyle = "#ff6a2a";
+    g.beginPath();
+    g.ellipse(x, 92, 3, 4, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "rgba(255,106,42,0.4)";
+    g.fillRect(x - 2, 98, 4, 10);
+  }
+  frame(g, 100, 116);
+  seam(g);
+}
+
+function drawRearSakura(g: G): void {
+  const bg = g.createLinearGradient(0, 0, 0, 116);
+  bg.addColorStop(0, "#f6d6e2");
+  bg.addColorStop(1, "#e88aae");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 100, 116);
+  g.fillStyle = "#f6f2f4";
+  g.beginPath();
+  g.arc(64, 40, 22, 0, Math.PI * 2);
+  g.fill();
+  // branches
+  g.strokeStyle = "#3a2420";
+  g.lineCap = "round";
+  for (const [w, pts] of [
+    [6, [0, 96, 30, 78, 52, 70, 96, 30]],
+    [3, [30, 78, 22, 52, 34, 26]],
+    [3, [52, 70, 70, 88, 92, 92]],
+    [2, [70, 52, 84, 60]],
+  ] as [number, number[]][]) {
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+    g.stroke();
+  }
+  const rnd = seeded(31);
+  for (const [x, y] of [
+    [30, 78],
+    [52, 70],
+    [74, 50],
+    [90, 34],
+    [22, 52],
+    [34, 26],
+    [70, 88],
+    [92, 92],
+    [84, 60],
+    [10, 90],
+  ]) {
+    for (let k = 0; k < 4; k++) sakuraFlower(g, x + (rnd() - 0.5) * 14, y + (rnd() - 0.5) * 12, 3.5 + rnd() * 2, k % 2 ? "#ffffff" : "#f8b4cd");
+  }
+  petals(g, 100, 116, 16, 7);
+  g.fillStyle = "#c8202a";
+  g.fillRect(8, 8, 14, 30);
+  g.fillStyle = "#ffffff";
+  g.font = `bold 11px ${JP}`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("夜", 15, 16);
+  g.fillText("桜", 15, 30);
+  frame(g, 100, 116);
+  seam(g);
+}
+
+function drawRearTorii(g: G): void {
+  const sky = g.createLinearGradient(0, 0, 0, 80);
+  sky.addColorStop(0, "#f07a5a");
+  sky.addColorStop(1, "#f6e0a0");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 100, 80);
+  g.fillStyle = "#fff0b0";
+  g.beginPath();
+  g.arc(50, 70, 20, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#24407a";
+  g.fillRect(0, 78, 100, 38);
+  for (let y = 80; y < 112; y += 3) {
+    g.fillStyle = "rgba(255,230,150,0.7)";
+    g.fillRect(50 - (30 - (y - 80) * 0.5) / 2, y, 30 - (y - 80) * 0.5, 1);
+  }
+  torii(g, 50, 96, 1.9);
+  frame(g, 100, 116);
+  seam(g);
+}
+
+function drawRearKanji(g: G): void {
+  g.fillStyle = "#14141a";
+  g.fillRect(0, 0, 100, 116);
+  // flames rising from the bottom
+  const rnd = seeded(53);
+  for (const [col, hk] of [
+    ["#c8202a", 1],
+    ["#f07a1a", 0.7],
+    ["#f6cf48", 0.4],
+  ] as [string, number][]) {
+    g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(0, 116);
+    for (let x = 0; x <= 100; x += 10) {
+      g.lineTo(x + 5, 116 - (30 + rnd() * 40) * hk);
+      g.lineTo(x + 10, 116 - 8 * hk);
+    }
+    g.lineTo(100, 116);
+    g.fill();
+  }
+  g.font = `900 34px ${JP}`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.lineWidth = 5;
+  g.strokeStyle = "#f6cf48";
+  g.fillStyle = "#c8202a";
+  for (const [c, y] of [
+    ["男", 30],
+    ["道", 66],
+  ] as [string, number][]) {
+    g.strokeText(c, 50, y);
+    g.fillText(c, 50, y);
+  }
+  frame(g, 100, 116);
+  seam(g);
+}
+
 const SIDES: Record<string, (g: G) => void> = {
   fuji: drawSideFuji,
   sun: drawSideSun,
@@ -1164,6 +2018,12 @@ const SIDES: Record<string, (g: G) => void> = {
   moon: drawSideMoon,
   fans: drawSideFans,
   thunder: drawSideThunder,
+  dragon: drawSideDragon,
+  tiger: drawSideTiger,
+  castle: drawSideCastle,
+  hanabi: drawSideHanabi,
+  galaxy: drawSideGalaxy,
+  torii: drawSideTorii,
 };
 
 const REARS: Record<string, (g: G) => void> = {
@@ -1172,6 +2032,11 @@ const REARS: Record<string, (g: G) => void> = {
   tiger: drawRearTiger,
   sun: drawRearSun,
   waves: drawRearWaves,
+  dragon: drawRearDragon,
+  hanabi: drawRearHanabi,
+  sakura: drawRearSakura,
+  torii: drawRearTorii,
+  kanji: drawRearKanji,
 };
 
 const ANDON_TEXT: Record<string, string> = {
@@ -1183,9 +2048,15 @@ const ANDON_TEXT: Record<string, string> = {
   bakuso: "爆走一番",
   aishu: "哀愁",
   tenka: "天下御免",
+  ippiki: "一匹狼",
+  naniwa: "浪花丸",
+  inazuma: "稲妻",
+  ryuko: "竜虎",
+  yozakura: "夜桜",
+  fujin: "風神",
 };
 
-const FLAP_TEXT: Record<string, string> = { yume: "夢", otoko: "男", ryu: "龍", samurai: "侍", matsuri: "祭", hana: "華" };
+const FLAP_TEXT: Record<string, string> = { yume: "夢", otoko: "男", ryu: "龍", samurai: "侍", matsuri: "祭", hana: "華", oni: "鬼", tora: "虎", sakura: "桜", honoo: "炎", tamashii: "魂", iki: "粋" };
 
 /** Painted textures are made once per variant and shared between rebuilds. */
 const texCache = new Map<string, THREE.CanvasTexture>();
@@ -1360,6 +2231,30 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
           }
           w.b.cyl(0.12, 0.16, 0.12, 10, w.hi, [face + out * 0.05, 0.55, z], AX);
           break;
+        case "turbine":
+          body.cyl(0.36, 0.36, 0.04, 16, 0x15161a, [face, 0.55, z], AX);
+          w.b.cyl(0.4, 0.4, 0.05, 18, w.m, [face - out * 0.01, 0.55, z], AX);
+          for (let k = 0; k < 12; k++) {
+            const a = (k / 12) * Math.PI * 2;
+            w.b.box(0.05, 0.05, 0.22, w.hi, [face + out * 0.03, 0.55 + Math.sin(a) * 0.22, z + Math.cos(a) * 0.22], [-a + 0.9, 0, 0]);
+          }
+          w.b.cyl(0.11, 0.11, 0.12, 10, w.accent, [face + out * 0.05, 0.55, z], AX);
+          break;
+        case "mesh":
+          body.cyl(0.36, 0.36, 0.04, 16, 0x15161a, [face, 0.55, z], AX);
+          w.b.cyl(0.39, 0.39, 0.05, 18, w.m, [face - out * 0.01, 0.55, z], AX);
+          for (let k = 0; k < 12; k++) {
+            const a = (k / 12) * Math.PI * 2;
+            w.b.box(0.035, 0.035, 0.36, w.hi, [face + out * 0.03, 0.55 + Math.sin(a) * 0.16, z + Math.cos(a) * 0.16], [-a + (k % 2 ? 0.35 : -0.35), 0, 0]);
+          }
+          w.b.cyl(0.09, 0.12, 0.12, 10, w.hi, [face + out * 0.05, 0.55, z], AX);
+          break;
+        case "deep":
+          w.b.cyl(0.45, 0.45, 0.06, 20, w.hi, [face + out * 0.02, 0.55, z], AX);
+          body.cyl(0.33, 0.33, 0.07, 16, 0x101013, [face + out * 0.03, 0.55, z], AX);
+          w.b.cyl(0.15, 0.2, 0.1, 10, w.m, [face + out * 0.05, 0.55, z], AX);
+          w.b.cyl(0.06, 0.06, 0.06, 8, w.accent, [face + out * 0.11, 0.55, z], AX);
+          break;
         case "dome":
           w.b.ico(0.38, w.m, [face, 0.55, z], [0.32, 1, 1]);
           w.b.cyl(0.06, 0.08, 0.06, 8, w.accent, [face + out * 0.12, 0.55, z], AX);
@@ -1404,6 +2299,27 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
         m.b.rbox(2.95, 0.08, 0.64, 0.02, m.hi, [0, 1.24, -5.75]);
         row(-1.2, 1.2, 0.3, 0.7, -6.06, "z", 0.08);
         row(-1.2, 1.2, 0.3, 1.0, -6.06, "z", 0.08);
+        break;
+      case "duckbill":
+        m.b.rbox(2.9, 0.5, 0.55, 0.12, m.m, [0, 0.95, -5.72]);
+        m.b.rbox(2.95, 0.08, 0.6, 0.03, m.hi, [0, 1.22, -5.72]);
+        // the "duck bill": a wide flat lip pushing forward in the middle
+        m.b.rbox(1.9, 0.1, 1.1, 0.05, m.m, [0, 0.66, -6.2]);
+        for (const x of [-1.2, 1.2]) m.b.rbox(0.9, 0.1, 0.8, 0.05, m.m, [x, 0.66, -6.0], [0, x > 0 ? -0.5 : 0.5, 0]);
+        m.b.rbox(1.95, 0.05, 0.06, 0.02, m.accent, [0, 0.72, -6.74]);
+        row(-0.85, 0.85, 0.17, 0.74, -6.72, "y", 0.06);
+        row(-1.2, 1.2, 0.3, 0.95, -6.01, "z", 0.07);
+        break;
+      case "bullbar":
+        m.b.rbox(2.8, 0.5, 0.5, 0.14, m.m, [0, 0.86, -5.7]);
+        for (const y of [0.75, 1.45]) m.b.cyl(0.05, 0.05, 2.7, 8, m.hi, [0, y, -6.12], AX);
+        for (const x of [-1.25, -0.45, 0.45, 1.25]) m.b.cyl(0.045, 0.045, 0.85, 8, m.hi, [x, 1.1, -6.12]);
+        for (const x of [-1.25, 1.25]) m.b.cyl(0.04, 0.04, 0.45, 6, m.m, [x, 0.8, -5.92], AZ);
+        for (const x of [-0.85, 0.85]) {
+          m.b.cyl(0.13, 0.13, 0.12, 12, m.hi, [x, 1.56, -6.12], AZ);
+          bright.cyl(0.1, 0.1, 0.06, 12, 0xfff4cf, [x, 1.56, -6.2], AZ);
+        }
+        row(-1.0, 1.0, 0.25, 0.75, -6.19, "z", 0.06);
         break;
       case "spoiler":
         m.b.rbox(2.8, 0.45, 0.5, 0.14, m.m, [0, 0.92, -5.7]);
@@ -1461,10 +2377,24 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
         row(-1.25, 1.25, 0.25, 3.92, -6.24, "z", 0.07);
         break;
       case "double":
+        // two tiers stepping forward and down, clear of the roof andon
         m.b.rbox(2.7, 0.18, 0.8, 0.07, m.m, [0, 3.72, -5.4], [0.32, 0, 0]);
-        m.b.rbox(2.8, 0.14, 0.9, 0.06, m.hi, [0, 4.05, -5.5], [0.32, 0, 0]);
+        m.b.rbox(2.85, 0.12, 0.7, 0.05, m.hi, [0, 3.56, -5.82], [0.32, 0, 0]);
         row(-1.15, 1.15, 0.23, 3.83, -5.78, "z", 0.07);
-        row(-1.2, 1.2, 0.24, 4.18, -5.93, "z", 0.065);
+        row(-1.25, 1.25, 0.25, 3.67, -6.17, "z", 0.065);
+        break;
+      case "fringe": {
+        m.b.rbox(2.7, 0.18, 0.8, 0.07, m.m, [0, 3.72, -5.4], [0.32, 0, 0]);
+        let k = 0;
+        for (let x = -1.25; x <= 1.26; x += 0.1) body.box(0.06, 0.26, 0.02, k++ % 2 ? 0xd42a1a : GOLD, [x, 3.7, -5.8]);
+        row(-1.15, 1.15, 0.23, 3.86, -5.8, "z", 0.06);
+        break;
+      }
+      case "hood":
+        m.b.rbox(2.75, 0.14, 1.15, 0.06, m.m, [0, 3.76, -5.48], [0.18, 0, 0]);
+        for (const x of [-1.37, 1.37]) m.b.rbox(0.08, 0.5, 1.05, 0.03, m.hi, [x, 3.55, -5.45], [0.18, 0, 0]);
+        m.b.rbox(2.8, 0.06, 0.08, 0.02, m.accent, [0, 3.86, -6.05]);
+        row(-1.2, 1.2, 0.24, 3.76, -6.09, "z", 0.06);
         break;
       case "wing":
         m.b.rbox(3.3, 0.14, 1.0, 0.06, m.m, [0, 3.74, -5.45], [0.3, 0, 0]);
@@ -1516,6 +2446,39 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
       m.b.rbox(2.42, 0.07, 0.6, 0.03, m.hi, [0, 4.84, -4.9]);
       group.add(plane(2.1, 0.4, andon, 0, 4.56, -5.185, Math.PI));
       row(-1.05, 1.05, 0.21, 4.88, -5.2, "z", 0.06);
+    } else if (design === "star") {
+      m.b.rbox(0.12, 0.5, 0.12, 0.03, m.m, [0, 4.55, -4.9]);
+      const pts: [number, number][] = [];
+      for (let k = 0; k < 10; k++) {
+        const a = Math.PI / 2 + (k / 10) * Math.PI * 2;
+        const r = k % 2 ? 0.26 : 0.62;
+        pts.push([Math.cos(a) * r, 5.25 + Math.sin(a) * r]);
+      }
+      for (let k = 0; k < 10; k++) {
+        const [x0, y0] = pts[k];
+        const [x1, y1] = pts[(k + 1) % 10];
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        m.b.box(len + 0.06, 0.1, 0.14, k % 2 ? m.hi : m.m, [(x0 + x1) / 2, (y0 + y1) / 2, -4.95], [0, 0, Math.atan2(y1 - y0, x1 - x0)]);
+        spot(x0, y0, -5.03, "z", 0.065);
+        spot((x0 + x1) / 2, (y0 + y1) / 2, -5.03, "z", 0.05);
+      }
+      m.b.cyl(0.18, 0.18, 0.1, 5, m.accent, [0, 5.25, -4.95], AZ);
+    } else if (design === "deflector") {
+      m.b.rbox(2.35, 0.08, 1.4, 0.03, m.m, [0, 4.62, -4.45], [-0.5, 0, 0]);
+      for (const x of [-1.17, 1.17]) m.b.rbox(0.06, 0.5, 1.2, 0.02, m.hi, [x, 4.5, -4.4], [-0.5, 0, 0]);
+      m.b.rbox(2.4, 0.06, 0.08, 0.02, m.accent, [0, 4.95, -3.85]);
+      row(-1.1, 1.1, 0.22, 4.97, -3.92, "z", 0.06);
+    } else if (design === "triple") {
+      for (const [w, y, z] of [
+        [2.7, 4.55, -5.1],
+        [2.35, 4.95, -4.95],
+        [2.0, 5.35, -4.8],
+      ]) {
+        m.b.rbox(w, 0.34, 0.28, 0.08, m.m, [0, y, z]);
+        m.b.rbox(w + 0.12, 0.07, 0.32, 0.03, m.hi, [0, y + 0.19, z]);
+        row(-w / 2 + 0.15, w / 2 - 0.15, 0.22, y, z - 0.15, "z", 0.065);
+      }
+      for (const x of [-1.38, 1.38]) m.b.rbox(0.08, 1.3, 0.26, 0.03, m.hi, [x * 0.92, 4.95, -4.95], [0, 0, x > 0 ? -0.5 : 0.5]);
     } else if (design === "lightbar") {
       m.b.rbox(2.4, 0.32, 0.3, 0.08, m.m, [0, 4.46, -4.85]);
       for (const x of [-0.9, -0.3, 0.3, 0.9]) {
@@ -1540,13 +2503,26 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
         continue;
       }
       m.b.cyl(0.025, 0.025, 1.0, 6, m.m, [x, 2.0, -5.6], [0.62, 0, 0]);
-      if (design === "double") {
+      if (design === "big") {
+        body.rbox(0.26, 0.6, 0.08, 0.03, 0x1b1c1f, [x, 2.55, -5.94]);
+        m.b.rbox(0.32, 0.66, 0.05, 0.03, m.hi, [x, 2.55, -5.89]);
+        m.b.rbox(0.36, 0.06, 0.1, 0.02, m.accent, [x, 2.9, -5.92]);
+      } else if (design === "double") {
         m.b.cyl(0.025, 0.025, 0.9, 6, m.m, [x, 2.15, -5.55], [0.3, 0, 0]);
         body.rbox(0.24, 0.46, 0.08, 0.03, 0x1b1c1f, [x, 2.5, -5.94]);
         m.b.rbox(0.26, 0.48, 0.04, 0.02, m.hi, [x, 2.5, -5.89]);
       } else {
         body.rbox(0.18, 0.34, 0.08, 0.03, 0x1b1c1f, [x, 2.45, -5.92]);
         m.b.rbox(0.2, 0.36, 0.04, 0.02, m.hi, [x, 2.45, -5.87]);
+      }
+      if (design === "crown") {
+        m.b.cyl(0.11, 0.13, 0.08, 10, m.accent, [x, 2.68, -5.92]);
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2;
+          m.b.box(0.035, 0.12, 0.035, m.accent, [x + Math.cos(a) * 0.1, 2.77, -5.92 + Math.sin(a) * 0.1]);
+        }
+        spot(x, 2.82, -5.92, "y", 0.05);
+        spot(x, 2.68, -6.06, "z", 0.04);
       }
       if (design === "lamps") {
         for (let t = -0.4; t <= 0.41; t += 0.2) spot(x + Math.sign(x) * 0.05, 2.0 + 0.814 * t, -5.6 - 0.581 * t, "x", 0.05);
@@ -1572,6 +2548,22 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
           m.b.cyl(0.12, 0.12, 3.5, 10, m.m, [x, 2.9, -3.12]);
           m.b.cyl(0.12, 0.12, 0.8, 10, m.m, [x, 4.9, -2.81], [0.9, 0, 0]);
           m.b.cyl(0.15, 0.12, 0.26, 10, m.accent, [x, 5.15, -2.5], [0.9, 0, 0]);
+          break;
+        case "rings":
+          m.b.cyl(0.13, 0.13, 4.0, 10, m.m, [x, 3.15, -3.12]);
+          m.b.cyl(0.17, 0.13, 0.32, 10, m.accent, [x, 5.3, -3.12]);
+          for (const y of [3.2, 3.8, 4.4]) m.b.cyl(0.18, 0.18, 0.1, 12, m.accent, [x, y, -3.12]);
+          break;
+        case "six":
+          for (const [dx, h] of [
+            [0, 4.2],
+            [-0.26, 3.8],
+            [-0.52, 3.4],
+          ]) {
+            const xx = x + Math.sign(x) * dx;
+            m.b.cyl(0.1, 0.1, h, 10, m.m, [xx, 1.15 + h / 2, -3.08]);
+            m.b.cyl(0.13, 0.1, 0.26, 10, m.accent, [xx, 1.15 + h, -3.08]);
+          }
           break;
         case "fat":
           m.b.cyl(0.2, 0.2, 3.6, 12, m.m, [x, 2.95, -3.12]);
@@ -1612,6 +2604,15 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
         case "plain":
           m.b.box(0.08, 0.6, 4.6, m.m, [x, 0.98, -0.55]);
           break;
+        case "fins":
+          m.b.rbox(0.1, 0.1, 4.6, 0.03, m.m, [x, 1.36, -0.55]);
+          m.b.rbox(0.1, 0.1, 4.6, 0.03, m.m, [x, 0.74, -0.55]);
+          for (let z = -2.6; z <= 1.6; z += 0.42) m.b.box(0.07, 0.6, 0.2, m.hi, [x, 1.05, z], [0.5, 0, 0]);
+          break;
+        case "lamps":
+          m.b.rbox(0.14, 0.2, 4.6, 0.05, m.m, [x, 1.28, -0.55]);
+          m.b.rbox(0.14, 0.2, 4.6, 0.05, m.m, [x, 0.86, -0.55]);
+          break;
         default:
           m.b.rbox(0.14, 0.42, 4.6, 0.07, m.m, [x, 1.06, -0.55]);
           m.b.rbox(0.16, 0.08, 4.62, 0.03, m.accent, [x, 1.3, -0.55]);
@@ -1620,10 +2621,14 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
     // lamps along the guards (both sides)
     const g = key("guard");
     const gx = g === "funadeco" ? 1.47 : 1.33;
-    const gy = g === "bars" ? 1.32 : g === "double" ? 1.25 : g === "funadeco" ? 1.0 : 1.06;
+    const gy = g === "bars" || g === "fins" ? 1.36 : g === "double" ? 1.25 : g === "funadeco" ? 1.0 : g === "lamps" ? 1.28 : 1.06;
     for (let z = -2.6; z <= 1.6; z += 0.38) {
       spot(-gx, gy, z, "x", 0.07);
       spot(gx, gy, z, "x", 0.07);
+      if (g === "lamps") {
+        spot(-gx, 0.86, z + 0.19, "x", 0.07);
+        spot(gx, 0.86, z + 0.19, "x", 0.07);
+      }
     }
   }
 
@@ -1643,6 +2648,24 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
         tailY = 0.9;
         row(-1.3, 1.3, 0.2, 0.6, 6.41, "z", 0.065);
         row(-1.2, 1.2, 0.24, 1.2, 6.01, "z", 0.06);
+        break;
+      case "funadeco":
+        m.b.rbox(3.0, 0.8, 0.8, 0.3, m.m, [0, 0.82, 5.85]);
+        m.b.rbox(3.1, 0.12, 0.86, 0.05, m.hi, [0, 1.26, 5.85]);
+        m.b.rbox(2.6, 0.2, 0.7, 0.08, m.hi, [0, 0.38, 5.95]);
+        for (const x of [-1.55, 1.55]) m.b.rbox(0.3, 0.7, 0.6, 0.12, m.m, [x, 0.86, 5.75], [0, x > 0 ? -0.4 : 0.4, 0]);
+        face = 6.26;
+        tailY = 0.95;
+        row(-1.25, 1.25, 0.25, 0.6, 6.25, "z", 0.065);
+        break;
+      case "ladder":
+        m.b.rbox(2.8, 0.25, 0.5, 0.08, m.m, [0, 1.15, 5.75]);
+        m.b.rbox(3.0, 0.28, 0.8, 0.08, m.m, [0, 0.55, 5.9]);
+        for (const x of [-0.32, 0.32]) m.b.cyl(0.035, 0.035, 0.7, 6, m.hi, [x, 0.85, 6.2]);
+        for (const y of [0.72, 0.98]) m.b.cyl(0.03, 0.03, 0.66, 6, m.hi, [0, y, 6.2], AX);
+        face = 6.0;
+        tailY = 1.15;
+        row(-1.3, 1.3, 0.26, 0.55, 6.31, "z", 0.065);
         break;
       case "straight":
         m.b.rbox(2.7, 0.45, 0.45, 0.12, m.m, [0, 0.85, 5.78]);
@@ -1706,6 +2729,18 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
         break;
       case "big":
         round([-1.12, -0.7, 0.7, 1.12], tailY, 0.17);
+        break;
+      case "row12":
+        round([-1.35, -1.18, -1.01, -0.84, -0.67, -0.5, 0.5, 0.67, 0.84, 1.01, 1.18, 1.35], tailY, 0.075);
+        break;
+      case "grid":
+        for (const sx of [-1, 1])
+          for (const dy of [0.1, -0.1])
+            for (const ax of [0.62, 0.9, 1.18]) {
+              const x = sx * ax;
+              tail.box(0.24, 0.16, 0.08, ax > 1 && dy > 0 ? alt : red, [x, tailY + dy, z]);
+              tailPts.push(x, tailY + dy, z + 0.07);
+            }
         break;
       default:
         round([-1.24, -0.95, -0.66, 0.66, 0.95, 1.24], tailY, 0.12);
@@ -1788,6 +2823,8 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
     const r = r0 * scale;
     const rot = dir === "x" ? AX : dir === "z" ? AZ : undefined;
     if (lampKind === "square") groups[gi].box(r * 1.8, 0.07, r * 1.8, h, [x, y, z], rot);
+    else if (lampKind === "crystal") groups[gi].ico(r * 1.15, h, [x, y, z], dir === "x" ? [0.6, 1, 1] : dir === "z" ? [1, 1, 0.6] : [1, 0.6, 1]);
+    else if (lampKind === "tri") groups[gi].cyl(r * 1.3, r * 1.3, 0.07, 3, h, [x, y, z], rot);
     else if (lampKind === "bullet") groups[gi].cyl(r * 0.7, r, 0.22, 10, h, [x, y, z], rot);
     else groups[gi].cyl(r, r, 0.07, 10, h, [x, y, z], rot);
     const out = lampKind === "bullet" ? 0.14 : 0.06;
@@ -1882,6 +2919,15 @@ export function animateTruck(t: TruckModel, time: number, size: number, night: b
     case "steady":
       lv = [1, 1, 1];
       break;
+    case "twinkle":
+      lv = [3.1, 4.3, 5.7].map((f, i) => (Math.sin(time * f + i * 2) > 0.2 ? 1 : 0.35));
+      break;
+    case "strobe": {
+      const ph = (time * 1.6) % 1;
+      const on = (ph < 0.06 || (ph > 0.14 && ph < 0.2)) ? 1 : 0.3;
+      lv = [on, on, on];
+      break;
+    }
     default: {
       const c = Math.floor(time * 6) % 3;
       lv = [0, 1, 2].map((i) => (i === c ? 1 : 0.5));
@@ -1906,10 +2952,15 @@ export function animateTruck(t: TruckModel, time: number, size: number, night: b
     let v = 1;
     if (n.mode === "pulse") v = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 3));
     if (n.mode === "chase") v = 0.25 + 0.75 * Math.max(0, Math.cos(((time * 1.6 - i / 5) % 1) * Math.PI * 2));
+    if (n.mode === "alt") v = (i < 2.5) === (Math.floor(time * 2) % 2 === 0) ? 1 : 0.15;
+    if (n.mode === "strobe") {
+      const ph = (time * 1.4) % 1;
+      v = ph < 0.07 || (ph > 0.15 && ph < 0.22) ? 1 : 0.1;
+    }
     m.color.copy(hue(i * 0.15));
     m.opacity = base * v;
   });
-  const tv = n.mode === "pulse" ? 0.55 + 0.45 * Math.sin(time * 3) : 1;
+  const tv = n.mode === "pulse" ? 0.55 + 0.45 * Math.sin(time * 3) : n.mode === "strobe" ? n.pools[0].opacity / base : 1;
   n.tubes.color.copy(hue(0)).multiplyScalar(tv);
 }
 
