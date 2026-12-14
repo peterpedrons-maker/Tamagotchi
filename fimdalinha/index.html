@@ -1026,6 +1026,37 @@ body.talk #stags,body.talk #sta,body.talk #clist,body.talk #ring,body.talk #rdet
 #coach .face:has(svg){background:none!important;width:46px;height:auto;border:0!important;box-shadow:none!important}
 @media (max-height:500px){#dlg .db{min-height:76px;padding:8px 14px 18px 26px}#dlg p{font-size:13.5px}#dlg .dp{width:88px}#cine .lbT,#cine .lbB{height:9vh}#cineCap{bottom:calc(9vh + 10px)}#coach .face svg{width:36px}}
 @media (orientation:portrait){body.coachOn #objs{display:none}}
+/* tutorial: foco de luz e mão */
+#tutSpot{position:fixed;z-index:24;pointer-events:none;border-radius:14px;border:3px solid #ffd04a;box-shadow:0 0 0 3px rgba(255,208,74,.35),0 0 18px rgba(255,208,74,.75);animation:tspot 1.1s ease-in-out infinite;transition:left .22s,top .22s,width .22s,height .22s;display:none}
+#tutSpot.dim{box-shadow:0 0 0 3px rgba(255,208,74,.35),0 0 18px rgba(255,208,74,.75),0 0 0 200vmax rgba(8,5,2,.5)}
+#tutSpot.circ{border-radius:50%;transition:none}
+@keyframes tspot{0%,100%{border-color:#ffd04a}50%{border-color:#fff3c0}}
+#tutHand{position:fixed;z-index:26;width:46px;height:46px;pointer-events:none;display:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.5))}
+#tutHand svg{width:100%;height:100%;animation:thand .9s ease-in-out infinite}
+#tutHand.dn svg{animation-name:thand2}
+@keyframes thand{0%,100%{transform:translateY(9px)}50%{transform:translateY(0)}}
+@keyframes thand2{0%,100%{transform:rotate(180deg) translateY(9px)}50%{transform:rotate(180deg) translateY(0)}}
+#coach{z-index:27;max-width:calc(100vw - 20px)}
+#coach .cb{display:flex;flex-direction:column;gap:6px;flex:none}
+#coach .cb .btn{min-width:0;padding:6px 12px}
+#coach .tic svg{width:30px;height:30px;vertical-align:middle;margin-right:6px}
+body.coachLow #staInfo{visibility:hidden}
+/* painel "Próxima" recolhível */
+#staInfo{cursor:pointer;position:relative;padding-right:30px}
+#staInfo .tg{position:absolute;right:8px;top:6px;width:18px;height:18px;border-radius:50%;background:rgba(255,243,220,.14);font-size:0}
+#staInfo .tg::after{content:'▾';font-size:12px;color:#ffd04a;position:absolute;left:4px;top:0}
+#staInfo.mini .tg::after{content:'▸';left:6px}
+#staInfo.mini{padding:5px 30px 5px 9px}
+#staInfo.mini .chips,#staInfo.mini .tp,#staInfo.mini .hbon{display:none!important}
+#staInfo.mini .nx small{margin:0}
+/* abertura em pixel art */
+#pxv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;image-rendering:crisp-edges;display:none;background:#000}
+#cine.px #pxv{display:block}
+#cine.px .lbT{height:7vh}
+#cine.px .lbB{height:21vh}
+#cine.px #cineCap{bottom:3.5vh;font-size:clamp(14px,2.2vw,21px);width:min(820px,90vw)}
+#cine.px::after{background:radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.45) 100%)}
+#cine.px #cineSkip{bottom:auto;top:calc(7vh + 8px)}
 </style>
 </head>
 <body>
@@ -1091,9 +1122,9 @@ body.talk #stags,body.talk #sta,body.talk #clist,body.talk #ring,body.talk #rdet
 <div id="day" class="ov hidden"><div class="box panel fr"><h2>Desafio do dia</h2><div id="dayBody"></div><div class="stack"><button id="bDayGo" class="btn">Partir ▶</button><button id="bDayBack" class="btn sec">Voltar</button></div></div></div>
 <div id="rank" class="ov hidden"><div class="box panel fr"><h2>Ranking</h2><div class="rkn"><input id="rkName" maxlength="14" placeholder="Seu apelido" aria-label="Seu apelido" autocomplete="off"><button id="bRkSave" class="btn sm">Salvar</button></div><div class="rkc">Seu código: <button id="rkCode" title="Copiar"></button><button id="bRkRest" class="lnk">Já tenho um código</button></div><div id="rkTabs" class="rkt"></div><div id="rkList"></div><div class="stack"><button id="bRkBack" class="btn sec">Voltar</button></div></div></div>
 <div id="rotate" class="ov hidden"><div class="box panel fr"><div class="rphone"><i></i></div><h2>Gire o celular</h2><p>O jogo fica bem melhor deitado: o trem e os inimigos aparecem maiores.</p><p id="rotIos" class="hidden small">Se a tela não girar, desligue a trava de rotação do celular.</p><div class="stack"><button id="bRotGo" class="btn">Jogar deitado</button><button id="bRotSkip" class="btn sec">Jogar assim mesmo</button></div></div></div>
-<div id="nick" class="ov hidden"><div class="box panel fr"><h2>Seu nome</h2><div id="nickA"><p>Escolha uma vez e pronto: seu nome fica ligado a você, e cada nova pontuação atualiza o seu recorde no ranking.</p><div class="rkn"><input id="nickIn" maxlength="14" placeholder="Seu apelido" aria-label="Seu apelido" autocomplete="off"></div><div id="nickT" class="nkt hidden"><p><b id="nickTn"></b> já tem dono. Se esse nome é seu, de outro aparelho, digite o código que aparece na tela Ranking dele:</p><div class="rkn"><input id="nickCode" maxlength="16" placeholder="TREM-XXXX-XXXX" aria-label="Código de recuperação" autocomplete="off"><button id="bNickCode" class="btn sm">Recuperar</button></div><p class="nks">Ou escolha outro nome acima.</p></div><div class="stack"><button id="bNickOk" class="btn">Salvar</button><button id="bNickLater" class="btn sec">Depois</button></div></div><div id="nickB" class="hidden"><p>Pronto, <b id="nickBn"></b>! Este aparelho já sabe quem você é, e o jogo não vai perguntar de novo.</p><p class="nks">Para jogar com o mesmo nome em outro aparelho, guarde este código:</p><div class="nkc" id="nickBc"></div><div class="stack"><button id="bNickDone" class="btn">Jogar</button></div></div></div></div>
+<div id="nick" class="ov hidden"><div class="box panel fr"><h2>Seu nome</h2><div id="nickA"><p>Escolha uma vez e pronto: seu nome fica ligado a você, e cada nova pontuação atualiza o seu recorde no ranking.</p><div class="rkn"><input id="nickIn" maxlength="14" placeholder="Seu apelido" aria-label="Seu apelido" autocomplete="off"></div><div id="nickT" class="nkt hidden"><p><b id="nickTn"></b> já tem dono. Se esse nome é seu, de outro aparelho, digite o código que aparece na tela Ranking dele:</p><div class="rkn"><input id="nickCode" maxlength="16" placeholder="TREM-XXXX-XXXX" aria-label="Código de recuperação" autocomplete="off"><button id="bNickCode" class="btn sm">Recuperar</button></div><p class="nks">Ou escolha outro nome acima.</p></div><div class="stack"><button id="bNickOk" class="btn">Salvar</button><button id="bNickLater" class="btn sec">Depois</button></div></div><div id="nickB" class="hidden"><p>Pronto, <b id="nickBn"></b>! Este aparelho já sabe quem você é, e o jogo não vai perguntar de novo.</p><p id="nickAlt" class="nks hidden"></p><p class="nks">Para jogar com o mesmo nome em outro aparelho, guarde este código:</p><div class="nkc" id="nickBc"></div><div class="stack"><button id="bNickDone" class="btn">Jogar</button></div></div></div></div>
 <div id="toasts" aria-live="polite"></div>
-<div id="coach" class="panel hidden" role="status"><span class="face"></span><p></p><button id="bSkip" class="btn sec sm">Pular</button></div>
+<div id="coach" class="panel hidden" role="status"><span class="face"></span><p></p><div class="cb"><button id="bTutNext" class="btn sm hidden">Continuar</button><button id="bSkip" class="btn sec sm">Pular</button></div></div>
 <div id="pause" class="ov hidden"><div class="box panel fr"><h2>Pausa</h2><p>O carrinho espera por você.</p><div class="vols"><label>Música <input type="range" id="vMus" min="0" max="100" aria-label="Volume da música"></label><label>Efeitos <input type="range" id="vSfx" min="0" max="100" aria-label="Volume dos efeitos"></label></div><div class="stack"><button id="bResume" class="btn">Continuar</button><button id="bPCfg" class="btn sec">Configurações</button><button id="bGfx" class="btn sec hidden">Efeitos visuais</button><button id="bQuit" class="btn sec">Voltar ao início</button></div></div></div>
 <div id="cfg" class="ov hidden"><div class="obox panel fr"><div class="ohead"><h2>Configurações</h2></div><div class="obody" id="cfgBody"></div><div class="ofoot"><button id="bCfgBack" class="btn sec">Voltar</button></div></div></div>
 <div id="over" class="ov hidden"><div class="box panel fr"><h2>Carrinho destruído!</h2><p id="overTxt"></p><div id="overXp" class="xpp hidden"></div><div class="stack"><button id="bRetry" class="btn"></button><button id="bQuit2" class="btn sec">Voltar ao início</button></div></div></div>
@@ -1101,6 +1132,6 @@ body.talk #stags,body.talk #sta,body.talk #clist,body.talk #ring,body.talk #rdet
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="gltf.js"></script>
-<script src="game.js?v=a46b2021"></script>
+<script src="game.js?v=01c4e28b"></script>
 </body>
 </html>
