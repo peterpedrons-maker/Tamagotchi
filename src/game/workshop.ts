@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { GeoBuilder } from "./geo";
 import { basic, canvasTexture, lambert } from "./materials";
 import { vertexMat } from "./models";
@@ -6,306 +7,484 @@ import { Tile } from "./pixel";
 import { glowTex } from "./truck";
 
 /**
- * The workshop (整備工場) interior where the truck is dressed up: a big steel
- * shed with a painted concrete floor, green dado walls, skylights and pendant
- * lamps, tool cabinets, tyre stacks, oil drums, a workbench and a wall of
- * dekotora parts (chrome bumpers, marker lamps, mudflaps). The truck stands
- * at the origin, nose towards -Z; the camera orbits inside.
+ * The tuning garage (デコトラ整備) where the truck is dressed up: a dark,
+ * closed shop with a glossy floor that mirrors the truck, a ring of chasing
+ * LEDs round the display bay, spotlights with light shafts, neon tubes along
+ * the walls, a pegboard tool wall, tyre racks and a wall of chrome parts.
+ * The truck stands at the origin, nose towards -Z; the camera orbits inside.
  */
 
-const W = 34; // across (x)
-const L = 46; // along the truck (z)
-const H = 11;
+const W = 30; // across (x)
+const L = 40; // along the truck (z)
+const H = 8.5;
+const RING = 9; // radius of the LED ring round the bay
 
-function poster(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
-  return canvasTexture(w, h, draw);
-}
+const NEON_A = 0xff3aa8; // pink, left wall
+const NEON_B = 0x2ee6ff; // cyan, right wall
 
-const shopSign = poster(200, 40, (g) => {
-  g.fillStyle = "#15171b";
-  g.fillRect(0, 0, 200, 40);
-  g.strokeStyle = "#f6cf48";
-  g.lineWidth = 3;
-  g.strokeRect(3, 3, 194, 34);
-  g.fillStyle = "#f6cf48";
-  g.font = "bold 22px 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif";
+/** The floor overlay: dark polished concrete, hazard ring, bay lines, stencil. */
+const floorTex = canvasTexture(
+  300,
+  400,
+  (g) => {
+    g.fillStyle = "#26272b";
+    g.fillRect(0, 0, 300, 400);
+    let s = 3;
+    const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.12)";
+      g.fillRect(rnd() * 300, rnd() * 400, 2, 2);
+    }
+    // concrete slab joints
+    g.strokeStyle = "rgba(0,0,0,0.45)";
+    g.lineWidth = 1;
+    for (let x = 0; x <= 300; x += 50) {
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x, 400);
+      g.stroke();
+    }
+    for (let y = 0; y <= 400; y += 50) {
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(300, y);
+      g.stroke();
+    }
+    // the display bay: darker disc with a yellow/black hazard ring (1 m = 10 px)
+    const cx = 150;
+    const cy = 200;
+    g.fillStyle = "#16171a";
+    g.beginPath();
+    g.arc(cx, cy, RING * 10 - 4, 0, Math.PI * 2);
+    g.fill();
+    const n = 64;
+    for (let k = 0; k < n; k++) {
+      g.fillStyle = k % 2 ? "#15161a" : "#e8b81e";
+      g.beginPath();
+      g.arc(cx, cy, RING * 10 + 7, (k / n) * Math.PI * 2, ((k + 1) / n) * Math.PI * 2);
+      g.arc(cx, cy, RING * 10 + 2, ((k + 1) / n) * Math.PI * 2, (k / n) * Math.PI * 2, true);
+      g.closePath();
+      g.fill();
+    }
+    // bay lines and a stencil at the door end
+    g.fillStyle = "#e8b81e";
+    for (const x of [40, 256]) g.fillRect(x, 30, 4, 340);
+    g.fillStyle = "rgba(232,232,232,0.5)";
+    g.font = "bold 34px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("整 備", cx, 352);
+    // oil stains
+    for (const [x, y, r] of [
+      [140, 176, 14],
+      [160, 230, 10],
+      [60, 90, 8],
+      [240, 320, 12],
+    ]) {
+      g.fillStyle = "rgba(0,0,0,0.35)";
+      g.beginPath();
+      g.ellipse(x, y, r, r * 0.7, 0.4, 0, Math.PI * 2);
+      g.fill();
+    }
+  },
+  2,
+);
+
+const neonSign = canvasTexture(220, 48, (g) => {
+  g.fillStyle = "#08080c";
+  g.fillRect(0, 0, 220, 48);
+  g.shadowColor = "#ff3aa8";
+  g.shadowBlur = 10;
+  g.strokeStyle = "#ff8ad0";
+  g.lineWidth = 2;
+  g.strokeRect(4, 4, 212, 40);
+  g.fillStyle = "#ffd6f0";
+  g.font = "bold 26px 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText("デコトラ 整備工場", 100, 21);
+  g.fillText("デコトラ整備", 110, 25);
 });
 
-const safetyBanner = poster(120, 30, (g) => {
-  g.fillStyle = "#1f7a3a";
-  g.fillRect(0, 0, 120, 30);
-  g.fillStyle = "#ffffff";
-  g.fillRect(8, 11, 14, 8);
-  g.fillRect(11, 8, 8, 14);
-  g.font = "bold 16px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
-  g.textAlign = "left";
+const garageSign = canvasTexture(200, 40, (g) => {
+  g.fillStyle = "#0a0b0e";
+  g.fillRect(0, 0, 200, 40);
+  g.shadowColor = "#2ee6ff";
+  g.shadowBlur = 8;
+  g.fillStyle = "#bff6ff";
+  g.font = "bold 24px 'Arial Black', Arial, sans-serif";
+  g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText("安全第一", 30, 16);
+  g.fillText("TŌKAIDŌ GARAGE", 100, 22);
 });
 
-const partsPoster = poster(60, 80, (g) => {
+const pegboard = canvasTexture(160, 64, (g) => {
+  g.fillStyle = "#3b3226";
+  g.fillRect(0, 0, 160, 64);
+  g.fillStyle = "#1c1712";
+  for (let y = 3; y < 64; y += 5) for (let x = 3; x < 160; x += 5) g.fillRect(x, y, 1, 1);
+  // tool silhouettes outlined in white, tools in red and chrome
+  const tool = (x: number, y: number, w: number, h: number, c: string) => {
+    g.fillStyle = "#e8e8e8";
+    g.fillRect(x - 1, y - 1, w + 2, h + 2);
+    g.fillStyle = c;
+    g.fillRect(x, y, w, h);
+  };
+  for (let k = 0; k < 9; k++) tool(6 + k * 6, 8, 3, 18 + (k % 3) * 4, "#c9cfd6");
+  for (let k = 0; k < 5; k++) tool(64 + k * 9, 8, 5, 14, k % 2 ? "#c8202a" : "#c9cfd6");
+  tool(112, 8, 22, 6, "#c8202a");
+  tool(112, 20, 30, 4, "#c9cfd6");
+  tool(140, 8, 12, 12, "#f0a020");
+  for (let k = 0; k < 12; k++) tool(8 + k * 12, 40, 7, 4 + (k % 4), "#c9cfd6");
+  tool(10, 52, 40, 5, "#2f6fb0");
+  tool(60, 52, 30, 5, "#c8202a");
+  tool(100, 50, 50, 8, "#c9cfd6");
+});
+
+const posterA = canvasTexture(60, 84, (g) => {
+  const sky = g.createLinearGradient(0, 0, 0, 84);
+  sky.addColorStop(0, "#1b1446");
+  sky.addColorStop(1, "#e2503a");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 60, 84);
+  g.fillStyle = "#15171b";
+  g.fillRect(8, 46, 36, 16);
+  g.fillRect(44, 50, 10, 12);
+  const cols = ["#ffb020", "#ff3b2e", "#4fe36a", "#3aa0ff", "#ff6ad5"];
+  for (let k = 0; k < 11; k++) {
+    g.fillStyle = cols[k % cols.length];
+    g.fillRect(9 + k * 4, 44, 2, 2);
+    g.fillRect(9 + k * 4, 63, 2, 2);
+  }
+  g.fillStyle = "#f6cf48";
+  g.font = "bold 13px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
+  g.textAlign = "center";
+  g.fillText("一番星", 30, 20);
+  g.font = "bold 7px Arial, sans-serif";
+  g.fillText("ART TRUCK NIGHT", 30, 32);
+  g.strokeStyle = "#f6cf48";
+  g.strokeRect(1.5, 1.5, 57, 81);
+});
+
+const posterB = canvasTexture(60, 84, (g) => {
   g.fillStyle = "#f4efe0";
-  g.fillRect(0, 0, 60, 80);
+  g.fillRect(0, 0, 60, 84);
   g.fillStyle = "#c8202a";
-  g.fillRect(0, 0, 60, 16);
+  g.fillRect(0, 0, 60, 18);
   g.fillStyle = "#ffffff";
   g.font = "bold 10px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText("電飾パーツ", 30, 8);
+  g.fillText("電飾パーツ", 30, 9);
   const cols = ["#ffb020", "#ff3b2e", "#4fe36a", "#3aa0ff", "#ff6ad5", "#ffe14a"];
   for (let r = 0; r < 4; r++) {
     for (let k = 0; k < 4; k++) {
       g.fillStyle = cols[(r * 4 + k) % cols.length];
       g.beginPath();
-      g.arc(10 + k * 13, 26 + r * 13, 4.5, 0, Math.PI * 2);
+      g.arc(10 + k * 13, 30 + r * 12, 4.5, 0, Math.PI * 2);
       g.fill();
     }
   }
   g.fillStyle = "#15171b";
   g.font = "bold 8px Arial, sans-serif";
-  g.fillText("SALE ¥980~", 30, 74);
+  g.fillText("SALE ¥980~", 30, 78);
 });
 
-const truckPoster = poster(80, 56, (g) => {
-  const sky = g.createLinearGradient(0, 0, 0, 56);
-  sky.addColorStop(0, "#1b2a5a");
-  sky.addColorStop(1, "#e2603a");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 80, 56);
-  g.fillStyle = "#15171b";
-  g.fillRect(10, 26, 50, 18);
-  g.fillRect(60, 30, 12, 14);
-  const cols = ["#ffb020", "#ff3b2e", "#4fe36a", "#3aa0ff"];
-  for (let k = 0; k < 14; k++) {
-    g.fillStyle = cols[k % cols.length];
-    g.fillRect(11 + k * 4, 24, 2, 2);
-  }
-  g.fillStyle = "#f6cf48";
-  g.font = "bold 11px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
-  g.textAlign = "center";
-  g.fillText("一番星", 40, 14);
-  g.strokeStyle = "#f6cf48";
-  g.strokeRect(1.5, 1.5, 77, 53);
-});
-
-const daylight = poster(8, 8, (g) => {
-  const gr = g.createLinearGradient(0, 0, 0, 8);
-  gr.addColorStop(0, "#dfefff");
-  gr.addColorStop(1, "#f6f2e4");
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 8, 8);
-});
+/** Soft vertical gradient for the fake light shafts under the spotlights. */
+const shaftTex = canvasTexture(
+  8,
+  64,
+  (g) => {
+    const gr = g.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0, "rgba(255,255,255,0.55)");
+    gr.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 8, 64);
+  },
+  1,
+);
 
 export class Workshop {
   readonly scene = new THREE.Scene();
-  private lampMats: THREE.PointsMaterial[] = [];
+  private ringMats: THREE.MeshBasicMaterial[] = [];
+  private ringGlow: THREE.PointsMaterial[] = [];
+  private neonGlow: THREE.PointsMaterial[] = [];
+  private mirror: Reflector;
+  private env: THREE.Texture | null = null;
 
   constructor() {
     const { scene } = this;
-    scene.background = new THREE.Color(0x1a1c22);
-    const hemi = new THREE.HemisphereLight(0xfff4e0, 0x7a7466, 1.7);
-    scene.add(hemi);
-    // daylight through the skylights, casting the truck's shadow on the floor
-    const sun = new THREE.DirectionalLight(0xfff1d6, 1.6);
-    sun.position.set(-8, 30, 10);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    const sc = sun.shadow.camera;
-    sc.left = -14;
-    sc.right = 14;
-    sc.top = 14;
-    sc.bottom = -14;
-    sc.near = 5;
-    sc.far = 60;
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.05;
-    scene.add(sun, sun.target);
-    const fill = new THREE.DirectionalLight(0xbfd8ff, 0.45);
-    fill.position.set(10, 8, -20);
-    scene.add(fill);
+    scene.background = new THREE.Color(0x060709);
+    scene.fog = new THREE.Fog(0x060709, 34, 70);
+    scene.add(new THREE.HemisphereLight(0x9aa0c0, 0x3a3430, 0.95));
+    // four spotlights on the truck from the corners of the ceiling, one casting shadows
+    const spots: [number, number, number, number][] = [
+      [-8, H - 0.6, -9, 0xfff2dc],
+      [8, H - 0.6, -9, 0xfff2dc],
+      [-8, H - 0.6, 9, 0xffe8d0],
+      [8, H - 0.6, 9, 0xffe8d0],
+    ];
+    spots.forEach(([x, y, z, c], k) => {
+      const sp = new THREE.SpotLight(c, 34, 40, 0.62, 0.55, 1);
+      sp.position.set(x, y, z);
+      sp.target.position.set(x * 0.15, 1.5, z * 0.2);
+      if (k === 0) {
+        sp.castShadow = true;
+        sp.shadow.mapSize.set(1024, 1024);
+        sp.shadow.bias = -0.0008;
+        sp.shadow.normalBias = 0.05;
+        sp.shadow.camera.near = 2;
+        sp.shadow.camera.far = 30;
+      }
+      scene.add(sp, sp.target);
+    });
+    // coloured fill from the neon walls
+    const pink = new THREE.PointLight(NEON_A, 30, 26, 1);
+    pink.position.set(-W / 2 + 2, 5, 0);
+    const cyan = new THREE.PointLight(NEON_B, 30, 26, 1);
+    cyan.position.set(W / 2 - 2, 5, 0);
+    scene.add(pink, cyan);
+
+    // glossy floor: a mirror under a semi-transparent concrete overlay
+    this.mirror = new Reflector(new THREE.PlaneGeometry(W, L), { textureWidth: 384, textureHeight: 512, color: 0x9a9aa0, clipBias: 0.003 });
+    this.mirror.rotation.x = -Math.PI / 2;
+    scene.add(this.mirror);
+    floorTex.magFilter = THREE.NearestFilter;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshLambertMaterial({ map: floorTex, transparent: true, opacity: 0.8 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = 0.02;
+    floor.receiveShadow = true;
+    scene.add(floor);
 
     const b = new GeoBuilder();
     const hw = W / 2;
     const hl = L / 2;
-    const STEEL = 0x3d4a5c;
-    // floor: concrete with a painted work bay and walkways
-    b.tile(Tile.Concrete).box(W, 0.2, L, 0x9c9a93, [0, -0.1, 0]);
-    b.tile(-1);
-    const line = (x: number, z: number, w: number, l: number, c = 0xf0c23a) => b.box(w, 0.02, l, c, [x, 0.01, z]);
-    line(-4.2, 0, 0.18, 16);
-    line(4.2, 0, 0.18, 16);
-    line(0, -8, 8.58, 0.18);
-    line(0, 8, 8.58, 0.18);
-    for (let z = -hl + 2; z < hl - 1; z += 2.4) line(-hw + 4, z, 0.5, 1.2, 0x2f7d4f);
-    // oil stains under the truck
-    for (const [x, z, r] of [
-      [0.6, -3, 1.2],
-      [-0.4, 2.5, 0.9],
-      [0.2, 6, 0.7],
-    ]) {
-      b.cyl(r, r, 0.02, 12, 0x55534d, [x, 0.015, z]);
-    }
-    // walls: green dado, corrugated metal above, a band of windows high up
-    b.tile(Tile.Plaster);
-    for (const x of [-hw, hw]) b.box(0.3, 1.6, L, 0x2f6e52, [x, 0.8, 0]);
-    for (const z of [-hl, hl]) b.box(W, 1.6, 0.3, 0x2f6e52, [0, 0.8, z]);
+    const STEEL = 0x3a3f48;
+    const DARK = 0x34373e;
+    // walls: dark concrete dado, charcoal corrugated metal, brick at the far end
+    b.tile(Tile.Concrete);
+    for (const x of [-hw, hw]) b.box(0.4, 1.3, L, 0x4a4b4f, [x, 0.65, 0]);
     b.tile(Tile.Siding);
-    for (const x of [-hw, hw]) b.box(0.25, H - 1.6, L, 0xc3cbd2, [x, 1.6 + (H - 1.6) / 2, 0]);
-    b.box(W, H - 1.6, 0.25, 0xc3cbd2, [0, 1.6 + (H - 1.6) / 2, -hl]);
-    // back wall with a big open roll-up door
-    const door = 14;
-    for (const s of [-1, 1]) b.box((W - door) / 2, H - 1.6, 0.25, 0xc3cbd2, [s * (door / 2 + (W - door) / 4), 1.6 + (H - 1.6) / 2, hl]);
-    b.box(door, H - 8.5, 0.25, 0xc3cbd2, [0, 8.5 + (H - 8.5) / 2, hl]);
-    b.tile(-1).box(door + 0.4, 0.9, 0.9, 0x8d969e, [0, 8.1, hl - 0.4]);
-    for (const x of [-door / 2, door / 2]) {
-      for (let k = 0; k < 8; k++) b.box(0.4, 0.5, 0.4, k % 2 ? 0x15161a : 0xf0c23a, [x, 0.25 + k * 0.5, hl - 0.1]);
+    for (const x of [-hw, hw]) b.box(0.3, H - 1.3, L, DARK, [x, 1.3 + (H - 1.3) / 2, 0]);
+    b.tile(Tile.Bricks).box(W, H, 0.4, 0x5a3a32, [0, H / 2, -hl]);
+    // the near end: a closed roll-up door between brick piers
+    b.box(8, H, 0.4, 0x5a3a32, [-hw + 4, H / 2, hl]);
+    b.box(8, H, 0.4, 0x5a3a32, [hw - 4, H / 2, hl]);
+    b.tile(Tile.Siding).box(W - 16, H - 1.2, 0.3, 0x5c6066, [0, (H - 1.2) / 2, hl - 0.1]);
+    b.tile(-1).box(W - 15.6, 1.2, 0.8, 0x2a2c30, [0, H - 0.6, hl - 0.3]);
+    for (const x of [-(W - 16) / 2, (W - 16) / 2]) {
+      for (let k = 0; k < 10; k++) b.box(0.4, 0.5, 0.5, k % 2 ? 0x15161a : 0xe8b81e, [x, 0.25 + k * 0.5, hl - 0.4]);
     }
-    // columns and roof trusses
-    for (let z = -hl; z <= hl + 0.01; z += 9.2) {
-      for (const x of [-hw + 0.3, hw - 0.3]) b.box(0.5, H, 0.5, STEEL, [x, H / 2, z]);
-      b.box(W, 0.45, 0.35, STEEL, [0, H - 0.2, z]);
-      for (const s of [-1, 1]) b.box(hw, 0.3, 0.3, STEEL, [(s * hw) / 2, H + 1.2, z], [0, 0, -s * 0.14]);
-      b.box(0.25, 1.4, 0.25, STEEL, [0, H + 0.6, z]);
-    }
-    b.tile(Tile.Siding).roof(L + 1, W + 1, 2.6, 0x7d8894, [0, H, 0]);
+    // ceiling with steel beams and rows of light boxes
+    b.tile(Tile.Concrete).box(W + 0.8, 0.4, L + 0.8, 0x5a5d66, [0, H + 0.2, 0]);
     b.tile(-1);
-    // tool cabinets along the left wall
-    const cab = (x: number, z: number, c: number) => {
-      b.box(1.2, 1.5, 2.2, c, [x, 0.75, z]);
-      for (let k = 0; k < 5; k++) b.box(0.02, 0.06, 1.9, 0x15161a, [x + 0.61, 0.25 + k * 0.27, z]);
-      b.box(1.25, 0.08, 2.25, 0x2a2c30, [x, 1.52, z]);
-    };
-    cab(-hw + 1.2, -12, 0xc8202a);
-    cab(-hw + 1.2, -9.6, 0xc8202a);
-    cab(-hw + 1.2, -7.2, 0x1f4fa8);
-    // workbench with a vice and tools
-    b.box(1.4, 0.1, 5, 0x8a6a44, [-hw + 1.3, 1.0, -2]);
-    for (const z of [-4.3, 0.3]) for (const x of [-hw + 0.8, -hw + 1.8]) b.box(0.1, 1.0, 0.1, 0x2a2c30, [x, 0.5, z]);
-    b.box(0.3, 0.25, 0.4, 0x3d6f86, [-hw + 1.4, 1.17, -3.6]);
-    b.box(0.08, 1.4, 4.2, 0x6e7680, [-hw + 0.25, 2.3, -2]);
-    for (let k = 0; k < 9; k++) b.box(0.05, 0.4 + (k % 3) * 0.15, 0.06, 0xc9cfd6, [-hw + 0.35, 2.4, -3.8 + k * 0.45]);
-    // tyre stacks and oil drums in the corners
-    const tyres = (x: number, z: number, n: number) => {
-      for (let k = 0; k < n; k++) {
-        b.cyl(0.55, 0.55, 0.4, 14, 0x1a1a1d, [x, 0.2 + k * 0.42, z]);
-        b.cyl(0.3, 0.3, 0.42, 10, 0x3a3a3e, [x, 0.2 + k * 0.42, z]);
+    for (let z = -hl + 4; z < hl; z += 8) {
+      b.box(W, 0.6, 0.4, STEEL, [0, H - 0.3, z]);
+      for (const x of [-hw + 0.4, hw - 0.4]) b.box(0.6, H, 0.6, STEEL, [x, H / 2, z]);
+    }
+    for (const x of [-9, 9]) b.box(0.4, 0.5, L, STEEL, [x, H - 0.25, 0]);
+    const tubes = new GeoBuilder();
+    for (let z = -hl + 8; z < hl - 2; z += 8) {
+      for (const x of [-12, 12]) {
+        b.box(1.4, 0.2, 3.4, 0x1a1b1f, [x, H - 0.1, z]);
+        tubes.box(1.1, 0.05, 3.1, 0xe6f0ff, [x, H - 0.22, z]);
       }
+    }
+    // spotlight housings
+    for (const [x, , z] of spots) {
+      b.box(0.1, 0.6, 0.1, STEEL, [x, H - 0.3, z]);
+      b.cyl(0.35, 0.5, 0.8, 10, 0x15161a, [x, H - 0.8, z], [Math.sign(z) * 0.5, 0, -Math.sign(x) * 0.5]);
+      tubes.cyl(0.38, 0.38, 0.05, 10, 0xfff6e0, [x - Math.sign(x) * 0.2, H - 1.15, z - Math.sign(z) * 0.2], [Math.sign(z) * 0.5, 0, -Math.sign(x) * 0.5]);
+    }
+
+    // left wall: pegboard tool wall over a row of red tool chests and a workbench
+    const chest = (z: number, c: number) => {
+      b.box(1.0, 1.1, 2.0, c, [-hw + 0.8, 0.55, z]);
+      for (let k = 0; k < 5; k++) b.box(0.03, 0.05, 1.8, 0xc9cfd6, [-hw + 1.31, 0.2 + k * 0.2, z]);
+      b.box(1.05, 0.06, 2.05, 0x15161a, [-hw + 0.8, 1.12, z]);
+      b.box(0.9, 0.9, 2.0, c, [-hw + 0.75, 1.6, z]);
     };
-    tyres(-hw + 1.4, 6, 5);
-    tyres(-hw + 2.6, 6.4, 4);
-    tyres(-hw + 1.4, 7.4, 3);
+    chest(-12, 0xc8202a);
+    chest(-9.8, 0xc8202a);
+    chest(-7.6, 0x1f4fa8);
+    b.box(1.2, 0.1, 6, 0x6a5038, [-hw + 0.9, 1.0, -2.6]);
+    for (const z of [-5.4, 0.2]) b.box(1.0, 1.0, 0.1, 0x2a2c30, [-hw + 0.9, 0.5, z]);
+    b.box(0.3, 0.25, 0.4, 0x2f6fb0, [-hw + 1.1, 1.17, -4.6]);
+    // tyre rack
+    for (const y of [0.6, 2.0, 3.4]) b.box(1.2, 0.08, 8, 0x3a3e46, [-hw + 0.9, y, 9]);
+    for (const y of [0.6, 2.0, 3.4]) {
+      for (let k = 0; k < 6; k++) {
+        b.cyl(0.55, 0.55, 0.38, 12, 0x141416, [-hw + 0.9, y + 0.6, 5.8 + k * 1.25], [Math.PI / 2, 0, 0]);
+        b.cyl(0.3, 0.3, 0.4, 10, 0x2e2e33, [-hw + 0.9, y + 0.6, 5.8 + k * 1.25], [Math.PI / 2, 0, 0]);
+      }
+    }
+    // right wall: shelves of chrome parts and lamps, oil drums, compressor
+    for (const y of [1.3, 2.7, 4.1]) b.box(1.0, 0.08, 16, 0x3a3e46, [hw - 0.75, y, -3]);
+    for (const z of [-11, -3, 5]) b.box(0.08, 4.4, 0.08, 0x15161a, [hw - 0.3, 2.2, z]);
+    const chrome = new GeoBuilder();
+    for (const z of [-8, -3, 2]) chrome.rbox(0.5, 0.45, 3.6, 0.12, 0xdfe4ea, [hw - 0.75, 1.6, z]);
+    for (const z of [-9.5, -6.5, -3.5, -0.5, 2.5]) chrome.rbox(0.4, 0.5, 2.4, 0.1, 0xc9cfd6, [hw - 0.75, 3.0, z]);
+    for (const z of [-10, -7, -4, -1, 2]) chrome.cyl(0.14, 0.14, 1.1, 10, 0xf2f4f7, [hw - 0.75, 4.7, z]);
+    chrome.rbox(0.3, 1.0, 6, 0.12, 0xdfe4ea, [hw - 0.4, 6.1, -3]);
     for (const [x, z, c] of [
-      [hw - 1.2, 12, 0x1f4fa8],
-      [hw - 2.2, 12.4, 0xc8202a],
-      [hw - 1.3, 13.2, 0x2f7d4f],
-      [hw - 2.4, 13.6, 0x1f4fa8],
+      [hw - 1.1, 9, 0x1f4fa8],
+      [hw - 2.1, 9.4, 0xc8202a],
+      [hw - 1.2, 10.2, 0x2f7d4f],
+      [hw - 2.3, 10.6, 0x1f4fa8],
     ] as const) {
       b.cyl(0.42, 0.42, 1.0, 12, c, [x, 0.5, z]);
-      b.cyl(0.43, 0.43, 0.05, 12, 0xd0d4d8, [x, 1.0, z]);
+      b.cyl(0.43, 0.43, 0.05, 12, 0xc9cfd6, [x, 1.0, z]);
     }
-    // the parts wall on the right: shelves with chrome bumpers, visors and mudflaps
-    for (const y of [1.2, 2.6, 4.0]) b.box(1.0, 0.08, 14, 0x6e7680, [hw - 0.7, y, -4]);
-    for (const z of [-11, -4, 3]) b.box(0.08, 4.2, 0.08, 0x2a2c30, [hw - 0.25, 2.1, z]);
-    const chrome = new GeoBuilder();
-    for (const z of [-9, -4.5]) chrome.rbox(0.5, 0.45, 3.4, 0.12, 0xdfe4ea, [hw - 0.7, 1.5, z]);
-    for (const z of [-9.5, -6.5, -3.5, -0.5]) chrome.rbox(0.4, 0.5, 2.4, 0.1, 0xc9cfd6, [hw - 0.7, 2.9, z]);
-    for (const z of [-10, -7, -4, -1]) chrome.cyl(0.14, 0.14, 1.0, 10, 0xf2f4f7, [hw - 0.7, 4.55, z], [0, 0, 0]);
-    chrome.rbox(0.3, 1.0, 5, 0.12, 0xdfe4ea, [hw - 0.3, 6.2, -4]);
-    for (const z of [6, 8, 10]) {
-      b.box(0.05, 1.1, 0.9, 0xc8202a, [hw - 0.2, 2.2, z]);
-      b.box(0.06, 0.12, 0.95, 0xf0c23a, [hw - 0.2, 2.8, z]);
+    b.box(1.0, 0.9, 1.6, 0x2f7d4f, [hw - 1.3, 0.45, 14]);
+    b.cyl(0.45, 0.45, 1.6, 12, 0x2f7d4f, [hw - 1.3, 1.4, 14], [Math.PI / 2, 0, 0]);
+    // a two-post lift in the far corner and a jack by the bay
+    for (const z of [-15, -10]) {
+      b.box(0.5, 4.2, 0.5, 0xc8202a, [-8, 2.1, z]);
+      b.box(0.8, 0.2, 0.8, 0xc8202a, [-8, 0.1, z]);
     }
-    // hydraulic lift posts beside the bay, compressor, ladder
-    for (const z of [-6, 6]) {
-      b.box(0.5, 4.5, 0.5, 0x2f6fb0, [-6.2, 2.25, z]);
-      b.box(0.7, 0.2, 0.7, 0x2f6fb0, [-6.2, 0.1, z]);
-      b.box(1.6, 0.12, 0.3, 0xf0c23a, [-5.4, 0.9, z]);
-    }
-    b.box(1.0, 0.9, 1.6, 0x2f7d4f, [hw - 1.5, 0.45, 17]);
-    b.cyl(0.45, 0.45, 1.6, 12, 0x2f7d4f, [hw - 1.5, 1.4, 17], [Math.PI / 2, 0, 0]);
-    for (const x of [-0.3, 0.3]) b.box(0.08, 3.6, 0.08, 0xd0d4d8, [-hw + 0.5 + x, 1.8, 14], [0.12, 0, 0]);
-    for (let k = 0; k < 8; k++) b.box(0.6, 0.05, 0.05, 0xd0d4d8, [-hw + 0.5, 0.3 + k * 0.42, 14 - 0.05 * k]);
-    // fire extinguishers
-    for (const [x, z] of [
-      [-hw + 0.5, -16],
-      [hw - 0.5, 15],
-    ]) {
-      b.cyl(0.16, 0.16, 0.7, 10, 0xd5141e, [x, 0.35, z]);
-    }
-    // pendant lamps: a cord and a cone shade per truss bay
-    const lampPts: number[] = [];
-    for (let z = -hl + 4.6; z < hl; z += 9.2) {
-      for (const x of [-7, 0, 7]) {
-        b.box(0.04, 2.6, 0.04, 0x15161a, [x, H - 1.3, z]);
-        b.cone(0.75, 0.55, 10, 0x2f6e52, [x, H - 2.8, z]);
-        lampPts.push(x, H - 3.15, z);
+    b.box(1.4, 0.12, 0.3, 0xe8b81e, [-7.2, 0.9, -15]);
+    b.box(1.4, 0.12, 0.3, 0xe8b81e, [-7.2, 0.9, -10]);
+    b.box(0.6, 0.3, 1.6, 0xc8202a, [6.5, 0.2, 11]);
+    b.box(0.08, 0.08, 1.4, 0x15161a, [6.5, 0.55, 12.2], [0.6, 0, 0]);
+    // neon tubes along both side walls and up the columns
+    const neon = new GeoBuilder();
+    const glowA: number[] = [];
+    const glowB: number[] = [];
+    for (const [x, col, pts] of [
+      [-hw + 0.25, NEON_A, glowA],
+      [hw - 0.25, NEON_B, glowB],
+    ] as const) {
+      neon.box(0.1, 0.1, L - 2, col, [x, 6.4, 0]);
+      for (let z = -hl + 1.5; z < hl - 1; z += 2.4) pts.push(x, 6.4, z);
+      for (let z = -hl + 4; z < hl; z += 8) {
+        neon.box(0.1, 4.6, 0.1, col, [x + Math.sign(-x) * 0.35, 3.9, z + 0.45]);
+        for (let y = 1.8; y < 6.2; y += 1.4) pts.push(x + Math.sign(-x) * 0.35, y, z + 0.45);
       }
     }
+
+    // LED ring round the display bay, in three chasing groups
+    const groups = [new GeoBuilder(), new GeoBuilder(), new GeoBuilder()];
+    const ringPts: number[][] = [[], [], []];
+    const N = 72;
+    for (let k = 0; k < N; k++) {
+      const a = (k / N) * Math.PI * 2;
+      const x = Math.cos(a) * (RING - 0.35);
+      const z = Math.sin(a) * (RING - 0.35);
+      groups[k % 3].box(0.28, 0.06, 0.28, 0xffffff, [x, 0.05, z], [0, -a, 0]);
+      ringPts[k % 3].push(x, 0.15, z);
+    }
+
     const shell = new THREE.Mesh(b.build(), vertexMat);
     shell.receiveShadow = true;
     shell.castShadow = true;
     scene.add(shell);
-    const chromeMesh = new THREE.Mesh(chrome.build(), new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0xffffff, flatShading: true }));
-    scene.add(chromeMesh);
-
-    // glowing lamp bulbs and the shelf of marker lamps
-    const glow = (pts: number[], cols: number[] | null, size: number) => {
+    scene.add(new THREE.Mesh(tubes.build(), basic({ vertexColors: true })));
+    scene.add(new THREE.Mesh(neon.build(), basic({ vertexColors: true })));
+    scene.add(new THREE.Mesh(chrome.build(), new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0xffffff, flatShading: true })));
+    groups.forEach((gb) => {
+      const m = basic({ color: 0xff3aa8 });
+      this.ringMats.push(m);
+      scene.add(new THREE.Mesh(gb.build(), m));
+    });
+    const points = (pts: number[], color: number, size: number, opacity = 0.9) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-      if (cols) g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
-      const m = new THREE.PointsMaterial({ map: glowTex, size, color: cols ? 0xffffff : 0xfff1c8, vertexColors: !!cols, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-      this.lampMats.push(m);
+      const m = new THREE.PointsMaterial({ map: glowTex, size, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending });
       scene.add(new THREE.Points(g, m));
+      return m;
     };
-    glow(lampPts, null, 3.2);
-    const markers: number[] = [];
-    const mcols: number[] = [];
+    this.ringGlow = ringPts.map((p) => points(p, 0xff3aa8, 1.4));
+    this.neonGlow = [points(glowA, NEON_A, 2.6, 0.7), points(glowB, NEON_B, 2.6, 0.7)];
+    // shelf lamps
+    const lampPts: number[] = [];
+    const lampCols: number[] = [];
     const hues = [0xffb020, 0xff3b2e, 0x4fe36a, 0x3aa0ff, 0xff6ad5, 0xffe14a];
-    const c = new THREE.Color();
-    for (let k = 0; k < 18; k++) {
-      markers.push(hw - 0.75, 4.3, -10.6 + k * 0.7);
-      c.setHex(hues[k % hues.length]);
-      mcols.push(c.r, c.g, c.b);
-    }
-    glow(markers, mcols, 0.9);
     const bulbs = new GeoBuilder();
-    for (let k = 0; k < 18; k++) bulbs.cyl(0.1, 0.1, 0.12, 8, hues[k % hues.length], [hw - 0.75, 4.25, -10.6 + k * 0.7]);
-    scene.add(new THREE.Mesh(bulbs.build(), basic({ vertexColors: true })));
-
-    // daylight in the open door and the skylights
-    const outside = new THREE.Mesh(new THREE.PlaneGeometry(door, 8.5), basic({ map: daylight }));
-    outside.position.set(0, 4.25, hl + 0.3);
-    outside.rotation.y = Math.PI;
-    scene.add(outside);
-    for (let z = -hl + 4.6; z < hl; z += 9.2) {
-      for (const s of [-1, 1]) {
-        const sky = new THREE.Mesh(new THREE.PlaneGeometry(3, 4), basic({ color: 0xe6f0f8 }));
-        sky.position.set(s * 6, H + 1.15, z);
-        sky.rotation.set(-Math.PI / 2, 0, s * -0.16);
-        scene.add(sky);
-      }
+    const c = new THREE.Color();
+    for (let k = 0; k < 22; k++) {
+      const z = -10.6 + k * 0.7;
+      bulbs.cyl(0.1, 0.1, 0.12, 8, hues[k % hues.length], [hw - 0.75, 4.25, z]);
+      lampPts.push(hw - 0.8, 4.3, z);
+      c.setHex(hues[k % hues.length]);
+      lampCols.push(c.r, c.g, c.b);
     }
+    scene.add(new THREE.Mesh(bulbs.build(), basic({ vertexColors: true })));
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute("position", new THREE.Float32BufferAttribute(lampPts, 3));
+    lg.setAttribute("color", new THREE.Float32BufferAttribute(lampCols, 3));
+    scene.add(new THREE.Points(lg, new THREE.PointsMaterial({ map: glowTex, size: 0.9, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+    // ceiling light boxes and spot lenses glow a little
+    const tubePts: number[] = [];
+    for (let z = -hl + 8; z < hl - 2; z += 8) for (const x of [-12, 12]) tubePts.push(x, H - 0.5, z);
+    points(tubePts, 0xe6f0ff, 6, 0.75);
+
+    // fake light shafts from the spotlights onto the truck
+    const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xfff0d8, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    for (const [x, y, z] of spots) {
+      // apex at the lamp, opening downwards onto the truck (the gradient is bright at the apex)
+      const from = new THREE.Vector3(x, y - 0.9, z);
+      const to = new THREE.Vector3(x * 0.15, 0, z * 0.2);
+      const dir = to.clone().sub(from);
+      const len = dir.length();
+      const geo = new THREE.ConeGeometry(3.2, len, 16, 1, true).translate(0, -len / 2, 0);
+      const shaft = new THREE.Mesh(geo, shaftMat);
+      shaft.position.copy(from);
+      shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize());
+      shaft.renderOrder = 3;
+      scene.add(shaft);
+    }
+
     // signs and posters
-    const decal = (tex: THREE.Texture, w: number, h: number, x: number, y: number, z: number, ry: number) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lambert({ map: tex }));
+    const decal = (tex: THREE.Texture, w: number, h: number, x: number, y: number, z: number, ry: number, glow = false) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow ? basic({ map: tex }) : lambert({ map: tex }));
       m.position.set(x, y, z);
       m.rotation.y = ry;
       scene.add(m);
     };
-    decal(shopSign, 12, 2.4, 0, 8.4, -hl + 0.2, 0);
-    decal(safetyBanner, 6, 1.5, 0, 9.6, hl - 0.2, Math.PI);
-    decal(partsPoster, 1.5, 2, -hw + 0.2, 4.2, -9, Math.PI / 2);
-    decal(truckPoster, 2.4, 1.7, -hw + 0.2, 4.4, 3, Math.PI / 2);
-    decal(truckPoster, 2.4, 1.7, hw - 0.2, 6.6, 9, -Math.PI / 2);
+    decal(neonSign, 11, 2.4, 0, 6.2, -hl + 0.25, 0, true);
+    points([0, 6.2, -hl + 0.6], NEON_A, 14, 0.35);
+    decal(garageSign, 8, 1.6, -hw + 0.22, 7.4, -6, Math.PI / 2, true);
+    decal(pegboard, 10, 4, -hw + 0.22, 4.2, -6, Math.PI / 2);
+    decal(posterA, 1.5, 2.1, -hw + 0.24, 4.0, 2.4, Math.PI / 2);
+    decal(posterB, 1.5, 2.1, hw - 0.18, 6.2, 8, -Math.PI / 2);
+    decal(posterA, 1.5, 2.1, hw - 0.18, 6.2, 11, -Math.PI / 2);
   }
 
+  /** Chasing LED ring and breathing neon. */
   update(time: number): void {
-    // the marker lamps on the parts shelf chase like on a truck
-    const m = this.lampMats[1];
-    if (m) m.opacity = 0.65 + Math.sin(time * 6) * 0.3;
+    const step = Math.floor(time * 7) % 3;
+    const hue = (time * 0.06) % 1;
+    this.ringMats.forEach((m, i) => {
+      m.color.setHSL((hue + i * 0.04) % 1, 0.9, i === step ? 0.62 : 0.3);
+      this.ringGlow[i].color.copy(m.color);
+      this.ringGlow[i].opacity = i === step ? 1 : 0.35;
+    });
+    const breathe = 0.6 + Math.sin(time * 1.7) * 0.12;
+    for (const m of this.neonGlow) m.opacity = breathe;
+  }
+
+  /** Reflection map for the chrome while the truck is in the shop. */
+  environment(renderer: THREE.WebGLRenderer): THREE.Texture {
+    if (!this.env) {
+      const pm = new THREE.PMREMGenerator(renderer);
+      this.env = pm.fromScene(Workshop.envScene(), 0.02).texture;
+      pm.dispose();
+    }
+    return this.env;
+  }
+
+  /** A small dark room with neon and lamp blobs, for the chrome reflections in the shop. */
+  static envScene(): THREE.Scene {
+    const env = new THREE.Scene();
+    env.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 12), new THREE.MeshBasicMaterial({ color: 0x15161b, side: THREE.BackSide })));
+    const blob = (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial({ color: c }));
+      m.position.set(x, y, z);
+      env.add(m);
+    };
+    blob(-8, 2, 0, 0.3, 0.3, 14, NEON_A);
+    blob(8, 2, 0, 0.3, 0.3, 14, NEON_B);
+    for (const x of [-4, 4]) for (const z of [-4, 4]) blob(x, 8, z, 2.4, 0.2, 2.4, 0xfff2dc);
+    blob(0, -3, 0, 16, 0.1, 16, 0x2a2b30);
+    return env;
   }
 }

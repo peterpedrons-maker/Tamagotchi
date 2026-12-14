@@ -41,7 +41,7 @@ import {
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.12 · galpões";
+const VERSION = "0.13 · garagem";
 
 /** Stations along the route ribbon: position, kanji, name. */
 const STATIONS = routeStations();
@@ -789,6 +789,7 @@ export class Game {
       this.shopAngle = Game.SHOP_VIEW[this.shopSlot] + 0.9;
     }
     this.workshop ??= new Workshop();
+    setEnvironment(this.workshop.environment(this.renderer));
     this.toMenus();
     const slot = this.shopSlot;
     const fitted = this.garage.look[slot];
@@ -905,6 +906,7 @@ export class Game {
 
   private leaveShop(): void {
     this.tryPart(null);
+    if (this.envTex) setEnvironment(this.envTex);
     if (this.preShopFov) {
       this.camera.fov = this.preShopFov;
       this.camera.updateProjectionMatrix();
