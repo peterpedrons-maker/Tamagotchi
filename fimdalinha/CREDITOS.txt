@@ -11,9 +11,9 @@ Modelos 3D (pasta models/)
   - Nature Kit: árvores, pedras, cactos, cogumelos, cercas e plantações.
 - Quaternius (quaternius.com), CC0:
   - Animated Monster Pack: esqueleto, morcego, dragonete, gosma.
-  - Cute Animated Monsters: ciclope, casco-duro, diabrete, raiz-viva, brutamontes, espírito, caveirinha, cervo rei, cacto colossal, yeti, dragão de magma, vespão.
-  - Animal Pack Vol. 2: lobo e piranha.
-  - Animated Fish Pack: tubarão.
+  - Cute Animated Monsters: ciclope, casco-duro, diabrete, raiz-viva, brutamontes, espírito, caveirinha, cervo rei, cacto colossal, yeti, dragão de magma, vespão, Senhor das Marés, autômato e urso de caldeira.
+  - Animal Pack Vol. 2: lobo, piranha e cão do crepúsculo.
+  - Animated Fish Pack: tubarão, arraia e baleia.
 
 Os modelos foram convertidos, simplificados e recoloridos para o jogo.
 

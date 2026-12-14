@@ -265,11 +265,14 @@ function bpick(b){let r=rnd();for(const k of BKEYS){r-=b[k];if(r<=0)return k}ret
 function bmain(b){let best=W.world.bio[0],bw=0;for(const q of BKEYS)if(b[q]>bw){bw=b[q];best=q}return best}
 
 let _nd=0,_nlat=0,_nidx=0;
-function nearIdx(x,z,hint=-1){
+function nearIdx(x,z,hint=-1,chk=0){
  let bi=-1,best=1e18;
  if(hint>=0){const a=Math.max(0,hint-48),b=Math.min(TN,hint+48);
   for(let i=a;i<=b;i+=2){const dx=x-TX[i],dz=z-TZ[i],d=dx*dx+dz*dz;if(d<best){best=d;bi=i}}
-  if((bi<=a+1&&a>0)||(bi>=b-1&&b<TN))bi=-1}
+  if((bi<=a+1&&a>0)||(bi>=b-1&&b<TN))bi=-1;
+  /* trilho que volta perto de si mesmo: confere se outro trecho está mais perto */
+  if(chk&&bi>=0&&best>=1600){let b2=-1,d2=best;for(let i=0;i<=TN;i+=24){const dx=x-TX[i],dz=z-TZ[i],d=dx*dx+dz*dz;if(d<d2){d2=d;b2=i}}if(b2>=0){const a2=Math.max(0,b2-24),c2=Math.min(TN,b2+24);for(let i=a2;i<=c2;i+=2){const dx=x-TX[i],dz=z-TZ[i],d=dx*dx+dz*dz;if(d<d2){d2=d;b2=i}}bi=b2;best=d2}}
+  else if(chk&&bi>=0&&best<1600){let b2=-1,d2=best;for(let i=0;i<=TN;i+=8){if(i>=a&&i<=b)continue;const dx=x-TX[i],dz=z-TZ[i],d=dx*dx+dz*dz;if(d<d2){d2=d;b2=i}}if(b2>=0){bi=b2;best=d2}}}
  if(bi<0){best=1e18;for(let i=0;i<=TN;i+=8){const dx=x-TX[i],dz=z-TZ[i],d=dx*dx+dz*dz;if(d<best){best=d;bi=i}}}
  const a=Math.max(0,bi-8),b=Math.min(TN,bi+8);for(let i=a;i<=b;i++){const dx=x-TX[i],dz=z-TZ[i],d=dx*dx+dz*dz;if(d<best){best=d;bi=i}}
  _nd=Math.sqrt(best);_nidx=bi;_nlat=(x-TX[bi])*(-TAZ[bi])+(z-TZ[bi])*TAX[bi];return bi}
@@ -299,8 +302,8 @@ function buildTerrain(root){
  for(const d of W.det||[])if(d){minX=Math.min(minX,d.bb[0]);maxX=Math.max(maxX,d.bb[1]);minZ=Math.min(minZ,d.bb[2]);maxZ=Math.max(maxZ,d.bb[3])}
  const MG=100;GX0=minX-MG;GZ0=minZ-MG;GW=Math.ceil((maxX-minX+2*MG)/GS)+1;GH=Math.ceil((maxZ-minZ+2*MG)/GS)+1;
  const N=GW*GH;HG=new Float32Array(N);const TK=new Float32Array(N),TH=new Array(N);const DG=new Float32Array(N),BG=new Float32Array(N),NG=new Float32Array(N),IG=new Int32Array(N);
- const so=W.world.seed%97;_fso=so;let hint=-1;
- for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i,x=GX0+i*GS,z=GZ0+j*GS;const bi=nearIdx(x,z,hint);hint=bi;
+ const so=W.world.seed%97;_fso=so;let hint=-1,_pd=0;
+ for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i,x=GX0+i*GS,z=GZ0+j*GS;let bi=nearIdx(x,z,hint,1);if(i>0&&_nd>_pd+GS+.5)bi=nearIdx(x,z,-1);_pd=_nd;hint=bi;
   let d=_nd,si=bi,cs=d>.01?((x-TX[bi])*CAMH[0]+(z-TZ[bi])*CAMH[1])/d:0,onD=0,dTk=0;
   /* perto de um desvio, o terreno se comporta como se o desvio fosse o trilho */
   const dD=detDist(x,z,100);if(_dk&&dD<d){const q=_dk,j=_dj;onD=1;cs=dD>.01?((x-q.X[j])*CAMH[0]+(z-q.Z[j])*CAMH[1])/dD:0;si=Math.round((q.A+j/q.N*q.L)/TDS);d=dD;dTk=q.th?q.th.tk*(1-sstep(26,48,dD))*sstep(.04,.2,j/q.N)*(1-sstep(.8,.96,j/q.N)):0}
@@ -467,7 +470,7 @@ function buildDecor(){
    const bk=bpick(bioAt(s)),B=BIOMES[bk];let r=rnd(),t=null;for(const q in B.deco){r-=B.deco[q];if(r<=0){t=q;break}}if(!t)continue;
    if(!okAt(s,u,x,z,p,TALL[t])){if(!stb&&TALL[t]&&_nd>5.6&&(bk==='prairie'||bk==='snow'))t=bk==='snow'?'sbush':'bush';else continue}
    const h=heightAt(x,z);
-   if(h<WATERY+.25&&bk!=='mine'){if((bk==='prairie'||bk==='swamp')&&h<WATERY-.5&&rnd()<(bk==='swamp'?.7:.5))add('lily',x,WATERY+.03,z,rnd(0,TAU),rnd(.7,1.2),null);else if((bk==='prairie'||bk==='swamp')&&h>WATERY-.35&&rnd()<.6)add('reeds',x,h-.05,z,rnd(0,TAU),rnd(.8,1.2),null);continue}
+   if(h<WATERY+.25&&bk!=='mine'){if(W.world.noLily&&bk==='prairie')continue;if((bk==='prairie'||bk==='swamp')&&h<WATERY-.5&&rnd()<(bk==='swamp'?.7:.5))add('lily',x,WATERY+.03,z,rnd(0,TAU),rnd(.7,1.2),null);else if((bk==='prairie'||bk==='swamp')&&h>WATERY-.35&&rnd()<.6)add('reeds',x,h-.05,z,rnd(0,TAU),rnd(.8,1.2),null);continue}
    if(bk==='canyon'&&t!=='boulder'){const sl=Math.abs(heightAt(x+1,z)-heightAt(x-1,z))+Math.abs(heightAt(x,z+1)-heightAt(x,z-1));if(sl>1.6)continue}
    add(t,x,h-.05,z,rnd(0,TAU),TALL[t]?rnd(.8,1.3):rnd(.75,1.3),null)}
   /* florestas */
@@ -1218,7 +1221,7 @@ function kWagon(){const sk=skinC(),key='W'+sk.join();
 /* ---------- personagens animados ---------- */
 function prepChar(k,gltf){const sc=gltf.scene,d=CHD[k];sc.rotation.order='ZYX';sc.rotation.set(d.rx||0,d.ry||0,d.rz||0);if(d.yaw)sc.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),d.yaw));sc.updateMatrixWorld(true);
  const mats=new Map();sc.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;const ms=[].concat(o.material).map(m=>{if(mats.has(m))return mats.get(m);
-   const n=new THREE.MeshLambertMaterial({color:m.color.clone(),map:m.map||null,flatShading:!m.map});if(n.map){n.map.encoding=THREE.LinearEncoding;n.map.anisotropy=2}patchMat(n,{rim:1});n.userData.keep=1;mats.set(m,n);return n});
+   const tc=d.tint&&(d.tint[m.name]||d.tint['*']),nm=d.nomap?null:m.map||null;const n=new THREE.MeshLambertMaterial({color:tc?new THREE.Color(tc):m.color.clone(),map:nm,flatShading:!nm});if(n.map){n.map.encoding=THREE.LinearEncoding;n.map.anisotropy=2}patchMat(n,{rim:1});n.userData.keep=1;mats.set(m,n);return n});
   o.material=ms.length>1?ms:ms[0];o.castShadow=true});
  /* caixa real da pose de repouso (vértices já deformados pelos ossos) */
  const bx=new THREE.Box3(),pv=new THREE.Vector3();sc.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position,st=Math.max(1,p.count/600|0);
@@ -1251,6 +1254,25 @@ function bossParts(type,inst,meshes,C){const add=(geo,bone,pos,mat)=>{const o=me
   const fur=[];for(const[n,r,y,L,tl,o]of[[22,1.0,.5,.62,.95,0],[18,.98,1.05,.5,.7,.5],[14,.9,1.6,.42,.55,.25]])for(let i=0;i<n;i++){const a=(i+o)/n*TAU,yy=y+.08*Math.sin(i*2.7);if(Math.cos(a)>.42)continue;fur.push(P(CONE(.27,L*.8*(.85+.3*((i*7)%5)/4),5),i%3?'#f4f8fc':'#d6e4f0',Math.sin(a)*r,yy,Math.cos(a)*r,0,a-Math.PI/2,-(Math.PI/2+tl)))}
   add(M(fur),'Body',[0,0,0]);
   const ice=[];for(let i=0;i<5;i++){const y=.75+i*.32,z=-.98+Math.abs(i-2)*.08;ice.push(P(CONE(.15,.65+.2*(i%2),5),'#bfeaff',(i%2?.18:-.18),y,z,-1.1,0,0))}add(M(ice),'Head2',[0,0,0])}
+ if(type==='kraken'){/* Senhor das Marés: tentáculos em volta da base e chapéu de capitão */
+  for(let i=0;i<8;i++){const a=i/8*TAU+.2,ca=Math.cos(a),sa=Math.sin(a),r0=.95,pts=[[0,0,0],[sa*.5,-.1,ca*.5],[sa*1.0,-.25,ca*1.0],[sa*1.35,-.1,ca*1.35],[sa*1.5,.2,ca*1.5]];
+   const g=chain(pts,.26,.07,i%2?'#3f7a6a':'#356a5c',6);for(let k=1;k<4;k++)g.push(P(ICO(.07,0),'#bfe8d0',pts[k][0],pts[k][1]-.16,pts[k][2]));add(M(g),'Body',[sa*r0,.35,ca*r0])}
+  add(M([P(CYL(.95,1.05,.32,3),'#1e1a22',0,0,0,0,Math.PI/6,0),P(CYL(.55,.7,.5,10),'#1e1a22',0,.3,0),P(CYL(1.0,1.08,.07,3),'#e0b84a',0,.17,0,0,Math.PI/6,0),P(ICO(.16,0),'#f4f0e6',0,.36,.62,0,0,0,1,1,.4)]),'Head3',[0,C.d.h*.9,0])}
+ if(type==='colossus'){/* Colosso a Vapor: caldeira nas costas, chaminé, ombreiras de latão e fornalha acesa */
+  add(M([P(CYL(.36,.36,.8,10),'#4a4446',0,.75,-.55),P(CYL(.38,.38,.06,10),'#d9a24a',0,1.02,-.55),P(CYL(.38,.38,.06,10),'#d9a24a',0,.5,-.55),P(CYL(.08,.1,.8,8),'#2a2426',.16,1.45,-.62),P(CYL(.12,.08,.1,8),'#d9a24a',.16,1.88,-.62),P(CYL(.06,.08,.6,8),'#2a2426',-.16,1.35,-.62),
+   P(CYL(.04,.04,.6,6),'#b8823a',-.2,.95,-.32,.6,0,0),P(BOX(.5,.16,.5),'#b8823a',.58,.98,0,0,0,-.4),P(BOX(.5,.16,.5),'#b8823a',-.58,.98,0,0,0,.4),P(BOX(.75,.5,.08),'#4a4446',0,.4,.6),P(BOX(.3,.2,.04),'#ff8a2a',0,.4,.65),
+   ...[0,1,2,3,4].map(k=>P(ICO(.035,0),'#e8c060',.55+(k-2)*.06,1.06,(k%2)*.1-.05,0,0,-.4)),P(BOX(.22,.18,.04),'#ff8a2a',0,.62,-.86)]),'Body',[0,0,0]);
+  add(M([P(BOX(.3,.06,.05),'#2a2426',0,0,0),P(CYL(.03,.03,.05,6),'#d9a24a',.15,0,0,Math.PI/2)]),'Head3',[0,C.d.h*.78,.42])}
+ if(type==='robo'){/* Autômato: chave de corda nas costas, antena e rebites */
+  add(M([P(CYL(.05,.05,.45,6),'#b8823a',0,0,-.22,Math.PI/2),P(BOX(.36,.2,.05),'#d9a24a',0,.12,-.46),P(BOX(.36,.2,.05),'#d9a24a',0,-.12,-.46),P(ICO(.07,0),'#d9a24a',0,0,-.46)]),'Body',[0,C.d.h*.45,-.55]);
+  add(M([P(CYL(.02,.02,.4,4),'#3a3234',0,.2,0),P(ICO(.07,0),'#ff5a3a',0,.42,0)]),'Head3',[.22,C.d.h*.92,0]);
+  add(M([0,1,2,3,4,5].map(k=>P(ICO(.035,0),'#d9a24a',Math.sin(k/6*TAU)*.62,0,Math.cos(k/6*TAU)*.62))),'Body',[0,C.d.h*.3,0])}
+ if(type==='bear'){/* Urso de Caldeira: caldeira e chaminé nas costas, placa de ferro no peito */
+  add(M([P(CYL(.42,.42,.9,10),'#4a4446',0,0,0),P(CYL(.44,.44,.07,10),'#d9a24a',0,.3,0),P(CYL(.44,.44,.07,10),'#d9a24a',0,-.3,0),P(CYL(.1,.13,.8,8),'#2a2426',.2,.75,0),P(CYL(.15,.1,.1,8),'#d9a24a',.2,1.15,0),P(BOX(.22,.16,.05),'#ff8a2a',0,-.1,.43)]),'Body',[0,C.d.h*.5,-.78]);
+  add(M([P(BOX(.9,.5,.08),'#5a5250',0,0,0),...[0,1,2,3].map(k=>P(ICO(.04,0),'#d9a24a',(k%2?.35:-.35),(k<2?.18:-.18),.05))]),'Body',[0,C.d.h*.32,.8])}
+ if(type==='wyrm'){/* Dragão do Crepúsculo: chifres longos e cristais de âmbar pelas costas */
+  for(const sx of[1,-1])add(M(chain([[0,0,0],[sx*.08,.16,-.1],[sx*.14,.26,-.3],[sx*.12,.3,-.5]],.07,.015,'#2a1a30',6)),'Head',[sx*.12,1.62,.32]);
+  const cr=[];for(let i=0;i<6;i++){const t=i/5,y=1.02-t*.25,z=-.02-t*.8;cr.push(P(CYL(0,.12-.03*t,.6-.18*t,5),i%2?'#ffc25a':'#ff9a4a',0,y,z,-.5,0,0))}add(M(cr),'Body',[0,0,0])}
  if(type==='golem'){/* Dragão de Magma: asas de membrana grandes, chifres, crista e cauda com ponta */
   for(const sx of[1,-1]){const R=[0,0,0],k=1.4,F=[[sx*1.5*k,1.7*k,-.55*k],[sx*2.5*k,1.05*k,-.8*k],[sx*2.7*k,.05*k,-.7*k],[sx*1.8*k,-.55*k,-.45*k]];
    const g=[tri2([[sx*.1,-.1,-.02],[0,.45,-.05],...F,[sx*.25,-.55,-.08]],'#8e2414')];for(const f of F)g.push(cylAB(R,f,.14,.05,'#3a1a10'));g.push(cylAB(R,[0,.5,-.05],.14,.1,'#3a1a10'));
@@ -1270,7 +1292,7 @@ function glModel(type){const C=AS.chars[ETYPES[type]&&ETYPES[type].glk||type],ro
  if(type==='shaman'){const o=mesh(M([P(ICO(.14,1),'#7dff9a')]),MAT.glow,false);o.position.set(0,C.d.h*1.05,0);body.add(o);m.mk.orb=o}
  if(type==='king'){const cr=mesh(EG.crown||M([P(CYL(.3,.26,.22,8),'#ffc531')]));cr.position.y=C.d.h*1.0;cr.scale.setScalar(1.3);body.add(cr)}
  if(type==='witch'){foe2Geos();const h=mesh(EG2.hat);h.position.set(0,C.d.h*.86,.02);h.scale.setScalar(1.05);body.add(h)}
- if(type==='king'||type==='yeti'||type==='golem')bossParts(type,inst,meshes,C);
+ if(['king','yeti','golem','kraken','colossus','wyrm','robo','bear'].includes(type))bossParts(type,inst,meshes,C);
  glPlay(m,acts.idle?'idle':'run',0);return m}
 function glPlay(m,n,fade=.18,ts=1){const gl=m.gl,a=gl.acts[n];if(!a)return false;a.timeScale=ts;if(gl.cur===n)return true;const prev=gl.acts[gl.cur];
  a.reset().setEffectiveWeight(1).play();if(prev&&fade>0)prev.crossFadeTo(a,fade,false);else if(prev)prev.stop();gl.cur=n;return true}
@@ -2283,7 +2305,7 @@ function foeOutline(m,sc=1){const r=m.root,os=r?r.scale.x:1;if(r){r.scale.setSca
   if(mm.isSkinnedMesh){o=new THREE.SkinnedMesh(mm.geometry,foeOutMat(th));o.bind(mm.skeleton,mm.bindMatrix);o.frustumCulled=false}else o=new THREE.Mesh(mm.geometry,foeOutMat(th));
   o.userData.noOut=1;o.castShadow=false;o.receiveShadow=false;o.raycast=()=>{};mm.add(o)}if(r){r.scale.setScalar(os);r.updateMatrixWorld(true)}}
 let _v3a=null,_qa=null;
-function foeLook(m,d){for(const mm of m.meshes||[]){const f=foeMat(mm.userData.mat||mm.material);mm.userData.mat=f;mm.material=f}if(!d.stat)foeOutline(m,d.sc||1);
+function foeLook(m,d){for(const mm of m.meshes||[]){const f=foeMat(mm.userData.mat||mm.material);mm.userData.mat=f;mm.material=f}if(!d.stat&&!d.noOut)foeOutline(m,d.sc||1);
  if(!d.fly&&!d.swim&&!d.stat&&m.root){if(!FOEBLOB){const g=new THREE.CircleGeometry(.62,20);g.rotateX(-Math.PI/2);g.userData.keep=1;const mt=new THREE.MeshBasicMaterial({color:'#1a0f08',transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});mt.userData.keep=1;FOEBLOB={g,mt}}
   const b=new THREE.Mesh(FOEBLOB.g,FOEBLOB.mt);b.position.y=.04;b.renderOrder=-1;m.root.add(b)}}
 function spawnEnemy(type,o={}){
@@ -2292,7 +2314,10 @@ function spawnEnemy(type,o={}){
  let s=o.s??clamp(G.s+(behind?-R(24,32):R(30,48))+(o.ds||0),2,TL-2),lat=o.lat??side*(d.boss?17:type==='balloon'?24:R(9,24));
  let p=tpos(s,{}),x=p.x-p.tz*lat,z=p.z+p.tx*lat;
  if(d.swim){let ok=0;for(let t=0;t<16&&!ok;t++){s=clamp(G.s+(behind?-R(4,12):R(6,38)),2,TL-2);lat=(Math.random()<.5?-1:1)*R(7,30);p=tpos(s,{});x=p.x-p.tz*lat;z=p.z+p.tx*lat;if(heightAt(x,z)<WATERY-.7)ok=1}if(!ok)return null}
- else if(!d.fly&&!d.stat&&blockedAt(x,z)){side=-side;lat=-lat;x=p.x-p.tz*lat;z=p.z+p.tx*lat;if(blockedAt(x,z))return null}
+ else if(!d.fly&&!d.stat&&blockedAt(x,z)){side=-side;lat=-lat;x=p.x-p.tz*lat;z=p.z+p.tx*lat;if(blockedAt(x,z)){if(!d.boss)return null;
+  /* chefe nunca deixa de aparecer: procura chão mais perto do trilho */
+  let ok=0;for(const L of[16,12,9,6.5,4.5])for(const sg of[1,-1]){if(ok)break;const l2=sg*L;const x2=p.x-p.tz*l2,z2=p.z+p.tx*l2;if(!blockedAt(x2,z2)){lat=l2;x=x2;z=z2;side=sg;ok=1}}
+  if(!ok){lat=side*4.5;x=p.x-p.tz*lat;z=p.z+p.tx*lat}}}
  const m=buildEnemyModel(type);foeLook(m,d);m.root.scale.setScalar(d.sc*(type==='goblin'||type==='wolf'?R(.92,1.08):1));scene.add(m.root);
  const ck=d.boss?0:(type==='brute'?(Math.random()*G.cars.length|0):(Math.random()<.35?0:Math.random()*G.cars.length|0));
  const hp=enemyHp(d,type);
@@ -2799,7 +2824,7 @@ function foeAnim(e,dt){const m=e.m,t=e.type;
  return false}
 
 /* ---------- trechos especiais: lagos (inimigos aquáticos) e pontes (ataque aéreo) ---------- */
-const FEATFOES=(k,wi)=>k==='tunnel'?['bat']:k==='lake'?(wi>=1?['piranha','shark']:['piranha']):[['bat','vulture'],['bat','vulture'],['bat','drake'],['drake','bat','vulture']][Math.min(wi,3)];
+const FEATFOES=(k,wi)=>k==='tunnel'?(wi===6?['bat','vulture']:['bat']):k==='lake'?(wi===5?['piranha','shark','whale']:wi>=1?['piranha','shark']:['piranha']):[['bat','vulture'],['bat','vulture'],['bat','drake'],['drake','bat','vulture'],['drake','bat','vulture'],['manta','bat'],['vulture','bat','drake'],['drake','vulture','bat']][Math.min(wi,7)];
 const FEATTXT={lake:['Água à vista!','Algo se mexe debaixo d’água…'],gorge:['Ponte sobre o desfiladeiro!','Inimigos voadores atacam do alto'],tunnel:['Túnel adiante!','Morcegos moram no escuro da montanha'],viaduct:['Viaduto sobre a água!','Peixes saltam e voadores rondam os arcos']};
 function updFeat(dt){if(!W.feat||!W.feat.length)return;G.featSt=G.featSt||{};const wi=G.end?W.world.theme??G.wi:G.wi;
  for(let i=0;i<W.feat.length;i++){const f=W.feat[i];if(f.a!==G.ns-1)continue;const st=G.featSt[i]||(G.featSt[i]={t:0,on:0});const a0=f.s0-(f.k==='gorge'?55:25);
@@ -2807,24 +2832,24 @@ function updFeat(dt){if(!W.feat||!W.feat.length)return;G.featSt=G.featSt||{};con
   if(!st.on){st.on=1;banner(FEATTXT[f.k][0],FEATTXT[f.k][1]);sfx('warn');st.t=1}
   st.t-=dt;if(st.t>0)continue;const L=FEATFOES(f.k,wi),k=1+G.ns*.25;
   const kk=f.k==='viaduct'?(Math.random()<.55?'lake':'gorge'):f.k;
-  if(kk==='lake'){if(FEATFOES('lake',wi).includes('shark')&&Math.random()<.22){spawnEnemy('shark',{});st.t=R(4,6)}else{const n=Math.round(R(3,5)*k);for(let j=0;j<n;j++)spawnEnemy('piranha',{});st.t=R(2.6,4)}}
+  if(kk==='lake'){const LF=FEATFOES('lake',wi);if(LF.includes('whale')&&Math.random()<.14){spawnEnemy('whale',{});st.t=R(5,7)}else if(LF.includes('shark')&&Math.random()<.22){spawnEnemy('shark',{});st.t=R(4,6)}else{const n=Math.round(R(3,5)*k);for(let j=0;j<n;j++)spawnEnemy('piranha',{});st.t=R(2.6,4)}}
   else{const L2=f.k==='viaduct'?FEATFOES('gorge',wi):L,t=pick(L2),n=t==='bat'?Math.round(R(3,5)*k):t==='drake'?1+(Math.random()<.3*k?1:0):Math.round(R(1,2)*k);const side=Math.random()<.5?-1:1;for(let j=0;j<n;j++)spawnEnemy(t,{side,ds:R(-4,8)});st.t=R(1.6,2.6)}}}
 /* nadadores: ficam na água e dão o bote no trem */
 const _sw={x:0,z:0,c:null};
 function swimUpd(e,dt,spd){const d=e.d,m=e.m;carSlot(e,_sw);const c=_sw.c;
- if(e.lp>=0){e.lp+=dt/(e.type==='shark'?.95:.7);const f=Math.min(1,e.lp),u=Math.sin(f*Math.PI);
+ if(e.lp>=0){e.lp+=dt/((e.type==='shark'||e.type==='whale')?.95:.7);const f=Math.min(1,e.lp),u=Math.sin(f*Math.PI);
   const tx=lerp(e.lx,c.cx,.82),tz=lerp(e.lz,c.cz,.82);e.x=lerp(e.lx,tx,u);e.z=lerp(e.lz,tz,u);e.y=WATERY-.12+u*(c.cy+1.4-WATERY);
   if(f>=.5&&!e.hitL){e.hitL=1;hurtTrain(d.dmg*dmgMul()*(e.elite?1.4:1),c);sparks(e.x,e.y,e.z,4,'#ffffff')}
-  if(f>=1){e.lp=-1;e.x=e.lx;e.z=e.lz;e.y=WATERY-.12;splashFx(e.x,e.z,e.type==='shark'?1.6:.8)}
+  if(f>=1){e.lp=-1;e.x=e.lx;e.z=e.lz;e.y=WATERY-.12;splashFx(e.x,e.z,(e.type==='shark'||e.type==='whale')?1.6:.8)}
   m.root.position.set(e.x,e.y,e.z);m.root.rotation.y=e.face;animEnemy(e,dt,spd);if(m.body)m.body.rotation.x=lerp(-.9,.9,f);return}
  const dx=_sw.x-e.x,dz=_sw.z-e.z,dist=Math.hypot(dx,dz)||.001,dc=Math.hypot(c.cx-e.x,c.cz-e.z);
  const sp=spd+(dist<14?G.v:0),st=Math.min(sp*dt,Math.max(0,dist-.5)),ox=e.x,oz=e.z;const deep=(x,z)=>heightAt(x,z)<WATERY-.45;
  let nx=e.x+dx/dist*st,nz=e.z+dz/dist*st;if(!deep(nx,nz)){if(deep(nx,e.z))nz=e.z;else if(deep(e.x,nz))nx=e.x;else{nx=e.x;nz=e.z}}
  e.x=nx;e.z=nz;e.vx=(e.x-ox)/dt;e.vz=(e.z-oz)/dt;if(st>.001)e.face=Math.atan2(dx,dz);
- e.atkT-=dt;if(dc<(e.type==='shark'?12.5:11.5)&&e.atkT<=0&&e.stun<=0){e.atkT=d.rate*R(.85,1.2);e.lp=0;e.hitL=0;e.lx=e.x;e.lz=e.z;e.atkN++;e.face=Math.atan2(c.cx-e.x,c.cz-e.z);splashFx(e.x,e.z,.7);if(e.type==='shark')sfx('growl',.3,e.x,e.z)}
+ e.atkT-=dt;if(dc<((e.type==='shark'||e.type==='whale')?12.5:11.5)&&e.atkT<=0&&e.stun<=0){e.atkT=d.rate*R(.85,1.2);e.lp=0;e.hitL=0;e.lx=e.x;e.lz=e.z;e.atkN++;e.face=Math.atan2(c.cx-e.x,c.cz-e.z);splashFx(e.x,e.z,.7);if((e.type==='shark'||e.type==='whale'))sfx('growl',.3,e.x,e.z)}
  const back=(G.s-trainLen())-tposS(e);if(back>30)e.remove=true;
  e.y=WATERY-.12;m.root.position.set(e.x,e.y,e.z);m.root.rotation.y=lerp(m.root.rotation.y,m.root.rotation.y+angDiff(m.root.rotation.y,e.face),damp(8,dt));
- if(Math.random()<dt*(e.type==='shark'?6:3))PF.emit(e.x+R(-.3,.3),WATERY+.05,e.z+R(-.3,.3),0,R(.3,.8),0,.5,R(.1,.2),0,'#e8f8ff',{drag:2});
+ if(Math.random()<dt*((e.type==='shark'||e.type==='whale')?6:3))PF.emit(e.x+R(-.3,.3),WATERY+.05,e.z+R(-.3,.3),0,R(.3,.8),0,.5,R(.1,.2),0,'#e8f8ff',{drag:2});
  animEnemy(e,dt,spd)}
 function splashFx(x,z,k){const liq=W.world.liquid,col=liq==='lava'?['#ff8a3a','#ffd04a']:['#ffffff','#bfe8ff','#8fd0f0'];
  for(let i=0;i<14*k;i++){const a=R(0,TAU),v=R(1.5,4)*k;PF.emit(x,WATERY+.1,z,Math.cos(a)*v*.5,R(3,6)*k,Math.sin(a)*v*.5,R(.5,.9),R(.12,.24),0,pick(col),{grav:12})}
@@ -3463,6 +3488,125 @@ function ctBind(){
  $('bCmGo').onclick=()=>{$('cmap').classList.add('hidden');startContract(cmW,cmK)};
  $('bCmBack').onclick=()=>{sfx('close');$('cmap').classList.add('hidden');showWorlds()};
  $('bCtNext').onclick=ctNext;$('bCtMap').onclick=ctMap}
+/* ================= v25: mundos 6 a 8 — Costa dos Naufrágios, Cidade das Engrenagens, Fim da Linha ================= */
+/* ---------- inimigos novos ---------- */
+Object.assign(CHD,{manta:{h:.9,len:2.6,tint:{Top:'#3e5272',Bottom:'#eef2f4'}},whale:{h:1.6,len:5.2,tint:{Top:'#26324a',Bottom:'#b8c2ca'}},kraken:{h:3.4,spd:.8},robo:{h:1.7,spd:1,tint:{'*':'#56626e'},nomap:1},bear:{h:2.3,spd:.85,tint:{'*':'#5e4028'}},hound:{h:1.3,spd:1.9,ry:-Math.PI/2}});
+Object.assign(ETYPES,{
+ manta:{name:'Raia-voadora',hp:58,spd:8,dmg:5,rate:1.5,gold:9,r:.8,fly:1,sc:1,noOut:1,desc:'Plana sobre o mar e mergulha no trem. Canhão e morteiro não acertam.'},
+ whale:{name:'Baleia-couraçada',hp:420,spd:5.2,dmg:22,rate:3.6,gold:34,r:1.6,swim:1,sc:1,noOut:1,desc:'Nada sob o viaduto e dá um bote que sacode o trem inteiro. Muito resistente.'},
+ robo:{name:'Autômato',hp:96,spd:5,dmg:6,rate:1.3,gold:13,r:.6,sc:1.05,res:{gat:.5,fla:.6,tes:1.5},desc:'Feito de ferro e vapor: metralhadora e fogo quase não fazem efeito. A Tesla queima as engrenagens.'},
+ bear:{name:'Urso de Caldeira',hp:300,spd:4.6,dmg:15,rate:1.8,gold:30,r:1,sc:1,res:{gat:.7},desc:'Urso blindado com uma caldeira nas costas. Lento, mas aguenta muito.'},
+ hound:{name:'Cão do Crepúsculo',hp:46,spd:10,dmg:4,rate:.75,gold:7,r:.55,sc:1.3,desc:'Corre mais que qualquer outro bicho e chega em matilha.'},
+ kraken:{name:'Senhor das Marés',hp:7600,spd:4,dmg:28,rate:2.8,gold:360,r:2.2,sc:1.1,boss:1,far:3.6,summon:'shield',nsum:3,throwK:'snow',desc:'Subiu do fundo da baía para afundar todo trem que passa.'},
+ colossus:{name:'Colosso a Vapor',hp:9000,spd:3.8,dmg:30,rate:3,gold:380,r:2.3,sc:2.35,boss:1,far:3.6,summon:'robo',nsum:3,throwK:'barrel',glk:'thrower',desc:'A máquina de guerra do Barão Ferrugem, movida a carvão e raiva.'},
+ wyrm:{name:'Dragão do Crepúsculo',hp:11000,spd:4.4,dmg:32,rate:2.8,gold:420,r:2.4,sc:1.95,boss:1,far:3.8,summon:'hound',nsum:4,throwK:'crystal',glk:'drake',desc:'O guardião do Fim da Linha. Ninguém nunca passou por ele.'}});
+ELITEOK.push('robo','hound','bear');
+SUBMIN.robo='robo';SUBMIN.hound='hound';SUBMIN.bear='goblin';
+DROPK.push('goblin','robo','hound');
+
+/* ---------- mundos ---------- */
+WORLDS.push(
+ {name:'Costa dos Naufrágios',sub:'Praias, falésias e o mar aberto',seed:4471,twist:.46,bio:['swamp','prairie','prairie','prairie','prairie'],end:'prairie',liquid:'water',col:'#4fb6e0',col2:'#1f5a8a',
+  names:['Casa da Bruxa','Foz do Brejo','Praia das Conchas','Farol Velho','Baía dos Naufrágios','Porto Ferrugem'],stK:'town',finK:'town',
+  feat:[{k:'lake',a:1,f0:.2,f1:.85},{k:'viaduct',a:2,f0:.25,f1:.65},{k:'lake',a:3,f0:.15,f1:.8},{k:'viaduct',a:4,f0:.3,f1:.62}],boss:'kraken',unlockT:[],unlockK:[],music:0,pal:'coast',noLily:1},
+ {name:'Cidade das Engrenagens',sub:'Fábricas, chaminés e fumaça',seed:8093,twist:.5,bio:['prairie','canyon','canyon','canyon','canyon'],end:'canyon',liquid:'water',col:'#c98a4a',col2:'#4a3a32',
+  names:['Porto Ferrugem','Pátio de Manobras','Rua das Caldeiras','Fundição Norte','Torre do Relógio','Palácio do Barão'],stK:'town',finK:'town',
+  feat:[{k:'tunnel',a:1,f0:.35,f1:.55},{k:'gorge',a:2,f0:.42,f1:.6},{k:'viaduct',a:3,f0:.3,f1:.6},{k:'tunnel',a:4,f0:.35,f1:.55}],boss:'colossus',unlockT:[],unlockK:[],music:1,pal:'gear',noLily:1},
+ {name:'Fim da Linha',sub:'Campos de âmbar sob o céu do crepúsculo',seed:9901,twist:.52,bio:['canyon','prairie','prairie','prairie','prairie'],end:'prairie',liquid:'water',col:'#d88ad0',col2:'#4a2a5a',
+  names:['Palácio do Barão','Campos de Âmbar','Ruínas Antigas','Ponte das Nuvens','Portão do Crepúsculo','Fim da Linha'],stK:'town',finK:'town',
+  feat:[{k:'lake',a:1,f0:.3,f1:.7},{k:'viaduct',a:2,f0:.3,f1:.62},{k:'gorge',a:3,f0:.4,f1:.6},{k:'tunnel',a:4,f0:.35,f1:.55}],boss:'wyrm',unlockT:[],unlockK:[],music:3,pal:'dusk'});
+
+WAVESETS.push(
+ [null,{mix:{goblin:.45,shield:.3,bat:.25},ev:[[.4,'shield',3],[.75,'manta',3]]},
+  {mix:{goblin:.35,shield:.25,manta:.2,bomber:.1,thrower:.1},ev:[[.35,'manta',4],[.6,'brute',1],[.8,'SUB',0]]},
+  {mix:{goblin:.3,shield:.25,manta:.2,thrower:.15,bomber:.1},ev:[[.3,'carrier',1],[.55,'ELITE','shield'],[.75,'manta',5]]},
+  {mix:{goblin:.28,shield:.25,manta:.22,thrower:.12,brute:.05,bomber:.08},ev:[[.3,'brute',2],[.55,'ELITE','thrower'],[.8,'SUB',1]]},
+  {mix:{goblin:.3,shield:.25,manta:.25,bomber:.1,thrower:.1},ev:[[.28,'BOSS',1]]}],
+ [null,{mix:{goblin:.45,robo:.35,vulture:.2},ev:[[.4,'robo',3],[.75,'sabot',2]]},
+  {mix:{goblin:.3,robo:.3,vulture:.15,sabot:.1,thrower:.15},ev:[[.35,'bear',1],[.6,'robo',5],[.8,'SUB',0]]},
+  {mix:{goblin:.25,robo:.3,vulture:.15,bomber:.1,sabot:.1,thrower:.1},ev:[[.3,'cart',1],[.55,'ELITE','robo'],[.75,'bear',1]]},
+  {mix:{goblin:.22,robo:.3,vulture:.15,bear:.05,sabot:.1,shield:.08,bomber:.1},ev:[[.3,'bear',2],[.55,'carrier',1],[.8,'SUB',1]]},
+  {mix:{goblin:.25,robo:.3,vulture:.2,sabot:.1,bomber:.15},ev:[[.28,'BOSS',1]]}],
+ [null,{mix:{hound:.45,goblin:.3,drake:.1,bat:.15},ev:[[.4,'hound',6],[.75,'drake',2]]},
+  {mix:{hound:.35,goblin:.2,salam:.15,drake:.12,shaman:.06,bat:.12},ev:[[.35,'totem',1],[.6,'hound',8],[.8,'SUB',0]]},
+  {mix:{hound:.3,ghost:.15,salam:.15,robo:.12,drake:.13,goblin:.15},ev:[[.3,'carrier',1],[.55,'ELITE','hound'],[.7,'brute',2]]},
+  {mix:{hound:.3,robo:.14,salam:.14,ghost:.12,drake:.12,brute:.04,shaman:.06,bat:.08},ev:[[.3,'bear',2],[.55,'ELITE','salam'],[.8,'SUB',1]]},
+  {mix:{hound:.35,salam:.2,drake:.15,ghost:.15,goblin:.15},ev:[[.28,'BOSS',1]]}]);
+WHP0.push(2.45,2.8,3.2);GOLDM.push(1.28,1.36,1.45);START_GOLD.push(560,620,700);DMGM0.push(1.72,1.86,2);WRATE0.push(1.42,1.48,1.55);
+AMBUSH.push(['goblin','shield','manta'],['robo','goblin','sabot'],['hound','hound','salam']);
+SUBS.push([{t:'shield',n:'Caranguejo-Rei',ab:'slam',k:10},{t:'thrower',n:'Ciclope Pirata',ab:'volley',k:14}],
+ [{t:'robo',n:'Autômato Capataz',ab:'slam',k:8},{t:'bear',n:'Urso de Caldeira Alfa',ab:'fire',k:4.5}],
+ [{t:'hound',n:'Cão Alfa do Crepúsculo',ab:'pack',k:14},{t:'brute',n:'Brutamontes do Crepúsculo',ab:'fire',k:6}]);
+TIPS.push(['Saindo do brejo para a Costa dos Naufrágios. Tem muito mar dos dois lados: cuidado com o que nada!','Raias-voadoras planam sobre a água. Metralhadora, balista e Tesla derrubam do céu.',
+ 'A Baleia-couraçada mora debaixo dos viadutos. Balista e canhão abrem a couraça.','Caranguejos têm casco duro: guarde a metralhadora para as raias.','O Senhor das Marés chama caranguejos e cospe água. Mantenha o trem consertado!'],
+ ['A Cidade das Engrenagens é do Barão Ferrugem. Aqui tudo é ferro e vapor.','Autômatos não sentem bala nem fogo. A Bobina Tesla derrete as engrenagens deles.',
+ 'Ursos de Caldeira são lentos e enormes: canhão e balista resolvem.','Sabotadores travam torres. Derrube-os antes que subam no vagão.','O Colosso a Vapor é a arma final do Barão. Tesla e balista no máximo!'],
+ ['O Fim da Linha. Ninguém nunca chegou até aqui.','Cães do Crepúsculo correm muito: congelador e lança-chamas seguram a matilha.',
+ 'Diabretes não queimam. Leve outra arma além do fogo.','Fantasmas voltaram: lampiões e sinalizador ajudam.','O Dragão do Crepúsculo é o último guardião. Use tudo o que aprendeu!']);
+
+/* ---------- contratos ---------- */
+CONTRACTS.push(
+ [{n:'Sal e ferrugem',tx:'A estrada de ferro chegou ao mar. Leve a carga de remédios da Foz do Brejo até a Praia das Conchas. Os pescadores contam de raias que voam e de caranguejos do tamanho de um vagão.',ob:[{k:'kill',v:90},{k:'kt',t:'gat',v:40}]},
+  {n:'O farol apagado',tx:'O Farol Velho apagou e os barcos estão batendo nas pedras. Um caranguejo gigante tomou a torre. Derrube o bicho e leve o óleo novo até a Baía dos Naufrágios.',ob:[{k:'sub',leg:3},{k:'hp',v:55}]},
+  {n:'O que dorme na baía',tx:'Os marinheiros juram que algo enorme se mexe debaixo do Porto Ferrugem. Atravesse a baía, enfrente o que sair da água e abra o caminho para a cidade do Barão.',ob:[{k:'dyn',v:4},{k:'kt',t:'bal',v:30}]}],
+ [{n:'Território do Barão',tx:'O Pátio de Manobras é a porta de entrada da Cidade das Engrenagens. O Barão Ferrugem soltou os autômatos dele nos trilhos. Atravesse até a Rua das Caldeiras.',ob:[{k:'kt',t:'tes',v:35},{k:'clean',v:1}]},
+  {n:'Greve na fundição',tx:'Os operários da Fundição Norte pararam as máquinas e pediram ajuda: o Barão mandou um capataz de ferro para obrigá-los a trabalhar. Derrube o capataz e entregue os mantimentos.',ob:[{k:'sub',leg:3},{k:'gold',v:450}]},
+  {n:'O Colosso a Vapor',tx:'O Barão Ferrugem fugiu para o palácio e ligou a sua última máquina. O Colosso a Vapor guarda a saída da cidade. Destrua a máquina e siga para o Fim da Linha.',ob:[{k:'hp',v:55},{k:'raid',leg:4}]}],
+ [{n:'Campos de âmbar',tx:'Depois do palácio do Barão, os trilhos seguem por campos dourados que nenhum mapa mostra. Diz o diário do seu avô que ali começa o caminho para o Fim da Linha.',ob:[{k:'kill',v:120},{k:'kt',t:'gel',v:30}]},
+  {n:'A ponte das nuvens',tx:'As Ruínas Antigas escondem uma ponte que atravessa o vale nas nuvens. Matilhas de cães do crepúsculo guardam a passagem. Atravesse sem perder o trem.',ob:[{k:'sub',leg:3},{k:'nofail'}]},
+  {n:'O último guardião',tx:'O Portão do Crepúsculo é a última estação antes do Fim da Linha. Um dragão antigo dorme diante dele. Esta é a viagem que o seu avô nunca terminou.',ob:[{k:'hp',v:50},{k:'dyn',v:3}]}]);
+
+/* ---------- paletas de cada mundo (sobre os biomas que já existem) ---------- */
+const PALS={
+ coast:{tc:{gP1:'#dcc78a',gP2:'#e6d39c',gP3:'#a8b56a',sand:'#f2e4b4',wet:'#cbbb8c',rockP:'#b9aa8e'},
+  h:{prairie:(f,n,n2,d,wf)=>f(n,n2,d,wf)*.6-3.1*sstep(14,32,d)},
+  light:{prairie:{fog:'#a6dcf2',sky:'#e2f6ff',gnd:'#c9b27a',hi:.58,sun:'#fff6e4',si:.74}},
+  deco:{prairie:{palm:.12,dgrass:.18,shell:.05,drift:.05,rock:.05,bush:.04,crate:.02,wreck:.008,tgrass:.06,flowers1:.02}},rock:{prairie:'Pedras da falésia'}},
+ gear:{tc:{cFloor:'#a09486',cFloor2:'#948878',cBands:['#a8604a','#8a4a3a','#b8785a','#7a726c','#9a8a7a']},
+  h:{canyon:(f,n,n2,d,wf)=>f(n,n2,d,wf)*.45},
+  light:{canyon:{fog:'#c8ae98',sky:'#f4dcc0',gnd:'#6a5446',hi:.62,sun:'#ffe2c0',si:.74}},
+  deco:{canyon:{chimney:.06,pipe:.08,gear:.05,crate:.1,scrap:.12,brick:.06,dead:.04,shrub:.05,lamp:.03}},rock:{canyon:'Sucata no trilho'}},
+ dusk:{tc:{gP1:'#9a72a8',gP2:'#83609a',gP3:'#d6a46a',rockP:'#6e5c80',sand:'#dcbc8e',wet:'#5e4c70'},
+  h:{prairie:(f,n,n2,d,wf)=>f(n,n2,d,wf)+Math.min(Math.max(0,d-26)*.5,10)*wf},
+  light:{prairie:{fog:'#cf92b0',sky:'#ffcfa6',gnd:'#4a3050',hi:.6,sun:'#ffd2a0',si:.72}},
+  deco:{prairie:{amber:.1,pillar:.05,frock:.05,autumn:.07,dgrass:.15,flowers2:.06,arch:.012,mossrock:.03}},rock:{prairie:'Ruínas no trilho'}}};
+/* a primeira etapa de cada mundo continua no visual do mundo anterior */
+Object.assign(PALS.gear.tc,PALS.coast.tc);PALS.gear.h=Object.assign({},PALS.coast.h,PALS.gear.h);PALS.gear.light.prairie=PALS.coast.light.prairie;PALS.gear.deco.prairie=PALS.coast.deco.prairie;
+PALS.dusk.tc=Object.assign({},PALS.gear.tc,PALS.dusk.tc);PALS.dusk.light.canyon=PALS.gear.light.canyon;PALS.dusk.h.canyon=PALS.gear.h.canyon;PALS.dusk.deco.canyon=PALS.gear.deco.canyon;PALS.dusk.rock=Object.assign({},PALS.gear.rock,PALS.dusk.rock);
+let _palBase=null;
+function palApply(w){
+ if(!_palBase){_palBase={tc:{},bio:{},rock:Object.assign({},ROCKNAME)};for(const k in TC)_palBase.tc[k]=TC[k];for(const k of BKEYS)_palBase.bio[k]={h:BIOMES[k].h,light:BIOMES[k].light,deco:BIOMES[k].deco}}
+ for(const k in _palBase.tc)TC[k]=_palBase.tc[k];for(const k of BKEYS)Object.assign(BIOMES[k],_palBase.bio[k]);Object.assign(ROCKNAME,_palBase.rock);
+ const P=w&&w.pal&&PALS[w.pal];
+ if(P){for(const k in P.tc||{}){const v=P.tc[k];TC[k]=Array.isArray(v)?v.map(hex):hex(v)}
+  for(const k in P.h||{}){const f=_palBase.bio[k].h,g=P.h[k];BIOMES[k].h=(n,n2,d,wf)=>g(f,n,n2,d,wf)}
+  for(const k in P.light||{})BIOMES[k].light=P.light[k];for(const k in P.deco||{})BIOMES[k].deco=P.deco[k];Object.assign(ROCKNAME,P.rock||{})}
+ for(const k of BKEYS){const L=BIOMES[k].light;BIOMES[k].LC={fog:new THREE.Color(L.fog),sky:new THREE.Color(L.sky),gnd:new THREE.Color(L.gnd),sun:new THREE.Color(L.sun)}}}
+{const _bw=buildWorld;buildWorld=async function(wi,prog,wd){palApply(wd||WORLDS[wi]);return _bw(wi,prog,wd)}}
+
+/* ---------- decoração nova ---------- */
+function decoGeos2(){if(DECO.palm)return;srand(777);
+ const palmLeaves=(y)=>[0,1,2,3,4,5,6].map(k=>{const a=k/7*TAU;return P(CONE(.32,2.3,3),k%2?'#3f9a4a':'#52b25a',Math.cos(a)*1.0,y-.25,Math.sin(a)*1.0,Math.sin(a)*1.25,0,-Math.cos(a)*1.25,1,1,.28)});
+ DECO.palm=M([...[0,1,2,3,4].map(k=>P(CYL(.17-.015*k,.2-.015*k,.95,6),k%2?'#8a6a48':'#9c7a52',k*.12,.47+k*.92,0,0,0,-.12)),...palmLeaves(4.95).map(g=>g.translate(.6,0,0)),P(ICO(.16,0),'#6b4a2e',.62,4.7,.12),P(ICO(.16,0),'#6b4a2e',.48,4.7,-.12)]);
+ DECO.shell=M([P(ICO(.22,0),'#f4d6c8',0,.08,0,0,0,0,1.2,.45,1),P(CONE(.1,.32,5),'#f0c0a8',.4,.1,.2,0,0,1.4),P(ICO(.12,0),'#ffffff',-.3,.05,.25,0,0,0,1,.5,1)]);
+ DECO.drift=M([P(CYL(.14,.2,2.6,5),'#b9a58a',0,.16,0,0,.4,Math.PI/2),P(CYL(.06,.1,.9,4),'#a89478',.6,.35,.3,0,0,.9)]);
+ DECO.crate=M([sh(P(BOX(1,1,1),'#a8763e',0,.5,0)),P(BOX(1.04,.12,1.04),'#6b4a2e',0,.15,0),P(BOX(1.04,.12,1.04),'#6b4a2e',0,.85,0),sh(P(BOX(.8,.8,.8),'#b8864a',.85,.4,.3,0,.4,0))]);
+ DECO.wreck=M([sh(P(BOX(2.2,1.6,7),'#6b4a2e',0,.6,0,.15,0,.35)),P(BOX(2.3,.2,7.1),'#8a6a48',0,1.45,0,.15,0,.35),P(CYL(.12,.15,5,5),'#5a3e26',.3,3.2,.5,.1,0,.4),P(BOX(.1,2.6,2.4),'#e8dcc4',.9,3.4,.6,.1,0,.4)]);
+ DECO.chimney=M([sh(P(CYL(.55,.75,6.5,8),'#8a4a3a',0,3.25,0)),P(CYL(.62,.62,.3,8),'#3a3234',0,6.5,0),P(CYL(.6,.6,.18,8),'#d9a24a',0,4.4,0),sh(P(BOX(1.8,1.2,1.8),'#6e3a30',0,.6,0))]);
+ DECO.pipe=M([P(CYL(.28,.28,5,8),'#a8683a',0,.9,0,0,0,Math.PI/2),P(CYL(.36,.36,.25,8),'#d9a24a',-1.6,.9,0,0,0,Math.PI/2),P(CYL(.36,.36,.25,8),'#d9a24a',1.6,.9,0,0,0,Math.PI/2),P(BOX(.3,.9,.3),'#4a4244',-2,.45,0),P(BOX(.3,.9,.3),'#4a4244',2,.45,0),P(CYL(.28,.28,1.6,8),'#a8683a',2.5,1.6,0)]);
+ const gearG=(r,n,col)=>{const pp=[P(CYL(r,r,.28,16),col,0,0,0,Math.PI/2),P(CYL(r*.3,r*.3,.34,10),'#3a3234',0,0,0,Math.PI/2)];for(let k=0;k<n;k++){const a=k/n*TAU;pp.push(P(BOX(.28,r*.32,.28),col,Math.cos(a)*r,Math.sin(a)*r,0,0,0,a-Math.PI/2))}return M(pp)};
+ DECO.gear=M([gearG(1.3,12,'#b8823a').translate(0,1.3,0),gearG(.8,9,'#8a6a48').rotateY(.3).translate(1.2,.8,.6)]);
+ DECO.scrap=M([sh(P(BOX(1.2,.5,.9),'#5a5250',0,.25,0,.1,.4,.1)),P(CYL(.2,.2,1.4,6),'#8a5a3a',.5,.35,.3,.3,0,1.2),sh(P(DOD(.5),'#6e6660',-.5,.3,-.3)),P(BOX(.8,.08,.8),'#a8683a',.1,.55,-.1,.3,.2,.2)]);
+ DECO.brick=M([sh(P(BOX(3.2,2.6,.6),'#9a5a44',0,1.3,0)),P(BOX(.9,1.1,.65),'#2a2024',-.6,1.5,0),P(BOX(1.4,1.6,.6),'#8a4a3a',1.6,.8,.4,0,.5,0),P(BOX(3.3,.2,.7),'#55504c',0,2.65,0)]);
+ DECO.lamp=M([P(CYL(.07,.1,3.4,6),'#2a2426',0,1.7,0),P(BOX(.36,.46,.36),'#ffd76a',0,3.5,0),P(CONE(.32,.3,4),'#2a2426',0,3.88,0,0,Math.PI/4,0)]);
+ DECO.amber=M([P(CYL(0,.36,2.2,5),'#ffc25a',0,1.1,0,0,0,.12),P(CYL(0,.26,1.5,5),'#ff9a4a',.4,.75,.1,0,0,-.4),P(CYL(0,.24,1.3,5),'#ffe08a',-.35,.65,-.15,.3,0,.4),P(DOD(.5),'#5a4466',0,.12,0,0,0,0,1.2,.4,1.2)]);
+ DECO.pillar=M([sh(P(CYL(.5,.55,4.2,10),'#d8c8b0',0,2.1,0)),P(BOX(1.4,.35,1.4),'#c4b298',0,4.35,0),P(BOX(1.5,.4,1.5),'#bca88c',0,.2,0),P(CYL(.5,.5,.3,10),'#bca88c',.9,.15,.6,1.2,0,.3)]);
+ DECO.arch=M([sh(P(CYL(.55,.6,5,10),'#d8c8b0',-2.4,2.5,0)),sh(P(CYL(.55,.6,5,10),'#d8c8b0',2.4,2.5,0)),P(BOX(6,.8,1.3),'#c4b298',0,5.3,0),P(BOX(1.2,.7,1.2),'#e0b070',0,5.9,0)]);
+ DECO.frock=M([sh(P(DOD(1.1),'#7a6a8a',0,4.2,0,.2,.5,0,1.3,.7,1.1)),P(CONE(.9,1.6,6),'#5e4c70',0,3.2,0,Math.PI,0,0),P(ICO(.18,0),'#ffc25a',.6,4.9,.3),P(CYL(.03,.03,2.6,3),'#ffe08a',0,1.5,0)]);
+ for(const k of['palm','shell','drift','crate','wreck','chimney','pipe','gear','scrap','brick','lamp','amber','pillar','arch','frock'])DECO[k].userData.keep=1;
+ Object.assign(DECODEF,{palm:V1,shell:{},drift:{cast:1},crate:{cast:1},wreck:{cast:1},chimney:{cast:1},pipe:{cast:1},gear:{cast:1},scrap:{cast:1},brick:{cast:1},lamp:{cast:1},amber:{glow:1,cast:1},pillar:{cast:1},arch:{cast:1},frock:{cast:1}});
+ Object.assign(TALL,{palm:1,chimney:1,pillar:1,arch:1,frock:1,brick:1,wreck:1})}
+{const _dg=decoGeos;decoGeos=function(){_dg();decoGeos2()}}
 /* ================= esqueletos: personagens com ossos e pele (SkinnedMesh) =================
    cada tipo tem um esqueleto (THREE.Bone) e um corpo desenhado em volta dele; a pele segue os ossos
    com pesos suaves nas juntas (joelho, cotovelo, coluna, cauda, asas). A pose é calculada a cada quadro. */
@@ -3971,7 +4115,7 @@ GIC.gelB=["#8fe8ff",["m253.8 15.56l-79.9 84.11l2.3 58.83l50.6 36.2l31.9 182l10.8
 GIC.morA=["#ffcf7a",["M17.34 17.38v34.08C37.24 85.91 61.4 120.5 95.03 151c6.97 24.6 23.57 43.7 46.27 53.9c-5.9-8.2-9.4-18.1-9.6-30.1c12 .1 21.9 3.7 30.1 9.6c-10.1-22.5-28.7-39-52.9-46c-40.28-36.2-66.64-78.82-89.03-121.02zm26.96 0C98.65 32.32 173.5 71.74 240.5 124.5l16.3-11.6C205.6 71.81 149.6 38.58 99.97 17.38zm110.1 0c28.4 8.14 52.8 19.57 75.3 32.83c13 21.96 34.1 36.14 58.6 40.15c-7.8-6.38-13.7-15.05-17-26.58c11.7-2.98 22.1-2.09 31.5 1.46c-15.5-19.08-37.8-30.23-63-30.76c-10.3-6.07-21-11.82-32.3-17.1zm171.3 4.96L321 71.62c-6.1 10.46-12.1 20.92-18.2 31.38c-14.6 11.2-26.3 18.7-40.6 29l39.6 22.8h.1l38.3-13.9c37.3 28.7 84.7 43.6 133.5 39.8c-21.2-44.6-57.8-78.2-101.5-96.03l-7-39.5zM194.9 148.8l-17.2 46.4c-8.6 8.4-17.2 17.1-25.7 25.7c-14.9 5.8-31.2 11.8-46.6 17.5l32.3 32.3l40.6-3.5c28.6 37.3 70.5 64 118.6 72.9c-8.9-48.5-35.6-90.5-73.1-119l3.4-40zm123.3 20l-18.2 6.6c17.1 17.7 33.5 38.1 44.3 52.6c1.1 24.4 12.1 46.1 30.6 61.3c-3.5-9.5-4.3-19.9-1.4-31.6c11.6 3.3 20.2 9.3 26.6 17.1c-4.1-25.4-19-47-42.3-59.9c-12-15.9-25.3-31.3-39.6-46.1M17.34 247.2v49.7c14.05 24.6 33.51 44.5 56.99 61c12.88 23.6 34.67 38.8 60.27 43c-7.8-6.4-13.8-15.1-17.1-26.6c11.7-3 22.2-2.1 31.6 1.5c-15-18.5-36.3-29.5-60.47-30.7c-35.62-23.9-60.18-54.2-71.29-97.9M441.3 249l-28.7 40.4c-10.5 6-20.9 12.1-31.4 18.1c-16.1 1.9-33.2 3.3-49.6 4.8l22.9 39.6l40.1 7.1c17.9 43.5 51.5 80.1 95.7 101.2c4-49.2-10.9-96.7-39.9-133.9l13.7-37.7zm-269.4 83.9l-4.6 49.3c-6.1 10.3-12.2 20.9-18.2 31.4c-13 9.6-27 19.4-40.5 28.9l39.6 22.9l38.3-13.9c37.3 28.7 84.6 43.6 133.4 39.8c-21.1-44.7-57.7-78.3-101.4-96.1l-7-39.5z"]];ICON.morA=gi("morA");
 GIC.morB=["#ff6a3a",["M108.938 32.188c-16.757.062-32.684 5.93-45.907 15.375c-33.85 24.18-50.405 74.845-18.686 117.968C69.32 199.486 58.5 243.86 32.656 268.907L45.5 282.344c31.974-30.99 45.087-85.642 14-127.906c-25.943-35.27-12.438-72.78 14.03-91.688c13.236-9.452 29.788-13.753 46.126-10.53c15.666 3.088 31.67 13.164 46.063 34.593l-59.095 34.218l24.125 41.876c-49.458 63.36-58.507 153.055-15.906 227.063c55.97 97.234 179.88 130.564 276.75 74.468s130.002-180.39 74.03-277.625c-42.52-73.87-124.233-110.863-203.53-99.782L237.906 45l-56.03 32.47c-16.75-25.338-37.47-39.752-58.688-43.94a72.4 72.4 0 0 0-14.25-1.342m147.625 95.03c93.497 43.5 111.52 101.61 74.718 169.25c33.92-18.19 48.58-45.006 34.314-83.968c32.75 21.997 50.043 65.77 49.312 113c-.972 62.85-33.36 102.228-74.562 119.03c8.57-13.104 13.687-29.526 13.687-47.374c0-40.277-25.984-73.374-59.217-77.156c13.385 8.105 22.312 22.803 22.312 39.594c0 25.546-20.703 46.25-46.25 46.25c-21.17 0-39.004-14.218-44.5-33.625a90.3 90.3 0 0 0-3.5 24.936c0 16.41 4.325 31.624 11.688 44.157c-39.222-18.57-69.606-57.46-70.875-115.813c-.993-45.67 16.568-75.766 56.718-97.75c-15.158 28.373-9.246 61.335 6.906 75.125c-10.62-69.398 94.788-106.956 29.25-175.594v-.06z"]];ICON.morB=gi("morB");
 ACHI.spec3=ICON.balA;
-ACHI.hard1=gi('skull');ACHI.day3=gi('train');ICON.loco=ACHI.day3;
+ACHI.hard1=gi('skull');for(const k of['w5','w6','w7','w8'])if(!ACHI[k])ACHI[k]=ACHI.w4||ACHI.w1;ACHI.day3=gi('train');ICON.loco=ACHI.day3;
 ICON.wcof=gi('gold');ICON.wcargo=gi('loot');ACHI.wmod3=ICON.wcof;
 /* ---------- retratos 3D dos inimigos para as janelas ---------- */
 const PORT={};let _pr=null;
@@ -4026,6 +4170,9 @@ const ACH=[
  {id:'w3',name:'Trilho congelado',desc:'Conclua os Picos Gelados (libera a pintura Geada)',pep:14},
  {id:'w4',name:'Coração de ferro',desc:'Conclua o Coração da Montanha',pep:16},
  {id:'w5',name:'Luz no brejo',desc:'Conclua o Pântano Assombrado',pep:18},
+ {id:'w6',name:'Mar de ferro',desc:'Conclua a Costa dos Naufrágios',pep:20},
+ {id:'w7',name:'Engrenagem mestra',desc:'Conclua a Cidade das Engrenagens',pep:22},
+ {id:'w8',name:'O fim da linha',desc:'Chegue ao Fim da Linha',pep:40},
  {id:'all',name:'Fim da linha',desc:'Conclua os quatro mundos (libera Ouro maciço)',pep:30},
  {id:'s3',name:'Viagem perfeita',desc:'Ganhe as 9 estrelas de um mundo',pep:12},
  {id:'s12',name:'Constelação',desc:'Junte 30 estrelas',pep:40},
