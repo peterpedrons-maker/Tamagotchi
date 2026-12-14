@@ -8,6 +8,11 @@ Dois modos, escolhidos no menu principal (as telas deslizam de uma para a outra)
 - **Carreira:** a viagem de Tóquio a Osaka, etapa por etapa, com frete, carteira e recordes
 - **Modo livre:** você monta a viagem (paisagem, horário, estação, trânsito e distância),
   uma estrada nova a cada partida, sem frete nem pressa
+- **Oficina:** o dinheiro da carreira compra peças para o caminhão (`src/game/garage.ts`):
+  pintura da cabine, mural lateral, porta traseira, cor das luzes, placa andon e cromados
+  (quatro escapamentos, coroa alta ou tudo dourado). Dá para experimentar cada peça no
+  caminhão antes de comprar, e cada peça instalada soma "estilo", um bônus em % no frete
+  das entregas da carreira
 
 A carreira é uma viagem tranquila de Tóquio a Osaka pela Tōkaidō, dividida em 6 etapas
 (`src/game/stages.ts`), cada uma com paisagem, carga, horário do dia e trânsito próprios:
@@ -34,7 +39,7 @@ Como no jogo do PS1, o caminhão segue a faixa
 sozinho: você só troca de faixa (toque à esquerda/direita, deslize ou use as setas) e
 escolhe a marcha (deslize para cima/baixo ou setas ↑/↓). Ultrapassar rende um extra,
 raspar em outro carro custa a lataria, e o frete de cada entrega vai para a carteira,
-que vai pagar os enfeites da futura oficina.
+que paga os enfeites da oficina.
 
 - Three.js, low-poly com sombras em tempo real e leve granulado de pixel
 - Texturas em pixel art no chão, nas casas, telhados, árvores, postes e viadutos, feitas a

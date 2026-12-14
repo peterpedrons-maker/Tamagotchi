@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GeoBuilder } from "./geo";
 import { basic, canvasTexture, lambert } from "./materials";
 import { blobShadow, vertexMat } from "./models";
+import { DEFAULT_LOOK, type TruckLook } from "./garage";
 
 /**
  * The player's dekotora: a Japanese cab-over truck with an aluminium wing box,
@@ -12,6 +13,8 @@ import { blobShadow, vertexMat } from "./models";
 
 export interface TruckModel {
   group: THREE.Group;
+  /** materials and geometries made for this truck only (freed by disposeTruck) */
+  own: THREE.Material[];
   /** Three chasing lamp groups: body materials and their glow halos. */
   lightMats: THREE.MeshBasicMaterial[];
   glowMats: THREE.PointsMaterial[];
@@ -156,7 +159,7 @@ function koi(g: G, x: number, y: number, s: number, body: string, spot: string, 
 }
 
 /** Side panel of the wing box: dawn sky, Mt Fuji, rising sun, cranes, waves. */
-const sideMural = canvasTexture(256, 84, (g) => {
+function drawSideFuji(g: G): void {
   const sky = g.createLinearGradient(0, 0, 0, 84);
   sky.addColorStop(0, "#14306e");
   sky.addColorStop(0.45, "#3d6fc0");
@@ -230,10 +233,10 @@ const sideMural = canvasTexture(256, 84, (g) => {
   g.textAlign = "center";
   g.textBaseline = "middle";
   ["東", "海", "道"].forEach((c, i) => g.fillText(c, 243, 19 + i * 15));
-});
+}
 
 /** Rear doors: red & white rays, leaping koi, waves and blossoms. */
-const rearMural = canvasTexture(100, 116, (g) => {
+function drawRearKoi(g: G): void {
   rays(g, 50, 54, 120, 24, "#c8202a", "#f6ead0");
   g.fillStyle = "#d5141e";
   g.beginPath();
@@ -253,11 +256,11 @@ const rearMural = canvasTexture(100, 116, (g) => {
   // centre seam of the two doors
   g.fillStyle = "rgba(0,0,0,0.35)";
   g.fillRect(49.5, 6, 1, 104);
-});
+}
 
 /** Cab face: tinted windscreen with sun strip, white cab, stripes, headlights. */
-const cabFront = canvasTexture(120, 120, (g) => {
-  g.fillStyle = "#f4f3ee";
+function drawCabFront(g: G, P: Paint): void {
+  g.fillStyle = P.body;
   g.fillRect(0, 0, 120, 120);
   // windscreen
   const ws = g.createLinearGradient(0, 8, 0, 52);
@@ -302,9 +305,9 @@ const cabFront = canvasTexture(120, 120, (g) => {
   g.lineTo(98, 44);
   g.stroke();
   // blue & red stripes
-  g.fillStyle = "#1f4fa8";
+  g.fillStyle = P.s1;
   g.fillRect(0, 60, 120, 9);
-  g.fillStyle = "#c8282b";
+  g.fillStyle = P.s2;
   g.fillRect(0, 70, 120, 3);
   // grille
   const gr = g.createLinearGradient(0, 76, 0, 100);
@@ -340,11 +343,11 @@ const cabFront = canvasTexture(120, 120, (g) => {
   // lower panel
   g.fillStyle = "#2a2d33";
   g.fillRect(0, 112, 120, 8);
-});
+}
 
 /** Cab door: window and door on the left of the image (the front of the cab). */
-const cabSide = canvasTexture(110, 120, (g) => {
-  g.fillStyle = "#f4f3ee";
+function drawCabSide(g: G, P: Paint): void {
+  g.fillStyle = P.body;
   g.fillRect(0, 0, 110, 120);
   // door window and quarter glass
   g.fillStyle = "#15171b";
@@ -366,12 +369,12 @@ const cabSide = canvasTexture(110, 120, (g) => {
   g.fillStyle = "#33505f";
   g.fillRect(86, 12, 16, 32);
   // stripes, matching the face
-  g.fillStyle = "#1f4fa8";
+  g.fillStyle = P.s1;
   g.fillRect(0, 60, 110, 9);
-  g.fillStyle = "#c8282b";
+  g.fillStyle = P.s2;
   g.fillRect(0, 70, 110, 3);
   // door shut lines, handle, little sakura crest
-  g.strokeStyle = "#8e8f8c";
+  g.strokeStyle = P.line;
   g.lineWidth = 1;
   g.strokeRect(4.5, 4.5, 78, 104);
   g.fillStyle = "#9aa2aa";
@@ -392,24 +395,437 @@ const cabSide = canvasTexture(110, 120, (g) => {
   g.fillRect(0, 110, 110, 10);
   g.fillStyle = "#b9c0c7";
   g.fillRect(10, 112, 40, 3);
-});
+}
 
 /** Rear andon (light box) with the truck's name. */
-const andonTex = canvasTexture(128, 26, (g) => {
+function drawAndon(g: G, a: Andon): void {
   const bg = g.createLinearGradient(0, 0, 0, 26);
-  bg.addColorStop(0, "#d61f2a");
-  bg.addColorStop(1, "#8d0f17");
+  bg.addColorStop(0, a.top);
+  bg.addColorStop(1, a.bottom);
   g.fillStyle = bg;
   g.fillRect(0, 0, 128, 26);
   g.strokeStyle = "#f6cf48";
   g.lineWidth = 2;
   g.strokeRect(2, 2, 124, 22);
-  g.fillStyle = "#fff1a8";
+  g.fillStyle = a.ink;
   g.font = "bold 17px 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText("東海道 丸", 64, 14);
-});
+  g.fillText(a.text, 64, 14);
+}
+
+/** Side mural: red and white rays from a huge rising sun. */
+function drawSideSun(g: G): void {
+  rays(g, 128, 100, 320, 40, "#c8202a", "#f6ead0");
+  g.fillStyle = "#d5141e";
+  g.beginPath();
+  g.arc(128, 100, 46, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = "#f6cf48";
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc(128, 100, 49, 0, Math.PI * 2);
+  g.stroke();
+  goldCloud(g, 22, 22, 6);
+  goldCloud(g, 210, 18, 5);
+  goldCloud(g, 62, 58, 4);
+  goldCloud(g, 186, 60, 4);
+  petals(g, 256, 84, 16, 21);
+  frame(g, 256, 84);
+  g.fillStyle = "#14141a";
+  g.fillRect(118, 8, 20, 30);
+  g.strokeStyle = "#f6cf48";
+  g.lineWidth = 1;
+  g.strokeRect(118.5, 8.5, 19, 29);
+  g.fillStyle = "#f6cf48";
+  g.font = "bold 12px 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("日", 128, 16);
+  g.fillText("本", 128, 30);
+}
+
+/** Side mural: one giant curling wave with foam claws, boats and a small Fuji. */
+function drawSideWave(g: G): void {
+  const sky = g.createLinearGradient(0, 0, 0, 84);
+  sky.addColorStop(0, "#d9cfb0");
+  sky.addColorStop(1, "#f3ead2");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 256, 84);
+  // small Fuji in the trough
+  g.fillStyle = "#2a4a86";
+  g.beginPath();
+  g.moveTo(150, 70);
+  g.lineTo(176, 46);
+  g.lineTo(202, 70);
+  g.fill();
+  g.fillStyle = "#f4f6fb";
+  g.beginPath();
+  g.moveTo(170, 52);
+  g.lineTo(176, 46);
+  g.lineTo(182, 52);
+  g.lineTo(178, 54);
+  g.lineTo(174, 51);
+  g.closePath();
+  g.fill();
+  // the big wave, rising from the left and curling to the right
+  const body = (col: string, k: number) => {
+    g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(0, 84);
+    g.lineTo(0, 46 + k * 6);
+    g.quadraticCurveTo(30 + k * 6, 2 + k * 8, 92 - k * 6, 10 + k * 8);
+    g.quadraticCurveTo(122 - k * 8, 16 + k * 6, 118 - k * 8, 34 + k * 4);
+    g.quadraticCurveTo(104 - k * 6, 24 + k * 4, 92 - k * 6, 36 + k * 4);
+    g.quadraticCurveTo(76, 62, 150, 84);
+    g.closePath();
+    g.fill();
+  };
+  body("#163a72", 0);
+  body("#2a5c9e", 1);
+  body("#163a72", 2);
+  // foam claws along the crest
+  g.fillStyle = "#ffffff";
+  for (let t = 0; t <= 1; t += 0.05) {
+    const x = 30 + t * 88;
+    const y = 8 + Math.sin(t * Math.PI) * -2 + t * t * 26;
+    for (let k = 0; k < 3; k++) {
+      g.beginPath();
+      g.arc(x + k * 1.8, y - k * 1.6 + (t > 0.8 ? k * 3 : 0), 1.6 - k * 0.3, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  g.strokeStyle = "#e8f0fa";
+  g.lineWidth = 1.2;
+  for (let k = 0; k < 4; k++) {
+    g.beginPath();
+    g.moveTo(4, 60 + k * 6);
+    g.quadraticCurveTo(36 + k * 4, 22 + k * 8, 84 - k * 4, 22 + k * 7);
+    g.stroke();
+  }
+  // boats with rowers
+  for (const [x, y, r] of [
+    [140, 72, -0.15],
+    [214, 66, 0.12],
+  ]) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(r);
+    g.fillStyle = "#e8d6a6";
+    g.beginPath();
+    g.moveTo(-18, 0);
+    g.lineTo(18, -3);
+    g.lineTo(14, 3);
+    g.lineTo(-14, 4);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "#2a2a30";
+    for (let k = -12; k <= 10; k += 4) g.fillRect(k, -4, 2, 3);
+    g.restore();
+  }
+  waves(g, 70, 256, 84, 12, 9);
+  frame(g, 256, 84);
+}
+
+/** Side mural: a koi pond with lotus pads and flowers. */
+function drawSideKoi(g: G): void {
+  const water = g.createLinearGradient(0, 0, 0, 84);
+  water.addColorStop(0, "#1d7470");
+  water.addColorStop(1, "#0c3a40");
+  g.fillStyle = water;
+  g.fillRect(0, 0, 256, 84);
+  g.strokeStyle = "rgba(200,240,235,0.35)";
+  g.lineWidth = 1;
+  for (const [x, y, r] of [
+    [40, 20, 10],
+    [120, 60, 14],
+    [200, 26, 12],
+    [236, 66, 8],
+    [80, 44, 8],
+  ]) {
+    for (let k = 0; k < 2; k++) {
+      g.beginPath();
+      g.ellipse(x, y, r + k * 6, (r + k * 6) * 0.4, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+  }
+  // lotus pads and flowers
+  for (const [x, y, r] of [
+    [24, 66, 11],
+    [96, 16, 9],
+    [168, 70, 12],
+    [226, 14, 9],
+    [140, 34, 7],
+  ]) {
+    g.fillStyle = "#3f8f3a";
+    g.beginPath();
+    g.arc(x, y, r, 0.3, Math.PI * 2 - 0.1);
+    g.lineTo(x, y);
+    g.fill();
+    g.strokeStyle = "#2a6a2a";
+    g.stroke();
+  }
+  for (const [x, y] of [
+    [30, 60],
+    [174, 62],
+    [100, 12],
+  ]) {
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI - Math.PI;
+      g.fillStyle = k % 2 ? "#f6a6c6" : "#fbd3e2";
+      g.beginPath();
+      g.ellipse(x + Math.cos(a) * 3, y + Math.sin(a) * 3, 2.2, 4.5, a + Math.PI / 2, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = "#f6cf48";
+    g.fillRect(x - 1, y - 2, 2, 2);
+  }
+  koi(g, 60, 34, 0.9, "#f07a1a", "#ffffff");
+  koi(g, 130, 52, 1.0, "#ffffff", "#e0381c", -1);
+  koi(g, 196, 44, 0.85, "#f6cf48", "#1a1a1a");
+  koi(g, 236, 36, 0.6, "#e0381c", "#ffffff", -1);
+  koi(g, 92, 70, 0.6, "#ffffff", "#1a1a1a");
+  petals(g, 256, 84, 14, 31);
+  frame(g, 256, 84);
+}
+
+/** Side mural: blue night, full moon, cherry branches and a pagoda. */
+function drawSideMoon(g: G): void {
+  const sky = g.createLinearGradient(0, 0, 0, 84);
+  sky.addColorStop(0, "#0b0f2e");
+  sky.addColorStop(1, "#2a3478");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 256, 84);
+  let s = 7;
+  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+  g.fillStyle = "#ffffff";
+  for (let i = 0; i < 40; i++) g.fillRect(rnd() * 256, rnd() * 60, 1, 1);
+  const glow = g.createRadialGradient(176, 30, 10, 176, 30, 40);
+  glow.addColorStop(0, "rgba(255,240,190,0.55)");
+  glow.addColorStop(1, "rgba(255,240,190,0)");
+  g.fillStyle = glow;
+  g.fillRect(120, 0, 120, 84);
+  g.fillStyle = "#f6ecc0";
+  g.beginPath();
+  g.arc(176, 30, 19, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "rgba(200,180,120,0.35)";
+  g.beginPath();
+  g.arc(170, 26, 4, 0, Math.PI * 2);
+  g.arc(182, 36, 3, 0, Math.PI * 2);
+  g.fill();
+  // pagoda silhouette
+  g.fillStyle = "#0a0c1e";
+  for (let k = 0; k < 4; k++) {
+    const y = 80 - k * 11;
+    const w = 26 - k * 4;
+    g.beginPath();
+    g.moveTo(86 - w, y);
+    g.quadraticCurveTo(86, y - 6, 86 + w, y);
+    g.lineTo(86 + w * 0.6, y - 4);
+    g.lineTo(86 - w * 0.6, y - 4);
+    g.closePath();
+    g.fill();
+    g.fillRect(86 - w * 0.45, y - 1, w * 0.9, 4);
+  }
+  g.fillRect(85, 26, 2, 12);
+  // cherry branches from the corners
+  const branch = (x0: number, y0: number, pts: number[][]) => {
+    g.strokeStyle = "#2a1410";
+    g.lineCap = "round";
+    let px = x0;
+    let py = y0;
+    pts.forEach(([x, y], i) => {
+      g.lineWidth = 4 - i * 0.8;
+      g.beginPath();
+      g.moveTo(px, py);
+      g.lineTo(x, y);
+      g.stroke();
+      for (let k = 0; k < 7; k++) {
+        const bx = x + (rnd() - 0.5) * 16;
+        const by = y + (rnd() - 0.5) * 10;
+        g.fillStyle = k % 3 ? "#f2a0c0" : "#fde0ea";
+        g.beginPath();
+        g.arc(bx, by, 2 + rnd() * 1.5, 0, Math.PI * 2);
+        g.fill();
+      }
+      px = x;
+      py = y;
+    });
+  };
+  branch(0, 4, [
+    [26, 14],
+    [50, 12],
+    [70, 24],
+    [84, 20],
+  ]);
+  branch(256, 70, [
+    [232, 60],
+    [214, 66],
+    [200, 56],
+  ]);
+  petals(g, 256, 84, 22, 41);
+  frame(g, 256, 84);
+}
+
+/** Rear doors: a red Fuji at the end of summer, with golden clouds. */
+function drawRearFuji(g: G): void {
+  const sky = g.createLinearGradient(0, 0, 0, 116);
+  sky.addColorStop(0, "#f2b45a");
+  sky.addColorStop(0.6, "#f6dc9a");
+  sky.addColorStop(1, "#7fa6c9");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 100, 116);
+  g.fillStyle = "#b8321e";
+  g.beginPath();
+  g.moveTo(-6, 96);
+  g.quadraticCurveTo(30, 60, 44, 28);
+  g.lineTo(56, 28);
+  g.quadraticCurveTo(70, 60, 106, 96);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#7a1c12";
+  for (let k = 0; k < 5; k++) {
+    g.beginPath();
+    g.moveTo(46 + k * 2, 32);
+    g.lineTo(30 + k * 9, 92);
+    g.lineTo(33 + k * 9, 92);
+    g.closePath();
+    g.fill();
+  }
+  g.fillStyle = "#f4f6fb";
+  g.beginPath();
+  g.moveTo(44, 28);
+  g.lineTo(56, 28);
+  g.lineTo(60, 36);
+  g.lineTo(55, 33);
+  g.lineTo(50, 38);
+  g.lineTo(45, 33);
+  g.lineTo(40, 36);
+  g.closePath();
+  g.fill();
+  goldCloud(g, 14, 20, 4);
+  goldCloud(g, 70, 14, 5);
+  goldCloud(g, 22, 70, 4);
+  waves(g, 92, 100, 116, 12, 5);
+  frame(g, 100, 116);
+  g.fillStyle = "rgba(0,0,0,0.35)";
+  g.fillRect(49.5, 6, 1, 104);
+}
+
+/** Rear doors: tiger stripes and a pair of glaring eyes. */
+function drawRearTiger(g: G): void {
+  g.fillStyle = "#f0a020";
+  g.fillRect(0, 0, 100, 116);
+  g.fillStyle = "#f6d070";
+  g.beginPath();
+  g.ellipse(50, 66, 30, 40, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#18181c";
+  for (let k = 0; k < 7; k++) {
+    const y = 8 + k * 15;
+    for (const side of [-1, 1]) {
+      const x0 = side < 0 ? 0 : 100;
+      g.beginPath();
+      g.moveTo(x0, y);
+      g.lineTo(50 + side * (14 + (k % 2) * 6), y + 5);
+      g.lineTo(x0, y + 9);
+      g.closePath();
+      g.fill();
+    }
+  }
+  g.fillStyle = "#f4f3ee";
+  g.beginPath();
+  g.ellipse(50, 86, 18, 12, 0, 0, Math.PI * 2);
+  g.fill();
+  for (const x of [32, 68]) {
+    g.fillStyle = "#d8f04a";
+    g.beginPath();
+    g.ellipse(x, 48, 10, 6, x < 50 ? 0.25 : -0.25, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = "#18181c";
+    g.lineWidth = 2;
+    g.stroke();
+    g.fillStyle = "#18181c";
+    g.fillRect(x - 1.5, 42, 3, 12);
+  }
+  g.fillStyle = "#c8202a";
+  g.beginPath();
+  g.moveTo(44, 76);
+  g.lineTo(56, 76);
+  g.lineTo(50, 82);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#18181c";
+  g.font = "bold 16px 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("虎", 50, 104);
+  frame(g, 100, 116);
+  g.fillStyle = "rgba(0,0,0,0.35)";
+  g.fillRect(49.5, 6, 1, 104);
+}
+
+interface Paint {
+  body: string;
+  s1: string;
+  s2: string;
+  line: string;
+}
+
+const PAINTS: Record<string, Paint> = {
+  "paint-white": { body: "#f4f3ee", s1: "#1f4fa8", s2: "#c8282b", line: "#8e8f8c" },
+  "paint-red": { body: "#c41e2a", s1: "#f6cf48", s2: "#1a1a1e", line: "#7a1018" },
+  "paint-jade": { body: "#1f7a5c", s1: "#f4f3ee", s2: "#f6cf48", line: "#0f4a38" },
+  "paint-navy": { body: "#1d2f6b", s1: "#f4f3ee", s2: "#d5141e", line: "#0e1a40" },
+  "paint-black": { body: "#18181c", s1: "#f6cf48", s2: "#c8202a", line: "#3a3a40" },
+};
+
+interface Andon {
+  text: string;
+  top: string;
+  bottom: string;
+  ink: string;
+}
+
+const ANDONS: Record<string, Andon> = {
+  "andon-tokaido": { text: "東海道 丸", top: "#d61f2a", bottom: "#8d0f17", ink: "#fff1a8" },
+  "andon-ichiban": { text: "一番星", top: "#2a4aa0", bottom: "#121f55", ink: "#fff1a8" },
+  "andon-yume": { text: "夢街道", top: "#8a2ab0", bottom: "#3f0d5a", ink: "#ffe0f0" },
+  "andon-otoko": { text: "男一匹", top: "#2a2a30", bottom: "#0c0c0e", ink: "#f6cf48" },
+};
+
+const SIDES: Record<string, (g: G) => void> = {
+  "side-fuji": drawSideFuji,
+  "side-sun": drawSideSun,
+  "side-wave": drawSideWave,
+  "side-koi": drawSideKoi,
+  "side-moon": drawSideMoon,
+};
+
+const REARS: Record<string, (g: G) => void> = {
+  "rear-koi": drawRearKoi,
+  "rear-fuji": drawRearFuji,
+  "rear-tiger": drawRearTiger,
+};
+
+const LAMP_SETS: Record<string, number[]> = {
+  "lamps-rainbow": [0xffb020, 0xff3b2e, 0x4fe36a, 0x3aa0ff, 0xffe14a, 0xff6ad5],
+  "lamps-amber": [0xffb020, 0xffc640, 0xff9a10],
+  "lamps-ruby": [0xff3b2e, 0xff6a2a, 0xff2050],
+  "lamps-ice": [0x3aa0ff, 0xbfe6ff, 0x6ac8ff],
+};
+
+/** Painted textures are made once per variant and shared between rebuilds. */
+const texCache = new Map<string, THREE.CanvasTexture>();
+function cachedTex(key: string, w: number, h: number, draw: (g: G) => void): THREE.CanvasTexture {
+  let t = texCache.get(key);
+  if (!t) {
+    t = canvasTexture(w, h, draw);
+    texCache.set(key, t);
+  }
+  return t;
+}
 
 const flapTex = canvasTexture(32, 36, (g) => {
   g.fillStyle = "#c8202a";
@@ -439,11 +855,25 @@ export const glowTex = canvasTexture(
 );
 
 // chrome and glass reflect a soft sky environment (set by setEnvironment)
-const chromeMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.92, roughness: 0.2, flatShading: true, envMapIntensity: 1.05 });
+// (one material per plating: plain chrome, or gold for the "Tudo dourado" part)
+const chromeMats = new Map<string, THREE.MeshStandardMaterial>();
+let envTex: THREE.Texture | null = null;
+function chromeMat(gold: boolean): THREE.MeshStandardMaterial {
+  const key = gold ? "gold" : "chrome";
+  let m = chromeMats.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.92, roughness: gold ? 0.26 : 0.2, flatShading: true, envMapIntensity: 1.05, color: gold ? 0xffc24a : 0xffffff, envMap: envTex });
+    chromeMats.set(key, m);
+  }
+  return m;
+}
 
 export function setEnvironment(env: THREE.Texture): void {
-  chromeMat.envMap = env;
-  chromeMat.needsUpdate = true;
+  envTex = env;
+  for (const m of chromeMats.values()) {
+    m.envMap = env;
+    m.needsUpdate = true;
+  }
 }
 
 function plane(w: number, h: number, mat: THREE.Material, x: number, y: number, z: number, ry = 0, mirror = false): THREE.Mesh {
@@ -459,8 +889,11 @@ function plane(w: number, h: number, mat: THREE.Material, x: number, y: number, 
   return m;
 }
 
-export function makeTruck(): TruckModel {
+export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
   const group = new THREE.Group();
+  const own: THREE.Material[] = [];
+  const paint = PAINTS[look.paint] ?? PAINTS["paint-white"];
+  const gold = look.chrome === "chrome-gold";
   const body = new GeoBuilder();
   const shiny = new GeoBuilder();
   const C = 0xc9cfd6; // chrome tint
@@ -493,7 +926,7 @@ export function makeTruck(): TruckModel {
   shiny.cyl(0.2, 0.2, 0.9, 10, C, [1.0, 1.0, -1.4], AZ);
 
   // cab shell (faces are covered by the painted planes below)
-  body.rbox(2.46, 2.5, 2.25, 0.16, 0xf4f3ee, [0, 2.42, -4.42]);
+  body.rbox(2.46, 2.5, 2.25, 0.16, new THREE.Color(paint.body).getHex(), [0, 2.42, -4.42]);
   // big chrome front bumper with fog lamps and a lip
   shiny.rbox(2.8, 0.55, 0.5, 0.16, C, [0, 0.86, -5.7]);
   shiny.rbox(2.9, 0.12, 0.56, 0.05, CH, [0, 1.17, -5.7]);
@@ -513,6 +946,19 @@ export function makeTruck(): TruckModel {
   for (const x of [-1.07, 1.07]) {
     shiny.cyl(0.12, 0.12, 3.7, 10, CH, [x, 3.0, -3.12]);
     shiny.cyl(0.15, 0.12, 0.3, 10, GOLD, [x, 4.95, -3.12]);
+    if (look.chrome === "chrome-stacks") {
+      // a second, taller pair just behind
+      shiny.cyl(0.12, 0.12, 4.3, 10, CH, [x, 3.3, -2.8]);
+      shiny.cyl(0.15, 0.12, 0.3, 10, GOLD, [x, 5.55, -2.8]);
+      shiny.box(0.1, 0.08, 0.36, C, [x, 4.2, -2.96]);
+    }
+  }
+  if (look.chrome === "chrome-crown") {
+    // tall chrome crown over the cab, with swept fins
+    shiny.rbox(2.6, 1.0, 0.36, 0.1, C, [0, 4.72, -5.02]);
+    shiny.rbox(2.8, 0.12, 0.42, 0.05, CH, [0, 5.24, -5.02]);
+    for (const x of [-1.42, 1.42]) shiny.rbox(0.1, 1.2, 0.34, 0.04, CH, [x, 4.66, -5.02], [0, 0, x > 0 ? -0.4 : 0.4]);
+    shiny.rbox(0.16, 0.9, 0.3, 0.05, GOLD, [0, 4.72, -5.2]);
   }
 
   // aluminium wing box with chrome trims and corner posts
@@ -547,10 +993,19 @@ export function makeTruck(): TruckModel {
   for (const x of [-1.55, 1.55]) shiny.rbox(0.42, 0.14, 0.5, 0.05, CH, [x, 1.36, 5.8], [0, 0, x > 0 ? 0.45 : -0.45]);
 
   group.add(new THREE.Mesh(body.build(), vertexMat));
-  group.add(new THREE.Mesh(shiny.build(), chromeMat));
+  group.add(new THREE.Mesh(shiny.build(), chromeMat(gold)));
 
   // painted faces
-  const flat = (map: THREE.Texture) => lambert({ map, flatShading: false });
+  const flat = (map: THREE.Texture) => {
+    const m = lambert({ map, flatShading: false });
+    own.push(m);
+    return m;
+  };
+  const cabFront = cachedTex(`front-${look.paint}`, 120, 120, (g) => drawCabFront(g, paint));
+  const cabSide = cachedTex(`side-${look.paint}`, 110, 120, (g) => drawCabSide(g, paint));
+  const sideMural = cachedTex(look.side, 256, 84, SIDES[look.side] ?? drawSideFuji);
+  const rearMural = cachedTex(look.rear, 100, 116, REARS[look.rear] ?? drawRearKoi);
+  const andonTex = cachedTex(look.andon, 128, 26, (g) => drawAndon(g, ANDONS[look.andon] ?? ANDONS["andon-tokaido"]));
   group.add(plane(2.36, 2.42, flat(cabFront), 0, 2.42, -5.552, Math.PI));
   // the door is drawn on the left of the image: mirror it on the right-hand side
   group.add(plane(2.12, 2.42, flat(cabSide), 1.234, 2.42, -4.42, Math.PI / 2, true));
@@ -560,9 +1015,11 @@ export function makeTruck(): TruckModel {
   group.add(plane(7.75, 2.6, side, -1.257, 2.78, 1.45, -Math.PI / 2));
   group.add(plane(2.3, 2.72, flat(rearMural), 0, 2.76, 5.512));
   const andon = basic({ map: andonTex });
+  own.push(andon);
   group.add(plane(2.35, 0.48, andon, 0, 4.76, 5.535));
   group.add(plane(2.2, 0.42, andon, 0, 3.98, -5.21, Math.PI));
   const flapMat = lambert({ map: flapTex, flatShading: false, side: THREE.DoubleSide });
+  own.push(flapMat);
   for (const x of [-1.0, 1.0]) group.add(plane(0.78, 0.9, flapMat, x, 0.56, 4.62));
 
   // ------------------------------------------------------------------------
@@ -571,7 +1028,7 @@ export function makeTruck(): TruckModel {
   const groups = [new GeoBuilder(), new GeoBuilder(), new GeoBuilder()];
   const halos: number[][] = [[], [], []];
   const haloCols: number[][] = [[], [], []];
-  const hues = [0xffb020, 0xff3b2e, 0x4fe36a, 0x3aa0ff, 0xffe14a, 0xff6ad5];
+  const hues = LAMP_SETS[look.lamps] ?? LAMP_SETS["lamps-rainbow"];
   const tmp = new THREE.Color();
   let k = 0;
   /** dir: "x" lamps face sideways, "z" face back/forward, "y" sit on top. */
@@ -598,6 +1055,12 @@ export function makeTruck(): TruckModel {
   for (let x = -1.2; x <= 1.21; x += 0.24) lamp(x, 4.62, -2.28, "z", 0.08);
   for (let x = -1.1; x <= 1.11; x += 0.22) lamp(x, 4.31, -5.22, "z", 0.06);
   for (let x = -1.15; x <= 1.16; x += 0.23) lamp(x, 3.83, -5.78, "z", 0.07);
+  if (look.chrome === "chrome-crown") {
+    for (let x = -1.15; x <= 1.16; x += 0.23) {
+      lamp(x, 4.95, -5.22, "z", 0.08);
+      lamp(x, 4.5, -5.22, "z", 0.07);
+    }
+  }
   // rear frame top, both rear posts, andon box edge
   for (let x = -1.15; x <= 1.16; x += 0.23) lamp(x, 4.36, 5.64, "z", 0.08);
   for (let y = 1.5; y <= 4.1; y += 0.32) {
@@ -606,11 +1069,13 @@ export function makeTruck(): TruckModel {
   }
   for (let x = -1.1; x <= 1.11; x += 0.275) lamp(x, 5.12, 5.36, "y", 0.07);
   // front bumper and rear bumper lamp rows
-  for (let x = -1.2; x <= 1.21; x += 0.3) lamp(x, 0.86, -5.97, "z", 0.08, 0xffb020);
+  for (let x = -1.2; x <= 1.21; x += 0.3) lamp(x, 0.86, -5.97, "z", 0.08, hues[0]);
   for (let x = -1.3; x <= 1.31; x += 0.2) lamp(x, 0.62, 6.08, "z", 0.065);
   const lightMats = groups.map(() => basic({ vertexColors: true }));
+  own.push(...lightMats);
   groups.forEach((gb, i) => group.add(new THREE.Mesh(gb.build(), lightMats[i])));
   const glowMats = halos.map(() => new THREE.PointsMaterial({ map: glowTex, size: 0.85, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 }));
+  own.push(...glowMats);
   halos.forEach((pts, i) => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
@@ -628,6 +1093,7 @@ export function makeTruck(): TruckModel {
     tailPts.push(x, 0.98, 6.14);
   }
   const brakeMat = basic({ vertexColors: true, color: 0x777777 });
+  own.push(brakeMat);
   group.add(new THREE.Mesh(tail.build(), brakeMat));
   const bg = new THREE.BufferGeometry();
   bg.setAttribute("position", new THREE.Float32BufferAttribute(tailPts, 3));
@@ -635,7 +1101,19 @@ export function makeTruck(): TruckModel {
   const bp = new THREE.Points(bg, brakeGlow);
   bp.renderOrder = 2;
   group.add(bp);
+  own.push(brakeGlow);
 
-  group.add(blobShadow(2.7, 11.6));
-  return { group, lightMats, glowMats, brakeMat, brakeGlow };
+  const shadow = blobShadow(2.7, 11.6);
+  shadow.userData.sharedGeometry = true;
+  group.add(shadow);
+  return { group, own, lightMats, glowMats, brakeMat, brakeGlow };
+}
+
+/** Frees a truck's geometries and its own materials (shared textures stay cached). */
+export function disposeTruck(t: TruckModel): void {
+  t.group.traverse((o) => {
+    const g = (o as THREE.Mesh).geometry;
+    if (g && !(o.userData.sharedGeometry as boolean)) g.dispose();
+  });
+  for (const m of t.own) m.dispose();
 }

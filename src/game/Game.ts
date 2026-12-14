@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { type CarSpec, makeCar, pickCarSpec } from "./models";
-import { glowTex, makeTruck, setEnvironment, type TruckModel } from "./truck";
+import { disposeTruck, glowTex, makeTruck, setEnvironment, type TruckModel } from "./truck";
+import { type Garage, loadGarage, MAX_STYLE, part, saveGarage, type Slot, SLOTS, slotParts, styleOf, type TruckLook } from "./garage";
 import { CAR_LEN, makeTrain, type Train } from "./railway";
 import { setTextureTime } from "./pixel";
 import { Sfx, type Track as Song } from "./sfx";
@@ -39,7 +40,7 @@ import {
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.10 · modos";
+const VERSION = "0.11 · oficina";
 
 /** Stations along the route ribbon: position, kanji, name. */
 const STATIONS = routeStations();
@@ -191,7 +192,11 @@ export class Game {
   private chunks: { group: THREE.Group; s0: number; s1: number }[] = [];
   private sky: THREE.Group | null = null;
   private envTex: THREE.Texture | null = null;
-  private truck: TruckModel;
+  private truck!: TruckModel;
+  /** Workshop: parts owned and fitted; `trying` is the part previewed in the shop. */
+  private garage: Garage = loadGarage();
+  private shopSlot: Slot = "paint";
+  private trying: string | null = null;
   private cars: Car[] = [];
   private trains: Train[] = [];
   private hudEl!: HTMLElement;
@@ -249,6 +254,7 @@ export class Game {
   };
 
   private v1 = new THREE.Vector3();
+  private v2 = new THREE.Vector3();
   private needle!: HTMLElement;
   private routeFill!: HTMLElement;
 
@@ -282,15 +288,7 @@ export class Game {
     this.sun.shadow.normalBias = 0.06;
     this.scene.add(this.sun, this.sun.target);
 
-    this.truck = makeTruck();
-    this.truck.group.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh && !(m.material as THREE.Material).transparent) {
-        m.castShadow = true;
-        m.receiveShadow = true;
-      }
-    });
-    this.scene.add(this.truck.group);
+    this.setTruck(this.garage.look);
 
     try {
       this.stageIdx = Math.min(this.unlocked - 1, Math.max(0, Number(localStorage.getItem(STAGE_KEY)) || 0));
@@ -550,6 +548,7 @@ export class Game {
         if (this.screenId === "press" && (e.key === " " || e.key === "Enter")) this.showMain();
         else if (e.key === "Escape" || e.key === "Backspace") {
           if (this.screenId === "howto") this.showOptions();
+          else if (this.screenId === "shop") this.leaveShop();
           else if (["career", "free", "options"].includes(this.screenId)) this.showMain();
           else if (this.screenId === "main") this.showPress();
         }
@@ -660,13 +659,19 @@ export class Game {
           <span class="mb-sub">Escolha paisagem, horário e trânsito</span></span>
           <span class="mb-jp">自由</span>
         </button>
+        <button class="menu-btn mode shop" data-a="shop">
+          <span class="mb-icon">🔧</span>
+          <span class="mb-text"><span class="mb-main">OFICINA</span>
+          <span class="mb-sub">Enfeite o caminhão · estilo +${styleOf(this.garage.look)}% no frete</span></span>
+          <span class="mb-jp">整備</span>
+        </button>
         <button class="menu-btn" data-a="opt"><span class="mb-main">OPÇÕES</span><span class="mb-jp">設定</span></button>
         <div class="title-foot">
           <span class="wallet-chip"><span class="jp">財布</span> ${yen(this.wallet)}</span>
           <span class="version">v${VERSION}</span>
         </div>
       </div>`,
-      { career: () => this.showCareer(), free: () => this.showFree(), opt: () => this.showOptions() },
+      { career: () => this.showCareer(), free: () => this.showFree(), shop: () => this.showShop(), opt: () => this.showOptions() },
     );
   }
 
@@ -752,6 +757,147 @@ export class Game {
       },
       animate,
     );
+  }
+
+  // --- workshop -----------------------------------------------------------------
+
+  /** Where the shop camera looks for each slot: 0 = behind the truck, π = in front. */
+  private static SHOP_VIEW: Record<Slot, number> = {
+    paint: 2.45,
+    side: 1.75,
+    rear: 0.55,
+    lamps: 0.95,
+    andon: 0.25,
+    chrome: 2.75,
+  };
+
+  private shopAngle = 0.4;
+  private preShopFov = 0;
+
+  /** The workshop: pick a slot, try parts on the truck, buy and fit them. */
+  private showShop(animate = true): void {
+    if (this.screenId !== "shop") this.preShopFov = this.camera.fov;
+    this.toMenus();
+    const slot = this.shopSlot;
+    const fitted = this.garage.look[slot];
+    const sel = part(this.trying ?? fitted)!;
+    const owned = this.garage.owned.includes(sel.id);
+    const style = styleOf(this.garage.look);
+    const tabs = SLOTS.map(
+      (s) => `<button class="shop-tab${s.id === slot ? " on" : ""}" data-a="t-${s.id}"><span class="jp">${s.jp}</span>${s.label}</button>`,
+    ).join("");
+    const cards = slotParts(slot)
+      .map((p) => {
+        const has = this.garage.owned.includes(p.id);
+        const state = p.id === fitted ? `<span class="pc-state on">EM USO</span>` : has ? `<span class="pc-state">✔ SEU</span>` : `<span class="pc-price">${yen(p.price)}</span>`;
+        const sw = p.swatch.map((c) => `<i style="background:${c}"></i>`).join("");
+        return `<button class="part-card${p.id === sel.id ? " sel" : ""}${!has && p.price > this.wallet ? " dear" : ""}" data-a="p-${p.id}">
+          <span class="pc-sw">${sw}</span>
+          <span class="pc-name">${p.name}</span>
+          <span class="pc-style">${p.style ? `estilo +${p.style}%` : "de fábrica"}</span>
+          ${state}
+        </button>`;
+      })
+      .join("");
+    let act: string;
+    if (sel.id === fitted) act = `<button class="big-btn alt" data-a="act" disabled>EM USO NO CAMINHÃO</button>`;
+    else if (owned) act = `<button class="big-btn" data-a="act">USAR ESTA PEÇA</button>`;
+    else if (sel.price <= this.wallet) act = `<button class="big-btn buy" data-a="act">COMPRAR · ${yen(sel.price)}</button>`;
+    else act = `<button class="big-btn alt" data-a="act" disabled>FALTAM ${yen(sel.price - this.wallet)}</button>`;
+    const prevScroll = this.hud.overlayBody.querySelector<HTMLElement>(".shop-parts")?.scrollLeft ?? 0;
+    this.screen(
+      "shop",
+      "title sub shop",
+      `<div class="shop-top">
+        <button class="shop-back" data-a="back">◀</button>
+        <div class="shop-title"><span class="jp">整備工場</span>OFICINA</div>
+        <span class="wallet-chip"><span class="jp">財布</span> ${yen(this.wallet)}</span>
+      </div>
+      <div class="shop-panel">
+        <div class="shop-style">
+          <span class="ss-label">ESTILO</span>
+          <span class="ss-bar"><i style="width:${(style / MAX_STYLE) * 100}%"></i></span>
+          <span class="ss-val">+${style}% no frete</span>
+        </div>
+        <div class="shop-tabs">${tabs}</div>
+        <div class="shop-parts">${cards}</div>
+        <div class="shop-desc"><b>${sel.name}</b> ${sel.desc}</div>
+        ${act}
+      </div>`,
+      this.shopActions(),
+      animate,
+    );
+    const list = this.hud.overlayBody.querySelector<HTMLElement>(".shop-parts");
+    if (list) {
+      list.scrollLeft = prevScroll;
+      const card = list.querySelector<HTMLElement>(".part-card.sel");
+      if (card && (card.offsetLeft < list.scrollLeft || card.offsetLeft + card.offsetWidth > list.scrollLeft + list.clientWidth)) {
+        list.scrollLeft = card.offsetLeft - 8;
+      }
+    }
+  }
+
+  private shopActions(): Record<string, () => void> {
+    const a: Record<string, () => void> = {
+      back: () => this.leaveShop(),
+      act: () => this.shopAct(),
+    };
+    for (const s of SLOTS) {
+      a[`t-${s.id}`] = () => {
+        this.shopSlot = s.id;
+        this.tryPart(null);
+        this.showShop(false);
+      };
+    }
+    for (const s of SLOTS) {
+      for (const p of slotParts(s.id)) {
+        a[`p-${p.id}`] = () => {
+          this.tryPart(p.id === this.garage.look[s.id] ? null : p.id);
+          this.showShop(false);
+        };
+      }
+    }
+    return a;
+  }
+
+  /** Shows a part on the truck without buying it (null: back to the fitted parts). */
+  private tryPart(id: string | null): void {
+    if (id === this.trying) return;
+    this.trying = id;
+    const look = { ...this.garage.look };
+    if (id) look[part(id)!.slot] = id;
+    this.setTruck(look);
+  }
+
+  private shopAct(): void {
+    const id = this.trying;
+    if (!id) return;
+    const p = part(id)!;
+    if (!this.garage.owned.includes(id)) {
+      if (p.price > this.wallet) return;
+      this.wallet -= p.price;
+      try {
+        localStorage.setItem(WALLET_KEY, String(this.wallet));
+      } catch {
+        /* storage unavailable */
+      }
+      this.garage.owned.push(id);
+      this.sfx.horn();
+    }
+    this.garage.look[p.slot] = id;
+    saveGarage(this.garage);
+    this.trying = null;
+    this.showShop(false);
+    this.hud.overlayBody.querySelector(".shop-style")?.classList.add("flash");
+  }
+
+  private leaveShop(): void {
+    this.tryPart(null);
+    if (this.preShopFov) {
+      this.camera.fov = this.preShopFov;
+      this.camera.updateProjectionMatrix();
+    }
+    this.showMain();
   }
 
   private showOptions(animate = true): void {
@@ -930,8 +1076,34 @@ export class Game {
     return Math.round(Math.min(1, this.s / this.track.trip) * this.stage.pay);
   }
 
+  /** Extra freight for a flashy truck (career only: free mode pays nothing). */
+  private styleBonus(): number {
+    return this.mode === "career" ? Math.round((this.freight() * styleOf(this.garage.look)) / 100) : 0;
+  }
+
   private earnings(): number {
-    return Math.max(0, this.freight() + this.earnedOvertakes - this.bumps * BUMP_COST);
+    return Math.max(0, this.freight() + this.styleBonus() + this.earnedOvertakes - this.bumps * BUMP_COST);
+  }
+
+  /** Builds the dekotora with the given parts and swaps it into the scene. */
+  private setTruck(look: TruckLook): void {
+    const old = this.truck as TruckModel | undefined;
+    const t = makeTruck(look);
+    t.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && !(m.material as THREE.Material).transparent) {
+        m.castShadow = true;
+        m.receiveShadow = true;
+      }
+    });
+    if (old) {
+      t.group.position.copy(old.group.position);
+      t.group.rotation.copy(old.group.rotation);
+      this.scene.remove(old.group);
+      disposeTruck(old);
+    }
+    this.truck = t;
+    this.scene.add(t.group);
   }
 
   private end(): void {
@@ -999,6 +1171,7 @@ export class Game {
       <div class="sub-title">Etapa ${i + 1} · ${st.from[1]} → ${st.to[1]} · ${st.km} km</div>
       <div class="stats">
         <div><span>Frete (${st.cargo})</span><b>${yen(this.freight())}</b></div>
+        ${this.styleBonus() ? `<div><span>Estilo do caminhão (+${styleOf(this.garage.look)}%)</span><b>+${yen(this.styleBonus())}</b></div>` : ""}
         <div><span>Ultrapassagens (${this.overtakes})</span><b>+${yen(this.earnedOvertakes)}</b></div>
         ${this.bumps ? `<div class="neg"><span>Lataria (${this.bumps})</span><b>−${yen(this.bumps * BUMP_COST)}</b></div>` : ""}
         <div class="sum"><span>Total da viagem</span><b>${yen(total)}</b></div>
@@ -1342,7 +1515,36 @@ export class Game {
     }
 
     // camera
-    if (this.state === "title") {
+    if (this.state === "title" && this.screenId === "shop") {
+      // workshop: swing round to the part being changed, with a gentle sway
+      const target = Game.SHOP_VIEW[this.shopSlot] + Math.sin(this.time * 0.35) * 0.18;
+      this.shopAngle += (target - this.shopAngle) * Math.min(1, dt * 2.2);
+      const a = this.shopAngle;
+      const portrait = camera.aspect < 1;
+      // side-on views need more distance to fit the whole truck on a narrow screen
+      const side = Math.abs(Math.sin(a));
+      const r = portrait ? 17 + side * 6 : 15 + side * 2;
+      const fov = portrait ? 58 : 50;
+      track.pos(this.s + 0.5 - Math.cos(a) * r, this.lat + Math.sin(a) * r * 0.8, camera.position, portrait ? 7 : 4.6);
+      track.pos(this.s + 0.5, this.lat, this.v1, portrait ? -2.2 : 1.3);
+      if (!portrait) {
+        // the parts panel sits on the right: aim to the right so the truck shows on the left
+        this.v2.subVectors(this.v1, camera.position).cross(camera.up).normalize();
+        this.v1.addScaledVector(this.v2, r * 0.4);
+      }
+      camera.lookAt(this.v1);
+      // clip away poles and trees standing between the camera and the truck
+      const near = Math.max(0.5, r - 8);
+      if (Math.abs(camera.fov - fov) > 0.05 || camera.near !== near) {
+        camera.fov = fov;
+        camera.near = near;
+        camera.updateProjectionMatrix();
+      }
+    } else if (this.state === "title") {
+      if (camera.near !== 0.5) {
+        camera.near = 0.5;
+        camera.updateProjectionMatrix();
+      }
       // slow sway around the back of the parked truck
       const a = Math.sin(this.time * 0.25) * 1.1;
       const back = camera.aspect < 1 ? 19 : 14;
