@@ -25,6 +25,7 @@ import { model } from "./assets";
 import { mulberry32 } from "./rand";
 import { glowTex } from "./truck";
 import { PALETTES, type Stage } from "./stages";
+import { makeDepot } from "./depot";
 
 export const SEG = 5;
 export const LANE_W = 3.6;
@@ -37,6 +38,12 @@ export const DECK_H = 9;
 /** The two tracks on the viaduct, relative to its centre. */
 export const TRAIN_TRACKS = [-2.2, 2.2];
 const EXTRA = 900;
+/** The depot shed sits this far right of the centre line; the truck parks inside it. */
+export const DEPOT_LAT = 24;
+/** Where the truck waits in the departure shed. */
+export const DEPART_S = 70;
+/** Arrival shed: this far past the finish gate. */
+const ARRIVE_AFTER = 110;
 const CHUNK = 30; // segments per scenery chunk (150 m)
 
 const PINES = ["PineTree_1", "PineTree_2", "PineTree_3"];
@@ -83,7 +90,7 @@ function smoothNoise(seed: number): (x: number) => number {
 }
 
 interface Landmark {
-  kind: "sign" | "overpass" | "finish" | "billboard";
+  kind: "sign" | "overpass" | "finish" | "billboard" | "depot";
   s: number;
   lat?: number;
   text?: string[];
@@ -105,12 +112,15 @@ export class Track {
   /** metres of road from the start to the finish gate */
   readonly trip: number;
   readonly night: boolean;
+  /** where the truck stops inside the arrival shed */
+  readonly arriveS: number;
   private rand: () => number;
 
   constructor(readonly stage: Stage) {
     this.rand = mulberry32(stage.seed);
     this.trip = stage.length;
     this.night = PALETTES[stage.time].night;
+    this.arriveS = this.trip + ARRIVE_AFTER;
     const n = Math.ceil((this.trip + EXTRA) / SEG) + 2;
     this.n = n;
     this.x = new Float32Array(n);
@@ -170,9 +180,9 @@ export class Track {
     while (i < n) {
       const len = 60 + Math.floor(rand() * 50);
       let z: Zone;
-      // start in the stage's main landscape, arrive in the destination city
-      if (i === 0) z = weights.reduce((m, w) => (w[1] > m[1] ? w : m))[0];
-      else if (i * SEG > this.trip - 350) z = "town";
+      // start where the previous stage ended, arrive where the next one starts
+      if (i === 0) z = this.stage.startZone ?? weights.reduce((m, w) => (w[1] > m[1] ? w : m))[0];
+      else if (i * SEG > this.trip - 350) z = this.stage.endZone ?? "town";
       else {
         // a different zone each time when the stage has more than one
         let tries = 0;
@@ -229,17 +239,56 @@ export class Track {
         this.off[i * NC + c] = sum / cnt;
       }
     }
+    // level ground on the right for the depot yards (fading in and out)
+    for (let i = 0; i < n; i++) {
+      const s = i * SEG;
+      const d = Math.min(...this.yards().map(([a, b]) => (s < a ? a - s : s > b ? s - b : 0)));
+      const k = Math.max(0, 1 - d / 40);
+      if (!k) continue;
+      for (let c = 7; c < NC; c++) {
+        const flat = c === NC - 1 ? this.off[i * NC + c] * 0.4 : -0.05;
+        this.off[i * NC + c] += (flat - this.off[i * NC + c]) * k;
+      }
+    }
+  }
+
+  /** Arc-length spans of the two depot yards (right side of the road). */
+  yards(): [number, number][] {
+    return [
+      [DEPART_S - 30, DEPART_S + 95],
+      [this.trip + 10, this.arriveS + 30],
+    ];
+  }
+
+  /** Inside a depot yard (on the right side)? */
+  inYard(s: number, margin = 0): boolean {
+    return this.yards().some(([a, b]) => s > a - margin && s < b + margin);
+  }
+
+  /** Lateral position on the drive out of the departure shed onto the right lane. */
+  departLat(s: number): number {
+    const t = Math.min(1, Math.max(0, (s - (DEPART_S + 18)) / 60));
+    return DEPOT_LAT + (LANES[3] - DEPOT_LAT) * t * t * (3 - 2 * t);
+  }
+
+  /** Lateral position on the way from the right lane into the arrival shed. */
+  arriveLat(s: number): number {
+    const t = Math.min(1, Math.max(0, (s - (this.trip + 18)) / 60));
+    return LANES[3] + (DEPOT_LAT - LANES[3]) * t * t * (3 - 2 * t);
   }
 
   private buildLandmarks(): void {
     const { rand } = this;
     const { trip, stage } = this;
-    for (let s = 960; s < trip - 300; s += 1000) {
+    for (let s = 1060; s < trip - 300; s += 1000) {
       const left = Math.max(1, Math.round(((trip - s) / trip) * stage.km));
       this.landmarks.push({ kind: "sign", s, text: [stage.to[1], `${left} km`] });
     }
     for (const f of [0.1, 0.29, 0.48, 0.61, 0.77, 0.91]) this.landmarks.push({ kind: "overpass", s: Math.round((f * trip) / SEG) * SEG });
     this.landmarks.push({ kind: "finish", s: trip });
+    // the depots: leave the branch you arrived at last time, arrive at the next one
+    this.landmarks.push({ kind: "depot", s: DEPART_S, text: [stage.free ? "本社" : `${stage.from[0]}営業所`, stage.from[1]] });
+    this.landmarks.push({ kind: "depot", s: this.arriveS, text: [stage.free ? "支店" : `${stage.to[0]}営業所`, stage.to[1]] });
     const ads: [string, string, string, string][] = [
       ["RAMEN", "ICHIBAN - 2 km", "#c8202a", "#fff4d8"],
       ["DEKO PARTS", "CROMADOS E LUZES", "#f0c23a", "#1b1c1f"],
@@ -253,7 +302,7 @@ export class Track {
         this.landmarks.push({
           kind: "billboard",
           s: i * SEG,
-          lat: rand() < 0.5 ? -26 : 27,
+          lat: rand() < 0.5 || this.inYard(i * SEG, 30) ? -26 : 27,
           text: [ad[0], ad[1]],
           colors: [ad[2], ad[3]],
         });
@@ -394,6 +443,7 @@ export class Track {
     if (i < 0 || i >= this.n) return null;
     const zones = side < 0 ? this.zoneL : this.zoneR;
     const z = zones[i];
+    if (side > 0 && this.inYard(i * SEG, 15)) return null;
     if (z !== "town" && z !== "fields") return null;
     // fade out where the terrain starts to climb into the next zone
     for (const k of [-4, 4]) {
@@ -406,6 +456,7 @@ export class Track {
   private poleZone(i: number, side: number): boolean {
     if (i < 0 || i >= this.n) return false;
     const z = side < 0 ? this.zoneL[i] : this.zoneR[i];
+    if (side > 0 && this.inYard(i * SEG, 10)) return false;
     return z === "town" || z === "fields";
   }
 
@@ -527,6 +578,10 @@ export class Track {
             sidePatch(side, sa, sb, STREET.walkOut, STREET.backIn - 1.2, 0.075, Tile.Asphalt, 0x55585d);
             sidePatch(side, sa, sb, STREET.backOut + 1.2, 82, 0.075, Tile.Asphalt, 0x55585d);
           }
+        } else if (side > 0 && this.inYard(sa)) {
+          // concrete yard from the road edge to behind the shed
+          sidePatch(side, sa, sb, ROAD_HALF, 36, 0.06, Tile.Paving, 0xa9a79f);
+          if (i % 2 === 0) mark(side, sa + 0.5, sb - 0.5, 16, 0.1);
         } else if (z === "fields") {
           sidePatch(side, sa, sb, STREET.roadIn, STREET.roadIn + 4, 0.06, Tile.Gravel, 0xa39a84);
           if (i % CROSS_EVERY === CROSS_AT) sidePatch(side, sa, sb, STREET.roadIn + 4, 60, 0.06, Tile.Dirt, 0x9a8a6c);
@@ -619,6 +674,8 @@ export class Track {
       const s = i * SEG;
       const slope = (this.y[i + 1] - this.y[i]) / SEG;
       for (const side of [-1, 1]) {
+        // the right-hand rail opens where the driveways to the depots are
+        if (side > 0 && this.inYard(s)) continue;
         this.pos(s + SEG / 2, side * RAIL_LAT, dummy.position);
         dummy.rotation.set(Math.atan(slope), -this.headingAt(s + SEG / 2), 0);
         dummy.scale.set(1, 1, SEG + 0.05);
@@ -643,6 +700,7 @@ export class Track {
       const zl = this.zoneL[i];
       const zr = this.zoneR[i];
       for (const side of [-1, 1]) {
+        if (side > 0 && this.inYard(s, 8)) continue;
         const zone = side < 0 ? zl : zr;
         const sea = zone === "coast" && side < 0;
         if (sea) {
@@ -893,6 +951,12 @@ export class Track {
         b.box(70, 0.9, 0.3, 0xc3c4bf, 0, 8.9, -4.4, Tile.Concrete);
         b.box(70, 0.25, 9.05, 0x8d8e89, 0, 7.15, 0, Tile.Concrete);
         for (const x of [-11, 11]) b.box(1.4, 7.2, 1.4, 0x989994, x, 3.6, 0, Tile.Concrete);
+        break;
+      }
+      case "depot": {
+        const depot = makeDepot({ branch: lm.text![0], city: lm.text![1], night: this.night });
+        depot.position.x = DEPOT_LAT;
+        g.add(depot);
         break;
       }
       case "billboard": {

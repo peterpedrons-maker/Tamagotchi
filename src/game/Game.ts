@@ -5,10 +5,11 @@ import { type Garage, loadGarage, MAX_STYLE, part, saveGarage, type Slot, SLOTS,
 import { CAR_LEN, makeTrain, type Train } from "./railway";
 import { setTextureTime } from "./pixel";
 import { Sfx, type Track as Song } from "./sfx";
+import { Workshop } from "./workshop";
 import { makeSky } from "./sky";
 import { canPromptInstall, isInstalled, isIOS, onInstallChange, promptInstall } from "../install";
 import { loadRetro, RetroFilter, saveRetro } from "./retro";
-import { DECK_H, LANES, TRAIN_TRACKS, Track, VIADUCT_LAT } from "./track";
+import { DECK_H, DEPART_S, DEPOT_LAT, LANES, TRAIN_TRACKS, Track, VIADUCT_LAT } from "./track";
 import {
   FREE_LANDS,
   FREE_LENGTHS,
@@ -40,7 +41,7 @@ import {
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.11 · oficina";
+const VERSION = "0.12 · galpões";
 
 /** Stations along the route ribbon: position, kanji, name. */
 const STATIONS = routeStations();
@@ -219,6 +220,8 @@ export class Game {
   private bounce = 0;
   private bumpDir = 1;
   private latVel = 0;
+  /** Driving out of the departure shed, on the road, or pulling into the arrival shed. */
+  private phase: "depart" | "road" | "arrive" = "depart";
   private gear = 1;
   private speed = 0;
   private earnedOvertakes = 0;
@@ -402,7 +405,10 @@ export class Game {
     this.envTex = this.makeEnvironment(p);
     setEnvironment(this.envTex);
     for (const car of this.cars) car.tail.visible = p.night;
-    this.s = 40;
+    // parked in the departure shed
+    this.s = DEPART_S;
+    this.lat = this.camLat = DEPOT_LAT;
+    this.phase = "depart";
   }
 
   private resize(): void {
@@ -772,11 +778,17 @@ export class Game {
   };
 
   private shopAngle = 0.4;
+  /** The workshop interior (built the first time the shop opens). */
+  private workshop: Workshop | null = null;
   private preShopFov = 0;
 
   /** The workshop: pick a slot, try parts on the truck, buy and fit them. */
   private showShop(animate = true): void {
-    if (this.screenId !== "shop") this.preShopFov = this.camera.fov;
+    if (this.screenId !== "shop") {
+      this.preShopFov = this.camera.fov;
+      this.shopAngle = Game.SHOP_VIEW[this.shopSlot] + 0.9;
+    }
+    this.workshop ??= new Workshop();
     this.toMenus();
     const slot = this.shopSlot;
     const fitted = this.garage.look[slot];
@@ -1022,9 +1034,10 @@ export class Game {
     }, 450);
     this.hudEl.classList.remove("hidden", "ended");
     this.hudEl.classList.toggle("free", this.mode === "free");
-    this.s = 40;
-    this.lane = 1;
-    this.lat = this.laneFrom = this.camLat = LANES[1];
+    this.s = DEPART_S;
+    this.phase = "depart";
+    this.lane = 3;
+    this.lat = this.laneFrom = this.camLat = DEPOT_LAT;
     this.laneT = 1;
     this.bounce = 0;
     this.gear = 1;
@@ -1103,7 +1116,7 @@ export class Game {
       disposeTruck(old);
     }
     this.truck = t;
-    this.scene.add(t.group);
+    (old?.group.parent ?? this.scene).add(t.group);
   }
 
   private end(): void {
@@ -1201,7 +1214,7 @@ export class Game {
   // --- controls -----------------------------------------------------------------
 
   private changeLane(dir: number): void {
-    if (this.laneT < 0.65 || this.bounce > 0) return;
+    if (this.phase !== "road" || this.laneT < 0.65 || this.bounce > 0) return;
     const next = this.lane + dir;
     if (next < 0 || next >= LANES.length) return;
     // is there a car alongside in that lane?
@@ -1366,9 +1379,44 @@ export class Game {
     this.time += dt;
     if (this.state === "play") {
       this.tripTime += dt;
-      this.updateLane(dt);
+      const track = this.track;
+      if (this.phase === "depart") {
+        // pull out of the shed and down the yard onto the right-hand lane
+        this.lat = track.departLat(this.s);
+        this.latVel = (track.departLat(this.s + 0.5) - track.departLat(this.s - 0.5)) * this.speed;
+        if (this.s > DEPART_S + 80) {
+          this.phase = "road";
+          this.lat = this.laneFrom = LANES[3];
+          this.lane = 3;
+          this.laneT = 1;
+        }
+      } else if (this.phase === "arrive") {
+        if (this.laneT < 1) this.updateLane(dt);
+        else {
+          this.lat = Math.max(this.lat, track.arriveLat(this.s));
+          this.latVel = (track.arriveLat(this.s + 0.5) - track.arriveLat(this.s - 0.5)) * this.speed;
+        }
+      } else {
+        this.updateLane(dt);
+        if (this.s >= track.trip) {
+          // past the finish gate: keep right and turn into the depot
+          this.phase = "arrive";
+          if (this.lane !== 3) {
+            this.laneFrom = this.lat;
+            this.lane = 3;
+            this.laneT = 0;
+          }
+          this.popup(`CHEGADA · ${this.stage.free ? "FIM DA VIAGEM" : `${this.stage.to[0]}営業所`}`, "gear");
+        }
+      }
       // cruise at the chosen gear, but never into the car ahead
       let target = GEARS[this.gear];
+      if (this.phase === "depart") target = Math.min(target, 9);
+      if (this.phase === "arrive") {
+        // brake to stop inside the shed
+        const left = Math.max(0, track.arriveS - this.s);
+        target = Math.min(target, 13, Math.sqrt(2 * 2.2 * left));
+      }
       for (const car of this.cars) {
         if (car.s < -9000) continue;
         const overlap = Math.abs(car.lat - this.lat) < (TRUCK_W + car.spec.width) / 2 + 0.2;
@@ -1387,12 +1435,15 @@ export class Game {
         if (this.streakTimer <= 0) this.streak = 0;
       }
       this.checkOvertakes();
-      if (this.s >= this.track.trip) this.end();
+      if (this.phase === "arrive" && (this.s >= track.arriveS - 0.4 || (this.speed < 0.25 && this.s > track.arriveS - 3))) {
+        this.speed = 0;
+        this.end();
+      }
     } else if (this.state === "over") {
       this.speed = Math.max(0, this.speed - 6 * dt);
       this.s += this.speed * dt;
       this.braking = 0.2;
-      this.updateLane(dt);
+      if (this.phase !== "arrive") this.updateLane(dt);
     }
     this.shake = Math.max(0, this.shake - dt * 1.6);
     this.updateTraffic(dt);
@@ -1487,7 +1538,9 @@ export class Game {
     // truck
     track.pos(this.s, this.lat, truck.group.position);
     truck.group.rotation.order = "YXZ";
-    truck.group.rotation.set(Math.atan(track.slopeAt(this.s)), -track.headingAt(this.s) - this.latVel * 0.02, this.latVel * 0.008);
+    // on the yard the truck points along its path; on the road it just leans into lane changes
+    const steer = this.phase === "road" ? this.latVel * 0.02 : Math.atan2(this.latVel, Math.max(2, this.speed));
+    truck.group.rotation.set(Math.atan(track.slopeAt(this.s)), -track.headingAt(this.s) - steer, this.latVel * 0.008);
     const chase = Math.floor(this.time * 6) % 3;
     truck.lightMats.forEach((m, i) => m.color.setScalar(i === chase ? 1 : 0.5));
     // point sprites are sized for the canvas; shrink them for the 240-line PS1 buffer
@@ -1515,8 +1568,17 @@ export class Game {
     }
 
     // camera
-    if (this.state === "title" && this.screenId === "shop") {
-      // workshop: swing round to the part being changed, with a gentle sway
+    const inShop = this.state === "title" && this.screenId === "shop" && this.workshop !== null;
+    if (inShop) {
+      // the truck stands in the workshop
+      const ws = this.workshop!;
+      if (truck.group.parent !== ws.scene) ws.scene.add(truck.group);
+      truck.group.position.set(0, 0, 0);
+      truck.group.rotation.set(0, 0, 0);
+      ws.update(this.time);
+    } else if (truck.group.parent !== this.scene) this.scene.add(truck.group);
+    if (inShop) {
+      // swing round to the part being changed, with a gentle sway
       const target = Game.SHOP_VIEW[this.shopSlot] + Math.sin(this.time * 0.35) * 0.18;
       this.shopAngle += (target - this.shopAngle) * Math.min(1, dt * 2.2);
       const a = this.shopAngle;
@@ -1525,8 +1587,9 @@ export class Game {
       const side = Math.abs(Math.sin(a));
       const r = portrait ? 17 + side * 6 : 15 + side * 2;
       const fov = portrait ? 58 : 50;
-      track.pos(this.s + 0.5 - Math.cos(a) * r, this.lat + Math.sin(a) * r * 0.8, camera.position, portrait ? 7 : 4.6);
-      track.pos(this.s + 0.5, this.lat, this.v1, portrait ? -2.2 : 1.3);
+      // behind the truck is +z, its right-hand side +x
+      camera.position.set(Math.sin(a) * r * 0.8, portrait ? 7 : 4.6, Math.cos(a) * r);
+      this.v1.set(0, portrait ? -2.2 : 1.3, 0);
       if (!portrait) {
         // the parts panel sits on the right: aim to the right so the truck shows on the left
         this.v2.subVectors(this.v1, camera.position).cross(camera.up).normalize();
@@ -1552,7 +1615,7 @@ export class Game {
       const t = truck.group.position;
       camera.lookAt(t.x, t.y + 3.2, t.z);
     } else {
-      this.camLat += (this.lat * 0.75 - this.camLat) * Math.min(1, dt * 3);
+      this.camLat += (this.lat * (this.phase === "road" ? 0.75 : 1) - this.camLat) * Math.min(1, dt * 3);
       this.camBlend = Math.min(1, this.camBlend + dt / 0.7);
       const a = this.cameraPose(this.camMode, this.camPose);
       if (this.camBlend < 1) {
@@ -1585,8 +1648,9 @@ export class Game {
     for (const c of this.chunks) c.group.visible = c.s1 > this.s - 60 && c.s0 < this.s + 560;
 
     setTextureTime(this.time);
-    if (this.retroOn) this.retro.render(this.renderer, this.scene, camera);
-    else this.renderer.render(this.scene, camera);
+    const scene = inShop ? this.workshop!.scene : this.scene;
+    if (this.retroOn) this.retro.render(this.renderer, scene, camera);
+    else this.renderer.render(scene, camera);
     this.updateHud();
     if (this.state === "play") this.sfx.updateEngine(this.speed / GEARS[2]);
   }
@@ -1597,9 +1661,11 @@ export class Game {
     const s = this.s;
     const portrait = this.camera.aspect < 1;
     const speedFov = (this.speed / GEARS[2]) * 4;
+    // under a shed roof: bring the high cameras down through the open door
+    const shed = this.state === "title" ? 0 : this.shedFactor();
     switch (CAMERAS[mode].id) {
       case "far":
-        track.pos(s - 30, this.camLat * 0.8, out.pos, 14);
+        track.pos(s - 30 + shed * 12, this.camLat * (0.8 + shed * 0.2), out.pos, 14 - shed * 9.5);
         track.pos(s + 45, this.camLat * 0.6, out.look, 1.5);
         out.fov = (portrait ? 70 : 52) + speedFov;
         break;
@@ -1640,11 +1706,18 @@ export class Game {
         out.fov = (portrait ? 80 : 62) + speedFov;
         break;
       default:
-        track.pos(s - 17, this.camLat, out.pos, 8.2);
+        track.pos(s - 17 + shed * 3, this.camLat, out.pos, 8.2 - shed * 3.8);
         track.pos(s + 34, this.camLat * 0.8, out.look, 1.6);
         out.fov = (portrait ? 72 : 54) + speedFov;
     }
     return out;
+  }
+
+  /** 1 while the truck is inside (or just entering/leaving) a depot shed, 0 on the road. */
+  private shedFactor(): number {
+    const out = Math.min(1, Math.max(0, (DEPART_S + 38 - this.s) / 12));
+    const inn = Math.min(1, Math.max(0, (this.s - (this.track.arriveS - 34)) / 14));
+    return Math.max(out, inn);
   }
 
   private cycleCamera(): void {

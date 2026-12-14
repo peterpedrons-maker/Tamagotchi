@@ -12,7 +12,8 @@ Dois modos, escolhidos no menu principal (as telas deslizam de uma para a outra)
   pintura da cabine, mural lateral, porta traseira, cor das luzes, placa andon e cromados
   (quatro escapamentos, coroa alta ou tudo dourado). Dá para experimentar cada peça no
   caminhão antes de comprar, e cada peça instalada soma "estilo", um bônus em % no frete
-  das entregas da carreira
+  das entregas da carreira. A oficina é um galpão por dentro (`src/game/workshop.ts`),
+  com a câmera girando até a parte do caminhão que está sendo trocada
 
 A carreira é uma viagem tranquila de Tóquio a Osaka pela Tōkaidō, dividida em 6 etapas
 (`src/game/stages.ts`), cada uma com paisagem, carga, horário do dia e trânsito próprios:
@@ -25,6 +26,13 @@ A carreira é uma viagem tranquila de Tóquio a Osaka pela Tōkaidō, dividida e
 | 4 | Hamamatsu → Nagoya | litoral e lago Hamana | pôr do sol |
 | 5 | Nagoya → Quioto | serra de Suzuka no outono | noite |
 | 6 | Quioto → Osaka | cidade com trânsito pesado | noite |
+
+Cada viagem sai de um galpão da transportadora (`src/game/depot.ts`), atravessa o pátio
+até a rodovia e, depois do pórtico de chegada, entra no galpão do destino e para lá
+dentro. As etapas são contínuas: a paisagem em que uma termina é a mesma em que a
+seguinte começa (`startZone`/`endZone` em `stages.ts`), e o galpão de saída de uma etapa
+é o de chegada da anterior (Odawara no litoral, Shizuoka nos campos de chá, Hamamatsu
+no lago Hamana...).
 
 Terminar uma etapa libera a próxima; o progresso, os recordes e a carteira ficam salvos
 no navegador. À noite acendem os postes, as janelas, as lanternas dos carros e os faróis

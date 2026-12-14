@@ -165,6 +165,9 @@ export interface Stage {
   season: "spring" | "summer" | "autumn";
   /** tea plantations instead of rice and vegetable fields */
   tea?: boolean;
+  /** landscape at the departure depot (= where the previous stage arrived) and at the arrival */
+  startZone?: Zone;
+  endZone?: Zone;
   /** a free-mode drive (no freight, no route) */
   free?: boolean;
 }
@@ -179,6 +182,8 @@ export const STAGES: Stage[] = [
     km: 80,
     length: 5000,
     seed: 1998,
+    startZone: "town",
+    endZone: "coast",
     zones: { town: 4, fields: 2, forest: 1 },
     time: "morning",
     traffic: [14, 20],
@@ -195,6 +200,8 @@ export const STAGES: Stage[] = [
     km: 95,
     length: 6000,
     seed: 2101,
+    startZone: "coast",
+    endZone: "fields",
     zones: { coast: 4, mountain: 1, forest: 1, town: 1 },
     time: "day",
     traffic: [11, 15],
@@ -211,6 +218,8 @@ export const STAGES: Stage[] = [
     km: 75,
     length: 5500,
     seed: 3307,
+    startZone: "fields",
+    endZone: "coast",
     zones: { fields: 4, forest: 2, town: 1 },
     time: "golden",
     traffic: [10, 14],
@@ -228,6 +237,8 @@ export const STAGES: Stage[] = [
     km: 95,
     length: 6000,
     seed: 4409,
+    startZone: "coast",
+    endZone: "town",
     zones: { coast: 2, fields: 2, town: 2 },
     time: "sunset",
     traffic: [12, 17],
@@ -244,6 +255,8 @@ export const STAGES: Stage[] = [
     km: 135,
     length: 6500,
     seed: 5521,
+    startZone: "town",
+    endZone: "town",
     zones: { mountain: 3, forest: 3, fields: 1 },
     time: "night",
     traffic: [8, 12],
@@ -260,6 +273,8 @@ export const STAGES: Stage[] = [
     km: 45,
     length: 5000,
     seed: 6613,
+    startZone: "town",
+    endZone: "town",
     zones: { town: 5, fields: 1 },
     time: "night",
     traffic: [16, 22],
@@ -404,5 +419,6 @@ export function freeStage(f: FreeSettings): Stage {
     season: FREE_SEASONS[f.season].id,
     tea: land.tea,
     free: true,
+    endZone: (Object.entries(land.zones) as [Zone, number][]).reduce((m, w) => (w[1] > m[1] ? w : m))[0],
   };
 }
