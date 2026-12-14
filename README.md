@@ -68,7 +68,8 @@ que paga os enfeites da oficina.
   rodovia por estradas de terra
 - Fundo com fotos panorâmicas CC0 do [Poly Haven](https://polyhaven.com) (morros e
   montanhas, `tools/build_backdrop.py`) e o Monte Fuji
-- Filtro PS1 opcional (botão ou tecla F): imagem de 240 linhas, cor de 15 bits com
+- Painel limpo: frete, barra da etapa e botão de pausa em cima; velocímetro com as marchas, placa de distância, câmera e buzina embaixo. A pausa (botão, Esc ou P, ou ao sair do app) tem som, filtro, reiniciar e menu
+- Filtro PS1 opcional (nas opções, na pausa ou tecla F): imagem de 240 linhas, cor de 15 bits com
   pontilhado, leve borrão de vídeo composto e linhas de varredura
 - Viaduto do Shinkansen ao lado da rodovia (com túneis nos morros) e barcos no mar
 - HUD de painel de caminhão: velocímetro analógico, placas laqueadas, rota Tōkaidō com

@@ -107,6 +107,14 @@ export class Sfx {
     if (this.music?.audio.paused) void this.music.audio.play().catch(() => undefined);
   }
 
+  /** Pause menu: freezes the engine, the effects and the radio song where they are. */
+  pause(on: boolean): void {
+    if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume());
+    if (!this.music) return;
+    if (on) this.music.audio.pause();
+    else void this.music.audio.play().catch(() => undefined);
+  }
+
   setMuted(m: boolean): void {
     this.muted = m;
     try {

@@ -63,18 +63,19 @@ body {
   left: 12px;
   right: 12px;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
+  gap: 12px;
+  transition: opacity 0.4s, transform 0.4s;
 }
 
-/* lacquered plate with a double gold rim and a red kanji tag */
+/* lacquered plate with a gold rim and a red kanji tag */
 .plate {
   position: relative;
-  padding: 10px 12px 7px;
+  padding: 9px 12px 6px;
   background: linear-gradient(160deg, #2b2430 0%, #120f14 55%, #241d27 100%);
   border: 2px solid #f2c94c;
   border-radius: 10px;
-  box-shadow: 0 0 0 2px #15161a, 0 0 0 4px #b8862b, 0 5px 0 4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  box-shadow: 0 0 0 2px #15161a, 0 4px 0 2px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   text-shadow: 0 2px 0 #000;
 }
 
@@ -84,7 +85,7 @@ body {
   left: 10px;
   padding: 1px 6px;
   font-family: var(--jp);
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1.3;
   color: #fff6d6;
   background: linear-gradient(#e0333a, #9b1118);
@@ -93,8 +94,13 @@ body {
   text-shadow: none;
 }
 
+.fare {
+  flex: none;
+  min-width: 92px;
+}
+
 .fare .score {
-  font-size: 26px;
+  font-size: 20px;
   line-height: 1;
   background: linear-gradient(#fff7d1 0%, #ffd23f 45%, #e09a1a 55%, #ffe58a 100%);
   -webkit-background-clip: text;
@@ -102,72 +108,44 @@ body {
   color: transparent;
   text-shadow: none;
   filter: drop-shadow(0 2px 0 #000);
+  font-variant-numeric: tabular-nums;
 }
 
-.fare .best {
-  margin-top: 4px;
-  font-size: 10px;
-  color: #e9dfc4;
-}
-
-.fare .best .jp,
-.gear-label {
-  color: #f2c94c;
-}
-
-.gearbox {
-  padding: 10px 10px 5px;
-  text-align: center;
-}
-
-.gear-row {
-  display: flex;
-  gap: 6px;
-}
-
-.gear-label {
-  margin-top: 4px;
-  font-size: 8px;
-  letter-spacing: 1px;
-}
-
-/* round signal lamps */
-.gear {
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  font-family: var(--display);
-  font-size: 12px;
-  border-radius: 50%;
-  border: 2px solid #15161a;
-  background: radial-gradient(circle at 40% 35%, #4b4f57, #22252b 70%);
-  box-shadow: 0 0 0 2px #9aa3ad;
-  color: #8a919a;
-  text-shadow: none;
-}
-
-.gear.on {
-  background: radial-gradient(circle at 40% 35%, #fff6c8, #ffb020 60%, #c86a00);
-  color: #2a1600;
-  box-shadow: 0 0 0 2px #e9edf1, 0 0 12px 3px rgba(255, 176, 32, 0.8);
-}
-
-/* Tōkaidō ribbon */
+/* this stage's road, from the depot to the destination */
 .hud-route {
-  position: absolute;
-  top: calc(max(10px, env(safe-area-inset-top)) + 84px);
-  left: 30px;
-  right: 30px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  padding-top: 14px;
+}
+
+.hud-route .ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+  font-family: var(--body);
+  font-weight: 800;
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  color: #ffe58a;
+  text-shadow: 0 1px 0 #000, 0 0 4px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+}
+
+.hud-route .ends b {
+  margin: 0 4px;
+  font-size: 12px;
+  color: #fff;
 }
 
 .hud-route .bar {
   position: relative;
-  height: 8px;
-  border: 2px solid #15161a;
-  border-radius: 6px;
-  background: repeating-linear-gradient(90deg, #f6f1e2 0 8px, #d9d2bf 8px 16px);
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3);
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(16, 17, 22, 0.55);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85), 0 2px 0 1.5px rgba(0, 0, 0, 0.3);
 }
 
 .hud-route .fill {
@@ -176,55 +154,87 @@ body {
   top: 0;
   bottom: 0;
   width: 0;
-  border-radius: 4px;
-  background: linear-gradient(#ff5a4a, #c8202a);
-}
-
-.station {
-  position: absolute;
-  top: 50%;
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
-  border-radius: 50%;
-  background: #fff;
-  border: 2px solid #15161a;
-}
-
-.station .jp,
-.station .pt {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  text-shadow: 0 1px 0 #000, 0 0 3px #000;
-}
-
-.station .jp {
-  top: 10px;
-  font-size: 10px;
-}
-
-.station .pt {
-  top: 23px;
-  font-family: var(--body);
-  font-weight: 800;
-  font-size: 7px;
-  color: #ffe58a;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffb020, #ff5a4a);
 }
 
 .hud-route .marker {
   position: absolute;
-  top: -18px;
+  top: -21px;
   margin-left: -17px;
   filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.5));
   transition: left 0.3s linear;
 }
 
+.pause-btn {
+  flex: none;
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #f2c94c;
+  background: radial-gradient(circle at 50% 35%, #3a313f, #120f14 75%);
+  box-shadow: 0 0 0 2px #15161a, 0 4px 0 2px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 0.08s;
+}
+
+.pause-btn i {
+  width: 5px;
+  height: 16px;
+  border-radius: 2px;
+  background: #ffe58a;
+}
+
+.pause-btn:active {
+  transform: scale(0.9);
+}
+
+/* gear lamps under the speedometer */
+.gauge .gear-row {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 3px 5px;
+  border-radius: 999px;
+  background: #15161a;
+  box-shadow: 0 0 0 1.5px #9aa3ad;
+}
+
+.gear {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 9px;
+  line-height: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #4b4f57, #22252b 70%);
+  color: #8a919a;
+  text-shadow: none;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+
+.gear.on {
+  background: radial-gradient(circle at 40% 35%, #fff6c8, #ffb020 60%, #c86a00);
+  color: #2a1600;
+  box-shadow: 0 0 8px 2px rgba(255, 176, 32, 0.8);
+}
+
 /* car-radio LCD */
 .hud-radio {
   position: absolute;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 124px);
+  top: calc(max(10px, env(safe-area-inset-top)) + 60px);
   left: 50%;
   max-width: calc(100% - 24px);
   display: flex;
@@ -241,7 +251,7 @@ body {
   font-size: 12px;
   text-shadow: 0 0 6px rgba(124, 255, 140, 0.6);
   white-space: nowrap;
-  transform: translate(-50%, 6px);
+  transform: translate(-50%, -6px);
   opacity: 0;
   transition: opacity 0.4s, transform 0.4s;
   pointer-events: auto;
@@ -272,7 +282,7 @@ body {
 
 .hud-streak {
   position: absolute;
-  top: calc(max(10px, env(safe-area-inset-top)) + 136px);
+  top: calc(max(10px, env(safe-area-inset-top)) + 100px);
   left: 50%;
   transform: translateX(-50%) scale(0.8);
   padding: 4px 12px;
@@ -300,18 +310,37 @@ body {
 
 .hud-bottom {
   position: absolute;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: max(14px, env(safe-area-inset-bottom));
   left: 12px;
   right: 12px;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
+  transition: opacity 0.4s, transform 0.4s;
+}
+
+/* the dashboard slides in once the truck is on the road, and away behind the pause menu */
+.hud.intro .hud-top,
+.hud.paused .hud-top {
+  opacity: 0;
+  transform: translateY(-16px);
+}
+
+.hud.intro .hud-bottom,
+.hud.paused .hud-bottom {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.hud.intro .hud-bottom {
+  pointer-events: none;
 }
 
 .gauge {
-  width: 112px;
-  height: 112px;
+  position: relative;
+  width: 108px;
+  height: 108px;
   flex: none;
   filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.35));
   text-shadow: none;
@@ -559,7 +588,8 @@ body {
 
 .over-title {
   font-family: var(--display);
-  font-size: clamp(26px, 8vw, 40px);
+  font-size: clamp(22px, 7vw, 40px);
+  line-height: 1.1;
   text-shadow: 0 4px 0 var(--ink);
 }
 
@@ -657,38 +687,9 @@ body {
   text-shadow: 0 3px 0 var(--ink);
 }
 
-.mute {
-  position: absolute;
-  top: calc(max(10px, env(safe-area-inset-top)) + 136px);
-  right: 12px;
-  z-index: 5;
-  font-family: var(--display);
-  font-size: 10px;
-  color: #15161a;
-  background: linear-gradient(#ffffff, #c9d0d8);
-  border: 2px solid #15161a;
-  border-radius: 999px;
-  padding: 5px 9px;
-  box-shadow: 0 3px 0 #15161a;
-  cursor: pointer;
-  touch-action: none;
-}
-
-.mute.off {
-  background: #c9c9c2;
-}
-
-.mute.menu {
-  display: none;
-}
-
-.retro {
-  top: calc(max(10px, env(safe-area-inset-top)) + 168px);
-}
-
-.retro.menu {
-  right: auto;
-  left: 12px;
+.hud.ended .hud-top {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .hud.ended .hud-streak,
@@ -713,9 +714,14 @@ body {
 }
 
 @media (orientation: landscape) {
-  .hud-radio {
-    top: calc(max(10px, env(safe-area-inset-top)) + 128px);
-    bottom: auto;
+  .hud-top {
+    left: max(16px, env(safe-area-inset-left));
+    right: max(16px, env(safe-area-inset-right));
+  }
+
+  .hud-route {
+    max-width: 520px;
+    margin: 0 auto;
   }
 }
 
@@ -1746,9 +1752,30 @@ body {
   animation: none;
 }
 
-.hud.free .fare,
-.hud.free .hud-route {
-  visibility: hidden;
+.hud.free .fare {
+  display: none;
+}
+
+/* ---------- pause ---------- */
+
+.overlay.pause {
+  background: rgba(8, 10, 16, 0.6);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.pause-panel {
+  width: min(360px, 100%);
+}
+
+.pause-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pause-row .menu-btn {
+  justify-content: center;
 }
 
 /* ---------- stage intro card ---------- */
@@ -1902,4 +1929,9 @@ body {
     padding: 6px 14px;
     font-size: 18px;
   }
+}
+
+.hud.intro button,
+.hud.paused button {
+  pointer-events: none;
 }

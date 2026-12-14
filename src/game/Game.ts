@@ -23,8 +23,6 @@ import {
   loadUnlocked,
   PALETTES,
   type Palette,
-  routeFraction,
-  routeStations,
   saveBest,
   saveFree,
   saveUnlocked,
@@ -41,10 +39,9 @@ import {
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.15 · mais peças";
+const VERSION = "0.16 · painel";
 
 /** Stations along the route ribbon: position, kanji, name. */
-const STATIONS = routeStations();
 
 const TRUCK_ICON = `<svg viewBox="0 0 40 22" width="34" height="19"><rect x="1" y="3" width="25" height="13" rx="1.5" fill="#d9dee5" stroke="#15161a" stroke-width="1.6"/><rect x="4" y="5.5" width="19" height="8" fill="#c8202a"/><circle cx="13.5" cy="9.5" r="3" fill="#ffd23f"/><path d="M26 6h7l5 5v5H26z" fill="#f4f3ee" stroke="#15161a" stroke-width="1.6"/><path d="M29 8h3.5l3 3H29z" fill="#3d6f86"/><circle cx="8" cy="17.5" r="3" fill="#15161a"/><circle cx="20" cy="17.5" r="3" fill="#15161a"/><circle cx="33" cy="17.5" r="3" fill="#15161a"/><g fill="#ffd23f"><circle cx="4" cy="2" r="1"/><circle cx="9" cy="2" r="1"/><circle cx="14" cy="2" r="1"/><circle cx="19" cy="2" r="1"/><circle cx="24" cy="2" r="1"/></g></svg>`;
 
@@ -201,8 +198,8 @@ export class Game {
   private cars: Car[] = [];
   private trains: Train[] = [];
   private hudEl!: HTMLElement;
-  private muteBtn!: HTMLElement;
-  private retroBtn!: HTMLElement;
+  /** the trip is frozen behind the pause menu */
+  private paused = false;
   private retro = new RetroFilter();
   private retroOn = loadRetro();
   private toggleRetro = () => {};
@@ -250,6 +247,8 @@ export class Game {
     speed: HTMLElement;
     km: HTMLElement;
     marker: HTMLElement;
+    from: HTMLElement;
+    to: HTMLElement;
     radio: HTMLElement;
     popups: HTMLElement;
     overlay: HTMLElement;
@@ -429,29 +428,27 @@ export class Game {
     const hud = el("div", "hud", this.root);
     this.hudEl = hud;
     const top = el("div", "hud-top", hud);
-    // lacquered fare plate
+    // lacquered fare chip
     const moneyBox = el("div", "plate fare", top);
     el("span", "plate-tag", moneyBox, "運賃");
     const money = el("div", "score", moneyBox, "¥0");
-    const wallet = el("div", "best", moneyBox);
-    // gear lamps
-    const gearBox = el("div", "plate gearbox", top);
-    el("span", "plate-tag", gearBox, "変速");
-    const gearRow = el("div", "gear-row", gearBox);
-    const gears = [0, 1, 2].map((g) => el("span", "gear", gearRow, String(g + 1)));
-    el("div", "gear-label", gearBox, "MARCHA");
-    // the Tōkaidō route ribbon with stations and a little truck
-    const route = el("div", "hud-route", hud);
+    const wallet = document.createElement("div");
+    // this stage's road: departure, destination and the little truck in between
+    const route = el("div", "hud-route", top);
+    const ends = el("div", "ends", route);
+    const from = el("span", "from", ends);
+    const to = el("span", "to", ends);
     const bar = el("div", "bar", route);
     const fill = el("div", "fill", bar);
-    for (const [f, jp, pt] of STATIONS) {
-      const st = el("div", "station", bar);
-      st.style.left = `${f * 100}%`;
-      el("span", "jp", st, jp);
-      el("span", "pt", st, pt);
-    }
     const marker = el("div", "marker", bar);
     marker.innerHTML = TRUCK_ICON;
+    const pause = el("button", "pause-btn", top);
+    pause.setAttribute("aria-label", "Pausa");
+    pause.innerHTML = "<i></i><i></i>";
+    pause.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      this.pause();
+    });
     const radio = el("div", "hud-radio", hud);
     radio.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
@@ -463,6 +460,9 @@ export class Game {
     // analogue speedometer
     const gauge = el("div", "gauge", bottom);
     gauge.innerHTML = speedometerSvg();
+    // gear lamps tucked under the speedometer
+    const gearRow = el("div", "gear-row", gauge);
+    const gears = [0, 1, 2].map((g) => el("span", "gear", gearRow, String(g + 1)));
     const needle = gauge.querySelector(".needle") as SVGElement as unknown as HTMLElement;
     const speed = gauge.querySelector(".num") as unknown as HTMLElement;
     // green expressway distance sign
@@ -483,41 +483,17 @@ export class Game {
     this.needle = needle;
     this.routeFill = fill;
     const popups = el("div", "popups", hud);
-    const mute = el("button", "mute menu", this.root);
-    this.muteBtn = mute;
-    const paintMute = () => {
-      mute.textContent = this.sfx.muted ? "SOM: NÃO" : "SOM: SIM";
-      mute.classList.toggle("off", this.sfx.muted);
-    };
-    paintMute();
     this.toggleMute = () => {
       this.sfx.unlock();
       this.sfx.setMuted(!this.sfx.muted);
-      paintMute();
     };
-    mute.addEventListener("pointerdown", (e) => {
-      e.stopPropagation();
-      this.toggleMute();
-    });
-    const retro = el("button", "mute retro menu", this.root);
-    this.retroBtn = retro;
-    const paintRetro = () => {
-      retro.textContent = this.retroOn ? "FILTRO PS1: SIM" : "FILTRO PS1: NÃO";
-      retro.classList.toggle("off", !this.retroOn);
-    };
-    paintRetro();
     this.toggleRetro = () => {
       this.retroOn = !this.retroOn;
       saveRetro(this.retroOn);
-      paintRetro();
     };
-    retro.addEventListener("pointerdown", (e) => {
-      e.stopPropagation();
-      this.toggleRetro();
-    });
     const overlay = el("div", "overlay", this.root);
     const overlayBody = el("div", "overlay-body", overlay);
-    this.hud = { money, wallet, gears, streak, speed, km, marker, radio, popups, overlay, overlayBody };
+    this.hud = { money, wallet, gears, streak, speed, km, marker, from, to, radio, popups, overlay, overlayBody };
   }
 
   private bindInput(): void {
@@ -528,13 +504,13 @@ export class Game {
         this.showMain();
         return;
       }
-      if (this.state !== "play") return;
+      if (this.state !== "play" || this.paused) return;
       this.touch = { x: e.clientX, y: e.clientY, id: e.pointerId };
     });
     area.addEventListener("pointerup", (e) => {
       const t = this.touch;
       this.touch = null;
-      if (!t || t.id !== e.pointerId || this.state !== "play") return;
+      if (!t || t.id !== e.pointerId || this.state !== "play" || this.paused) return;
       const dx = e.clientX - t.x;
       const dy = e.clientY - t.y;
       if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx) * 1.3) {
@@ -547,9 +523,19 @@ export class Game {
       }
     });
     area.addEventListener("pointercancel", () => (this.touch = null));
+    // leaving the app (call, notification, home button) pauses the trip
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && this.state === "play") this.pause();
+    });
     window.addEventListener("keydown", (e) => {
       if (e.repeat) return;
       if (e.key === "f" || e.key === "F") this.toggleRetro();
+      if (this.state === "play" && (e.key === "Escape" || e.key === "p" || e.key === "P")) {
+        if (this.paused) this.resume();
+        else this.pause();
+        return;
+      }
+      if (this.paused) return;
       if (this.state !== "play") {
         if (this.screenId === "press" && (e.key === " " || e.key === "Enter")) this.showMain();
         else if (this.screenId === "shop" && e.key !== "Escape" && e.key !== "Backspace") this.shopKey(e.key);
@@ -618,8 +604,6 @@ export class Game {
   private toMenus(): void {
     this.state = "title";
     this.sfx.menuMusic();
-    this.muteBtn.classList.add("menu");
-    this.retroBtn.classList.add("menu");
     this.hudEl.classList.add("hidden");
   }
 
@@ -1014,7 +998,8 @@ export class Game {
           <li>O caminhão segue a faixa e freia sozinho atrás dos carros</li>
           <li><b>Carreira:</b> entregue a carga de cada etapa; ultrapassagens seguidas rendem um extra e raspar em outro carro custa a lataria</li>
           <li><b>Modo livre:</b> monte a viagem que quiser e só aproveite a estrada</li>
-          <li>No teclado: setas, C (câmera), H (buzina), R (rádio), F (filtro)</li>
+          <li>⏸ no canto de cima pausa a viagem (som, filtro, reiniciar, menu)</li>
+          <li>No teclado: setas, C (câmera), H (buzina), R (rádio), F (filtro), Esc ou P (pausa)</li>
         </ul>
         <button class="menu-btn back" data-a="back"><span class="mb-main">◀ VOLTAR</span></button>
       </div>`,
@@ -1083,8 +1068,6 @@ export class Game {
     this.state = "play";
     this.sfx.unlock();
     this.sfx.startRadio();
-    this.muteBtn.classList.remove("menu");
-    this.retroBtn.classList.remove("menu");
     // fade the intro card away
     this.screenToken++;
     this.screenId = "";
@@ -1094,7 +1077,11 @@ export class Game {
       if (this.state === "play") ov.className = "overlay";
     }, 450);
     this.hudEl.classList.remove("hidden", "ended");
+    this.hudEl.classList.add("intro");
     this.hudEl.classList.toggle("free", this.mode === "free");
+    this.paused = false;
+    this.hud.from.innerHTML = `<b class="jp">${this.stage.from[0]}</b>${this.stage.from[1]}`;
+    this.hud.to.innerHTML = `${this.stage.to[1]}<b class="jp">${this.stage.to[0]}</b>`;
     this.s = DEPART_S;
     this.phase = "depart";
     this.lane = 3;
@@ -1146,6 +1133,80 @@ export class Game {
     setTimeout(() => box.remove(), 3000 + tips.length * 4200);
   }
 
+  /** Freezes the trip behind a small menu (button, Esc/P, or leaving the app). */
+  private pause(): void {
+    if (this.state !== "play" || this.paused) return;
+    this.paused = true;
+    this.touch = null;
+    this.sfx.pause(true);
+    this.hudEl.classList.add("paused");
+    this.showPause(true);
+  }
+
+  private showPause(animate: boolean): void {
+    const yes = (on: boolean) => `<b class="${on ? "on" : "off"}">${on ? "SIM" : "NÃO"}</b>`;
+    const st = this.stage;
+    const left = Math.max(0, ((this.track.trip - this.s) / this.track.trip) * st.km);
+    this.screen(
+      "pause",
+      "pause",
+      `<div class="panel pause-panel">
+        <div class="panel-title"><span class="jp">休憩</span> PAUSA</div>
+        <div class="panel-sub">${this.mode === "career" ? `Etapa ${this.stageIdx + 1} · ` : ""}<span class="jp">${st.to[0]}</span> ${st.to[1]} · faltam ${left.toFixed(1)} km</div>
+        <button class="menu-btn primary" data-a="resume"><span class="mb-main">▶ CONTINUAR</span></button>
+        <button class="opt-row" data-a="sound"><span>Som e música</span>${yes(!this.sfx.muted)}</button>
+        <button class="opt-row" data-a="retro"><span>Filtro PS1</span>${yes(this.retroOn)}</button>
+        <div class="pause-row">
+          <button class="menu-btn" data-a="restart"><span class="mb-main">REINICIAR</span></button>
+          <button class="menu-btn" data-a="quit"><span class="mb-main">MENU</span></button>
+        </div>
+      </div>`,
+      {
+        resume: () => this.resume(),
+        sound: () => {
+          this.toggleMute();
+          this.showPause(false);
+        },
+        retro: () => {
+          this.toggleRetro();
+          this.showPause(false);
+        },
+        restart: () => this.leaveTrip(() => (this.mode === "career" ? this.playCareer(this.stageIdx) : this.playFree())),
+        quit: () => this.leaveTrip(() => this.showMain()),
+      },
+      animate,
+    );
+  }
+
+  private resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.sfx.pause(false);
+    this.hudEl.classList.remove("paused");
+    this.screenToken++;
+    this.screenId = "";
+    const ov = this.hud.overlay;
+    ov.classList.add("closing");
+    setTimeout(() => {
+      if (this.state === "play" && !this.paused) ov.className = "overlay";
+    }, 300);
+  }
+
+  /** Abandons the trip from the pause menu: the truck goes back to the depot it left. */
+  private leaveTrip(next: () => void): void {
+    this.paused = false;
+    this.sfx.pause(false);
+    this.sfx.stopEngine();
+    this.hudEl.classList.remove("paused");
+    this.state = "over";
+    this.s = DEPART_S;
+    this.lat = this.laneFrom = this.camLat = DEPOT_LAT;
+    this.speed = 0;
+    this.latVel = 0;
+    this.phase = "depart";
+    next();
+  }
+
   private freight(): number {
     return Math.round(Math.min(1, this.s / this.track.trip) * this.stage.pay);
   }
@@ -1185,8 +1246,6 @@ export class Game {
     this.touch = null;
     this.sfx.stopEngine();
     this.sfx.menuMusic();
-    this.muteBtn.classList.add("menu");
-    this.retroBtn.classList.add("menu");
     this.hudEl.classList.add("ended");
     if (this.mode === "free") this.endFree();
     else this.endCareer();
@@ -1295,6 +1354,7 @@ export class Game {
     this.lane = next;
     this.laneT = 0;
     this.sfx.laneChange();
+    navigator.vibrate?.(8);
   }
 
   private shiftGear(dir: number): void {
@@ -1302,6 +1362,7 @@ export class Game {
     if (g === this.gear) return;
     this.gear = g;
     this.paintGears();
+    navigator.vibrate?.(14);
     this.popup(`MARCHA ${g + 1} · ${Math.round(GEARS[g] * 3.6)} km/h`, "gear");
   }
 
@@ -1437,6 +1498,7 @@ export class Game {
   // --- gameplay -------------------------------------------------------------
 
   private update(dt: number): void {
+    if (this.paused) return;
     this.time += dt;
     if (this.state === "play") {
       this.tripTime += dt;
@@ -1447,6 +1509,7 @@ export class Game {
         this.latVel = (track.departLat(this.s + 0.5) - track.departLat(this.s - 0.5)) * this.speed;
         if (this.s > DEPART_S + 80) {
           this.phase = "road";
+          this.hudEl.classList.remove("intro");
           this.lat = this.laneFrom = LANES[3];
           this.lane = 3;
           this.laneT = 1;
@@ -1825,7 +1888,7 @@ export class Game {
     this.hud.speed.textContent = String(kmh);
     this.needle.setAttribute("transform", `rotate(${GAUGE_A0 + (Math.min(kmh, GAUGE_MAX) / GAUGE_MAX) * GAUGE_SWEEP} 60 60)`);
     this.hud.km.innerHTML = `<span class="jp">${this.stage.to[0]}</span><span class="en">${this.stage.to[1]}</span><b>${left.toFixed(1)}<small> km</small></b>`;
-    const f = `${(this.mode === "free" ? Math.min(1, this.s / trip) : routeFraction(this.stageIdx, this.s / trip)) * 100}%`;
+    const f = `${Math.max(0, Math.min(1, this.s / trip)) * 100}%`;
     this.hud.marker.style.left = f;
     this.routeFill.style.width = f;
     if (this.streak > 1) {
