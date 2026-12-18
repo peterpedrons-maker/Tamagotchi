@@ -7,7 +7,14 @@ Free for commercial and non-commercial use; see https://maou.audio/rule/
 - shiroi-kiro.mp3: BGMアコースティック22 「白い帰路」 https://maou.audio/bgm_acoustic22/
 - yuhi-no-oka.mp3: BGMネオロック73 「夕日の沈む丘へ」 https://maou.audio/bgm_neorock73/
 - yureru-chochin.mp3: BGM民族09 「揺れる提灯」 https://maou.audio/bgm_ethnic09/
-  (loudness-normalised and re-encoded; otherwise unchanged)
+Songs with vocals (歌もの), lyrics/music 森田交一 / 火ノ岡レイ:
+- yoake-no-highway.mp3: 「夜明けのHighway」 https://maou.audio/46_yoake_no_highway/
+- sakurabiyori.mp3: 「桜日和」 https://maou.audio/07_sakurabiyori/
+- tsuki-to-okami.mp3: 「月と狼」 https://maou.audio/04_tsuki_to_okami/
+- shirogane-no-kobune.mp3: 「白銀の小舟」 https://maou.audio/06_shirogane_no_kobune/
+- shinkiro.mp3: 「それは蜃気楼だった」 https://maou.audio/11_soreha_shinkiro_datta/
+- karenai-hana.mp3: 「枯れない花」 https://maou.audio/28_karenai_hana/
+  (all tracks loudness-normalised and re-encoded; otherwise unchanged)
 
 Sound effects
 - engine.wav: "Engine-loop heavy vehicle/tank" by Nayckron, CC-BY 3.0
