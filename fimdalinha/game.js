@@ -4339,7 +4339,7 @@ function tutPoint(r,dim,circ){if(!tutSpot){tutSpot=document.createElement('div')
 function tutPlace(c,r){const hp=$('hpBox').getBoundingClientRect(),tb=$('topBtns').getBoundingClientRect(),W0=innerWidth,H0=innerHeight;let L,T,Wd,low=false;
  if(W0>H0){L=hp.right+10;Wd=Math.min(560,(tb.width?tb.left:W0)-10-L);T=10;if(Wd<260){L=10;Wd=Math.min(520,W0-20);T=hp.bottom+8}}
  else{L=10;Wd=W0-20;T=Math.max(hp.bottom,tb.bottom)+8}
- if(G.sv){const sb=$('svBar').getBoundingClientRect();if(sb.height&&sb.left<L+Wd&&sb.right>L)T=Math.max(T,sb.bottom+8)}
+ if(G.sv){const sb=$('svTop').getBoundingClientRect();if(sb.height&&sb.left<L+Wd&&sb.right>L)T=Math.max(T,sb.bottom+8)}
  const ch=c.offsetHeight||70;if(r&&r.bottom>T-6&&r.top<T+ch+6&&r.right>L&&r.left<L+Wd){low=true;L=10;Wd=Math.min(W0>H0?440:W0-20,W0-20);T=H0-ch-10;if(r.bottom>T-4&&r.top<H0)T=Math.max(10,r.top-ch-14)}
  Object.assign(c.style,{left:L+'px',top:T+'px',width:Wd+'px',bottom:'auto',transform:'none'});document.body.classList.toggle('coachLow',low)}
 function tutShow(nw){const c=$('coach');if(nw){c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');TUT.dirty=1}}
@@ -5271,21 +5271,48 @@ function svChoices(){const S=G.sv,o=[],nW=Object.keys(S.w).length,nP=Object.keys
  for(const k in SVP){const l=S.p[k]||0;if(l>=SVP[k].max)continue;if(!l&&nP>=6)continue;o.push({k:'p',t:k,l,wt:.8})}
  const out=[];while(out.length<3&&o.length){let s=0;for(const x of o)s+=x.wt;let r=Math.random()*s,i=0;for(;i<o.length-1;i++){r-=o[i].wt;if(r<=0)break}out.push(o.splice(i,1)[0])}
  if(out.length<3)out.push({k:'heal'});if(out.length<3)out.push({k:'pep'});return out}
-function svCard(c,i){let ic,nm,tag,tx,lv=null;
- if(c.k==='w'){ic=ICON[c.t];nm=TTYPES[c.t].name;tag=c.l?'Arma · Nível '+(c.l+1):'Arma nova!';tx=svLvTxt(c.t,c.l+1);lv=[c.l+1,8]}
- else if(c.k==='p'){ic=svPI(c.t);nm=SVP[c.t].n;tag=c.l?'Melhoria · Nível '+(c.l+1):'Melhoria nova!';tx=SVP[c.t].d;lv=[c.l+1,SVP[c.t].max]}
- else if(c.k==='heal'){ic=ICON.wrench;nm='Conserto';tag='Ajuda';tx='Conserta 30% da vida do trem.'}
- else{ic=PEPI;nm='Pepitas';tag='Ajuda';tx='+5 pepitas para gastar na Oficina.'}
- return`<button class="svc k${c.k}${c.l?'':' nw'}" data-c="${i}" style="animation-delay:${i*80}ms"><span class="sci">${ic}</span><span class="scb"><small>${tag}</small><b>${nm}</b><p>${tx}</p>${lv?`<span class="scl">${'<i class="on"></i>'.repeat(lv[0])}${'<i></i>'.repeat(lv[1]-lv[0])}</span>`:''}</span></button>`}
+/* ---------- cartas de nível ---------- */
+const svN=v=>typeof v==='string'?v:(v>=100?Math.round(v):Math.round(v*10)/10).toLocaleString('pt-BR');
+function svStats(t,l){const L=svL(t,l),r=[['Dano'+(t==='fla'?'/s':''),L.dmg]];if(L.rate)r.push(['Tiros/s',L.rate]);r.push(['Alcance',L.range]);
+ if(L.splash)r.push(['Área',L.splash]);if(L.chain)r.push(['Saltos',L.chain]);if(L.pierce)r.push(['Atravessa',L.pierce]);if(L.multi)r.push(['Virotes',L.multi]);if(L.salvo)r.push(['Granadas',L.salvo]);if(L.slow)r.push(['Lentidão',Math.round(L.slow*100)+'%']);return r}
+function svPRow(k,l){const P=(a,b)=>['+'+a+'%','+'+b+'%'];let r;
+ if(k==='pow')r=['Dano das armas',...P(l*10,(l+1)*10)];else if(k==='gear')r=['Cadência',...P(l*8,(l+1)*8)];else if(k==='lens')r=['Alcance',...P(l*8,(l+1)*8)];else if(k==='map')r=['Experiência',...P(l*12,(l+1)*12)];
+ else if(k==='boil'){const b=hpMax()/(1+.2*l);r=['Vida máxima',Math.round(hpMax()),Math.round(b*(1+.2*(l+1)))]}
+ else if(k==='arm')r=['Dano recebido','−'+Math.round((1-.93**l)*100)+'%','−'+Math.round((1-.93**(l+1))*100)+'%'];
+ else if(k==='mag')r=['Raio do ímã',svN(12*(1+.3*l))+' m',svN(12*(1+.3*(l+1)))+' m'];
+ else{const h=hpMax()*.0022;r=['Conserto por segundo',l?svN(h*l):'0',svN(h*(l+1))]}return r}
+const svRow=(n,a,b)=>`<li><span>${n}</span>${a==null?'':`<em>${svN(a)}</em><i>➜</i>`}<b>${svN(b)}</b></li>`;
+const svPips=(l,mx)=>`<span class="scl">${Array.from({length:mx},(_,j)=>`<i class="${j<l?'on':j===l?'nx':''}"></i>`).join('')}</span>`;
+function svCard(c,i){let ic,nm,tag,tx,rows=[],pips='',bdg='';
+ if(c.k==='w'){ic=ICON[c.t];nm=TTYPES[c.t].name;const nv=c.l+1;tag=c.l?'Melhorar arma':'Arma nova';tx=c.l?svLvTxt(c.t,nv):TTYPES[c.t].desc;
+  const b=svStats(c.t,nv);if(c.l){const a=svStats(c.t,c.l);for(const x of b){const y=a.find(z=>z[0]===x[0]);if(!y||svN(y[1])!==svN(x[1]))rows.push(svRow(x[0],y?y[1]:'–',x[1]))}}else rows=b.slice(0,3).map(x=>svRow(x[0],null,x[1]));
+  pips=svPips(c.l,8);bdg=c.l?`Nv ${c.l} ➜ ${nv}`:'Nova';if(nv===6||nv===8)bdg+=' ★'}
+ else if(c.k==='p'){ic=svPI(c.t);nm=SVP[c.t].n;tag=c.l?'Melhorar trem':'Melhoria nova';tx=SVP[c.t].d;const r=svPRow(c.t,c.l);rows=[svRow(r[0],c.l?r[1]:null,r[2])];pips=svPips(c.l,SVP[c.t].max);bdg=c.l?`Nv ${c.l} ➜ ${c.l+1}`:'Nova'}
+ else if(c.k==='heal'){ic=ICON.wrench;nm='Conserto';tag='Ajuda';tx='Conserta 30% da vida do trem agora.';rows=[svRow('Vida',Math.round(G.hp),Math.min(hpMax(),Math.round(G.hp+hpMax()*.3)))]}
+ else{ic=PEPI;nm='Pepitas';tag='Ajuda';tx='Pepitas para gastar na Oficina, fora da partida.';rows=[svRow('Pepitas',null,'+5')]}
+ return`<button class="svc k${c.k}${c.l||c.k==='heal'||c.k==='pep'?'':' nw'}${bdg.includes('★')?' big':''}" data-c="${i}" style="--d:${i*90}ms">
+  <span class="sctag">${tag}</span><span class="sckey">${i+1}</span>
+  <span class="sci"><span class="scg"></span>${ic}</span>
+  <span class="scb"><b class="scn">${nm}</b>${bdg?`<span class="scbd">${bdg}</span>`:''}${pips}<p>${tx}</p>${rows.length?`<ul class="scs">${rows.join('')}</ul>`:''}</span></button>`}
+/* inventário: 6 armas e 6 melhorias */
+function svLoad(big){const S=G.sv;if(!S)return'';const w=Object.keys(S.w),p=Object.keys(S.p),cell=(ic,l,mx,nm,c,k)=>`<span class="sl ${c}" data-k="${k}" title="${nm} · nível ${l}">${ic}<u style="--f:${(l/mx).toFixed(3)}"></u><b>${l}</b></span>`;
+ const row=(arr,f,c,lab)=>`<div class="slr ${c}">${big?`<small>${lab}</small>`:''}${arr.map(f).join('')}${'<span class="sl e"></span>'.repeat(Math.max(0,6-arr.length))}</div>`;
+ return row(w,t=>cell(ICON[t],S.w[t],8,TTYPES[t].name,'w',t),'w','Armas')+row(p,k=>cell(svPI(k),S.p[k],SVP[k].max,SVP[k].n,'p',k),'p','Melhorias')}
+function svUpShow(){const S=G.sv,el=$('svUp');el.querySelector('.svub b').textContent=S.lvl-S.pend;el.querySelector('.svhint').classList.toggle('hidden',!!PROF.svCard);
+ el.querySelector('.svcs').innerHTML=S.ch.map(svCard).join('');el.querySelector('.svld').innerHTML=svLoad(true);
+ const rb=$('bSvRe');rb.querySelector('b').textContent=S.rr;rb.disabled=S.rr<=0;
+ el.classList.remove('ready','closing');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.add('ready'),520)}
 function svLvlUp(){const S=G.sv;if(!S||!S.pend||G.lvlUp||G.state!=='play'||G.cine)return;S.pend--;G.lvlUp=true;S.ch=svChoices();
- const el=$('svUp');el.querySelector('h2').textContent='Nível '+(S.lvl-S.pend)+'!';el.querySelector('.svhint').classList.toggle('hidden',!!PROF.svCard);
- el.querySelector('.svcs').innerHTML=S.ch.map(svCard).join('');el.classList.remove('hidden');sfx("upg")}
+ const el=$('svUp');svUpShow();el.classList.remove('hidden');sfx('upg');const L=locoTop();fxUpgrade(L.x,L.y,L.z)}
+function svChoose(i){const el=$('svUp');if(!G.lvlUp||!el.classList.contains('ready'))return;const b=el.querySelector(`.svc[data-c="${i}"]`);if(!b)return;
+ el.classList.remove('ready');el.classList.add('closing');b.classList.add('picked');sfx('click');setTimeout(()=>svPick(i),360)}
+function svReroll(){const S=G.sv,el=$('svUp');if(!S||!G.lvlUp||S.rr<=0||!el.classList.contains('ready'))return;S.rr--;S.ch=svChoices();sfx('clank');svUpShow()}
 function svPick(i){const S=G.sv,c=S&&S.ch&&S.ch[i];if(!c)return;S.ch=null;$('svUp').classList.add('hidden');G.lvlUp=false;PROF.svCard=1;
- if(c.k==='w'){let sl;if(S.w[c.t]){S.w[c.t]++;sl=G.slots.find(s=>s.tur&&s.tur.type===c.t)}else{sl=svMount(c.t);if(sl)S.w[c.t]=1}svApply();if(sl&&sl.tur)popTurret(sl,S.w[c.t]>1?'up':'buy');sfx(S.w[c.t]>1?'upg':'build')}
- else if(c.k==='p'){S.p[c.t]=(S.p[c.t]||0)+1;if(c.t==='boil'){G.hp=Math.min(hpMax(),G.hp+hpMax()*.25);for(const cc of G.cars)fxHeal(cc.cx,cc.cy+2,cc.cz)}svApply();sfx('upg');const L=locoTop();fxUpgrade(L.x,L.y,L.z)}
+ if(c.k==='w'){let sl;if(S.w[c.t]){S.w[c.t]++;sl=G.slots.find(s=>s.tur&&s.tur.type===c.t)}else{sl=svMount(c.t);if(sl){S.w[c.t]=1;warn('Arma nova no trem: '+TTYPES[c.t].name+'!')}}svApply();if(sl&&sl.tur)popTurret(sl,S.w[c.t]>1?'up':'buy');sfx(S.w[c.t]>1?'upg':'build');S.flash=c.t}
+ else if(c.k==='p'){S.p[c.t]=(S.p[c.t]||0)+1;if(c.t==='boil'){G.hp=Math.min(hpMax(),G.hp+hpMax()*.25);for(const cc of G.cars)fxHeal(cc.cx,cc.cy+2,cc.cz)}svApply();sfx('upg');const L=locoTop();fxUpgrade(L.x,L.y,L.z);S.flash=c.t}
  else if(c.k==='heal'){G.hp=Math.min(hpMax(),G.hp+hpMax()*.3);sfx('heal');for(const cc of G.cars)fxHeal(cc.cx,cc.cy+2,cc.cz)}
  else pepGive(5);
- S.inv=1;if(S.pend)setTimeout(svLvlUp,260)}
+ S.inv=1;if(S.pend)setTimeout(svLvlUp,300)}
 /* ---------- ondas por tempo ---------- */
 const svWave=()=>Math.min(SV_NW,1+Math.floor(G.sv.t/SV_WAVE));
 const svHp=()=>{const w=svWave()-1;return SVB.h0*(1+SVB.h1*w+SVB.h2*w*w)};
@@ -5308,7 +5335,7 @@ function svTick(dt){const S=G.sv;S.t+=dt;
  svSpawn(dt);gemUpd(dt);if(S.pend&&!G.lvlUp)svLvlUp()}
 async function svStart(wi){auInit();hideOv();$('worlds').classList.add('hidden');const cp=newCP(wi);cp.turrets=[null,['gat',1,'near'],null];PROF.st.runs++;profSave();
  gemInit();gemClear();G.sv=null;await startFrom(cp,wi);closeShop();gemInit();
- G.sv={wi,t:0,lvl:1,xp:0,need:svNeed(1),pend:0,w:{gat:1},p:{},wave:0,spT:2,boss:0,inv:1,kills0:G.kills,spd:Math.max(2.4,(W.st[W.st.length-1]-W.st[0])/SV_DUR)};
+ G.sv={wi,rr:2,t:0,lvl:1,xp:0,need:svNeed(1),pend:0,w:{gat:1},p:{},wave:0,spT:2,boss:0,inv:1,kills0:G.kills,spd:Math.max(2.4,(W.st[W.st.length-1]-W.st[0])/SV_DUR)};
  document.body.classList.add('sv');svApply();
  await storyRun(wi,0,'start');
  G.state='play';G.ns=1;G.evFired=[];G.fork=W.det[1]?{d:W.det[1],st:0}:null;W.dOn=null;G.detSt=0;G.events=[];svEvents();musMode('action');sfx('whistle');sfx('hiss');hud(true);
@@ -5317,8 +5344,8 @@ async function svStart(wi){auInit();hideOv();$('worlds').classList.add('hidden')
 const TUT_SV=[
  {on:'play',T:7,tx:()=>'Agora o trem <b>não para</b>. As armas atiram sozinhas enquanto ele anda.'},
  {on:'play',T:8,tx:()=>'Cada bicho derrotado deixa um <b>cristal</b>. Quando o trem passa perto, ele puxa o cristal.'},
- {on:'play',T:8,tx:()=>'Os cristais enchem esta barra. Cheia, você <b>sobe de nível</b> e escolhe uma melhoria.',el:()=>TQ('#svBar .svx')},
- {on:'play',T:8,tx:()=>'Aguente <b>15 ondas</b> e derrote o chefe no fim do trilho para liberar a próxima fase.',el:()=>TQ('#svBar .svm')},
+ {on:'play',T:8,tx:()=>'Os cristais enchem esta barra. Cheia, você <b>sobe de nível</b> e escolhe uma melhoria.',el:()=>TQ('#svXp')},
+ {on:'play',T:8,tx:()=>'Aguente <b>15 ondas</b> e derrote o chefe no fim do trilho para liberar a próxima fase.',el:()=>TQ('#svTop')},
  {on:'play',T:6,tx:()=>'Dica: toque no chão para jogar <b>dinamite</b> nos grupos grandes.'}];
 /* ---------- fim da fase ---------- */
 function svScore(win){const S=G.sv,hp=clamp(G.hp/hpMax(),0,1);return Math.round((G.kills-S.kills0)*10+Math.floor(S.t)*3+S.lvl*40+(win?3000+hp*1500:0))}
@@ -5338,15 +5365,16 @@ function svEndShow(){const r=G.sv&&G.sv.res;if(!r)return;hud(false);const el=$('
  el.querySelector('.svestar').innerHTML=r.win?[1,2,3].map(k=>`<i class="${k<=r.stars?'on':''}">★</i>`).join('')+`<small>2★ com ${svStarT(wi,2).toLocaleString('pt-BR')} pts · 3★ com ${svStarT(wi,3).toLocaleString('pt-BR')} pts</small>`:'';
  el.querySelector('.sveg').innerHTML=[['Tempo',fmtT(r.t)],['Onda',r.wave+'/'+SV_NW],['Nível',r.lvl],['Bichos',r.kills],['Pontos',r.sc.toLocaleString('pt-BR')]].map(([a,b])=>`<span><small>${a}</small><b>${b}</b></span>`).join('');
  const bd=[];if(r.next)bd.push('Fase '+(wi+2)+' liberada: '+WORLDS[wi+1].name);if(r.rec&&!r.first)bd.push('Novo recorde da fase!');if(r.pep)bd.push('+'+r.pep+' pepitas para a Oficina');
- el.querySelector('.sveb').innerHTML=bd.map(b=>`<span>${b}</span>`).join('');
+ el.querySelector('.sveb').innerHTML=bd.map(b=>`<span>${b}</span>`).join('');el.querySelector('.svebuild').innerHTML=svLoad(true);
  const nx=$('bSvNext');nx.textContent=r.win&&wi<WORLDS.length-1?'Próxima fase ▶':'Jogar de novo';nx.dataset.w=r.win&&wi<WORLDS.length-1?wi+1:wi;
  el.classList.remove('hidden');sfx(r.win?'chest':'deny')}
 function svQuit(){G.sv=null;G.lvlUp=false;document.body.classList.remove('sv');gemClear();['svUp','svEnd'].forEach(i=>$(i).classList.add('hidden'))}
 /* ---------- HUD ---------- */
-function svHud(){const S=G.sv,b=$('svBar');if(!S||!b)return;const f=clamp(S.xp/S.need,0,1);if(b._f!==f){b._f=f;b.querySelector('.svx i').style.width=(f*100).toFixed(1)+'%'}
- if(b._l!==S.lvl){b._l=S.lvl;b.querySelector('.svl b').textContent=S.lvl}
- const tx=fmtT(S.t)+'|'+svWave()+'|'+(G.kills-S.kills0);if(b._t!==tx){b._t=tx;b.querySelector('.svtm').textContent=fmtT(S.t);b.querySelector('.svw').textContent='Onda '+svWave()+'/'+SV_NW;b.querySelector('.svk').textContent=(G.kills-S.kills0)}
- if(S.inv){S.inv=0;$('svInv').innerHTML=Object.keys(S.w).map(t=>`<span class="w" title="${TTYPES[t].name}">${ICON[t]}<b>${S.w[t]}</b></span>`).join('')+Object.keys(S.p).map(k=>`<span class="p" title="${SVP[k].n}">${svPI(k)}<b>${S.p[k]}</b></span>`).join('')}}
+function svHud(){const S=G.sv,x=$('svXp');if(!S||!x)return;const f=clamp(S.xp/S.need,0,1);if(x._f!==f){x._f=f;x.querySelector('.svxb i').style.width=(f*100).toFixed(1)+'%'}
+ if(x._l!==S.lvl){const up=x._l!=null&&S.lvl>x._l;x._l=S.lvl;x.querySelector('.svlv b').textContent=S.lvl;if(up){x.classList.remove('pop');void x.offsetWidth;x.classList.add('pop')}}
+ const T=$('svTop'),k=G.kills-S.kills0,w=svWave(),tx=Math.floor(S.t)+'|'+w+'|'+k;if(T._t!==tx){T._t=tx;T.querySelector('.svtm').textContent=fmtT(S.t);T.querySelector('.svw').textContent='Onda '+w+'/'+SV_NW;T.querySelector('.svk').textContent=k.toLocaleString('pt-BR');
+  T.querySelector('.svwv i').style.width=(clamp(S.t/SV_BOSS,0,1)*100).toFixed(2)+'%';T.classList.toggle('bossw',w>=SV_NW)}
+ if(S.inv){S.inv=0;const iv=$('svInv');iv.innerHTML=svLoad(false);if(S.flash){const e=iv.querySelector(`.sl[data-k="${S.flash}"]`);if(e)e.classList.add('fl');S.flash=null}}}
 /* ---------- telas: fases no lugar dos contratos ---------- */
 function showWorlds(){const rec=svRec();$('title').classList.add('hidden');let tot=0;for(let i=0;i<WORLDS.length;i++)tot+=(rec.sv[i]&&rec.sv[i].stars)||0;
  $('wStars').innerHTML=`<span class="st">★</span> ${tot} / ${WORLDS.length*3}`;let un=1;
@@ -5371,10 +5399,14 @@ function titleNext(){const el=$('tNext');if(!el)return;const rec=svRec();let wi=
  el.innerHTML=`<div class="tnart" style="background-image:url(img/w${wi}.webp)"></div><div class="tni"><small>Próxima fase · Fase ${wi+1}</small><b>${w.name}</b><span>${w.sub}</span></div><span class="tngo">▶</span>`;
  el.dataset.w=wi;el.dataset.k=0;el.classList.remove('hidden')}
 /* interface: barra de nível, cartas e tela final */
-(function svUI(){const h=$('hud');if(h&&!$('svBar')){const d=document.createElement('div');d.id='svBar';d.className='panel';d.innerHTML='<div class="svl">Nv <b>1</b></div><div class="svx"><i></i></div><div class="svm"><b class="svtm">0:00</b><span class="svw">Onda 1/15</span><span class="svk">0</span></div><div id="svInv"></div>';h.appendChild(d)}
- const u=document.createElement('div');u.id='svUp';u.className='ov hidden';u.innerHTML='<div class="box"><h2>Nível 2!</h2><p class="svhint">Escolha uma carta: uma arma nova, melhorar uma arma que você já tem ou um bônus para o trem.</p><div class="svcs"></div></div>';document.body.appendChild(u);
- u.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){sfx('click');svPick(+b.dataset.c)}});
- const e=document.createElement('div');e.id='svEnd';e.className='ov hidden';e.innerHTML='<div class="box panel fr"><h2></h2><p class="sves"></p><div class="svestar"></div><div class="sveg"></div><div class="sveb"></div><div class="stack"><button id="bSvNext" class="btn">Próxima fase ▶</button><button id="bSvMap" class="btn sec">Fases</button><button id="bSvMenu" class="btn sec">Menu</button></div></div>';document.body.appendChild(e);
+(function svUI(){const h=$('hud');if(h&&!$('svXp')){
+  const x=document.createElement('div');x.id='svXp';x.innerHTML='<div class="svxb"><i></i></div><div class="svlv"><small>Nível</small><b>1</b></div>';h.appendChild(x);
+  const t=document.createElement('div');t.id='svTop';t.className='panel';t.innerHTML='<b class="svtm">0:00</b><div class="svwv"><i></i><span class="m5"></span><span class="m10"></span><span class="mb">☠</span></div><div class="svmi"><span class="svw">Onda 1/15</span><span class="svk">0</span></div>';h.appendChild(t);
+  const iv=document.createElement('div');iv.id='svInv';$('hpBox').appendChild(iv)}
+ const u=document.createElement('div');u.id='svUp';u.className='hidden';u.innerHTML='<div class="svur"></div><div class="svuw"><div class="svuh"><div class="svub"><small>Nível</small><b>2</b></div><div class="svut"><h2>Subiu de nível!</h2><p class="svhint">Escolha uma carta: arma nova, melhorar uma arma que você já tem ou um bônus para o trem.</p></div></div><div class="svcs"></div><div class="svuf"><div class="svld"></div><button id="bSvRe" class="btn sec sm">↻ Trocar cartas <b>2</b></button></div></div>';document.body.appendChild(u);
+ u.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)svChoose(+b.dataset.c)});$('bSvRe').onclick=e=>{e.stopPropagation();svReroll()};
+ addEventListener('keydown',e=>{if(!G.lvlUp)return;if(e.key>='1'&&e.key<='3')svChoose(+e.key-1);else if(e.key==='r'||e.key==='R')svReroll()});
+ const e=document.createElement('div');e.id='svEnd';e.className='ov hidden';e.innerHTML='<div class="box panel fr"><h2></h2><p class="sves"></p><div class="svestar"></div><div class="sveg"></div><div class="sveb"></div><div class="svebuild"></div><div class="stack"><button id="bSvNext" class="btn">Próxima fase ▶</button><button id="bSvMap" class="btn sec">Fases</button><button id="bSvMenu" class="btn sec">Menu</button></div></div>';document.body.appendChild(e);
  $('bSvNext').onclick=()=>{sfx('click');const w=+$('bSvNext').dataset.w;$('svEnd').classList.add('hidden');svStart(w)};
  $('bSvMap').onclick=()=>{sfx('click');svQuit();showTitle();showWorlds()};
  $('bSvMenu').onclick=()=>{sfx('click');svQuit();showTitle()};
