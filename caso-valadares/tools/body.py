@@ -137,6 +137,9 @@ def build(spec=None):
     # move so that x is centred and hips over the origin
     zc = o.head[idx['root'], 2]; o.v[:, 2] -= zc; o.head[:, 2] -= zc; o.tail[:, 2] -= zc
     o.morphs = np.stack([morph(n, p) for p in MORPHS.values()], 1)
+    # drawn people have slightly bigger heads: more face to read on a phone
+    hs = (spec or {}).get('headscale', 1.075); c = o.head[idx['neck03']].copy(); hb = [i for i, b in enumerate(order) if b.startswith(('head', 'jaw', 'eye', 'orbic'))]; nk = [idx['neck02'], idx['neck03']]; k = (hs - 1) * np.clip(W[:, hb].sum(1) + .35 * W[:, nk].sum(1), 0, 1); o.v += k[:, None] * (o.v - c); o.morphs *= (1 + k)[:, None, None]
+    for J_ in (o.head, o.tail): J_[hb] += (hs - 1) * (J_[hb] - c)
     return o
 
 def tris(faces):

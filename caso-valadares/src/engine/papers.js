@@ -1,7 +1,7 @@
 // Everything written or painted in the house. Red channel = lightness, green = palette, alpha = cut-out.
 import * as THREE from 'three';
 import { PICTURES } from '../gen/pictures.js';
-const cache = {}, HAND = '"Homemade Apple", "Segoe Script", cursive', TYPE = '"Courier Prime", "Courier New", monospace', DOT = 'DotGothic16, monospace';
+const cache = {}, HAND = '"Homemade Apple", "Segoe Script", cursive', TYPE = '"Courier Prime", "Courier New", monospace', DOT = 'Jost, sans-serif';
 const c = (a, r = 6) => `rgb(${Math.round(Math.max(0, Math.min(1, a)) * 255)},${Math.round((r + .5) / 8 * 255)},0)`;
 function base(g, w, h, a = .95, r = 6) { g.fillStyle = c(a, r); g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = c(a - .05 - Math.random() * .05, r); g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 2); } }
 function lines(g, font, size, x, y, lh, L, a = .08, r = 6) { g.fillStyle = c(a, r); g.font = `${size}px ${font}`; L.forEach((t, i) => g.fillText(t, x, y + i * lh)); }
@@ -26,7 +26,7 @@ const D = {
   retrato_familia: [512, 620, (g, w, h, im) => { g.fillStyle = c(.2, 3); g.fillRect(0, 0, w, h); if (im.familia) pic(g, im.familia, 0, 0, w, h); }, ['familia']],
   casamento: [512, 384, (g, w, h, im) => { base(g, w, h, .95); if (im.casamento) pic(g, im.casamento, 26, 22, w - 52, h - 44); else { g.fillStyle = c(.3); g.fillRect(26, 22, w - 52, h - 44); } }, ['casamento']],
 };
-const FONTS = [`22px "Homemade Apple"`, `24px "Courier Prime"`, `24px DotGothic16`];
+const FONTS = [`22px "Homemade Apple"`, `24px "Courier Prime"`, `600 24px Jost`];
 export function paperCanvas(name) {
   const [w, h, draw, needs = []] = D[name] || D.nota, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); draw(g, w, h, {});
   const ready = Promise.all([...FONTS.map(f => Promise.race([document.fonts.load(f, 'Aéç'), new Promise(r => setTimeout(r, 4000))]).catch(() => 0)), ...needs.map(async n => { if (!PICTURES[n]) return [n, null]; const im = new Image(); im.src = PICTURES[n]; await im.decode().catch(() => 0); return [n, im]; })]).then(r => { const im = Object.fromEntries(r.filter(x => Array.isArray(x) && typeof x[0] === 'string' && x[1])); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.clearRect(0, 0, w, h); draw(g, w, h, im); });

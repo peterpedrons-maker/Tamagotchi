@@ -8,16 +8,16 @@ import { route, nearestFree } from './nav.js';
 const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), D2R = Math.PI / 180, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function createWorld(canvas, calm) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.setClearColor(0, 0);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setClearColor(0, 0);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .04, 90), coarse = matchMedia('(pointer: coarse)').matches;
   const shared = { time: { value: 0 }, flash: { value: 0 }, camPos: { value: camera.position }, cut: { value: new THREE.Vector4() }, torch: { value: new THREE.Vector4() } };
   const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048); sun.shadow.bias = -.0008; sun.shadow.normalBias = .010; sun.shadow.radius = 3; Object.assign(sun.shadow.camera, { left: -2.3, right: 2.3, top: 2.3, bottom: -2.3, near: .3, far: 11 }); scene.add(sun, sun.target);
   const ink = createInk(renderer), cam = createCamera(camera), rooms = {}, actors = {}, W = { renderer, scene, camera, shared, ink, cam, actors, rooms, room: null, people: [], player: null, mode: 'walk', path: [], input: { x: 0, y: 0, run: false }, onStep: null, onThunder: null, onDoor: null, coarse };
 
-  // ---------- picture size: whole device pixels per drawn pixel; slow phones get bigger ones ----------
-  let grain = 1.3, extra = 0, vw = 1, vh = 1, iw = 1, ih = 1; const dprOf = () => Math.min(devicePixelRatio || 1, 3);
-  W.resize = () => { vw = innerWidth; vh = innerHeight; const dpr = dprOf(), n = Math.max(1, Math.round(grain * dpr)) + extra; iw = Math.ceil(vw * dpr / n); ih = Math.ceil(vh * dpr / n); renderer.setPixelRatio(1); renderer.setSize(iw, ih, false); canvas.style.width = iw * n / dpr + 'px'; canvas.style.height = ih * n / dpr + 'px'; ink.resize(iw, ih); };
-  W.grain = v => { grain = v; W.resize(); }; let slow = 0; W.pace = dt => { slow = dt > .042 ? slow + dt : Math.max(0, slow - dt * .5); if (slow > 2.5 && extra < 2) { extra++; slow = 0; W.resize(); } };
+  // ---------- picture size: drawn pixels per screen point; slow phones get fewer ----------
+  let sharp = coarse ? 1.7 : 2, vw = 1, vh = 1, iw = 1, ih = 1; const dprOf = () => Math.min(devicePixelRatio || 1, 3);
+  W.resize = () => { vw = innerWidth; vh = innerHeight; const k = Math.min(sharp, dprOf()); iw = Math.ceil(vw * k); ih = Math.ceil(vh * k); renderer.setPixelRatio(1); renderer.setSize(iw, ih, false); ink.resize(iw, ih, Math.max(1, Math.round(k * .8))); };
+  let slow = 0; W.pace = dt => { slow = dt > .036 ? slow + dt : Math.max(0, slow - dt * .5); if (slow > 1.6 && sharp > .75) { sharp = Math.max(.75, Math.min(sharp, dprOf()) * .8); slow = 0; W.resize(); } };
 
   // ---------- loading ----------
   W.getRoom = n => rooms[n] || (rooms[n] = loadRoom(n, shared).then(r => { r.group.visible = false; scene.add(r.group); return r; }).catch(e => { delete rooms[n]; throw e; }));

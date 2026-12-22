@@ -1,14 +1,14 @@
 // A person on stage: figure + motion + what they hold + how the lamps of the room reach them.
 import * as THREE from 'three';
-import { OUT } from './ink.js';
+import { OUT, PAINT, GLASS } from './ink.js';
 import { loadFigure } from './figure.js';
 import { createMotion } from './motion.js';
 import { POSES } from './poses.js';
 const V3 = THREE.Vector3, Q = THREE.Quaternion;
 
-const propMat = (tone, ramp, shine = 0, see = 1) => new THREE.ShaderMaterial({ side: THREE.DoubleSide,
+const propMat = (tone, ramp, shine = 0, see = 1) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...PAINT }, ...(see < 1 ? GLASS : {}),
   vertexShader: 'varying vec3 vN; varying float vZ; void main(){ vec4 v = modelViewMatrix * vec4(position, 1.); vZ = -v.z; vN = normalMatrix * normal; gl_Position = projectionMatrix * v; }',
-  fragmentShader: `${OUT} varying vec3 vN; varying float vZ; void main(){ vec3 n = normalize(vN); float f = pow(1. - abs(n.z), 2.); vec2 q = floor(mod(gl_FragCoord.xy, 2.)); if (${see.toFixed(2)} + f < .25 + .5 * abs(q.x - q.y)) discard; emit(${tone.toFixed(2)} * (.62 + .38 * n.y) + ${shine.toFixed(2)} * (f + step(.93, n.y * .5 + n.x * .6 + n.z * .4)), 0., ${ramp}., .4, 1., n, vZ, .71); }` });
+  fragmentShader: `${OUT} varying vec3 vN; varying float vZ; void main(){ vec3 n = normalize(vN); float f = pow(1. - abs(n.z), 2.); float t = ${tone.toFixed(2)} * (.62 + .38 * n.y) + ${shine.toFixed(2)} * (f + smoothstep(.90, .95, n.y * .5 + n.x * .6 + n.z * .4)); ${see < 1 ? `emitGlass(paint(t, ${ramp}., .4), clamp(${see.toFixed(2)} + f + smoothstep(.90, .95, n.y * .5 + n.x * .6 + n.z * .4), 0., .95));` : `emit(t, 0., ${ramp}., .4, 1., n, vZ, .71);`} }` });
 function flute() { const g = new THREE.Group(), pts = [[0, -.095], [.030, -.095], [.030, -.092], [.004, -.086], [.0035, -.02], [.012, -.004], [.022, .03], [.024, .07], [.020, .115]].map(p => new THREE.Vector2(...p)); g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 20), propMat(.75, 7, .5, .30))); const w = new THREE.Mesh(new THREE.LatheGeometry([[0, .0], [.012, .0], [.0205, .032], [.0222, .066], [0, .067]].map(p => new THREE.Vector2(...p)), 18), propMat(.86, 5, .2)); g.add(w); return g; }
 function notebook() { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(.115, .010, .165), propMat(.45, 3))); const p = new THREE.Mesh(new THREE.BoxGeometry(.108, .008, .158), propMat(1, 6)); p.position.y = .008; g.add(p); for (let i = 0; i < 7; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(.075 - (i % 3) * .012, .001, .0025), propMat(.2, 0)); l.position.set(0, .0127, -.055 + i * .015); g.add(l); } return g; }
 function pencil() { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.CylinderGeometry(.0042, .0042, .13, 7), propMat(.75, 5)), b = new THREE.Mesh(new THREE.ConeGeometry(.0042, .016, 7), propMat(.3, 6)); b.rotation.x = Math.PI; b.position.y = -.073; g.add(a, b); return g; }

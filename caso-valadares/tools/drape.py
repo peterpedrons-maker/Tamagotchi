@@ -59,8 +59,11 @@ def simulate(T, p, C, d, iters=170):
     x = C.out(x, d)
     if p.name in ('dress', 'shirt', 'sweater', 'vest'): # a plain, slightly stretched front over the chest
         top = T.J('upperarm01.L')[1] - .03; cw = (sstep(top + .03, top - .02, v0[:, 1]) * sstep(top - .30, top - .24, v0[:, 1]) * sstep(.17, .13, np.abs(v0[:, 0])) * (v0[:, 2] > .0))[:, None]
-        for _ in range(60 if n < 12000 else 160): x = x + .8 * (A @ x - x) * cw
-        x[:, 2] += .006 * cw[:, 0]
+        # measured on an even grid around the body, so knots in the mesh leave no trace
+        from scipy.interpolate import griddata, RegularGridInterpolator; from scipy.ndimage import gaussian_filter
+        arm = T.pad(p.W)[:, [i for i, b in enumerate(T.B.order) if b.startswith(('upperarm', 'lowerarm', 'wrist'))]].sum(1); cw = cw * sstep(.40, .10, arm)[:, None]
+        zc = T.zc(top - .15); th = np.arctan2(x[:, 0], x[:, 2] - zc); r = np.hypot(x[:, 0], x[:, 2] - zc); m = (arm < .35) & (np.abs(th) < 1.9) & (x[:, 1] > top - .42) & (x[:, 1] < top + .10); gt, gy = np.linspace(-1.6, 1.6, 70), np.linspace(top - .38, top + .06, 60); Gt, Gy = np.meshgrid(gt, gy); G = griddata(np.c_[th[m] * .13, x[m, 1]], r[m], np.c_[Gt.ravel() * .13, Gy.ravel()], 'nearest').reshape(Gt.shape)
+        F = RegularGridInterpolator((gy, gt), gaussian_filter(G, (3.6, 4.2), mode='nearest'), bounds_error=False, fill_value=None)(np.c_[x[:, 1].clip(gy[0], gy[-1]), th.clip(-1.6, 1.6)]); k = 1 + (np.maximum(F, 1e-3) / np.maximum(r, 1e-3) - 1) * cw[:, 0]; x[:, 0] *= k; x[:, 2] = zc + (x[:, 2] - zc) * k + .004 * cw[:, 0]; return x
     return x + .3 * (A @ x - x) * (1 - pin)[:, None]
 
 def rest_on(T, names, moved, C=None):
@@ -69,10 +72,13 @@ def rest_on(T, names, moved, C=None):
     own = Collider(); [own.add(q.v, q.f, 26000) for q, _, _ in moved]
     for p in T.parts:
         if p.name not in names: continue
-        A = adjacency(len(p.v), p.f); q0 = p.v; dv = own.out(p.v, .0045) - q0
+        p.v0 = p.v; A = adjacency(len(p.v), p.f); q0 = p.v; dv = own.out(p.v, .0045) - q0
         for _ in range(3):
-            for _ in range(4): dv = .5 * dv + .5 * (A @ dv)
+            for _ in range(14 if p.name in ('coatcollar', 'lapel') else 4): dv = .5 * dv + .5 * (A @ dv)
             dv = own.out(q0 + dv, .0045) - q0
+        if p.name in ('coatcollar', 'lapel'):  # a pressed edge stays a clean line
+            for _ in range(22): dv = .4 * dv + .6 * (A @ dv)
+            dv = dv + vnormals(q0, p.f) * (.0045 if p.name == 'lapel' else .002)
         p.v = q0 + dv
         if C is not None and p.name in ('belt', 'sash'): C.add(p.v, p.f, 6000)
 
@@ -89,9 +95,12 @@ def drape(T, fine=False):
         if any(p is q for q, _, _ in moved) or p.name in ('belt', 'sash') or (p.mat in hard and p.name != 'buckle') or p.group == 'boots' or not moved: continue
         sel = [k for k, (q, _, _) in enumerate(moved) if q.group == p.group] or range(len(moved)); d = [np.median(trees[k].query(p.v)[0]) for k in sel]; k = list(sel)[int(np.argmin(d))]
         if min(d) > .05: continue
-        dist, i = trees[k].query(p.v, k=6); w = 1 / (dist + .002) ** 2; w /= w.sum(1, keepdims=True); mv = (moved[k][2][i] * w[..., None]).sum(1); p.v = p.v + (mv.mean(0) if p.name in ('button', 'hole') else mv)
+        dist, i = trees[k].query(p.v, k=6); w = 1 / (dist + .002) ** 2; w /= w.sum(1, keepdims=True); mv = (moved[k][2][i] * w[..., None]).sum(1); p.v = p.v + (mv.mean(0) + ([0, 0, .0035] if p.group == 'base' else 0) if p.name in ('button', 'hole') else mv)
     rest_on(T, ('scarf', 'stole', 'fringe'), moved)
     if not under or any(p.name == 'skirt' for p in sheets): rest_on(T, ('sash', 'belt'), [m for m in moved if m[0].name in ('dress', 'skirt', 'trousers', 'shirt', 'sweater')])
+    body_ = [m for m in moved if m[0].name != 'sleeve']; rest_on(T, ('coatcollar',), body_); rest_on(T, ('lapel',), body_); laps = [p for p in T.parts if p.name == 'lapel']
+    for p in T.parts:
+        if p.name == 'lapelE' and laps: q = np.concatenate([a.v0 for a in laps]); dv = np.concatenate([a.v - a.v0 for a in laps]); i = cKDTree(q).query(p.v)[1]; p.v = p.v + dv[i]
     # folds: shade the valleys, lift the ridges
     for p, _, _ in moved:
         if fine or p.name in ('coat', 'sleeve', 'vest', 'skirt', 'sweater', 'trousers'):
@@ -110,18 +119,19 @@ def hide(T):
     for p in T.parts:
         L = lay(p)
         if p.name in ('head', 'haircap', 'hair', 'hole', 'button', 'brow', 'lash', 'whisker') and p.name != 'head': continue
-        outer = [q for q in T.parts if q is not p and lay(q) > L and len(q.v) > 60 and q.name not in ('hair', 'haircap', 'buckle') and q.name not in ('halfbelt',)]
+        if p.name == 'coat': outer = [q for q in T.parts if q.name == 'sleeve']  # nothing of the armhole may show through the sleeve
+        else: outer = [q for q in T.parts if q is not p and lay(q) > L and len(q.v) > 60 and q.name not in ('hair', 'haircap', 'buckle') and q.name not in ('halfbelt',)]
         if not outer: continue
         o, F = 0, []
         for q in outer: F.append(q.f + o); o += len(q.v)
         m = trimesh.Trimesh(np.concatenate([q.v for q in outer]), np.concatenate(F), process=False); n = vnormals(p.v, p.f); t = norm(np.cross(n, np.where(np.abs(n[:, 1:2]) < .9, [[0, 1, 0]], [[1, 0, 0]]))); b = np.cross(n, t); c = np.zeros(len(p.v))
         for q in cone:
             D = t * q[0] + n * q[1 + 1] + b * q[1]; O = p.v - n * .010; loc, ri, _ = m.ray.intersects_location(O, D, multiple_hits=False); h = np.zeros(len(p.v)); h[ri] = np.linalg.norm(loc - O[ri], axis=1) < .11; c += h
-        c /= len(cone); A = adjacency(len(p.v), p.f); full = (c > .95).astype(float); r = max(2, int(round(.022 / (np.linalg.norm(p.v[p.f[:, 0]] - p.v[p.f[:, 1]], axis=1).mean() + 1e-6)))); e = full
+        c /= len(cone); A = adjacency(len(p.v), p.f); full = (c > .95).astype(float); r = max(2, int(round((.055 if p.name == 'coat' else .022) / (np.linalg.norm(p.v[p.f[:, 0]] - p.v[p.f[:, 1]], axis=1).mean() + 1e-6)))); e = full
         for _ in range(r): e = np.minimum(e, (A @ (e > .5) > .999).astype(float))
         s_ = c
         for _ in range(3): s_ = A @ s_
-        p.cover = np.minimum(c, s_).clip(0, 1); keep = ~(e[p.f] > .5).all(1) | (p.group == 'coat' and p.name not in ('vest', 'skirt')); gone += (~keep).sum()
+        p.cover = np.minimum(c, s_).clip(0, 1); keep = ~(e[p.f] > .5).all(1) | (p.group == 'coat' and p.name not in ('vest', 'skirt', 'coat')); gone += (~keep).sum()
         if not keep.all() and keep.any():
             u, inv = np.unique(p.f[keep], return_inverse=True); p.f = inv.reshape(-1, 3); p.v, p.W, p.tone, p.nail, p.ink, p.cover = p.v[u], p.W[u], p.tone[u], p.nail[u], p.ink[u], p.cover[u]
             if p.morph is not None: p.morph = p.morph[u]

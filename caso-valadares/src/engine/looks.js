@@ -2,17 +2,18 @@
 // weaves: 0 plain, 1 herringbone tweed, 2 twill, 3 cable knit, 4 poplin, 5 velvet, 6 satin, 7 pinstripe, 8 wool felt, 9 silk crepe, 10 fur, 11 tartan
 const W = { plain: 0, tweed: 1, twill: 2, knit: 3, poplin: 4, velvet: 5, satin: 6, pinstripe: 7, felt: 8, crepe: 9, fur: 10, tartan: 11 };
 const base = {
-  skin: [.97, 0, 0, .08], hair: [.30, 0, 0, .55], brow: [.10, 0, 0, 0], whisker: [.22, 0, 0, .3], shirt: [.98, W.poplin, 6, .02], glove: [1.02, W.poplin, 6, 0],
-  sweater: [.80, W.knit, 0, 0], trousers: [.36, W.twill, 0, 0], coat: [.56, W.tweed, 0, 0], trim: [.60, W.twill, 0, 0], satin: [.34, W.satin, 0, .9], scarf: [.92, W.knit, 2, 0], tie: [.50, W.satin, 3, .5],
-  vest: [.50, W.twill, 0, .1], dress: [.52, W.crepe, 3, .3], skirt: [.62, W.tartan, 4, 0], felt: [.50, W.felt, 0, 0], fur: [.95, W.fur, 6, 0], leather: [.20, 0, 0, .75],
+  skin: [.97, 0, 8, .08], hair: [.55, 0, 12, .55], brow: [.22, 0, 12, 0], whisker: [.34, 0, 12, .3], shirt: [.98, W.poplin, 6, .02], glove: [1.0, W.poplin, 6, 0],
+  sweater: [.80, W.knit, 6, 0], trousers: [.50, W.twill, 16, 0], coat: [.62, W.tweed, 14, 0], trim: [.66, W.twill, 14, 0], satin: [.40, W.satin, 16, .9], scarf: [.92, W.knit, 2, 0], tie: [.50, W.satin, 3, .5],
+  vest: [.50, W.twill, 16, .1], dress: [.52, W.crepe, 3, .3], skirt: [.62, W.tartan, 4, 0], felt: [.55, W.felt, 15, 0], fur: [.95, W.fur, 6, 0], leather: [.30, 0, 11, .75],
 };
+// face: [blush, shaved beard, eyeshadow], lip: colour and strength, iris: eye colour
 export const LOOKS = {
-  iris: { skinTone: .97, eye: 0 },
-  lia: { skinTone: .80, hair: [.22, 0, 0, .6], coat: [.70, W.knit, 5, 0], trim: [.62, W.knit, 5, 0], skirt: [.60, W.tartan, 4, 0], tie: [.55, W.satin, 2, .5], leather: [.26, 0, 3, .8], brow: [.06, 0, 0, 0] },
-  celeste: { skinTone: 1.0, hair: [.86, 0, 6, .35], brow: [.42, 0, 0, 0], dress: [.58, W.velvet, 3, .3], skirt: [.58, W.velvet, 3, .3], satin: [.62, W.satin, 3, 1.], leather: [.35, 0, 3, .8] },
-  otavio: { skinTone: .92, hair: [.16, 0, 0, .95], coat: [.96, W.twill, 6, 0], trim: [.9, W.twill, 6, 0], satin: [.90, W.satin, 6, .6], trousers: [.26, W.twill, 0, 0], tie: [.16, W.satin, 0, .8] },
-  severino: { skinTone: .52, hair: [.80, 0, 6, .2], brow: [.62, 0, 0, 0], coat: [.24, W.twill, 0, .1], satin: [.18, W.satin, 0, 1.], vest: [.62, W.pinstripe, 5, .1], trousers: [.30, W.pinstripe, 0, 0], tie: [.14, W.satin, 0, .8] },
-  barros: { skinTone: .86, hair: [.18, 0, 0, .4], coat: [.84, W.twill, 6, 0], trim: [.78, W.twill, 6, 0], trousers: [.38, W.twill, 0, 0], tie: [.55, W.satin, 2, .5], felt: [.44, W.felt, 5, 0] },
-  augusto: { skinTone: .98, hair: [.98, 0, 6, .2], brow: [.85, 0, 6, 0], whisker: [.98, 0, 6, .2], coat: [.52, W.velvet, 3, .4], satin: [.30, W.satin, 0, 1.], trousers: [.34, W.twill, 0, 0], tie: [.40, W.satin, 5, .6] },
+  iris: { face: [.55, 0, .16, 0], lip: [.70, .24, .24, .60], iris: [.40, .52, .66], leather: [.34, 0, 11, .8] },
+  lia: { face: [.80, 0, .10, 0], lip: [.80, .32, .30, .55], iris: [.46, .30, .14], skin: [.97, 0, 9, .08], hair: [.46, 0, 17, .45], brow: [.28, 0, 17, 0], coat: [.78, W.knit, 5, 0], trim: [.70, W.knit, 5, 0], skirt: [.60, W.tartan, 4, 0], tie: [.55, W.satin, 2, .5], leather: [.40, 0, 3, .8] },
+  celeste: { face: [.60, 0, .34, 0], lip: [.74, .12, .20, .80], iris: [.36, .56, .54], hair: [.86, 0, 13, .35], brow: [.45, 0, 13, 0], dress: [.60, W.velvet, 3, .3], skirt: [.60, W.velvet, 3, .3], satin: [.62, W.satin, 3, 1.], leather: [.40, 0, 3, .8] },
+  otavio: { face: [.75, .60, 0, 0], lip: [.72, .36, .32, .40], iris: [.40, .46, .24], hair: [.50, 0, 11, .8], brow: [.36, 0, 11, 0], whisker: [.46, 0, 11, .3], coat: [.95, W.twill, 6, 0], trim: [.9, W.twill, 6, 0], satin: [.86, W.satin, 6, .5], trousers: [.42, W.twill, 14, 0], tie: [.40, W.satin, 3, .8] },
+  severino: { face: [.35, .20, 0, 0], lip: [.56, .28, .24, .45], iris: [.32, .19, .11], skin: [.97, 0, 10, .1], hair: [.80, 0, 13, .2], brow: [.66, 0, 13, 0], coat: [.42, W.twill, 16, .1], satin: [.34, W.satin, 16, 1.], vest: [.62, W.pinstripe, 5, .1], trousers: [.52, W.pinstripe, 16, 0], tie: [.26, W.satin, 16, .8] },
+  barros: { face: [.80, .75, 0, 0], lip: [.70, .36, .30, .40], iris: [.40, .24, .12], skin: [.97, 0, 9, .08], hair: [.42, 0, 12, .4], coat: [.80, W.twill, 15, 0], trim: [.74, W.twill, 15, 0], trousers: [.50, W.twill, 11, 0], tie: [.55, W.satin, 2, .5], felt: [.50, W.felt, 11, 0] },
+  augusto: { face: [.95, .15, 0, 0], lip: [.74, .40, .38, .40], iris: [.38, .52, .66], hair: [.95, 0, 13, .2], brow: [.86, 0, 13, 0], whisker: [.95, 0, 13, .2], coat: [.56, W.velvet, 3, .4], satin: [.38, W.satin, 16, 1.], trousers: [.48, W.twill, 16, 0], tie: [.44, W.satin, 5, .6] },
 };
 export const lookOf = (who, mat) => LOOKS[who]?.[mat] || base[mat] || [.5, 0, 0, 0];

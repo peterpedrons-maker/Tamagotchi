@@ -24,6 +24,13 @@ def ao(v, n, occ, dist=.22, rays=32):
         s += f * q[1]; w += q[1]
     return 1 - s / w
 
+def still_chest(T, p):
+    """Cloth over the breastbone follows the spine only: arms that reach forward must not pinch it."""
+    w = T.pad(p.W).copy()
+    if p.mat not in ('dress', 'shirt', 'sweater', 'vest', 'coat', 'satin', 'trim', 'button', 'fur') or p.name in ('sleeve', 'cuff', 'shirtcuff'): return w
+    arm = [i for i, b in enumerate(T.B.order) if b.startswith(('upperarm', 'lowerarm', 'shoulder', 'clavicle'))]; sx = T.J('upperarm01.L')[0]; y = T.J('upperarm01.L')[1]; q = outfit.sstep(.74, .50, np.abs(p.v[:, 0]) / sx) * outfit.sstep(y + .10, y + .04, p.v[:, 1]) * (p.v[:, 2] > 0)
+    m = w[:, arm].sum(1) * q; w[:, arm] *= (1 - q)[:, None]; w[:, T.B.idx['spine02']] += m; return w
+
 def one(name):
     k, f = people.CAST[name]; B = body.build(k['spec']); T = Tailor(B, k['spec']); f(T); drape.drape(T, name == 'iris'); drape.hide(T); hb = [c for ch in T.chains if ch['kind'] == 'coat' for c in ch['bones']]; P = Pack(); lo, hi = np.array([-.75, -.1, -.75]), np.array([.75, 2.1, .75]); meta = dict(mats=MATS, morphs=list(body.MORPHS), groups={}, lo=lo.tolist(), hi=hi.tolist())
     k0 = 0; Fs = []; occ = [p for p in T.parts if p.name not in ('lash', 'brow')]
@@ -32,7 +39,9 @@ def one(name):
     for g, ps in (('body', [p for p in T.parts if p.morph is None]), ('head', [p for p in T.parts if p.morph is not None])):
         V, N, F, I, W, A, E = [], [], [], [], [], [], []; k0 = 0
         for p in ps:
-            n = outfit.vnormals(p.v, p.f); w = T.pad(p.W); i = np.argsort(-w, 1)[:, :4]; x = np.take_along_axis(w, i, 1); x /= x.sum(1, keepdims=True).clip(1e-6); x = np.round(x * 255).astype(int); x[:, 0] += 255 - x.sum(1); V.append(p.v); N.append(n); F.append(p.f + k0); k0 += len(p.v); I.append(i); W.append(x); A.append(np.c_[np.round(p.tone.clip(0, 2) * 127), np.full(len(p.v), MATS.index(p.mat)), np.round(ao(p.v, n, om) * 255), np.round(p.nail * 255)]); hipy = T.J('root')[1] + .02; low = np.clip((hipy + .05 - p.v[:, 1]) / .08, 0, 1) if p.group == 'coat' and p.mat not in ('fur',) else np.zeros(len(p.v)); E.append(np.c_[np.round(p.cover * 255), np.round(low * 255), np.full(len(p.v), 255 * (p.group == 'coat')), np.full(len(p.v), 255 * (p.name in ('sleeve', 'cuff', 'shirtcuff', 'sweater')))])
+            n = outfit.vnormals(p.v, p.f); w = still_chest(T, p); hr = getattr(p, 'hair', None)
+            if hr is not None: n = outfit.norm(n * .45 + outfit.norm(p.v - p.center) * .8)  # locks share the roundness of the head
+            i = np.argsort(-w, 1)[:, :4]; x = np.take_along_axis(w, i, 1); x /= x.sum(1, keepdims=True).clip(1e-6); x = np.round(x * 255).astype(int); x[:, 0] += 255 - x.sum(1); V.append(p.v); N.append(n); F.append(p.f + k0); k0 += len(p.v); I.append(i); W.append(x); A.append(np.c_[np.round(p.tone.clip(0, 2) * 127), np.full(len(p.v), MATS.index(p.mat)), np.round(ao(p.v, n, om) * 255), np.round(p.nail * 255)]); hipy = T.J('root')[1] + .02; low = np.clip((hipy + .05 - p.v[:, 1]) / .08, 0, 1) if p.group == 'coat' and p.mat not in ('fur',) else np.zeros(len(p.v)); E.append(np.c_[np.round(p.cover * 255), np.round(low * 255), np.full(len(p.v), 255 * (p.group == 'coat')) if hr is None else np.round(hr[:, 0] * 255), np.full(len(p.v), 255 * (p.name in ('sleeve', 'cuff', 'shirtcuff', 'sweater'))) if hr is None else np.round(hr[:, 1] * 255)])
         V, N, F, I, W, A, E = map(np.concatenate, (V, N, F, I, W, A, E)); q = np.round((V - lo) / (hi - lo) * 65535).clip(0, 65535).astype('<u2'); big = len(V) > 65535
         d = dict(n=len(V), t=len(F), pos=P.push(q), nor=P.push(np.c_[np.round(N * 127), 0 * N[:, :1]].astype('i1')), idx=P.push(F.astype('<u4' if big else '<u2').ravel()), big=big, bi=P.push(I.astype('u1')), bw=P.push(W.astype('u1')), att=P.push(A.astype('u1')), ext=P.push(E.astype('u1')))
         if g == 'head':
