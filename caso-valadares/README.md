@@ -12,7 +12,8 @@ npm run dev
 - `src/engine/looks.js`: tecidos e cores de cada pessoa.
 - `src/engine/papers.js`: cartas, fotos e bilhetes.
 - `src/engine/`: motor (`ink` traço, paletas e cor, `figure` corpo e tecidos, `motion` andar, poses e expressões, `room` cenários, `world` palco, `camera`, `nav`, `sound`).
-- `src/ui/`: telas. `coat` (um lado do casaco aberto, com bolsos, linha vermelha, caderneta, item na mão), `motes` (terra, pó e faíscas), `menus` (título, pausa, opções, planta, jornal), `kit` (botões e ícones).
+- `src/ui/`: telas. `coat` (um lado do casaco aberto, com bolsos, linha vermelha, caderneta, item na mão), `motes` (terra, pó e faíscas), `menus` (título, pausa, opções, planta, jornal), `icons` (os ícones e o emblema do jogo), `prizes` (conquistas), `kit` (botões).
+- `src/engine/shades.js`: a encenação do título (silhuetas nas janelas e o guarda-chuva).
 - `src/engine/studio.js`: a mesa de análise, onde um item gira em 3D.
 - `src/save.js`: progresso, opções e melhor resultado, guardados no navegador.
 - `src/hands.js`: o que se mexe com o dedo nos closes (quadros, portinha, gaveta, tampas, terra). As peças de cada cômodo ficam em `PARTS`, no `world.js`.
@@ -26,7 +27,11 @@ Os arquivos de `src/gen/` são gerados por `tools/` (Python: numpy, scipy, sciki
 - `items.py`: os objetos do casaco e os pontos de detalhe de cada um (cômodo `itens`).
 - `doors.py`: abre o vão das portas, monta as folhas e a passagem que mostra o cômodo vizinho.
 - `pics.cjs`: tira as fotos e retratos da família dentro do próprio jogo (com `vite preview --port 4196` rodando).
+- `shades.cjs`: recorta as silhuetas da família para as janelas do título.
 - `thumbs.cjs`: miniaturas dos itens, pessoas e cômodos para os menus. Rode depois de `pics.cjs` e de um novo build.
+
+## Publicar
+`npm run build` gera a pasta `dist/`, um site estático que roda em qualquer endereço, inclusive no GitHub Pages. `public/app.webmanifest`, os ícones e `sw.js` deixam o jogo ser instalado na tela inicial do celular e abrir sem internet depois da primeira vez.
 
 ## Como o som é gerado
 - `score.py [faixas]`: a partitura inteira, escrita em Python e tocada pelo `fluidsynth` com o banco de instrumentos MuseScore General (MIT). Gera as músicas de `public/som/`.

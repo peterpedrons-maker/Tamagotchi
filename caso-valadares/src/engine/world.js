@@ -54,7 +54,7 @@ export function createWorld(canvas, calm) {
   // ---------- entering a room ----------
   let doorArmed = false; const tmp = new V3(), tmp2 = new V3();
   W.enter = async (name, { from = null, at = null, stage = null, done = {} } = {}) => {
-    const R = await W.getRoom(name), cast = stage || R.META.people.filter(p => p.id !== 'iris'), people = await Promise.all(cast.map(async p => ({ ...p, actor: await W.getActor(p.id) }))), me = await W.getActor('iris');
+    const R = await W.getRoom(name), cast = stage || R.META.people.filter(p => p.id !== 'iris'); let n = 1; const all = cast.length + 2, got = a => { W.onLoad?.(++n / all); return a; }; W.onLoad?.(1 / all); const people = await Promise.all(cast.map(async p => ({ ...p, actor: got(await W.getActor(p.id)) }))), me = got(await W.getActor('iris')); if (R.nodes.guarda_chuva) R.nodes.guarda_chuva.visible = false;
     if (W.room) W.room.group.visible = false; for (const p of W.people) p.actor.root.visible = false; W.room = R; W.loaded[name] = R; R.group.visible = true; W.people = people; W.player = me; W.path = []; doorArmed = false; if (R.nodes.joia) R.nodes.joia.visible = !!done.vaso;
     for (const id of Object.keys(PARTS)) if (done[id]) W.act(id, true);
     for (const p of people) { p.actor.setPose(p.pose); p.actor.place(p.at[0], 0, p.at[2], p.yaw * D2R); p.actor.speed = 0; p.actor.root.visible = true; p.actor.light(R.META.lights, 0); p.actor.mo.express(p.expr || (p.pose === 'sleep' ? 'sleep' : 'neutral')); }
@@ -85,6 +85,7 @@ export function createWorld(canvas, calm) {
 
   // ---------- storm ----------
   let bolt = 9, fl = 0; function storm(dt) { bolt -= dt; if (bolt < 0) { bolt = 14 + Math.random() * 18; fl = 1; setTimeout(() => W.onThunder?.(), 500 + Math.random() * 900); } fl = Math.max(0, fl - dt * 1.5); shared.flash.value = calm ? 0 : fl * fl * .8; ink.mat.uniforms.time.value = calm ? 1 : shared.time.value; ink.mat.uniforms.flash.value = shared.flash.value; }
+  W.time = () => shared.time.value;
   W.flash = v => { fl = v; bolt = 60; };
 
   // ---------- one tick ----------

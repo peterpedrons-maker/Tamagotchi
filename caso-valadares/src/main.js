@@ -3,24 +3,26 @@ import * as THREE from 'three';
 import { createWorld } from './engine/world.js';
 import { createSound } from './engine/sound.js';
 
-import { $, el, icon, btn, tool, pic, onClick } from './ui/kit.js';
+import { $, el, icon, emblem, btn, tool, pic, onClick } from './ui/kit.js';
 import { blank, caseFile, best, options } from './save.js';
 import { POSES } from './engine/poses.js';
 import { createCoat } from './ui/coat.js';
 import { createMotes } from './ui/motes.js';
 import { createHands } from './hands.js';
 import { createMenus } from './ui/menus.js';
+import { createPrizes } from './ui/prizes.js';
+import { createShades, holdUmbrella } from './engine/shades.js';
 
 const V3 = THREE.Vector3, params = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = params.has('still');
-const S = createSound(); let W; onClick(() => S.click());
+const S = createSound(); let W, prizes; onClick(() => S.click());
 
 // ---------- progress ----------
-let G = blank(C.start); const save = () => caseFile.set(G);
+let G = blank(C.start); const save = () => { caseFile.set(G); prizes?.check(G); };
 const has = id => G.clues.includes(id) || G.notes.includes(id), entry = id => C.clues[id] || C.notes[id], ready = id => !C.clues[id]?.after || G.done[id], name = id => { const e = entry(id); return G.done[id] && e.item || e.title; };
 // what the bag, the menus and this file share
 const X = { C, S, calm: calm || still, has, entry, ready, name, save, toast, overlay, goal, get G() { return G; }, get W() { return W; }, get state() { return state; }, begin: f => begin(f), title: () => title(), travel: r => travel(r), bagBack() { state = 'walk'; }, wear: on => wear(on) };
 const motes = X.motes = createMotes(calm || still);
-const bag = X.bag = createCoat(X), menus = createMenus(X);
+const bag = X.bag = createCoat(X); prizes = X.prizes = createPrizes(X); const menus = createMenus(X);
 let toastT; function toast(t, id) { const T = $('toast'); T.replaceChildren(...(id ? [bag.thumb(id)] : []), el('span', '', t)); T.classList.toggle('pic', !!id); T.onclick = id && C.clues[id] ? () => { if (state === 'walk' && !busy) { T.hidden = true; bag.exam(id, G.clues, null); } } : null; T.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { T.hidden = true; }, 3600); }
 const badge = () => { const n = bag.fresh(); $('badge').hidden = !n; $('badge').textContent = n; };
 function gain(kind, id, quiet) { if (!id || G[kind].includes(id)) return false; G[kind].push(id); save(); badge(); if (!quiet) { toast((kind === 'clues' ? 'Nova prova: ' : 'Anotado: ') + name(id), id); S.found(kind === 'clues'); } return true; }
@@ -66,11 +68,13 @@ function use(t) {
   if (d < (t.kind === 'door' ? 1.0 : 1.9) || W.going === t) return go(); W.going = t; const q = W.people.find(q => q.id === t.id); let [x, , z] = t.at; if (q) { const y = q.yaw * Math.PI / 180; x += Math.sin(y) * .95; z += Math.cos(y) * .95; } W.goTo(x, z, () => { W.going = null; go(); });
 }
 async function travel(to, opt = {}) {
-  if (busy) return; busy = true; const from = W.room?.name; HUD(false); closePanel(); hands.left(); S.fx(from && from !== 'fachada' ? 'porta' : 'portasai', { v: .9 }); await dark(true); const slow = setTimeout(() => loading(to), 450);
+  if (busy) return; busy = true; const from = W.room?.name; HUD(false); if (umbrella) rain(false); closePanel(); hands.left(); S.fx(from && from !== 'fachada' ? 'porta' : 'portasai', { v: .9 }); await dark(true); const slow = setTimeout(() => loading(to), 450);
   try { await W.enter(to, { from, done: G.done, ...opt }); } catch (e) { console.error(e); clearTimeout(slow); $('load').hidden = true; busy = false; dark(false); toast('Não consegui abrir este cômodo. Tente de novo.'); if (W.room && from !== 'fachada') walkMode(); return; }
   clearTimeout(slow); $('load').hidden = true; W.going = null; if (!opt.stage) S.room(to); G.room = to; if (!opt.stage) save(); taken(); busy = false; dark(false); if (!opt.stage) { walkMode(); banner(C.rooms[to]); } preload();
 }
-function loading(to) { const t = C.tips[Math.floor(Math.random() * C.tips.length)]; $('load').replaceChildren(...(to ? [pic('rooms', to, 'bg')] : []), el('div', 'in', el('h2', '', to ? C.rooms[to] : C.title), el('i', 'bar'), el('p', '', t))); $('load').hidden = false; }
+function loading(to) { const t = C.tips[Math.floor(Math.random() * C.tips.length)]; $('load').replaceChildren(...(to ? [pic('rooms', to, 'bg')] : []), el('div', 'in', emblem(), el('h2', '', to ? C.rooms[to] : C.title), el('i', 'bar', el('b')), el('p', '', t))); progress(loaded); $('load').hidden = false; }
+let loaded = 0; const progress = f => { loaded = f; const b = document.querySelector('#load .bar b'); if (b) b.style.width = Math.round(12 + 88 * f) + '%'; };
+const cine = on => document.body.classList.toggle('cine', on);
 let banT; function banner(t) { const b = $('banner'); b.replaceChildren(el('span', '', t)); b.hidden = false; clearTimeout(banT); banT = setTimeout(() => { b.hidden = true; }, still ? 1 : 2600); }
 let pre = false; async function preload() { if (pre || still) return; pre = true; await wait(1500); for (const r of W.room.META.doors.map(d => d.to)) if (!W.rooms[r]) { try { const m = await W.getRoom(r); for (const p of m.META.people) await W.getActor(p.id); } catch { /* retried on entry */ } await wait(400); } pre = false; }
 
@@ -186,23 +190,28 @@ function accuse() {
   converse(B, A.ask, names);
 }
 async function finale(slips = 0) {
-  const stars = Math.max(1, 3 - Math.min(1, G.miss) - Math.min(1, slips)); await travel('biblioteca', { stage: C.stage, at: [.6, 2.2, Math.PI] }); state = 'end'; HUD(false); S.music('acusacao', .8); S.thunder(1); let i = 0, last = '';
+  const stars = Math.max(1, 3 - Math.min(1, G.miss) - Math.min(1, slips)); await travel('biblioteca', { stage: C.stage, at: [.6, 2.2, Math.PI] }); state = 'end'; cine(true); HUD(false); S.music('acusacao', .8); S.thunder(1); let i = 0, last = '';
   const next = () => { if (i >= C.ending.length) return result(stars); const [who, mood, text] = C.ending[i++]; if (i - 1 === C.finalMusicAt) S.music('final', 2.5); if (who !== 'iris') W.people.forEach(p => { if (p.id !== who) p.actor.mo.express('neutral'); }); speak(who, [mood, text], [btn('Continuar', next, 'go')]); if (who !== 'iris' && who !== last) { face(who, ['barros', 'lia'].includes(who) ? -.28 : .28, i === 1); last = who; } }; next();
 }
 function result(stars) {
   G.solved = Math.max(G.solved, stars); save(); S.music('final'); S.fx('jornal'); W.mode = 'close'; W.cam.shot(new V3(2.6, 1.75, 2.7), new V3(-1.0, 1.0, .9), 46, 0, 1.6); 
-  best.set(stars); closePanel(); state = 'news'; menus.news(stars, () => title());
+  best.set(stars); cine(false); closePanel(); state = 'news'; menus.news(stars, () => title());
 }
 
 // ---------- title and opening ----------
+let umbrella = false, shades = null, splash = !still; const rain = on => { umbrella = on; if (W.rooms.fachada && shades) shades.show(on); if (on) { W.room.nodes.guarda_chuva.visible = true; W.player.setPose('umbrella'); W.glance = W.camera.position; } else W.glance = null; };
 async function title() {
-  busy = true; HUD(false); closePanel(); await dark(true); await W.enter('fachada', { at: [.35, 4.1, 172 * Math.PI / 180] }); S.room('fachada'); state = 'title'; W.mode = 'close'; orbit = 0; $('title').hidden = false; menus.title(); $('load').hidden = true; busy = false; dark(false); titleCam(0); W.cam.snap(); W.getRoom('hall').catch(() => 0);
+  busy = true; HUD(false); closePanel(); cine(false); await dark(true); await W.enter('fachada', { at: [.95, 4.9, .10] }); shades ||= createShades(W.room, calm); rain(true); S.room('fachada'); state = 'title'; W.mode = 'close'; orbit = 0; const T = $('title'); T.hidden = false; T.classList.toggle('wait', splash); menus.title(); $('load').hidden = true; busy = false; titleCam(0); W.cam.snap(); dark(false); W.getRoom('hall').catch(() => 0);
+  if (splash) { const go = e => { if (e.type === 'keydown' && !['Enter', 'Space'].includes(e.code)) return; e.preventDefault(); removeEventListener('keydown', go); T.removeEventListener('click', go); splash = false; T.classList.remove('wait'); S.start(); S.fx('novocaso', { v: .7, jitter: 0 }); W.flash(1); S.thunder(.7); setTimeout(() => $('titleMenu').querySelector('button')?.focus({ preventScroll: true }), 60); }; T.addEventListener('click', go); addEventListener('keydown', go); }
 }
-let orbit = 0; function titleCam(dt) { orbit += dt; const s = calm ? 0 : Math.sin(orbit * .10), p = innerWidth / innerHeight < .8; W.cam.shot(new V3(-1.1 + s * .7, 1.25, p ? 8.6 : 8.0), new V3(-.1 + s * .15, p ? 3.7 : 2.9, -1), p ? 44 : 50, 0, 3); }
+// she stands under her umbrella, the house behind her; a wide screen leaves the left for the menu
+let orbit = 0; function titleCam(dt) { orbit += dt; const s = calm ? 0 : Math.sin(orbit * .16), p = innerWidth / innerHeight < .8; if (p) W.cam.shot(new V3(.62 + s * .16, 1.15, 8.7), new V3(.62 + s * .04, 1.62, 0), 44, 0, 3); else if (innerHeight < 460) W.cam.shot(new V3(1.10 + s * .1, 1.15, 7.7), new V3(1.12, 1.62, 0), 42, 0, 3); else W.cam.shot(new V3(-.05 + s * .18, 1.12, 7.9), new V3(-.15 + s * .05, 1.86, 0), 42, 0, 3); }
+/** the chapter's title card; a tap moves on */
+const card = () => new Promise(done => { const K = $('card'); K.replaceChildren(el('div', 'in', emblem(), el('p', 'n', C.chapter), el('h2', '', C.title), el('p', 'd', 'Minas Gerais, 1957'))); K.hidden = false; let end = () => { end = () => 0; K.classList.add('off'); setTimeout(() => { K.hidden = true; K.classList.remove('off'); done(); }, calm ? 0 : 420); }; K.onclick = () => end(); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => end(), 3400))); });
 async function begin(fresh) {
   if (busy) return; S.start(); S.fx('novocaso', { v: .8, jitter: 0 }); const old = caseFile.get(); $('title').hidden = true; if (!fresh && old?.began && !old.solved) { G = { ...blank(C.start), ...old }; const r = G.room === 'fachada' ? C.start : G.room; return travel(r); }
-  G = blank(C.start); lastGoal = ''; W.resetParts(); state = 'intro'; let i = 0; const shots = [[[-2.6, 1.0, 10], [0, 3.6, -3], 44], [[3.4, 2.2, 3.6], [-.6, 3.1, -4], 46], [[1.25, 1.55, 3.0], [.3, 1.35, 4.1], 32], [[-.75, 1.62, 5.9], [.7, 2.2, -4], 46]];
-  const next = () => { if (i >= C.intro.length) { G.began = true; save(); return travel(C.start, { from: null, at: [.4, 3.3, Math.PI] }).then(() => { $('hint').textContent = W.coarse ? 'Use o direcional para andar, arraste para olhar em volta e toque nos símbolos.' : 'Ande com WASD ou clique no chão. Arraste para olhar em volta e clique nos símbolos.'; $('hint').hidden = false; setTimeout(() => { $('hint').hidden = true; }, 11000); }); } const [e, l, f] = shots[i]; panel(i ? '' : C.chapter, i ? '' : C.title, C.intro[i++], [btn(i === C.intro.length ? 'Entrar no casarão' : 'Continuar', next, 'go', i === C.intro.length ? 'door' : 'next'), ...(i === 1 ? [btn('Pular', () => { i = C.intro.length; next(); }, 'half')] : [])]); W.cam.shot(new V3(...e), new V3(...l), f, lift(), 1.4); }; next();
+  G = blank(C.start); lastGoal = ''; W.resetParts(); state = 'intro'; if (!still) await card(); cine(true); let i = 0; const shots = [[[-2.6, 1.0, 10], [0, 3.6, -3], 44], [[3.4, 2.2, 3.6], [-.6, 3.1, -4], 46], [[1.25, 1.55, 3.0], [.3, 1.35, 4.1], 32], [[-.75, 1.62, 5.9], [.7, 2.2, -4], 46]];
+  const next = () => { if (i >= C.intro.length) { G.began = true; save(); cine(false); return travel(C.start, { from: null, at: [.4, 3.3, Math.PI] }).then(() => { $('hint').textContent = W.coarse ? 'Use o direcional para andar, arraste para olhar em volta e toque nos símbolos.' : 'Ande com WASD ou clique no chão. Arraste para olhar em volta e clique nos símbolos.'; $('hint').hidden = false; setTimeout(() => { $('hint').hidden = true; }, 11000); }); } const [e, l, f] = shots[i]; panel(i ? '' : C.chapter, i ? '' : C.title, C.intro[i++], [btn(i === C.intro.length ? 'Entrar no casarão' : 'Continuar', next, 'go', i === C.intro.length ? 'door' : 'next'), ...(i === 1 ? [btn('Pular', () => { i = C.intro.length; next(); }, 'half')] : [])]); W.cam.shot(new V3(...e), new V3(...l), f, lift(), 1.4); }; next();
 }
 
 // ---------- input ----------
@@ -231,13 +240,16 @@ const nearest = () => { const p = W.player.root.position; let best = null, bd = 
 let lastNear = null; function drawMarks() { const near = nearest(), p = W.player.root.position, [w, h] = W.size(); for (const t of targets) { const q = W.project(t.at), D = t.kind === 'door' && W.room.META.doors.find(d => d.to === t.id), c = W.camera.position, y = D ? D.yaw * Math.PI / 180 : 0, front = !D || (c.x - t.at[0]) * Math.sin(y) + (c.z - t.at[2]) * Math.cos(y) > .1; /* seen from behind its own wall, a door has no marker */ const ok = front && q.ok && q.x > -20 && q.x < w + 20 && q.y > 100 && q.y < h + 10; t.b.style.visibility = ok ? '' : 'hidden'; if (ok) t.b.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`; if (ok) { const s = t.b.lastChild, half = (s._w ||= s.offsetWidth) / 2 + 8; s.style.marginLeft = (q.x < half ? half - q.x : q.x > w - half ? w - half - q.x : 0) + 'px'; } t.b.classList.toggle('near', t === near); t.b.classList.toggle('far', Math.hypot(t.at[0] - p.x, t.at[2] - p.z) > 3.2); } if (near !== lastNear) { lastNear = near; const A = $('act'); A.hidden = !near; if (near) { A.className = near.kind; A.replaceChildren(el('i', '', icon(ICON[near.kind])), el('span', '', VERB[near.kind], el('small', '', near.b.getAttribute('aria-label')))); if (!W.coarse) A.append(el('kbd', '', 'E')); } } if (pingAt) { const q = W.project([pingAt[0], 0, pingAt[1]]); $('ping').style.transform = `translate(${q.x}px,${q.y}px)`; } }
 const hidden = () => !peek && ['bag', 'map', 'pause', 'news'].includes(state); // nothing moves behind a full screen
 function frame(dt) {
-  fade += Math.sign(fadeTo - fade) * Math.min(Math.abs(fadeTo - fade), dt * 3); W.ink.mat.uniforms.fade.value = fade; S.tick(); motes.tick(dt); hands.tick(dt); if (state === 'exam') return bag.tick(dt); if (!W.room || hidden()) return; if (state === 'walk') G.time += dt; const k = c => keys.has(c) ? 1 : 0, on = state === 'walk' && !busy; W.input.x = on ? stick.x + k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') : 0; W.input.y = on ? stick.y + k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') : 0; W.input.run = keys.has('ShiftLeft') || keys.has('ShiftRight'); if (state !== 'walk') keys.clear();
-  if (state === 'title') titleCam(dt); if (turnTo !== null && W.player) { const a = W.player, d = Math.atan2(Math.sin(turnTo - a.heading), Math.cos(turnTo - a.heading)); a.heading += d * (1 - Math.exp(-dt * 11)); moveCoat(dt); } W.tick(dt); chatter(dt); if (state === 'walk') drawMarks();
+  fade += Math.sign(fadeTo - fade) * Math.min(Math.abs(fadeTo - fade), dt * 2.5); W.ink.mat.uniforms.fade.value = fade; S.tick(); motes.tick(dt); hands.tick(dt); if (state === 'exam') return bag.tick(dt); if (!W.room || hidden()) return; if (state === 'walk') G.time += dt; const k = c => keys.has(c) ? 1 : 0, on = state === 'walk' && !busy; W.input.x = on ? stick.x + k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') : 0; W.input.y = on ? stick.y + k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') : 0; W.input.run = keys.has('ShiftLeft') || keys.has('ShiftRight'); if (state !== 'walk') keys.clear();
+  if (umbrella && W.room.nodes.guarda_chuva) { shades.tick(dt); holdUmbrella(W.room.nodes.guarda_chuva, W.player, W.time()); } if (state === 'title') titleCam(dt); if (turnTo !== null && W.player) { const a = W.player, d = Math.atan2(Math.sin(turnTo - a.heading), Math.cos(turnTo - a.heading)); a.heading += d * (1 - Math.exp(-dt * 11)); moveCoat(dt); } W.tick(dt); chatter(dt); if (state === 'walk') drawMarks();
 }
 (async () => {
   try {
-    W = createWorld(canvas, calm); W.onStep = () => S.step(W.player.speed > 2); W.onThunder = () => S.thunder(); W.onDoor = to => { if (state === 'walk' && !busy) travel(to); }; addEventListener('resize', () => { W.resize(); if (state === 'exam' || state === 'bag') bag.layout(); else if (state !== 'walk' && !$('panel').hidden) W.cam.s.wantShift = lift(); }); W.resize(); menus.apply(); fade = 1; for (const t of document.querySelectorAll('[data-ic]')) t.prepend(icon(t.dataset.ic)); for (const k of ['pointerdown', 'pointerup', 'keydown']) addEventListener(k, () => S.start(), { capture: true }); addEventListener('visibilitychange', () => { if (document.hidden && G.began && !G.solved) save(); });
-    if (!params.has('bare')) await title(); $('load').hidden = true; window.__p = { W, C, S, hands, motes, frame, render: W.render, get G() { return G; }, set G(v) { G = v; }, travel, look, talk, bag, menus, options, begin, title, finale, face, speak, accuse, walkMode, wear, dark, THREE, get state() { return state; }, set state(v) { state = v; } };
+    W = createWorld(canvas, calm); W.onLoad = progress; if (calm) W.ink.mat.uniforms.hole.value = 0; W.onStep = () => S.step(W.player.speed > 2); W.onThunder = () => S.thunder(); W.onDoor = to => { if (state === 'walk' && !busy) travel(to); }; addEventListener('resize', () => { W.resize(); if (state === 'exam' || state === 'bag') bag.layout(); else if (state !== 'walk' && !$('panel').hidden) W.cam.s.wantShift = lift(); }); W.resize(); menus.apply(); fade = 1; for (const e of document.querySelectorAll('.emb:empty')) e.replaceWith(emblem()); for (const t of document.querySelectorAll('[data-ic]')) t.prepend(icon(t.dataset.ic)); for (const k of ['pointerdown', 'pointerup', 'keydown']) addEventListener(k, () => S.start(), { capture: true }); addEventListener('visibilitychange', () => { if (document.hidden && G.began && !G.solved) save(); });
+    if (!params.has('bare')) await title(); $('load').hidden = true; window.__p = { W, C, S, hands, motes, frame, render: W.render, get G() { return G; }, set G(v) { G = v; }, travel, look, talk, bag, menus, options, begin, title, finale, face, speak, accuse, walkMode, wear, dark, card, loading, prizes, save, THREE, get state() { return state; }, set state(v) { state = v; } };
     if (still) return; let last = 0; const loop = t => { requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; const dt = Math.min(.05, raw || .016); if (raw < .5) W.pace(raw); frame(dt); if (peek || !['bag', 'map', 'news'].includes(state)) W.render(); }; requestAnimationFrame(loop);
   } catch (e) { console.error(e); $('load').hidden = true; $('err').hidden = false; $('err').textContent = 'Não consegui montar o casarão neste navegador. Atualize o navegador ou abra em outro aparelho.'; }
 })();
+
+// installed from its own web address the game also opens offline
+if (location.hostname.endsWith('.github.io') && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => 0);

@@ -48,10 +48,10 @@ export function createInk(renderer) {
   const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
   const target = new THREE.WebGLRenderTarget(4, 4, { count: 2, type: THREE.HalfFloatType, ...near, depthBuffer: true }), drawn = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...PAINT, tTone: { value: target.textures[0] }, tGeo: { value: target.textures[1] }, px: { value: new THREE.Vector2() }, line: { value: 1 }, fade: { value: 0 }, vign: { value: 1 }, sepia: { value: 0 }, plain: { value: 0 }, rainy: { value: 0 }, studio: { value: 0 }, time: { value: 0 }, flash: { value: 0 } },
+    uniforms: { ...PAINT, tTone: { value: target.textures[0] }, tGeo: { value: target.textures[1] }, px: { value: new THREE.Vector2() }, line: { value: 1 }, fade: { value: 0 }, hole: { value: 1 }, vign: { value: 1 }, sepia: { value: 0 }, plain: { value: 0 }, rainy: { value: 0 }, studio: { value: 0 }, time: { value: 0 }, flash: { value: 0 } },
     vertexShader: VERT,
     fragmentShader: /* glsl */`
-      varying vec2 vUv; uniform sampler2D tTone, tGeo, tRamp; uniform vec2 px; uniform float line, plain, fade, vign, sepia, rainy, studio, time, flash;
+      varying vec2 vUv; uniform sampler2D tTone, tGeo, tRamp; uniform vec2 px; uniform float line, plain, fade, hole, vign, sepia, rainy, studio, time, flash;
       vec3 rampAt(float r, float t) { return texture2D(tRamp, vec2((.5 + clamp(t, 0., 1.) * ${SW - 1}.) / ${SW}., (r + .5) / ${RAMPS.length}.)).rgb; }
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + 1.), f.x), f.y); }
@@ -76,7 +76,10 @@ export function createInk(renderer) {
         if (rainy > .5) { float v = 0.; for (int i = 0; i < 3; i++) { float k = 26. + float(i) * 22.; vec2 r = vec2(vUv.x * asp + vUv.y * .06, vUv.y) * vec2(k, k * .13); float cx = floor(r.x); r.y += time * (5. - float(i)) + h21(vec2(cx, float(i))) * 17.; v += step(.80, h21(vec2(cx, floor(r.y)))) * smoothstep(.07, .02, abs(fract(r.x) - .5)) * smoothstep(0., .5, fract(r.y)) * step(fract(r.y), .8) * (.30 - float(i) * .07); } col += vec3(.62, .70, .95) * v * (isChar ? .5 : 1.); }
         vec2 q = vUv - .5; float vg = vign * smoothstep(.30, .85, length(q * vec2(.9, 1.))); col = mix(col, col * vec3(.40, .36, .52), vg * .85);
         if (sepia > .5) col = rampAt(6., luma(col)); if (plain > .5) col = vec3(luma(col));
-        gl_FragColor = vec4(mix(col, plain > .5 ? vec3(0.) : INK, fade), 1.);
+        // between rooms the picture closes to a keyhole, and opens from one
+        if (fade > 0. && hole > .5) { float s = 7.2 * pow(1. - fade, 2.3); vec2 q = (vUv - .5) * vec2(px.y / px.x, 1.); q.y -= .03; float hw = mix(.155, .070, clamp((q.y / max(s, 1e-3) + .52) / .46, 0., 1.)) * s; float c = length(q) - .20 * s, k = max(abs(q.x) - hw, max(q.y, -q.y - .52 * s)); float d = min(c, k), w = px.y * 1.2; vec3 rim = mix(vec3(.94, .70, .33), vec3(.42, .20, .10), smoothstep(.0, .022, d)); vec3 plate = mix(rim, INK, smoothstep(.020 - w, .020 + w, d)); col = s < .02 ? INK : mix(col, plate, smoothstep(-w, w, d)); }
+        else col = mix(col, plain > .5 ? vec3(0.) : INK, fade);
+        gl_FragColor = vec4(col, 1.);
       }`, ...FLAT,
   });
   // edge smoothing (a compact FXAA)

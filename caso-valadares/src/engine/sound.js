@@ -56,6 +56,7 @@ export function createSound() {
     click() { fx('botao', { v: .55, air: .05 }); }, tap() { fx('toque', { v: .6, air: .05 }); }, page() { fx('vira', { v: .7 }); }, paper() { fx('papel', { v: .8 }); },
     /** The sound of taking a given piece of evidence. */
     grab(id) { fx(TOUCH[id] || 'papel', { v: .8 }); }, pocket() { fx('bolso', { v: .9 }); },
+    prize() { duck(.5, 1.4); fx('achado', { v: .7, rate: 1.18, jitter: 0, air: .12 }); },
     found(big) { duck(.45, big ? 1.6 : 1); fx(big ? 'achado' : 'anotado', { v: .8, jitter: 0, air: .1 }); }, detail() { duck(.55, 1); fx('detalhe', { v: .8, jitter: 0, air: .1 }); }, wrong() { duck(.4, 1.2); fx('errado', { v: .8, jitter: 0 }); }, solved() { duck(.2, 3.6); fx('conclusao', { v: 1, jitter: 0, air: .1 }); },
     /** Everyone has an instrument. It answers when they start talking or when their mood turns. */
     voice(who, mood) { const k = `${who}_${mood === 'sleep' ? 'neutral' : mood}`, n = ac ? ac.currentTime : 0; if (k === lastWho && n - talkAt < 9) return; lastWho = k; talkAt = n; fx(k, { v: .62, jitter: .01, air: .22, late: .12 }); },
