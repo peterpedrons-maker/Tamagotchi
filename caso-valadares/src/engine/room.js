@@ -4,15 +4,20 @@ import { OUT, PAINT, GLASS } from './ink.js';
 import { unpack } from './unpack.js';
 import { loadNav } from './nav.js';
 import { paperTexture } from './papers.js';
+import { REFLECT, findMirrors } from './reflect.js';
 const ROOMS = import.meta.glob('../gen/room_*.js');
 
+// how much each floor shines (engine/reflect.js draws what it shows)
+const GLOSS = { hall: 1, salao: .85, jardim: 1, biblioteca: .6, cozinha: .55, quarto: .5 };
+
 export async function loadRoom(name, shared) {
-  const [{ META, DATA }, nav] = await Promise.all([ROOMS[`../gen/room_${name}.js`](), loadNav(name)]); const buf = await unpack(DATA); const group = new THREE.Group(), nodes = {}, lo = META.lo, hi = META.hi;
-  const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, time: shared.time, flash: shared.flash, camPosW: shared.camPos, cut: shared.cut, torch: shared.torch, hs: { value: new THREE.Vector2(META.size[0] / 2, META.size[1] / 2) }, gain: { value: name === 'fachada' ? 1.25 : 1.5 }, tPaper: { value: null }, outside: { value: name === 'fachada' ? 1 : 0 }, studio: { value: name === 'itens' ? 1 : 0 }, brush: shared.brush || { value: new THREE.Vector4(0, 0, 0, 0) }, powder: shared.powder || { value: 0 } }; if (name === 'itens') uniforms.hs.value.set(1e4, 1e4);
+  const [{ META, DATA }, nav] = await Promise.all([ROOMS[`../gen/room_${name}.js`](), loadNav(name)]); const buf = await unpack(DATA); const group = new THREE.Group(), nodes = {}, lo = META.lo, hi = META.hi, mirrors = [];
+  const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, time: shared.time, flash: shared.flash, camPosW: shared.camPos, cut: shared.cut, torch: shared.torch, hs: { value: new THREE.Vector2(META.size[0] / 2, META.size[1] / 2) }, gain: { value: name === 'fachada' ? 1.25 : 1.5 }, tPaper: { value: null }, outside: { value: name === 'fachada' ? 1 : 0 }, studio: { value: name === 'itens' ? 1 : 0 }, ...(shared.reflect || REFLECT()), brush: shared.brush || { value: new THREE.Vector4(0, 0, 0, 0) }, powder: shared.powder || { value: 0 } }; if (name === 'itens') uniforms.hs.value.set(1e4, 1e4);
   const mat = envMaterial(META, uniforms), mats = [mat];
   for (const [key, g] of Object.entries(META.groups)) {
     const geo = new THREE.BufferGeometry(), p = new Uint16Array(buf, g.pos, g.n * 3), pos = new Float32Array(g.n * 3); for (let i = 0; i < pos.length; i++) pos[i] = lo[i % 3] + p[i] / 65535 * (hi[i % 3] - lo[i % 3]);
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buf, g.nor, g.n * 4), 4, true)); geo.setAttribute('att', new THREE.BufferAttribute(new Uint8Array(buf, g.att, g.n * 4), 4)); geo.setAttribute('lit', new THREE.BufferAttribute(new Uint8Array(buf, g.lit, g.n * 4), 4, true)); geo.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(buf, g.uv, g.n * 2), 2, true)); geo.setIndex(new THREE.BufferAttribute(new (g.big ? Uint32Array : Uint16Array)(buf, g.idx, g.t * 3), 1));
+    mirrors.push(...findMirrors(pos, new Uint8Array(buf, g.att, g.n * 4), geo.index.array, META.mats.indexOf('mirror')));
     let m = mat; const [base, parent] = key.split('@'); if (base.startsWith('tex_')) { m = envMaterial(META, { ...uniforms, tPaper: { value: paperTexture(base.slice(4)) } }); mats.push(m); }
     const mesh = new THREE.Mesh(geo, m); mesh.receiveShadow = true; const clear = splitGlass(geo, META, new Uint8Array(buf, g.att, g.n * 4)); let pane = null;
     if (clear) { pane = new THREE.Mesh(clear, m); pane.renderOrder = 5; pane.receiveShadow = true; mesh.add(pane); }
@@ -20,7 +25,7 @@ export async function loadRoom(name, shared) {
     if (pane) { pane.material = envMaterial(META, m.uniforms, true); mats.push(pane.material); }
   }
   for (const [k, n] of Object.entries(nodes)) { const up = n.parent && Object.keys(nodes).find(q => q.split('@')[0] === n.parent); if (up) { const a = META.groups[k].pivot, b = META.groups[up].pivot; n.obj.position.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]); nodes[up].obj.add(n.obj); } else group.add(n.obj); }
-  return { name, group, nodes: Object.fromEntries(Object.entries(nodes).map(([k, n]) => [k, n.obj])), META, nav, mats, uniforms, dispose() { group.removeFromParent(); group.traverse(o => o.geometry?.dispose()); mats.forEach(m => m.dispose()); } };
+  return { name, group, nodes: Object.fromEntries(Object.entries(nodes).map(([k, n]) => [k, n.obj])), META, nav, mirrors, gloss: GLOSS[name] || 0, mats, uniforms, dispose() { group.removeFromParent(); group.traverse(o => o.geometry?.dispose()); mats.forEach(m => m.dispose()); } };
 }
 
 // glass and lace are drawn after everything else, blended
@@ -60,7 +65,7 @@ function envMaterial(META, uniforms, clear = false) {
       #include <shadowmap_pars_fragment>
       #include <shadowmask_pars_fragment>
       ${OUT}
-      uniform float time, flash, gain, outside, studio, powder; uniform vec3 camPosW; uniform vec4 cut, torch; uniform vec2 hs; uniform sampler2D tPaper;
+      uniform float time, flash, gain, outside, studio, powder; uniform vec3 camPosW; uniform vec4 cut, torch; uniform vec2 hs; uniform sampler2D tPaper, tMir[2], tFloor; uniform vec4 mirO[2], mirU[2], mirV[2]; uniform mat4 floorM; uniform float floorK;
       varying vec3 vP, vN, vW, vNo; varying vec2 vUv, vL; varying float vTone, vAO, vZ; flat varying float vMat, vId;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
@@ -86,7 +91,7 @@ function envMaterial(META, uniforms, clear = false) {
         if (outside < .5) { vec2 c = camPosW.xz, l = hs - .50; if (c.x > hs.x && vW.x > l.x || c.x < -hs.x && vW.x < -l.x || c.y > hs.y && vW.z > l.y || c.y < -hs.y && vW.z < -l.y) discard; }
         if (cut.w > 0. && vZ < cut.w - .45 && m != E_NIGHT) { float d = length((gl_FragCoord.xy - cut.xy) * vec2(1., .62)); if (d < cut.z * .8) discard; }
         vec3 an = abs(no); vec2 q = an.y > .7 ? vP.xz : an.x > an.z ? vec2(vP.z, vP.y) : vP.xy; float near = smoothstep(7., 1.2, vZ);
-        float see = 1., alb = .55, spec = 0., ink = 0., ramp = 0., glow = 0., w0 = 1.; vec3 H = normalize(V + vec3(.2, .9, .3)); float nh = max(dot(n, H), 0.), fr = pow(1. - max(dot(n, V), 0.), 3.);
+        float see = 1., alb = .55, spec = 0., ink = 0., ramp = 0., glow = 0., w0 = 1., shine = 0.; vec3 H = normalize(V + vec3(.2, .9, .3)); float nh = max(dot(n, H), 0.), fr = pow(1. - max(dot(n, V), 0.), 3.);
         if (m == E_PLASTER) { alb = .74 - .10 * fbm(q * 2.4); if (outside < .5) alb -= .05 * vn(q * 30.) * near; else alb = .86 - .20 * fbm(q * vec2(1.2, .5)) - .06 * vn(q * 14.); }
         else if (m == E_PAPER) { vec2 c = q * vec2(3.2, 2.2); float st = mod(floor(q.x * 6.4), 2.); c.y += .5 * mod(floor(c.x), 2.); vec2 f = fract(c) - .5; float a = atan(f.y, f.x), r = length(f * vec2(1., 1.45)); float mot = max(smoothstep(.02, -.02, r - .20 - .07 * cos(a * 6.)) - smoothstep(.02, -.02, r - .10 - .04 * cos(a * 6. + 3.14)), smoothstep(.02, -.01, length(f - vec2(.0, .36)) - .035)); alb = .37 + .07 * st; ramp = 4.; float sl = sm(abs(fract(q.x * 6.4) - .5) - .47, .01); alb -= .05 * (1. - sl); if (mot > .5) { ramp = 5.; alb = .70; } }
         else if (m == E_FLORAL) { vec2 c = q * 2.6; c.x += .5 * mod(floor(c.y), 2.); vec2 id = floor(c), f = fract(c) - .5; f += .10 * (vec2(hash(id), hash(id + 9.)) - .5); float a = atan(f.y, f.x), r = length(f); float pet = smoothstep(.02, -.02, r - .15 - .045 * abs(cos(a * 2.5))), ctr = disc(f, .045); float leaf = smoothstep(.02, -.02, length(vec2(f.x * 1.0 + f.y * .5, f.y + .24) * vec2(1., 2.6)) - .11); float st = mod(floor(q.x * 5.2), 2.); alb = .74 + .08 * st; ramp = 6.; float l2 = sm(length(vec2(f.x - f.y * .5 - .06, f.y - .20) * vec2(1., 2.6)) - .10, .01), bud = sm(length(f - vec2(.24, -.20)) - .04, .008); if (max(leaf, l2) > .5) { ramp = 4.; alb = .50; } if (bud > .5) { ramp = 3.; alb = .62; } if (pet > .5) { ramp = 3.; alb = .74 - .26 * sm(r - .085 - .02 * abs(cos(a * 2.5 + .8)), .008); } if (ctr > .5) { ramp = 5.; alb = .8; } }
@@ -133,7 +138,12 @@ function envMaterial(META, uniforms, clear = false) {
         else if (m == E_WATER) { float s = sin(length(vP.xz - vec2(.2, -1.35)) * 34. - time * 4.) * .5 + .5; alb = .40 + .22 * s; ramp = 7.; spec = .8 * pow(nh, 26.) + .5 * fr; if (vTone < .9) { alb = .62; ramp = 5.; spec = .35 * pow(nh, 40.); } /* spilled tea */ }
         else if (m == E_CAKE) { alb = 1.; ramp = 6.; glow = .10; }
         else if (m == E_BOTTLE) { alb = .30; ramp = 4.; spec = .9 * pow(nh, 26.) + .4 * fr; }
-        else if (m == E_MIRROR) { vec3 R = reflect(-V, n); float s = smoothstep(.02, .0, abs(fract((R.x + R.y * .8) * 1.7) - .5) - .16); alb = .30; glow = .16 + .22 * s + .20 * smoothstep(-.2, .8, R.y); ramp = 7.; }
+        else if (m == E_MIRROR) {
+          for (int i = 0; i < 2; i++) { vec3 d = vW - mirO[i].xyz; vec2 a = vec2(dot(d, mirU[i].xyz) / max(mirU[i].w, .01), dot(d, mirV[i].xyz) / max(mirV[i].w, .01)); if (mirO[i].w < .5 || max(abs(a.x), abs(a.y)) > 1.02 || abs(dot(d, cross(mirU[i].xyz, mirV[i].xyz))) > .02) continue;
+            vec2 u = vec2(.5 - .5 * a.x, .5 + .5 * a.y); vec3 c = i == 0 ? texture2D(tMir[0], u).rgb : texture2D(tMir[1], u).rgb; // old silvering: a touch cooler, a little worn at the rim, light sliding across the glass
+            float g = d.x * mirU[i].x + d.y * .8 + d.z * mirU[i].z + dot(V, mirU[i].xyz) * .9, rim = smoothstep(.90, 1., max(abs(a.x), abs(a.y))), worn = rim * smoothstep(.45, .8, fbm(a * 7. + 3.)); c = c * vec3(.93, .97, 1.) + vec3(.012, .016, .022); c += .045 * smoothstep(.03, .0, abs(fract(g * .55) - .5) - .10) + .03 * smoothstep(.02, .0, abs(fract(g * .55) - .30) - .015); c = mix(c, c * .62 + vec3(.05, .045, .04), worn * .7); c *= 1. - powder;
+            emitC(c, 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return; }
+          vec3 R = reflect(-V, n); float s = smoothstep(.02, .0, abs(fract((R.x + R.y * .8) * 1.7) - .5) - .16); alb = .30; glow = .16 + .22 * s + .20 * smoothstep(-.2, .8, R.y); ramp = 7.; }
         else if (m == E_IVORY) { alb = .94; ramp = 6.; spec = .3 * pow(nh, 26.); }
         else if (m == E_INK) { alb = .07; spec = .5 * pow(nh, 30.); }
         else if (m == E_BALLOON) { alb = .62; ramp = vTone < .8 ? 3. : vTone > 1.2 ? 5. : 2.; w0 = 1. / max(vTone, .1); spec = .5 * pow(nh, 30.); }
@@ -146,6 +156,10 @@ function envMaterial(META, uniforms, clear = false) {
         if (powder > .01) { float d = dot(vec2(t, .0), vec2(1., 0.)); t = mix(t, d * .34, powder); ramp = powder > .5 ? 7. : ramp; wf *= 1. - powder; } /* lights down for the fingerprint powder */
         if (m == E_BEAM) t = glow;
         ${clear ? 'emitGlass(paint(clamp(t, 0., 1.), ramp, wf * .92), see); return;' : ''}
+        if (floorK > 0. && outside < .5 && an.y > .7 && vW.y < .02) { // a waxed floor gives back the room, more so at a low angle
+          shine = m == E_CHECKER ? 1. : m == E_PARQUET ? .85 : m == E_TILE ? .8 : m == E_PLANKS ? .8 : m == E_TERRACOTTA ? smoothstep(.50, .64, fbm(vP.xz * .9 + 4.)) : 0.;
+          if (shine > 0.) { vec4 f = floorM * vec4(vW, 1.); vec2 u = f.xy / f.w + (vec2(vn(vP.xz * 7.), vn(vP.xz * 7. + 9.)) - .5) * .006; vec4 s = vec4(0.); float r = .0022 + .0022 * near; for (int i = 0; i < 6; i++) { float a = float(i) * 1.047 + .4; vec4 c = texture2D(tFloor, u + vec2(cos(a), sin(a) * 1.8) * r * (mod(float(i), 2.) + .5)); s += vec4(min(c.rgb, 1.), 1.) * step(.25, c.a); }
+            if (s.a > 0.) { vec3 c = paint(clamp(t, 0., 1.), ramp, wf * .92), g = s.rgb / s.a; float k = floorK * shine * s.a / 6. * (.20 + 1.1 * fr) * (1. - .5 * ink) * (1. - powder); emitC(mix(c, g, clamp(k, 0., .62)), ink, .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return; } } }
         emit(clamp(t, 0., 1.), ink, ramp, wf * .92, .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.);
       }`,
   });

@@ -76,6 +76,7 @@ export function createPlan(X) {
 
   // ---------- fingers ----------
   const F = new Map(); let gone = 0, gap = 0; const xy = e => { const b = view.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  view.addEventListener('touchmove', e => e.preventDefault(), { passive: false }); // the drag is ours: otherwise the browser takes it for a fling and swallows the next tap
   view.addEventListener('pointerdown', e => { if (!F.size) gone = 0; F.set(e.pointerId, xy(e)); gap = 0; });
   addEventListener('pointermove', e => { const a = F.get(e.pointerId); if (!a || !open) return; const b = xy(e), dx = b[0] - a[0], dy = b[1] - a[1]; F.set(e.pointerId, b); gone += Math.hypot(dx, dy); if (F.size === 2) { const [p, q] = [...F.values()], g = Math.hypot(p[0] - q[0], p[1] - q[1]); v.x += dx / 2; v.y += dy / 2; if (gap) zoom(g / gap, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); gap = g; gone += 9; } else if (gone > 7) { v.x += dx; v.y += dy; hold(); place(); } });
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { F.delete(e.pointerId); gap = 0; });

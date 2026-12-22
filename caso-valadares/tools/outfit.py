@@ -188,7 +188,7 @@ class Tailor:
         if bad.any() and (~bad).any(): ix = np.arange(len(r)); r[bad] = np.interp(ix[bad], ix[~bad], r[~bad], period=len(r))
         return r
 
-    def surface(s, hem, ease=.024, flare=.046, fold=1., chains=True, neck=True, waist=None, lift=.030, slim=.93):
+    def surface(s, hem, ease=.024, flare=.046, fold=1., chains=True, neck=True, waist=None, lift=.030, slim=.93, straight=0.):
         """Polar cloth surface around the torso: a skirt below the hips and, for coats, rows up to the neck."""
         NT, k = 120, s.kh; hip, yc = s.J('root')[1] + .03 * k, s.J('upperarm01.L')[1] - .10 * k; m = s.torso_mesh(); th = np.linspace(-np.pi, np.pi, NT, endpoint=False); nh = 26 if chains else max(6, int((hip - hem) / .014)); top = yc if neck else waist
         ys = np.concatenate([np.linspace(hem, hip, nh, endpoint=False), np.linspace(hip, top, 26, endpoint=False)]); el = np.radians(np.linspace(0, 74, 26)) if neck else []; O = []; D = []
@@ -202,6 +202,18 @@ class Tailor:
         R[nh:] = gaussian_filter(R[nh:], (1.4, 1.2), mode=('nearest', 'wrap')); w0 = R[nh]; long = min(1., (hip - hem) / .3)
         for j in range(nh):
             t = 1 - j / nh; wave = np.sin(th * 6 + .6) * .6 + np.sin(th * 11 + 2 + t) * .4; R[j] = w0 + (lift * sstep(0, .22, t) + flare * t + .010 * t * t) * long + (.004 + .014 * t) * t * wave * fold * long
+        if straight:  # the back hangs from the shoulder blades in one clean line: only as far out as the body needs, never a shelf over the hips
+            wb = sstep(.30, -.45, np.cos(th)) * straight; Y_ = O[:, 0, 1]; top_j = min(nh + 26, len(O)); need = np.zeros((top_j, NT)); need[nh:] = R[nh:top_j]
+            for j in range(nh):
+                if Y_[j] > s.Y(.70): need[j] = s.cast(m, O[j], D[j]) + .017
+            need[:nh] = gaussian_filter1d(need[:nh], 2.5, axis=1, mode='wrap'); off = O[:top_j, 0, 2][:, None] * np.cos(th)[None]; need = np.where(need > 0, need + off, 0); need[0] = need[:nh + 4].max(0) + .014 * k; H = np.zeros_like(need)  # measured from one upright line, because the middle of the body wanders
+            for i in range(NT):  # upper hull of the side view
+                hull = []
+                for q in zip(Y_[:top_j], need[:, i]):
+                    while len(hull) > 1 and (hull[-1][0] - hull[-2][0]) * (q[1] - hull[-2][1]) - (hull[-1][1] - hull[-2][1]) * (q[0] - hull[-2][0]) >= 0: hull.pop()
+                    hull.append(q)
+                H[:, i] = np.interp(Y_[:top_j], *zip(*hull))
+            H = gaussian_filter(H, (4.5, 2.5), mode=('nearest', 'wrap')); dip = .012 * k * np.exp(-((Y_[:top_j] - s.Y(1.02)) / (.09 * k)) ** 2)[:, None]; t_ = (1 - np.arange(top_j) / nh).clip(0, 1)[:, None]; H = H - dip + .010 * t_ * (np.sin(th * 5 + .4) * .7 + np.sin(th * 9 + 1.) * .3) * long; fade = sstep(top_j, top_j - 9, np.arange(top_j))[:, None]; R[:top_j] += (np.maximum(H - off, np.where(need > 0, need - off - .006, 0)) - R[:top_j]) * wb * fade; soft = gaussian_filter(R, (5, 3), mode=('nearest', 'wrap')); R += (soft - R) * wb * np.exp(-((np.arange(len(R)) - top_j) / 7.) ** 2)[:, None]
         S = O + D * R[..., None]; NR = len(O); s.cS, s.cth, s.nh, s.NR = S, th, nh, NR; A = np.linspace(-np.pi, np.pi, 12, endpoint=False) + np.pi / 12; lev = [nh, int(nh * .62), int(nh * .28), 0]; mine = []
         if chains:
             for a in A:
@@ -231,8 +243,8 @@ class Tailor:
         S, D, R, W = s.surface(hem, ease, flare, fold, True, False, waist, lift, 0); nR, nT = S.shape[:2]; f = grid_f(nT, nR, True); V = S.reshape(-1, 3); s.add('skirt', mat, V, orient(V, f, D.reshape(-1, 3)), W.reshape(nR * nT, -1), group='coat')
         In = S[:2] - D[:2] * .006; V = np.concatenate([S[0], In[0]]); s.add('hem', mat, V, orient(V, grid_f(nT, 2, True), np.tile([0, -1., 0], (2 * nT, 1))), np.concatenate([W[0]] * 2), tone=.7)
 
-    def coat(s, hem=.50, gap=(.150, .105, .078, .070, .062, .052), mat='coat', trim='trim', ease=.024, chains=True, lapel=(.004, .034, .078, .084, .058, .046), buttons=((1.095, .16), (1.015, .16), (.935, .16)), pockets=True, belt=True, collar=True, sleeves=True, flare=.046, name='coat', slim=.93, from_row=15, both=True):
-        hem = s.Y(hem); S, D, R, Wt = s.surface(hem, ease, flare, 1., chains, True, None, .030, slim); nh, NR = s.nh, s.NR; NT = 120; nB = Wt.shape[2]
+    def coat(s, hem=.50, gap=(.150, .105, .078, .070, .062, .052), mat='coat', trim='trim', ease=.024, chains=True, lapel=(.004, .034, .078, .084, .058, .046), buttons=((1.095, .16), (1.015, .16), (.935, .16)), pockets=True, belt=True, collar=True, sleeves=True, flare=.046, name='coat', slim=.93, from_row=15, both=True, straight=0.):
+        s.pressed = straight; hem = s.Y(hem); S, D, R, Wt = s.surface(hem, ease, flare, 1., chains, True, None, .030, slim, straight); nh, NR = s.nh, s.NR; NT = 120; nB = Wt.shape[2]
         g = np.interp(np.arange(NR), [0, nh * .5, nh, nh + 14, nh + 26, NR - 1], np.array(gap) * s.kh); nu = 100; V = np.zeros((NR, nu, 3)); W = np.zeros((NR, nu, nB)); s.edge = []
         for j in range(NR):
             r = R[j, NT // 2] * np.linalg.norm(D[j, NT // 2] * [1, 0, 1]); a0 = min(np.arcsin(np.clip(g[j] / max(r, .03), 0, .92)), 1.15); s.edge.append(a0); ang = np.linspace(a0, 2 * np.pi - a0, nu); V[j] = s.csample(j, ang); W[j] = s.csample(j, ang, 'w')

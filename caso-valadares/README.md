@@ -25,6 +25,7 @@ Os arquivos de `src/gen/` são gerados por `tools/` (Python: numpy, scipy, sciki
 - `build_people.py [nomes]`: veste cada pessoa. As roupas passam por uma simulação de pano (`drape.py`) que as assenta sobre o corpo e apaga o que ficaria escondido por baixo. Precisa dos dados do MakeHuman.
 - `build_rooms.py [nomes]`: constrói os cômodos e calcula a luz.
 - `tools/stationery.py`: gera as molduras a nanquim e a fibra do papel da interface; o resultado fica nas variáveis CSS marcadas `stationery` em `index.html`.
+- `src/engine/reflect.js`: espelhos de verdade e piso encerado. Acha sozinho todo vidro com o material `mirror`; o brilho de cada piso fica em `GLOSS`, em `src/engine/room.js`.
 - `tools/build_solids.py`: gera `src/gen/solids.js`, o contorno de tudo em que a Íris pode esbarrar. Rode depois de mudar um cenário (leva segundos). O movimento usa isso em `src/engine/nav.js`.
 - `items.py`: os objetos do casaco e os pontos de detalhe de cada um (cômodo `itens`).
 - `doors.py`: abre o vão das portas, monta as folhas e a passagem que mostra o cômodo vizinho.

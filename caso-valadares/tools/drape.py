@@ -57,6 +57,15 @@ def simulate(T, p, C, d, iters=170):
         prev = x; x = x + vel * .82; x[:, 1] -= .00016 * grav; x = solve(x, u, L, deg, 1.5); x = solve(x, bend, Lb, db, .45); x = stiff(x); x = x + (v0 - x) * K; x = C.out(x, d, hit); vel = np.clip(x - prev, -.004, .004)
     for _ in range(9 if p.name in ('shirt', 'dress') else 6 if n > 12000 else 2): x = x + .5 * (A @ x - x) * (1 - .8 * pin)[:, None]
     x = C.out(x, d)
+    if p.name == 'coat' and getattr(T, 'pressed', 0): # a well-pressed back: keep the long folds, iron out the dents
+        w = (sstep(.02, -.05, v0[:, 2] - T.zc(1.0)) * sstep(.62, .80, v0[:, 1]))[:, None]
+        for _ in range(2):
+            dv = x - v0; s_ = dv
+            for _ in range(60): s_ = .4 * s_ + .6 * (A @ s_)
+            q = v0.copy()
+            for _ in range(30): q = .5 * q + .5 * (A @ q)
+            x = x + (q + s_ - x) * w * .92; x = C.out(x, d * .7)
+        for _ in range(5): x = x + .5 * (A @ x - x) * w
     if p.name in ('dress', 'shirt', 'sweater', 'vest'): # a plain, slightly stretched front over the chest
         top = T.J('upperarm01.L')[1] - .03; cw = (sstep(top + .03, top - .02, v0[:, 1]) * sstep(top - .30, top - .24, v0[:, 1]) * sstep(.17, .13, np.abs(v0[:, 0])) * (v0[:, 2] > .0))[:, None]
         # measured on an even grid around the body, so knots in the mesh leave no trace
