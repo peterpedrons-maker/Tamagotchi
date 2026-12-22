@@ -7,7 +7,9 @@ import { unpack } from './unpack.js';
 import { lookOf } from './looks.js';
 const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), KIND = { side: 0, fringe: 1, tail: 2, held: 3, wisp: 4 };
 // [hairs per lock, segments, half width of a hair in mm, thickness of a lock in mm, waviness in mm]
-const CUT = { bob: [13, 13, .92, 5, 1.5], tail: [11, 13, .85, 4, 2.0], bun: [9, 11, .80, 3, .8], slick: [11, 11, .85, 3.5, .8], sides: [6, 5, .85, 3, 1.4], crop: [5, 5, .90, 3.5, 1.2] };
+const CUT = { bob: [13, 13, .92, 5, 1.0], tail: [11, 13, .85, 4, 2.0], bun: [9, 11, .80, 3, .8], slick: [11, 11, .85, 3.5, .8], sides: [6, 5, .85, 3, 1.4], crop: [5, 5, .90, 3.5, 1.2] };
+// How heavy hair is: how firmly it goes back to its shape, how soon it stops, and how much of the movement of the head it follows at once.
+const HOLD = 12.5, SETTLE = 17, DRAG = .80, AIR = .45;
 let file = null;
 
 const GROW = /* glsl */`
@@ -19,7 +21,7 @@ const GROW = /* glsl */`
     int g = int(hair.x + .5); float len = own.x, u = t * len * 8.999; int i = int(floor(u)); float f = u - float(i); vec3 a = node(i - 1, g), b = node(i, g), c = node(i + 1, g), d = node(i + 2, g);
     if (i == 0) a = 2. * b - c; if (i >= 8) d = 2. * c - b;
     vec3 P = .5 * (2. * b + (c - a) * f + (2. * a - 5. * b + 4. * c - d) * f * f + (3. * b - a - 3. * c + d) * f * f * f), T = normalize((c - a) + 2. * f * (2. * a - 5. * b + 4. * c - d) + 3. * f * f * (3. * b - a - 3. * c + d) + vec3(0., -1e-6, 0.));
-    vec3 o = P - ctr; o.y = max(o.y, 0.); o -= T * dot(o, T); o = normalize(o + vec3(0., 0., 1e-5)); vec3 sd = cross(T, o); float tl = t * len, stray = step(.955, hair.w), wide = own.y * mix(.85, 1., smoothstep(0., .2, t)) * mix(1., .50, tl * tl * tl) * (1. + stray * 1.1);
+    vec3 o = P - ctr; o.y = max(o.y, 0.); o -= T * dot(o, T); o = normalize(o + vec3(0., 0., 1e-5)); vec3 sd = cross(T, o); float tl = t * len, stray = step(.955, hair.w), wide = own.y * mix(.85, 1., smoothstep(0., .2, t)) * mix(1., .78, tl * tl * tl) * (1. + stray * 1.1);
     float w1 = sin(tl * 7. + hair.w * 40.) * tl, w2 = sin(tl * 11. + hair.w * 91.) * tl; P += sd * (hair.y * wide + w1 * cut.w) + o * (hair.z * cut.z * (1. - .3 * tl) + (w2 * .8 + stray * 2.2 * tl) * cut.w);
     vec3 W = (headM * vec4(P, 1.)).xyz, Tw = mat3(headM) * T, O = mat3(headM) * o, S = mat3(headM) * sd, V = ortho ? toEye : normalize(toEye - W); vec3 ax = cross(Tw, V); float q = length(ax); ax = q > .02 ? ax / q : S;
     float hw = cut.y * mix(.55, 1., smoothstep(0., .12, t)) * mix(1., .16, smoothstep(.62, 1., t)) * mix(1., .55, stray); hw = max(hw, 1.15 * distance(cameraPosition, W) * drawnH); vTg = Tw; W += ax * s * hw;
@@ -33,7 +35,7 @@ export async function growHair(who, fig, shared) {
 
   // ---- the hairs ----
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, H = [], O = [];
-  const order = [...Array(n).keys()]; for (const i of order) { const kind = info[i * 4 + 2], w = info[i * 4] * 1e-4, m = kind === KIND.wisp ? 2 : Math.max(3, Math.round(cut[0] * clamp(w / .009, .6, 1.2))); for (let j = 0; j < m; j++) { const x = (j + .5) / m * 2 - 1 + (rnd() - .5) * .9 / m; H.push(i, x, (rnd() * 2 - 1) * Math.sqrt(Math.max(0, 1 - x * x * .8)), rnd()); O.push(1 - Math.pow(rnd(), 2.2) * (kind === KIND.held ? .10 : kind === KIND.tail ? .14 : .20), w, info[i * 4 + 1] / 127 * (.86 + .28 * rnd())); } }
+  const order = [...Array(n).keys()]; for (const i of order) { const kind = info[i * 4 + 2], w = info[i * 4] * 1e-4, m = kind === KIND.wisp ? 2 : Math.max(3, Math.round(cut[0] * clamp(w / .009, .6, 1.2))); for (let j = 0; j < m; j++) { const x = (j + .5) / m * 2 - 1 + (rnd() - .5) * .9 / m; H.push(i, x, (rnd() * 2 - 1) * Math.sqrt(Math.max(0, 1 - x * x * .8)), rnd()); O.push(1 - Math.pow(rnd(), 2.2) * (kind === KIND.held ? .10 : kind === KIND.tail ? .14 : .09), w, info[i * 4 + 1] / 127 * (.86 + .28 * rnd())); } }
   // shuffled, so that a lighter picture can simply draw fewer of them
   const N = O.length / 3, perm = [...Array(N).keys()]; for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
   const HA = new Float32Array(N * 4), OA = new Float32Array(N * 3); perm.forEach((p, i) => { for (let k = 0; k < 4; k++) HA[i * 4 + k] = H[p * 4 + k]; for (let k = 0; k < 3; k++) OA[i * 3 + k] = O[p * 3 + k]; });
@@ -81,15 +83,15 @@ export async function growHair(who, fig, shared) {
     M.multiplyMatrices(B.head.matrixWorld, headInv); mine.headM.value.copy(M); if (idle) { if (ready) { calm(); ready = false; } return; }
     if (!ready || dt <= 0) { if (!ready) { place(g1); g0.set(g1); p.set(g1); q.set(g1); off.fill(0); ready = true; } return; }
     dt = Math.min(dt, .05); t += dt; g0.set(g1); place(g1); const e = M.elements, S = Math.max(1, Math.ceil(dt / .0125)), h = dt / S, gx = 9.8 * e[4], gy = 9.8 * e[5] - 9.8, gz = 9.8 * e[6];
-    for (let f = 0; f < 256; f++) { const u = f / 255, w = 8.5 + 60 * (1 - u) * (1 - u); PULL[f] = Math.min(1, w * w * h * h); DAMP[f] = Math.exp(-(4.2 + 26 * (1 - u) * (1 - u)) * h); }
+    for (let f = 0; f < 256; f++) { const u = f / 255, w = HOLD + 66 * (1 - u) * (1 - u); PULL[f] = Math.min(1, w * w * h * h); DAMP[f] = Math.exp(-(SETTLE + 30 * (1 - u) * (1 - u)) * h); }
     for (const c of caps) { c.a.getWorldPosition(A); c.b.getWorldPosition(C).sub(A); c.v.set([A.x, A.y, A.z, C.x, C.y, C.z, 1 / Math.max(1e-6, C.lengthSq())]); }
     const cX = e[0] * cx + e[4] * cy + e[8] * cz + e[12], cY = e[1] * cx + e[5] * cy + e[9] * cz + e[13], cZ = e[2] * cx + e[6] * cy + e[10] * cz + e[14];
     for (let s = 1; s <= S; s++) { const a = s / S, tm = t - dt + a * dt;
-      const stiff = Math.min(.9, 1400 * h * h), flock = Math.min(.5, 420 * h * h);
-      for (let i = 0; i < n; i++) { const c0 = i * K, ph = i * 2.4, gust = .55 + .45 * Math.sin(tm * .83 + rest[c0 * 3] * 9 + rest[c0 * 3 + 2] * 6), wx = wind.x * gust + wind.w * Math.sin(tm * 3.1 + ph), wy = wind.w * .6 * Math.sin(tm * 2.3 + ph * 1.7), wz = wind.z * gust + wind.w * Math.cos(tm * 2.7 + ph * 1.3);
+      const stiff = Math.min(.92, 2400 * h * h), flock = Math.min(.6, 900 * h * h);
+      for (let i = 0; i < n; i++) { const c0 = i * K, ph = i * 2.4, gust = .55 + .45 * Math.sin(tm * .83 + rest[c0 * 3] * 9 + rest[c0 * 3 + 2] * 6), wx = AIR * (wind.x * gust + wind.w * Math.sin(tm * 1.9 + ph)), wy = AIR * wind.w * .6 * Math.sin(tm * 1.5 + ph * 1.7), wz = AIR * (wind.z * gust + wind.w * Math.cos(tm * 1.7 + ph * 1.3));
         for (let k = 0; k < K; k++) { const c = c0 + k, o = c * 3, f = loose[c], tx = g0[o] + (g1[o] - g0[o]) * a, ty = g0[o + 1] + (g1[o + 1] - g0[o + 1]) * a, tz = g0[o + 2] + (g1[o + 2] - g0[o + 2]) * a;
           if (!k || f < 6) { p[o] = q[o] = tx; p[o + 1] = q[o + 1] = ty; p[o + 2] = q[o + 2] = tz; continue; }
-          const fr = f / 255, hh = h * h * fr, dm = DAMP[f], pl = PULL[f], rx = (g1[o] - g0[o]) / S * .55, ry = (g1[o + 1] - g0[o + 1]) / S * .55, rz = (g1[o + 2] - g0[o + 2]) / S * .55; // half dragged by the head, half by the still air
+          const fr = f / 255, hh = h * h * fr, dm = DAMP[f], pl = PULL[f], rx = (g1[o] - g0[o]) / S * DRAG, ry = (g1[o + 1] - g0[o + 1]) / S * DRAG, rz = (g1[o + 2] - g0[o + 2]) / S * DRAG;
           let x = p[o], y = p[o + 1], z = p[o + 2]; const nx = x + rx + (x - q[o] - rx) * dm + (gx + wx) * hh, ny = y + ry + (y - q[o + 1] - ry) * dm + (gy + wy) * hh, nz = z + rz + (z - q[o + 2] - rz) * dm + (gz + wz) * hh; q[o] = x; q[o + 1] = y; q[o + 2] = z;
           x = nx + (tx - nx) * pl; y = ny + (ty - ny) * pl; z = nz + (tz - nz) * pl;
           if (k > 1) { // a lock bends in one curve: what a point has moved carries on into the next

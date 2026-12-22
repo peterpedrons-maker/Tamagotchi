@@ -549,19 +549,22 @@ class Tailor:
         r0 = np.random.default_rng(21); part = np.array([.030, 0, 0]); s.guides = []; s.skull = dict(c=c, el=[-1.15, np.pi / 2], r=M)
         def guide(P, width, free, kind, layer): # one lock: a curve, how wide it is, and how freely each point of it moves (0 = lies on the scalp, 1 = hangs)
             P = np.asarray(P); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; u = np.linspace(0, d[-1], NODES); f = np.broadcast_to(np.asarray(free, float), len(P)); s.guides.append(dict(p=np.stack([np.interp(u, d, P[:, k]) for k in range(3)], 1), free=np.interp(u, d, f).clip(0, 1), width=width, tone=r0.uniform(.88, 1.12) * (.86 + 12 * min(layer, .018)), kind=kind))
+        hem = lambda q: eyeY - .172 - .10 * max(0, q[2] - c[2]) + r0.uniform(-.0035, .0035)  # a bob is cut in one line, a little longer towards the face
+        brow = lambda x: eyeY + np.interp(abs(x + .004), [0, .030, .050, .064, .074], [.036, .032, .023, .008, -.020]) + r0.uniform(-.006, .005)  # and so is the fringe, just above the eyebrows
         def clump(az, el, length, width, layer, kind):
             D = dirs(np.array([az]), np.array([el])); p = c + D[0] * (R(D)[0] + .004); px = p[0] - part[0]; n = D[0]; 
-            comb = np.array([np.sign(px) * (1.0 if abs(az) < 1.7 else max(.12, 1.0 - 1.1 * (abs(az) - 1.7))), -.15 if abs(az) < 1.7 else -.5, .25 if abs(az) < 1.3 else -.35]) if kind != 'fringe' else np.array([-.55 if az < .35 else .35, -.4, 1.0]); d = norm(comb - n * (comb @ n)); d = norm(d + n * (.16 if el < 1. else .04)); st = .011; ns = max(5, int(length / st)); P = [p]; 
+            comb = np.array([np.sign(px) * (1.0 if abs(az) < 1.7 else max(.12, 1.0 - 1.1 * (abs(az) - 1.7))), -.15 if abs(az) < 1.7 else -.5, .25 if abs(az) < 1.3 else -.35]) if kind != 'fringe' else (np.array([-.55 if az < .35 else .35, -.4, 1.0]) if style != 'bob' else np.array([-.42 + .75 * sstep(.10, .60, az), -.4, 1.0])); d = norm(comb - n * (comb @ n)); d = norm(d + n * (.16 if el < 1. else .04)); st = .011; ns = max(5, int(length / st)); P = [p]; 
             for k in range(ns):
                 t = k / ns; g = np.array([0, -1., 0]); curl = np.array([-np.sign(P[-1][0] - c[0]) * .55, 0, .18]) * sstep(.55, 1, t) if kind != 'fringe' else np.array([.35 * np.sign(az - .3), 0, .0]) * t; d = norm(d * .66 + g * (.34 + .10 * t) + curl * .34 + r0.normal(0, .035, 3)); q = P[-1] + d * st
                 rel = q - c; l = np.linalg.norm(rel); DD = rel / l; mn = R(DD[None])[0] + layer * (.75 + .45 * np.sin(np.pi * min(1, t + .15))) + (.012 if q[1] < eyeY - .03 and kind != 'fringe' else 0)
                 if q[1] < eyeY - .07: mn = max(mn, .074)
                 if l < mn: q = c + DD * mn; d = norm(q - P[-1])
+                if style == 'bob' and (q[1] < brow(q[0]) if kind == 'fringe' else q[1] < hem(q)): break
                 if q[2] > c[2] + .045 and abs(q[0]) < .046 and q[1] < eyeY + .022 + .010 * np.sin(az * 23): break
                 P.append(q)
             if len(P) < 5: return
             P = gaussian_filter1d(np.array(P), 1.0, axis=0, mode='nearest'); t = np.linspace(0, 1, len(P)); hang = sstep(eyeY + .075, eyeY - .045, P[:, 1])
-            guide(P, width, .16 * t + .30 * t * layer / .018 + .62 * hang * t ** .7 if kind != 'fringe' else .42 * t ** 1.4, kind, layer)
+            guide(P, width, .16 * t + .30 * t * layer / .018 + .62 * hang * t ** .7 if kind != 'fringe' else (.42 if style != 'bob' else .24) * t ** 1.4, kind, layer)
         def rib(P, width, out=None, q=None): guide(P, width, .0 if q is None else q, 'tail' if q is not None else 'held', .01)
         def comb(az, el, want, length, width, layer, stop=None):
             D = dirs(np.array([az]), np.array([el]))[0]; p = c + D * (R(D[None])[0] + .004); d = None; P = [p]; st = .010
@@ -574,10 +577,12 @@ class Tailor:
             for ring, (e0, n, ln, wd, ly) in enumerate([(-.45, 34, .085, .009, .005), (-.15, 40, .135, .009, .008), (.15, 42, .180, .0095, .011), (.45, 42, .215, .010, .014), (.78, 38, .245, .010, .0165), (1.05, 30, .270, .0105, .0185)]):
                 for k in range(n):
                     az = -np.pi + 2 * np.pi * (k + .5 * (ring % 2) + r0.uniform(-.3, .3)) / n; el = max(e0 + r0.uniform(-.06, .06), hl(az) + .03)
-                    if abs(az) < (1.20 if ring < 3 else .92): continue
-                    clump(az, el, ln * r0.uniform(.9, 1.1), wd * r0.uniform(.85, 1.2), ly, 'side')
-            for x in np.linspace(-.92, .92, 34): clump(x + r0.uniform(-.03, .03), .80 + .16 * np.cos(x * 1.3) + r0.uniform(-.05, .05), np.interp(abs(x - .12), [0, .35, .7, 1.05], [.066, .080, .100, .130]) * r0.uniform(.82, 1.12), .0058 * r0.uniform(.75, 1.3), .008, 'fringe')
-            for x in np.linspace(-1.35, 1.35, 30): clump(x, 1.16 + r0.uniform(-.05, .05), .225 if abs(x) > .95 else np.interp(abs(x), [0, .95], [.085, .125]), .0095, .0165, 'side' if abs(x) > .95 else 'fringe')
+                    if abs(az) < (1.12 if ring < 3 else .98): continue
+                    clump(az, el, ln * r0.uniform(1.10, 1.22), wd * r0.uniform(.9, 1.2), ly, 'side')
+            for e0, n, wide, ly in ((.70, 34, 1.06, .0045), (.84, 34, 1.04, .0070), (.99, 30, 1.00, .0095), (1.15, 26, .95, .0125)):
+                for x in np.linspace(-wide, wide, n): clump(x + r0.uniform(-.02, .02), max(e0 + r0.uniform(-.03, .03), hl(x) + .02), .20, .0078 * r0.uniform(.9, 1.2), ly, 'fringe')
+            for x in np.linspace(1.0, 1.4, 7):
+                for sg in (1, -1): clump(sg * x, 1.16, .30, .0100, .0165, 'side'); clump(sg * x, .62, .30, .0095, .0080, 'side')
         elif style in ('tail', 'bun'):
             tie = c + (np.array([0, .078, -.098]) if style == 'tail' else np.array([0, .040, -.118])); tie = c + norm(tie - c) * (R(norm(tie - c)[None])[0] + (.018 if style == 'tail' else .002)); want = lambda q: norm(tie - q)
             for ly, sh in ((.006, .0), (.012, .10), (.017, .22)):
