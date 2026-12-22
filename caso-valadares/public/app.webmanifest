@@ -1,6 +1,6 @@
 {
- "name": "Caso Valadares",
- "short_name": "Valadares",
+ "name": "Pocketful of Lies",
+ "short_name": "Pocketful",
  "description": "Um mistério leve num casarão de Minas, em 1957.",
  "lang": "pt-BR",
  "start_url": "./",
@@ -10,7 +10,7 @@
   "fullscreen",
   "standalone"
  ],
- "orientation": "any",
+ "orientation": "landscape",
  "background_color": "#0b0918",
  "theme_color": "#0b0918",
  "categories": [

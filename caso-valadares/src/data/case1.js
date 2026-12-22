@@ -237,6 +237,9 @@ export const CASE = {
       }, other: [['neutral', 'Lamento, detetive. Não é do meu serviço.'], ['suspicious', 'Prefiro não encostar. Acabei de trocar as luvas.'], ['neutral', 'Isso eu não vi. E, se vi, espanei.']] },
   },
 
+  // quando ainda faltam n conclusões
+  few(n) { const N = ['', 'uma', 'duas', 'três', 'quatro', 'cinco'][n]; return `Calma. Acusar alguém desta família sem estar com tudo amarrado me rende uma transferência para a divisa. Traga ${n < this.needDeductions ? 'mais ' : ''}${N} ${n > 1 ? 'conclusões costuradas' : 'conclusão costurada'}.`; },
+
   // ---- conversa solta que se ouve ao passar ----
   chatter: {
     hall: [
@@ -272,7 +275,7 @@ export const CASE = {
 
   // ---- a acusação: quem, por quê, o relógio e uma prova tirada do casaco ----
   accuse: {
-    few: 'Calma. Acusar alguém desta família sem estar com tudo amarrado me rende uma transferência para a divisa. Traga {n} conclusões costuradas.',
+    wait: 'Sem pressa. A chuva não vai a lugar nenhum, e o bolo, infelizmente, também não.',
     ask: [['suspicious', 'Certo. Vou reunir todo mundo na biblioteca. O bolo vai ter que esperar. Eu também, infelizmente.'], ['suspicious', 'Diga, detetive: quem tirou a Estrela de Minas do cofre?']],
     who: [['celeste', 'Dona Celeste'], ['otavio', 'Otávio'], ['lia', 'Lia'], ['severino', 'Severino'], ['augusto', 'Dr. Augusto'], ['gato', 'O gato']], culprit: 'augusto',
     wrong: {

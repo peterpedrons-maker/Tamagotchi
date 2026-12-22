@@ -1,0 +1,11 @@
+// Every spoken line of a case as JSON: [pack, who, mood, text]. usage: node lines.mjs ../src/data/case1.js
+import { readFileSync } from 'node:fs';
+const { CASE: C } = await import('data:text/javascript;base64,' + Buffer.from(readFileSync(process.argv[2])).toString('base64')), out = [], seen = new Set();
+const add = (pack, who, mood, text) => { const k = who + '|' + text; if (!text || seen.has(k)) return; seen.add(k); out.push([pack, who, mood || 'neutral', text]); };
+const say = (pack, who, v) => { if (!v) return; for (const b of typeof v[0] === 'string' ? [v] : v) if (Array.isArray(b)) add(pack, b[0] === 'iris' ? 'iris' : who, b[0], b[1]); };
+for (const t of C.intro) add('abertura', 'narra', '', t);
+for (const [id, p] of Object.entries(C.people)) { say(id, id, p.hello); for (const t of p.again) add(id, id, '', t); for (const q of p.ask) say(id, id, q.a); for (const r of Object.values(p.react)) say(id, id, r); for (const o of p.other) say(id, id, o); }
+for (const L of Object.values(C.chatter)) for (const c of L) for (const [who, t] of c) add(who, who, '', t);
+const A = C.accuse, B = 'barros'; for (let n = 1; n <= C.needDeductions; n++) add(B, B, 'suspicious', C.few(n)); say(B, B, A.ask); for (const w of Object.values(A.wrong)) say(B, B, w); say(B, B, A.stunned); for (const s of A.steps) { say(B, B, s.ask); say(B, B, ['suspicious', s.miss]); } say(B, B, A.proofAsk); say(B, B, ['suspicious', A.proofMiss]); say(B, B, ['neutral', A.wait]);
+for (const [who, mood, t] of C.ending) add('final', who, mood, t);
+console.log(JSON.stringify(out));

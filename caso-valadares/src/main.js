@@ -40,21 +40,22 @@ let fade = 0, fadeTo = 0; const wait = ms => new Promise(r => setTimeout(r, stil
 
 // ---------- dialogue panel ----------
 let typing = null;
-function say(p, text, onDone) {
+function say(p, text, onDone, dur = 0) { // dur: how long the voice takes; the letters keep pace with it
   clearInterval(typing?.t); const a = el('span', '', ''), b = el('span', '', text); b.style.opacity = 0; p.replaceChildren(a, b); let n = 0; const step = { calma: 1, normal: 2, ja: 9999 }[options.speed], end = () => { clearInterval(typing?.t); typing = null; p.textContent = text; onDone?.(); };
-  if (calm || still || step > 99) return end(); typing = { end, t: setInterval(() => { n += step; if (n >= text.length) return end(); a.textContent = text.slice(0, n); b.textContent = text.slice(n); }, 34) };
+  if (calm || still || step > 99) return end(); const pace = dur && step === 2 ? Math.max(1, text.length / (dur * .94) * .034) : step, t0 = performance.now(); typing = { end, t: setInterval(() => { n = dur && step === 2 ? Math.floor((performance.now() - t0) / 34 * pace) : n + step; if (n >= text.length) return end(); a.textContent = text.slice(0, n); b.textContent = text.slice(n); }, 34) };
 }
-function panel(title, sub, text, buttons, after) {
-  const P = $('panel'); P.hidden = false; const p = el('p'), o = el('div', 'opts', ...buttons), body = el('div', 'body', p, o); P.replaceChildren(...(title ? [el('h2', 'plate', title, sub ? el('small', '', sub) : null)] : []), body); P.onclick = e => { if (typing && !e.target.closest('button')) typing.end(); }; say(p, text, after); return { p, o };
+function panel(title, sub, text, buttons, after, dur) {
+  const P = $('panel'); P.hidden = false; const p = el('p'), o = el('div', 'opts', ...buttons), body = el('div', 'body', p, o); P.replaceChildren(...(title ? [el('h2', 'plate', title, sub ? el('small', '', sub) : null)] : []), body); P.onclick = e => { if (typing && !e.target.closest('button')) typing.end(); }; const more = () => P.classList.toggle('more', body.scrollHeight - body.scrollTop - body.clientHeight > 14); body.onscroll = more; more(); say(p, text, () => { after?.(); more(); }, dur); return { p, o, more };
 }
-const closePanel = () => { clearInterval(typing?.t); typing = null; $('panel').hidden = true; };
-// how far to push the picture up so the panel never covers the subject
-const lift = () => { const h = $('panel').offsetHeight || 0; return Math.min(.27, (h + 14) / innerHeight / 2); };
+const closePanel = () => { clearInterval(typing?.t); typing = null; S.shut(); $('panel').hidden = true; if (W) W.cam.s.wantSide = 0; };
+// a phone on its side: the panel sits on the right and the picture moves left; otherwise the panel is below and the picture moves up
+const SHORT = matchMedia('(max-height:520px) and (min-aspect-ratio:5/4)');
+const lift = () => { const P = $('panel'), h = P.offsetHeight || 0; if (W) W.cam.s.wantSide = SHORT.matches && h ? (innerWidth - P.offsetLeft) / innerWidth / 2 : 0; if (SHORT.matches) return 0; return Math.min(.27, (h + 14) / innerHeight / 2); };
 
 // ---------- walking around ----------
 let state = 'load', targets = [], busy = false;
 const HUD = on => { $('hud').hidden = !on; $('stick').hidden = !on; $('marks').hidden = !on; if (!on) { $('hint').hidden = true; $('act').hidden = true; } };
-function walkMode() { state = 'walk'; if (X.worn) { W.player.fig.own.flap.value = 0; W.player.setPose('stand'); W.glance = null; turnTo = null; } hands.stop(); $('tip').hidden = true; closePanel(); if (!hands.playing) S.home(); W.mode = 'walk'; W.partner = null; W.torch = null; W.player.root.visible = true; W.cam.walk(); taken(); HUD(true); marks(); goal(); badge(); }
+function walkMode() { state = 'walk'; if (X.worn) { W.player.fig.own.flap.value = 0; W.player.setPose('stand'); W.glance = null; turnTo = null; } hands.stop(); $('tip').hidden = true; closePanel(); S.near(false); if (!hands.playing) S.home(); W.mode = 'walk'; W.partner = null; W.torch = null; W.player.root.visible = true; W.cam.walk(); taken(); HUD(true); marks(); goal(); badge(); }
 const ICON = { clue: 'lens', look: 'help', talk: 'talk', door: 'door' }, VERB = { clue: 'Examinar', look: 'Olhar', talk: 'Falar', door: 'Entrar' };
 function marks() {
   const M = $('marks'); M.replaceChildren(); targets = []; lastNear = undefined; const R = W.room.META;
@@ -70,7 +71,7 @@ function use(t) {
 async function travel(to, opt = {}) {
   if (busy) return; busy = true; const from = W.room?.name; HUD(false); if (umbrella) rain(false); closePanel(); hands.left(); S.fx(from && from !== 'fachada' ? 'porta' : 'portasai', { v: .9 }); await dark(true); const slow = setTimeout(() => loading(to), 450);
   try { await W.enter(to, { from, done: G.done, ...opt }); } catch (e) { console.error(e); clearTimeout(slow); $('load').hidden = true; busy = false; dark(false); toast('Não consegui abrir este cômodo. Tente de novo.'); if (W.room && from !== 'fachada') walkMode(); return; }
-  clearTimeout(slow); $('load').hidden = true; W.going = null; if (!opt.stage) S.room(to); G.room = to; if (!opt.stage) save(); taken(); busy = false; dark(false); if (!opt.stage) { walkMode(); banner(C.rooms[to]); } preload();
+  clearTimeout(slow); $('load').hidden = true; W.going = null; if (!opt.stage) { S.room(to); S.cast(...W.people.filter(p => C.people[p.id] && p.pose !== 'sleep').map(p => p.id)); } G.room = to; if (!opt.stage) save(); taken(); busy = false; dark(false); if (!opt.stage) { walkMode(); banner(C.rooms[to]); } preload();
 }
 function loading(to) { const t = C.tips[Math.floor(Math.random() * C.tips.length)]; $('load').replaceChildren(...(to ? [pic('rooms', to, 'bg')] : []), el('div', 'in', emblem(), el('h2', '', to ? C.rooms[to] : C.title), el('i', 'bar', el('b')), el('p', '', t))); progress(loaded); $('load').hidden = false; }
 let loaded = 0; const progress = f => { loaded = f; const b = document.querySelector('#load .bar b'); if (b) b.style.width = Math.round(12 + 88 * f) + '%'; };
@@ -149,7 +150,7 @@ function face(who, side = .30, first = true) {
   const p = W.people.find(p => p.id === who), a = p.actor; W.partner = a; W.mode = 'talk'; W.player.root.visible = false; a.root.updateMatrixWorld(true); const h = a.head(), y = a.heading + side, d = p.pose === 'sleep' || p.seated ? .95 : 1.12; h.y -= .085; const S0 = W.room.META.size, eye = new V3(h.x + Math.sin(y) * d, h.y + .05, h.z + Math.cos(y) * d); eye.x = Math.max(-S0[0] / 2 + .2, Math.min(S0[0] / 2 - .2, eye.x)); eye.z = Math.max(-S0[1] / 2 + .2, Math.min(S0[1] / 2 - .2, eye.z)); W.cam.shot(eye, h, 30, lift(), first ? 4 : 5);
 }
 const VOICE = { augusto: { name: 'Dr. Augusto', role: 'O dono da casa' }, iris: { name: 'Íris', role: 'Detetive' } };
-function speak(who, [mood, text], buttons, after) { const P = C.people[who] || VOICE[who], a = W.people.find(p => p.id === who)?.actor; if (a) { expr(who, mood); a.mo.talk(calm || still ? 0 : text.length * .017 + .3); S.voice(who, mood === 'angry' ? 'suspicious' : mood); } else S.tap(); const r = panel(P.name, P.role, text, buttons, after); $('panel').classList.toggle('me', who === 'iris'); if (W.cam.s.mode === 'shot') W.cam.s.wantShift = lift(); return r; }
+function speak(who, [mood, text], buttons, after) { const P = C.people[who] || VOICE[who], a = W.people.find(p => p.id === who)?.actor, dur = S.speak(who, text); if (a) { expr(who, mood); a.mo.talk(calm || still ? 0 : dur || text.length * .017 + .3); } else if (!dur) S.tap(); const r = panel(P.name, P.role, text, buttons, after, dur); $('panel').classList.toggle('me', who === 'iris'); if (W.cam.s.mode === 'shot') W.cam.s.wantShift = lift(); return r; }
 /** a line or a whole exchange; Íris answers from behind the camera. Ends on `buttons` */
 const beats = v => { const L = typeof v[0] === 'string' ? [v] : v; return { lines: L.filter(Array.isArray), gift: L.find(x => !Array.isArray(x)) || (typeof v[0] === 'string' && v[2]) || null }; };
 function converse(who, v, buttons, onEnd) {
@@ -157,7 +158,7 @@ function converse(who, v, buttons, onEnd) {
 }
 const turn = (who, list) => { const T = (G.turn ||= {}), n = T[who] || 0; T[who] = n + 1; return list[n % list.length]; };
 function talk(who) {
-  const P = C.people[who]; state = 'talk'; HUD(false); hush(); S.music('conversa'); const first = !G.met.includes(who); if (first) { G.met.push(who); save(); } converse(who, first ? P.hello : ['neutral', turn(who, P.again)], () => menu(who)); face(who);
+  const P = C.people[who]; state = 'talk'; HUD(false); hush(); S.near(true); S.cast(who); const first = !G.met.includes(who); if (first) { G.met.push(who); save(); } converse(who, first ? P.hello : ['neutral', turn(who, P.again)], () => menu(who)); face(who);
 }
 const knows = id => !id || has(id) || G.ded.includes(id);
 function menu(who) {
@@ -172,46 +173,57 @@ function pick(who) {
   const P = C.people[who], shown = G.asked[who + '+'] ||= []; tray(`Mostrar a ${P.name}`, '', 'O que você quer mostrar?', shown, id => { if (!shown.includes(id)) shown.push(id); save(); converse(who, P.react[id] || turn(who + '?', P.other), () => menu(who)); }, btn('Voltar', () => { speak(who, ['neutral', turn(who, P.again)], menu(who)); }, 'half'));
 }
 // what people mutter while Íris walks by
-let mutter = null, quiet = 6; const hush = () => { mutter = null; $('mutter').hidden = true; };
+let mutter = null, quiet = 6; const hush = () => { if (mutter) S.shut(); mutter = null; $('mutter').hidden = true; };
 function chatter(dt) {
   const M = $('mutter'); if (state !== 'walk' || busy) { if (mutter) hush(); return; } if (!mutter) { if ((quiet -= dt) > 0) return; const L = C.chatter[W.room.name], p = W.player.root.position; if (!L || !W.people.some(q => C.people[q.id] && Math.hypot(q.at[0] - p.x, q.at[2] - p.z) < 4.6)) { quiet = 2; return; } mutter = { lines: turn('~' + W.room.name, L), i: -1, t: 0 }; }
-  const m = mutter; if ((m.t -= dt) <= 0) { if (++m.i >= m.lines.length) { hush(); quiet = 13 + Math.random() * 9; return; } const [who, text] = m.lines[m.i]; m.who = who; m.t = 2.2 + text.length * .045; M.replaceChildren(el('b', '', C.people[who].name), text); M.hidden = false; const a = W.people.find(q => q.id === who)?.actor; a?.mo.talk(calm ? 0 : text.length * .03); }
+  const m = mutter; if ((m.t -= dt) <= 0) { if (++m.i >= m.lines.length) { hush(); quiet = 13 + Math.random() * 9; return; } const [who, text] = m.lines[m.i]; m.who = who; const dur = S.speak(who, text, .7); m.t = Math.max(2.2 + text.length * .045, dur + .5); M.replaceChildren(el('b', '', C.people[who].name), text); M.hidden = false; const a = W.people.find(q => q.id === who)?.actor; a?.mo.talk(calm ? 0 : dur || text.length * .03); }
   const a = W.people.find(q => q.id === m.who)?.actor; if (!a) return hush(); const h = a.head(); h.y += .26; const q = W.project([h.x, h.y, h.z]), [w] = W.size(), half = M.offsetWidth / 2 + 10; M.style.visibility = q.ok && q.y > 90 ? '' : 'hidden'; if (q.ok) M.style.transform = `translate(${Math.max(half, Math.min(w - half, q.x)).toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-100%)`;
 }
 
 // ---------- accusation ----------
 function accuse() {
-  const B = 'barros', A = C.accuse, left = C.needDeductions - G.ded.length; if (left > 0) return speak(B, ['suspicious', A.few.replace('{n}', left === C.needDeductions ? C.needDeductions : `mais ${left}`).replace('mais 1 conclusões costuradas', 'mais uma conclusão costurada')], menu(B)); let slips = 0;
+  const B = 'barros', A = C.accuse, left = C.needDeductions - G.ded.length; if (left > 0) return speak(B, ['suspicious', C.few(left)], menu(B)); let slips = 0;
   const names = () => [...A.who.map(([id, t]) => btn(t, () => {
     if (id !== A.culprit) { if (!A.joke.includes(id)) { G.miss++; save(); } S.fx('carimbo'); S.wrong(); return converse(B, A.wrong[id], () => menu(B)); }
     S.fx('carimbo'); converse(B, A.stunned, [btn('Continuar', () => step(0), 'go', 'next')]);
-  })), btn('Ainda não', () => speak(B, ['neutral', 'Sem pressa. A chuva não vai a lugar nenhum, e o bolo, infelizmente, também não.'], menu(B)), 'half')];
+  })), btn('Ainda não', () => speak(B, ['neutral', A.wait], menu(B)), 'half')];
   const step = i => { const Q = A.steps[i]; if (!Q) return tray(C.people[B].name, C.people[B].role, A.proofAsk[1], [], id => { const ok = A.proofs.includes(id); if (!ok) slips++; S.fx('carimbo'); ok ? finale(slips) : speak(B, ['suspicious', A.proofMiss], [btn('Continuar', () => finale(slips), 'go', 'next')]); }); speak(B, Q.ask, Q.options.map(([id, t]) => btn(t, () => { S.fx('carimbo'); if (id === Q.right) return step(i + 1); slips++; speak(B, ['suspicious', Q.miss], [btn('Continuar', () => step(i + 1), 'go', 'next')]); }))); };
   converse(B, A.ask, names);
 }
 async function finale(slips = 0) {
-  const stars = Math.max(1, 3 - Math.min(1, G.miss) - Math.min(1, slips)); await travel('biblioteca', { stage: C.stage, at: [.6, 2.2, Math.PI] }); state = 'end'; cine(true); HUD(false); S.music('acusacao', .8); S.thunder(1); let i = 0, last = '';
+  const stars = Math.max(1, 3 - Math.min(1, G.miss) - Math.min(1, slips)); await travel('biblioteca', { stage: C.stage, at: [.6, 2.2, Math.PI] }); state = 'end'; cine(true); HUD(false); S.music('acusacao', .8); S.near(true); S.cast('final'); S.thunder(1); let i = 0, last = '';
   const next = () => { if (i >= C.ending.length) return result(stars); const [who, mood, text] = C.ending[i++]; if (i - 1 === C.finalMusicAt) S.music('final', 2.5); if (who !== 'iris') W.people.forEach(p => { if (p.id !== who) p.actor.mo.express('neutral'); }); speak(who, [mood, text], [btn('Continuar', next, 'go')]); if (who !== 'iris' && who !== last) { face(who, ['barros', 'lia'].includes(who) ? -.28 : .28, i === 1); last = who; } }; next();
 }
 function result(stars) {
-  G.solved = Math.max(G.solved, stars); save(); S.music('final'); S.fx('jornal'); W.mode = 'close'; W.cam.shot(new V3(2.6, 1.75, 2.7), new V3(-1.0, 1.0, .9), 46, 0, 1.6); 
+  G.solved = Math.max(G.solved, stars); save(); S.near(false); S.music('jornal', 3); S.fx('jornal'); W.mode = 'close'; W.cam.shot(new V3(2.6, 1.75, 2.7), new V3(-1.0, 1.0, .9), 46, 0, 1.6); 
   best.set(stars); cine(false); closePanel(); state = 'news'; menus.news(stars, () => title());
 }
+
+// ---------- full screen, lying down ----------
+// The first tap fills the screen and turns it on its side where the browser allows; a phone held upright is asked to turn.
+const wide = X.wide = {
+  get can() { return !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen) && document.fullscreenEnabled !== false; }, get on() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+  async enter(force) { const r = document.documentElement; if ((options.full || force) && !this.on && this.can && !still) { try { await (r.requestFullscreen ? r.requestFullscreen({ navigationUI: 'hide' }) : r.webkitRequestFullscreen()); } catch { /* not here: play in the page */ } } try { await screen.orientation?.lock?.('landscape'); } catch { /* the person turns the phone */ } setTimeout(upright, 700); },
+  async leave() { try { await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); } catch { /* already out */ } },
+};
+const TALL = matchMedia('(orientation:portrait) and (max-width:600px) and (pointer:coarse)'); let stay = false;
+function upright() { const ask = TALL.matches && !stay && !splash && !still, T = $('turn'); if (ask === !T.hidden) return; T.hidden = !ask; if (ask) $('turnStay').onclick = () => { stay = true; S.click(); upright(); }; }
+TALL.addEventListener?.('change', upright);
 
 // ---------- title and opening ----------
 let umbrella = false, shades = null, splash = !still; const rain = on => { umbrella = on; if (W.rooms.fachada && shades) shades.show(on); if (on) { W.room.nodes.guarda_chuva.visible = true; W.player.setPose('umbrella'); W.glance = W.camera.position; } else W.glance = null; };
 async function title() {
   busy = true; HUD(false); closePanel(); cine(false); await dark(true); await W.enter('fachada', { at: [.95, 4.9, .10] }); shades ||= createShades(W.room, calm); rain(true); S.room('fachada'); state = 'title'; W.mode = 'close'; orbit = 0; const T = $('title'); T.hidden = false; T.classList.toggle('wait', splash); menus.title(); $('load').hidden = true; busy = false; titleCam(0); W.cam.snap(); dark(false); W.getRoom('hall').catch(() => 0);
-  if (splash) { const go = e => { if (e.type === 'keydown' && !['Enter', 'Space'].includes(e.code)) return; e.preventDefault(); removeEventListener('keydown', go); T.removeEventListener('click', go); splash = false; T.classList.remove('wait'); S.start(); S.fx('novocaso', { v: .7, jitter: 0 }); W.flash(1); S.thunder(.7); setTimeout(() => $('titleMenu').querySelector('button')?.focus({ preventScroll: true }), 60); }; T.addEventListener('click', go); addEventListener('keydown', go); }
+  if (splash) { const go = e => { if (e.type === 'keydown' && !['Enter', 'Space'].includes(e.code)) return; e.preventDefault(); removeEventListener('keydown', go); T.removeEventListener('click', go); splash = false; T.classList.remove('wait'); S.start(); wide.enter(); S.fx('novocaso', { v: .7, jitter: 0 }); W.flash(1); S.thunder(.7); setTimeout(() => $('titleMenu').querySelector('button')?.focus({ preventScroll: true }), 60); }; T.addEventListener('click', go); addEventListener('keydown', go); }
 }
 // she stands under her umbrella, the house behind her; a wide screen leaves the left for the menu
-let orbit = 0; function titleCam(dt) { orbit += dt; const s = calm ? 0 : Math.sin(orbit * .16), p = innerWidth / innerHeight < .8; if (p) W.cam.shot(new V3(.62 + s * .16, 1.15, 8.7), new V3(.62 + s * .04, 1.62, 0), 44, 0, 3); else if (innerHeight < 460) W.cam.shot(new V3(1.10 + s * .1, 1.15, 7.7), new V3(1.12, 1.62, 0), 42, 0, 3); else W.cam.shot(new V3(-.05 + s * .18, 1.12, 7.9), new V3(-.15 + s * .05, 1.86, 0), 42, 0, 3); }
+let orbit = 0; function titleCam(dt) { orbit += dt; const s = calm ? 0 : Math.sin(orbit * .16), p = innerWidth / innerHeight < .8; if (p) W.cam.shot(new V3(.62 + s * .16, 1.15, 8.7), new V3(.62 + s * .04, 1.62, 0), 44, 0, 3); else if (SHORT.matches) W.cam.shot(new V3(1.10 + s * .1, 1.15, 7.7), new V3(1.12, 1.62, 0), 42, 0, 3); else W.cam.shot(new V3(-.05 + s * .18, 1.12, 7.9), new V3(-.15 + s * .05, 1.86, 0), 42, 0, 3); }
 /** the chapter's title card; a tap moves on */
 const card = () => new Promise(done => { const K = $('card'); K.replaceChildren(el('div', 'in', emblem(), el('p', 'n', C.chapter), el('h2', '', C.title), el('p', 'd', 'Minas Gerais, 1957'))); K.hidden = false; let end = () => { end = () => 0; K.classList.add('off'); setTimeout(() => { K.hidden = true; K.classList.remove('off'); done(); }, calm ? 0 : 420); }; K.onclick = () => end(); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => end(), 3400))); });
 async function begin(fresh) {
-  if (busy) return; S.start(); S.fx('novocaso', { v: .8, jitter: 0 }); const old = caseFile.get(); $('title').hidden = true; if (!fresh && old?.began && !old.solved) { G = { ...blank(C.start), ...old }; const r = G.room === 'fachada' ? C.start : G.room; return travel(r); }
-  G = blank(C.start); lastGoal = ''; W.resetParts(); state = 'intro'; if (!still) await card(); cine(true); let i = 0; const shots = [[[-2.6, 1.0, 10], [0, 3.6, -3], 44], [[3.4, 2.2, 3.6], [-.6, 3.1, -4], 46], [[1.25, 1.55, 3.0], [.3, 1.35, 4.1], 32], [[-.75, 1.62, 5.9], [.7, 2.2, -4], 46]];
-  const next = () => { if (i >= C.intro.length) { G.began = true; save(); cine(false); return travel(C.start, { from: null, at: [.4, 3.3, Math.PI] }).then(() => { $('hint').textContent = W.coarse ? 'Use o direcional para andar, arraste para olhar em volta e toque nos símbolos.' : 'Ande com WASD ou clique no chão. Arraste para olhar em volta e clique nos símbolos.'; $('hint').hidden = false; setTimeout(() => { $('hint').hidden = true; }, 11000); }); } const [e, l, f] = shots[i]; panel(i ? '' : C.chapter, i ? '' : C.title, C.intro[i++], [btn(i === C.intro.length ? 'Entrar no casarão' : 'Continuar', next, 'go', i === C.intro.length ? 'door' : 'next'), ...(i === 1 ? [btn('Pular', () => { i = C.intro.length; next(); }, 'half')] : [])]); W.cam.shot(new V3(...e), new V3(...l), f, lift(), 1.4); }; next();
+  if (busy) return; S.start(); wide.enter(); S.fx('novocaso', { v: .8, jitter: 0 }); const old = caseFile.get(); $('title').hidden = true; if (!fresh && old?.began && !old.solved) { G = { ...blank(C.start), ...old }; const r = G.room === 'fachada' ? C.start : G.room; return travel(r); }
+  G = blank(C.start); lastGoal = ''; W.resetParts(); state = 'intro'; S.cast('abertura'); if (!still) await card(); S.near(true); cine(true); let i = 0; const shots = [[[-2.6, 1.0, 10], [0, 3.6, -3], 44], [[3.4, 2.2, 3.6], [-.6, 3.1, -4], 46], [[1.25, 1.55, 3.0], [.3, 1.35, 4.1], 32], [[-.75, 1.62, 5.9], [.7, 2.2, -4], 46]];
+  const next = () => { if (i >= C.intro.length) { G.began = true; save(); cine(false); return travel(C.start, { from: null, at: [.4, 3.3, Math.PI] }).then(() => { $('hint').textContent = W.coarse ? 'Use o direcional para andar, arraste para olhar em volta e toque nos símbolos.' : 'Ande com WASD ou clique no chão. Arraste para olhar em volta e clique nos símbolos.'; $('hint').hidden = false; setTimeout(() => { $('hint').hidden = true; }, 11000); }); } const [e, l, f] = shots[i]; const dur = S.speak('narra', C.intro[i]); panel(i ? '' : C.chapter, i ? '' : C.title, C.intro[i++], [btn(i === C.intro.length ? 'Entrar no casarão' : 'Continuar', next, 'go', i === C.intro.length ? 'door' : 'next'), ...(i === 1 ? [btn('Pular', () => { i = C.intro.length; next(); }, 'half')] : [])], null, dur); W.cam.shot(new V3(...e), new V3(...l), f, lift(), 1.4); }; next();
 }
 
 // ---------- input ----------

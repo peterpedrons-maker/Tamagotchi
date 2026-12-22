@@ -27,7 +27,7 @@ export function createCoat(X) {
   }
   async function show(t, home) {
     if (opening) return; msg = ''; first = null; sewing = t === 'costurar'; if (C.deductions[t]) t = 'conclusoes'; const swing = B.hidden && !X.calm && X.state === 'walk' && !X.worn; if (swing) { opening = true; await X.wear(true); } else if (B.hidden && !X.worn) S.fx('abrecasaco', { v: .9 });
-    X.overlay('bag', B, true); S.music('casaco', 1.2); S.inside(true); draw(); $('bagPage').scrollTop = 0; clearTimeout(settle);
+    X.overlay('bag', B, true);  S.inside(true); draw(); $('bagPage').scrollTop = 0; clearTimeout(settle);
     if (swing) { X.peek(true); pose('unfold'); const g = grow(true); g.finished.then(() => { g.cancel(); opening = false; X.peek(false); threads(); }, () => 0); settle = setTimeout(() => pose(), 1700); } else if (!X.calm) { pose(home ? '' : 'again'); if (home) { const b = L.querySelector(`[data-id="${home}"]`); if (b) { b.scrollIntoView({ block: 'nearest' }); b.classList.add('home'); } } else settle = setTimeout(() => pose(), 700); }
     if (t === 'conclusoes' || t === 'suspeitos' || t === 'falas') book(t); B.querySelector('.close').focus({ preventScroll: true });
   }
@@ -85,7 +85,10 @@ export function createCoat(X) {
   }
   // dragging the thread from pocket to pocket; the page follows near its edges
   let pull = null; L.addEventListener('pointerdown', e => { const b = e.target.closest('.pk[data-id]'); if (!sewing || !b || opening) return; pull = { id: b.dataset.id, x: e.clientX, y: e.clientY, on: false, p: e.pointerId, b }; });
-  addEventListener('pointermove', e => { if (!pull || e.pointerId !== pull.p) return; if (!pull.on && Math.hypot(e.clientX - pull.x, e.clientY - pull.y) > 12) { pull.on = true; first = pull.id; S.fx('agulha', { v: .8 }); L.querySelectorAll('.pk').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === first)); } if (!pull.on) return; const P = $('bagPage'), r = P.getBoundingClientRect(); if (e.clientY > r.bottom - 46) P.scrollTop += 9; if (e.clientY < r.top + 46) P.scrollTop -= 9; const o = L.getBoundingClientRect(); threads([e.clientX - o.left, e.clientY - o.top]); const over = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.pk[data-id]'); L.querySelectorAll('.over').forEach(b => b !== over && b.classList.remove('over')); if (over && over !== pull.b) over.classList.add('over'); });
+  addEventListener('pointermove', e => { if (!pull || e.pointerId !== pull.p) return; if (!pull.on && Math.hypot(e.clientX - pull.x, e.clientY - pull.y) > 12) { pull.on = true; first = pull.id; S.fx('agulha', { v: .8 }); L.querySelectorAll('.pk').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === first)); } if (!pull.on) return; const o = L.getBoundingClientRect(); threads([e.clientX - o.left, e.clientY - o.top]); const over = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.pk[data-id]'); L.querySelectorAll('.over').forEach(b => b !== over && b.classList.remove('over')); if (over && over !== pull.b) over.classList.add('over'); });
+  // the thread near the top or bottom edge pulls the page along
+  const edge = () => { if (!pull?.on) return; const P = $('bagPage'), r = P.getBoundingClientRect(), y = pull.y1 ?? 0, up = r.top + 34 - y, dn = y - r.bottom + 34, v = up > 0 ? -Math.min(9, up / 4) : dn > 0 ? Math.min(9, dn / 4) : 0; if (v) P.scrollTop += v; requestAnimationFrame(edge); };
+  addEventListener('pointermove', e => { if (pull?.on && e.pointerId === pull.p) { pull.y1 = e.clientY; if (!pull.roll) { pull.roll = true; edge(); } } });
   const drop = e => { if (!pull || e.pointerId !== pull.p) return; const q = pull; pull = null; if (!q.on) return; q.b._drag = true; setTimeout(() => { q.b._drag = false; }, 60); const o = e.type === 'pointerup' && document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.pk[data-id]'); if (o && o.dataset.id !== q.id) join(q.id, o.dataset.id); else { first = null; S.fx('solta', { v: .6 }); draw(); } }; addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
   $('sew').addEventListener('click', () => { sewing = !sewing; first = null; msg = ''; S.fx(sewing ? 'agulha' : 'solta', { v: .8 }); draw(); });
 
@@ -105,7 +108,7 @@ export function createCoat(X) {
 
   // ---------- an item in the hand ----------
   const E = $('exam'), D = $('dots');
-  async function exam(id, from, onBack) { list = from?.length ? [...from] : [id]; back = onBack; B.hidden = true; S.inside(false); X.overlay('exam', E, true, true); S.music('casaco', 1.4); open = true; await put(id); E.querySelector('.close').focus({ preventScroll: true }); }
+  async function exam(id, from, onBack) { list = from?.length ? [...from] : [id]; back = onBack; B.hidden = true; S.inside(false); X.overlay('exam', E, true, true); open = true; await put(id); E.querySelector('.close').focus({ preventScroll: true }); }
   const plain = id => form(id)[0] === 'local' && !PLACE.includes(id);
   async function put(id) {
     cur = id; note = null; brush = false; say = ''; spots = []; D.replaceChildren(); seen(id); const [model, photo] = form(id); sheet();

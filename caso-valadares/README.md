@@ -1,6 +1,6 @@
-# Caso Valadares: A Estrela de Minas
+# Pocketful of Lies
 
-Jogo de investigação em 3D, em estilo ilustrado: contorno a tinta, cores contínuas e luz pintada. Capítulo 1 completo: seis cômodos, sete personagens, dezessete provas para guardar nos bolsos do casaco e examinar na mão, conclusões e acusação final. Nada na tela avisa o que está solto: o jogador puxa, empurra, cava e esfrega para descobrir.
+Capítulo 1: A Estrela de Minas. Jogo de investigação em 3D, em estilo ilustrado: contorno a tinta, cores contínuas e luz pintada. Capítulo 1 completo: dublado em português, seis cômodos, sete personagens, dezessete provas para guardar nos bolsos do casaco e examinar na mão, conclusões e acusação final. Nada na tela avisa o que está solto: o jogador puxa, empurra, cava e esfrega para descobrir.
 
 ```
 npm install
@@ -17,7 +17,7 @@ npm run dev
 - `src/engine/studio.js`: a mesa de análise, onde um item gira em 3D.
 - `src/save.js`: progresso, opções e melhor resultado, guardados no navegador.
 - `src/hands.js`: o que se mexe com o dedo nos closes (quadros, portinha, gaveta, tampas, terra). As peças de cada cômodo ficam em `PARTS`, no `world.js`.
-- `src/engine/sound.js`: música por cômodo, sons ambientes, efeitos e o instrumento de cada personagem.
+- `src/engine/sound.js`: música por cômodo, sons ambientes, efeitos e as falas (`speak`). Cada cena tem suas músicas, que tocam inteiras e deixam a chuva respirar entre uma e outra.
 - `src/main.js`: regras do jogo, andar, conversas, acusação e o gesto de abrir o casaco (`COAT`).
 
 ## Como a arte é gerada
@@ -33,11 +33,30 @@ Os arquivos de `src/gen/` são gerados por `tools/` (Python: numpy, scipy, sciki
 ## Publicar
 `npm run build` gera a pasta `dist/`, um site estático que roda em qualquer endereço, inclusive no GitHub Pages. `public/app.webmanifest`, os ícones e `sw.js` deixam o jogo ser instalado na tela inicial do celular e abrir sem internet depois da primeira vez.
 
-## Como o som é gerado
-- `score.py [faixas]`: a partitura inteira, escrita em Python e tocada pelo `fluidsynth` com o banco de instrumentos MuseScore General (MIT). Gera as músicas de `public/som/`.
-- `sounds.py <pasta>`: recorta e limpa as gravações, junta os toques musicais e gera `efeitos.mp3`, os sons ambientes e `src/gen/fx.js`. A pasta deve ter os pacotes abaixo, já extraídos.
+## Tela
+O jogo foi pensado para o celular deitado. O primeiro toque pede tela cheia e trava a posição horizontal onde o navegador deixa (`wide`, em `src/main.js`); com o celular em pé, aparece o aviso para virar. No iPhone, a tela cheia vem de instalar na tela inicial.
 
-Gravações, todas CC0, do OpenGameArt: 50 RPG sound effects (Kenney), 100 CC0 SFX e 100 CC0 SFX #2, 100 CC0 metal and wood SFX, Various sound effects, Fantozzi's footsteps, 10 book page flips, Opening and closing a map, Door lock sounds, Pencil sounds, Cat purr/meow, Amb rain loop 1, Rain long thunder e Fireplace sound loop.
+## Como o som é gerado
+- `voices.py <pasta do Kokoro> <cache> [pasta do Whisper] [--takes]`: dubla todas as falas do caso (`lines.mjs` as lista). Cada personagem é uma mistura de vozes do modelo Kokoro 82M (Apache 2.0); nenhuma pessoa real é imitada. Com o Whisper, confere se cada fala é entendida; `--takes` regrava as curtas que saíram ruins. Gera `public/som/voz_*.mp3` e `src/gen/vox.js`. **Mudou uma fala no `case1.js`? Rode de novo**, senão ela aparece só como texto.
+- `music.py <pasta>`: corta, nivela e empacota as músicas (`public/som/m_*.mp3`).
+- `sounds.py <pastas>`: recorta as gravações e gera `efeitos.mp3`, os sons ambientes e `src/gen/fx.js`. Usa `score.py` só para as notas de piano e harpa da casa (MuseScore General, MIT).
+
+### Músicas
+| Arquivo | Música | Autoria | Licença |
+|---|---|---|---|
+| `m_malandros` | [Trouble Makers](https://opengameart.org/content/trouble-makers-coolriff-jazz) | Matthew Pablo | CC BY 3.0 |
+| `m_saul` | [A Conversation with Saul](https://opengameart.org/content/a-conversation-with-saul-jazzblues-shuffle) | Matthew Pablo | CC BY 3.0 |
+| `m_azedo` | [Deliciously Sour](https://opengameart.org/content/deliciously-sour) | Matthew Pablo | CC BY 3.0 |
+| `m_delirio` | [Lurid Delusion](https://opengameart.org/content/lurid-delusion) | Matthew Pablo | CC BY 3.0 |
+| `m_manha` | [A Cloudy Morning](https://opengameart.org/content/a-cloudy-morning-jazz) | Matthew Pablo | CC BY 3.0 |
+| `m_cafe` | [Coffee Black](https://opengameart.org/content/coffee-black) | GrimFrenzy | CC BY 3.0 |
+| `m_tomo` | [From Tome to Tome](https://opengameart.org/content/from-tome-to-tome) | el-corleo | CC BY 3.0 |
+| `m_labuta` | [Moil](https://opengameart.org/content/moil) | Ruskerdax | CC0 |
+
+Mudanças: volume nivelado, começo e fim suavizados, compressão em mp3; "Moil" foi encurtada. O fim de "Trouble Makers" também toca quando uma conclusão é costurada. Licença: https://creativecommons.org/licenses/by/3.0/
+
+### Efeitos
+Gravações, todas CC0, do OpenGameArt: 50 RPG sound effects, 54 casino sound effects e 85 short music jingles (Kenney), Door open, door close set (qubodup), 100 CC0 SFX, 100 CC0 SFX #2, 100 CC0 metal and wood SFX, Various sound effects, Various paper sound effects, Fantozzi's footsteps, Footsteps: leather, cloth, armor, 10 book page flips, Opening and closing a map, Door lock sounds, Pencil sounds, Cat purr/meow, Rain on window loop, Rain gutter loop, Rain long thunder e Fireplace sound loop.
 
 ## Origem
-Corpos de base: MakeHuman (dados CC0). Roupas, cabelos, animação, cenários, texto e música são deste projeto.
+Corpos de base: MakeHuman (dados CC0). Roupas, cabelos, animação, cenários e texto são deste projeto.
