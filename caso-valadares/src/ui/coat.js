@@ -18,14 +18,21 @@ export function createCoat(X) {
   // ---------- opening and closing ----------
   const B = $('bag'), L = $('lining'), wait = ms => new Promise(r => setTimeout(r, ms));
   let settle; const pose = c => { B.classList.remove('unfold', 'again', 'shut'); if (c) { void B.offsetWidth; B.classList.add(c); } };
+  /** The lining on Íris grows until it is the whole screen (or shrinks back): one shape, cut like cloth. */
+  function grow(out) {
+    const w = innerWidth, h = innerHeight, N = 7, q = X.lining(), full = [[-30, -30], [w + 30, -30], [w + 30, h + 30], [-30, h + 30]];
+    const cut = (P, wave, k = 0) => 'polygon(' + P.flatMap((a, i) => { const b = P[(i + 1) % 4], nx = b[1] - a[1], ny = a[0] - b[0], l = Math.hypot(nx, ny) || 1; return Array.from({ length: N }, (_, j) => { const u = j / N, s = Math.sin(u * 6.28 * 1.5 + i * 2 + k) * wave * Math.sin(u * 3.14); return `${(a[0] + (b[0] - a[0]) * u + nx / l * s).toFixed(1)}px ${(a[1] + (b[1] - a[1]) * u + ny / l * s).toFixed(1)}px`; }); }).join(',') + ')';
+    const mid = u => q.map((a, i) => a.map((v, k) => v + (full[i][k] - v) * u)), F = [{ clipPath: cut(q, 3), opacity: out ? 0 : 1, offset: 0 }, { clipPath: cut(mid(.05), 7, .6), opacity: 1, offset: .16 }, { clipPath: cut(mid(.45), 22, 1.8), offset: .52 }, { clipPath: cut(mid(.86), 16, 3), offset: .80 }, { clipPath: cut(full, 0, 3.6), opacity: 1, offset: 1 }];
+    return B.animate(F, { duration: out ? 620 : 430, easing: out ? 'cubic-bezier(.3,.1,.2,1)' : 'cubic-bezier(.4,0,.5,1)', direction: out ? 'normal' : 'reverse', fill: 'both' });
+  }
   async function show(t, home) {
     if (opening) return; msg = ''; first = null; sewing = t === 'costurar'; if (C.deductions[t]) t = 'conclusoes'; const swing = B.hidden && !X.calm && X.state === 'walk' && !X.worn; if (swing) { opening = true; await X.wear(true); } else if (B.hidden && !X.worn) S.fx('abrecasaco', { v: .9 });
     X.overlay('bag', B, true); S.music('casaco', 1.2); S.inside(true); draw(); $('bagPage').scrollTop = 0; clearTimeout(settle);
-    if (swing) { X.peek(true); pose('unfold'); setTimeout(() => { opening = false; X.peek(false); threads(); }, 640); settle = setTimeout(() => pose(), 1500); } else if (!X.calm) { pose(home ? '' : 'again'); if (home) { const b = L.querySelector(`[data-id="${home}"]`); if (b) { b.scrollIntoView({ block: 'nearest' }); b.classList.add('home'); } } else settle = setTimeout(() => pose(), 700); }
+    if (swing) { X.peek(true); pose('unfold'); const g = grow(true); g.finished.then(() => { g.cancel(); opening = false; X.peek(false); threads(); }, () => 0); settle = setTimeout(() => pose(), 1700); } else if (!X.calm) { pose(home ? '' : 'again'); if (home) { const b = L.querySelector(`[data-id="${home}"]`); if (b) { b.scrollIntoView({ block: 'nearest' }); b.classList.add('home'); } } else settle = setTimeout(() => pose(), 700); }
     if (t === 'conclusoes' || t === 'suspeitos' || t === 'falas') book(t); B.querySelector('.close').focus({ preventScroll: true });
   }
   async function hide() {
-    if (opening) return; clearTimeout(settle); $('book').hidden = $('slip').hidden = true; S.inside(false); if (X.calm) S.fx('fechacasaco', { v: .9 }); else { opening = true; X.peek(true); pose('shut'); await wait(400); B.hidden = true; pose(); }
+    if (opening) return; clearTimeout(settle); $('book').hidden = $('slip').hidden = true; S.inside(false); if (X.calm || !X.worn) S.fx('fechacasaco', { v: .9 }); else { opening = true; X.peek(true); pose('shut'); const g = grow(false); await g.finished.catch(() => 0); B.hidden = true; g.cancel(); pose(); }
     await X.wear(false); opening = false; X.overlay(null, B, false);
   }
 

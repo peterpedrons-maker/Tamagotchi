@@ -11,7 +11,7 @@ export async function loadFigure(who, shared) {
   META.bones.forEach(([, p, h], i) => { const o = p < 0 ? [0, 0, 0] : META.bones[p][2]; bones[i].position.set(h[0] - o[0], h[1] - o[1], h[2] - o[2]); if (p >= 0) bones[p].add(bones[i]); });
   const root = new THREE.Group(); root.add(bones[0]); root.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(bones);
   const id = n => META.bones.findIndex(b => b[0] === n), rest = n => new THREE.Vector3(...META.bones[id(n)][2]);
-  const own = { warmth: { value: .5 }, keyDir: { value: new THREE.Vector3(.4, .8, .5).normalize() }, fillUp: { value: 1 }, caps: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, .01)) }, bend: { value: new THREE.Vector4() }, flap: { value: 0 }, hinge: { value: new THREE.Vector4(rest('upperarm01.L').x * .93, 0, rest('upperarm01.L').y, META.kh) } };
+  const own = { warmth: { value: .5 }, keyDir: { value: new THREE.Vector3(.4, .8, .5).normalize() }, fillUp: { value: 1 }, caps: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, .01)) }, bend: { value: new THREE.Vector4() }, flap: { value: 0 }, flow: { value: new THREE.Vector4() }, hinge: { value: new THREE.Vector4(rest('upperarm01.L').x * .93, 0, rest('upperarm01.L').y, META.kh) } };
   const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...own, ...PAINT, camPosW: shared.camPos, time: shared.time, flash: shared.flash,
     look: { value: META.mats.map(m => { const l = lookOf(who, m); return new THREE.Vector4(...l); }) }, face: { value: new THREE.Vector4(...(LOOKS[who]?.face || [.5, 0, 0, 0])) }, lip: { value: new THREE.Vector4(...(LOOKS[who]?.lip || [.70, .30, .28, .5])) },
     armA: { value: rest('upperarm01.L') }, armE: { value: rest('lowerarm01.L') }, armB: { value: rest('wrist.L') }, neckY: { value: rest('neck01').y }, eyeP: { value: rest('eye.L') }, hipY: { value: rest('root').y }, kneeP: { value: rest('lowerleg01.L') } };
@@ -34,11 +34,12 @@ export async function loadFigure(who, shared) {
 }
 
 // The left front of the coat turns on a line down the side of the body, like a door made of cloth.
-const FLAP = /* glsl */`uniform float flap; uniform vec4 hinge; attribute vec4 ext; attribute vec4 att;
-      float leaf(vec3 p){ if (ext.z < .5 || ext.w > .5 || p.x < .004 || int(att.y + .5) == M_SCARF_) return 0.; float a = atan(p.x, p.z + .02); return smoothstep(1.42, 1.02, a) * smoothstep(hinge.z + .05 * hinge.w, hinge.z - .27 * hinge.w, p.y); }
-      void swing(inout vec3 p, inout vec3 n, float k){ float t = -flap * k, c = cos(t), s = sin(t); vec2 q = p.xz - hinge.xy; p.xz = hinge.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y); n.xz = vec2(c * n.x - s * n.z, s * n.x + c * n.z); p.z += .035 * k * sin(min(flap, 1.6)) * sin(p.y * 15.) * hinge.w * .5; }`;
+// flow = [angle of the hem, which trails the hand; ripple size; ripple phase; how far the free edge drags behind]
+const FLAP = /* glsl */`uniform float flap; uniform vec4 hinge, flow; attribute vec4 ext; attribute vec4 att;
+      float leaf(vec3 p){ if (ext.z < .5 || ext.w > .5 || p.x < .004 || int(att.y + .5) == M_SCARF_) return 0.; float a = atan(p.x, p.z + .02); return smoothstep(1.42, 1.02, a) * smoothstep(hinge.z + .05 * hinge.w, hinge.z - .27 * hinge.w, p.y) * smoothstep(0., .05, p.z + max(0., p.x - .09) * 2.); } /* the last factor leaves the back alone */
+      void swing(inout vec3 p, inout vec3 n, float k){ vec2 q = p.xz - hinge.xy; float low = smoothstep(1.04, .60, p.y / hinge.w), r = clamp(length(q) / (.26 * hinge.w), 0., 1.2); float t = -(mix(flap, flow.x, low) - flow.w * r * r * (.35 + .65 * low)) * k, c = cos(t), s = sin(t); p.xz = hinge.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y); n.xz = vec2(c * n.x - s * n.z, s * n.x + c * n.z); p.z += .035 * k * sin(min(flap, 1.6)) * sin(p.y * 15.) * hinge.w * .5; float w = p.y * 13. / hinge.w - r * 2.2 - flow.z, h = flow.y * r * k * (.35 + .65 * low); p.z += h * sin(w); n = normalize(n - vec3(0., h * 13. * cos(w) * n.z, 0.)); }`;
 function depthMaterial(own) {
-  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = o => { o.uniforms.flap = own.flap; o.uniforms.hinge = own.hinge; o.vertexShader = o.vertexShader.replace('#include <common>', '#include <common>\n' + FLAP.replace('M_SCARF_', '6')).replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float k = leaf(position); vec3 n0 = vec3(0.); if (k > 0. && flap > .001) swing(transformed, n0, k); }'); }; return m;
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = o => { o.uniforms.flap = own.flap; o.uniforms.hinge = own.hinge; o.uniforms.flow = own.flow; o.vertexShader = o.vertexShader.replace('#include <common>', '#include <common>\n' + FLAP.replace('M_SCARF_', '6')).replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float k = leaf(position); vec3 n0 = vec3(0.); if (k > 0. && flap > .001) swing(transformed, n0, k); }'); }; return m;
 }
 
 function clothMaterial(META, uniforms) {
@@ -109,7 +110,7 @@ function clothMaterial(META, uniforms) {
         return vec2(0.);
       }
       void main(){
-        int m = int(vMat + .5); vec4 lk = look[m]; vec3 n = normalize(vN), V = normalize(camPosW - vW); bool inside = !gl_FrontFacing && vPart.y < .5 && m != M_SATIN; vec3 ar = vec3(abs(vRest.x), vRest.yz); if (!gl_FrontFacing && vLeaf < .02 && (m == M_COAT || m == M_TRIM) && (distance(ar, armA) < (vPart.y > .5 ? .30 : .17) || vPart.y < .5 && ar.x > armA.x * .82 && ar.y > armA.y - .32)) discard; if (vLeaf > .02 && flap > .35 && (m == M_BUTTON || m == M_METAL || (m == M_TRIM || m == M_INK || m == M_LACE) && atan(vRest.x, vRest.z + .02) > .62)) discard; if (dot(n, V) < 0.) n = -n; float arm; vec2 uv = clothUV(vRest, arm); float near = smoothstep(3.6, 1.0, vZ); int wv = int(lk.y + .5);
+        int m = int(vMat + .5); vec4 lk = look[m]; vec3 n = normalize(vN), V = normalize(camPosW - vW); bool inside = !gl_FrontFacing && vPart.y < .5 && m != M_SATIN; vec3 ar = vec3(abs(vRest.x), vRest.yz); if (!gl_FrontFacing && vLeaf < .02 && (m == M_COAT || m == M_TRIM) && (distance(ar, armA) < (vPart.y > .5 ? .30 : .17) || vPart.y < .5 && ar.x > armA.x * .82 && ar.y > armA.y - .32)) discard; if (vLeaf > .02 && flap > .35 && (m == M_BUTTON || m == M_METAL || (m == M_TRIM || m == M_LACE) && atan(vRest.x, vRest.z + .02) > .50)) discard; if (m == M_INK && flap > .02 && vRest.x > .0 && vRest.y < armA.y - .10 && vPart.y < .5) discard; if (dot(n, V) < 0.) n = -n; float arm; vec2 uv = clothUV(vRest, arm); float near = smoothstep(3.6, 1.0, vZ); int wv = int(lk.y + .5);
         bool cloth = m != M_SKIN && m != M_HAIR && m != M_BROW && m != M_WHISKER && m != M_LEATHER && m != M_SOLE && m != M_METAL && m != M_BUTTON && m != M_INK && m != M_LASH && m != M_LACE;
         if (cloth && wv != 6) { // hand of the fabric: soft irregular surface, plus creases where the joints fold
           float e = .0035; float f0 = vnoise(uv * vec2(34., 26.)) + .5 * vnoise(uv * vec2(78., 60.)), fx = vnoise((uv + vec2(e, 0.)) * vec2(34., 26.)) + .5 * vnoise((uv + vec2(e, 0.)) * vec2(78., 60.)), fy = vnoise((uv + vec2(0., e)) * vec2(34., 26.)) + .5 * vnoise((uv + vec2(0., e)) * vec2(78., 60.));
@@ -150,7 +151,7 @@ function clothMaterial(META, uniforms) {
           // seams and stitching
           if (m == M_COAT && arm < .5) ink = max(ink, smoothstep(.0028, .0010, abs(vRest.x)) * step(vRest.z, .02) * .75);
           if ((m == M_COAT || m == M_SHIRT) && arm > .5) ink = max(ink, smoothstep(.0022, .0008, abs(uv.x + .083)) * .6 * near);
-          if (m == M_TROUSERS) ink = max(ink, smoothstep(.0022, .0010, abs(abs(uv.x) - .108)) * .7 * step(vRest.y, hipY - .05));
+          if (m == M_TROUSERS) ink = max(ink, smoothstep(.0022, .0010, abs(abs(uv.x) - .108)) * .7 * step(vRest.y, hipY - .05) * step(flap, .02));
           if (inside && m != M_FUR && m != M_TIE && m != M_SHIRT && m != M_DRESS && m != M_SWEATER) { albedo = min(albedo, .42) * .55; ramp = m == M_COAT ? 3. : ramp; }
           if (vLeaf > .01 && inside && m == M_COAT) { // the lining: wine satin, quilted, with stitched pockets and something in each of them
             float a = atan(vRest.x, vRest.z + .02), y = vRest.y / hipY; vec2 q = vec2(a, y * 5.2); albedo = .78; ramp = 3.; spec += .22 * pow(nh, 9.) + .16 * pow(fr, 2.); float dq = min(abs(fract((q.x + q.y) * 4.) - .5), abs(fract((q.x - q.y) * 4.) - .5)); albedo *= mix(.80, 1., smoothstep(0., .10, dq));

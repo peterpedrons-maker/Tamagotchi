@@ -98,27 +98,41 @@ function aim(id, s, [a, b]) { const e = EYE[id], eye = new V3(...(e?.[0] || s.ey
 const hands = createHands(X, { aim, opened });
 
 // ---------- the coat ----------
-let turnTo = null, peek = false, coat = null; const WIDE_OPEN = 1.72, sm = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, out = u => 1 - (1 - u) ** 3, spring = u => u <= 0 ? 0 : u >= 1 ? 1 : 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2;
-/** Íris turns to us and opens one side of the coat; ui/coat.js takes over from the lining. wear(true) ends on the lining, wear(false) starts there */
+// Íris turns to us, looks down, takes the lapel and swings one side of the coat open; the hem trails behind the hand.
+// ui/coat.js then lets the lining grow into the inventory, and shrinks it back before she closes up.
+const WIDE_OPEN = 1.72, sm = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, bell = (a, b, c, t) => sm(a, b, t) * (1 - sm(b, c, t));
+const swingUp = t => sm(0, .50, t) * 1.07 - .09 * sm(.44, .78, t) + .02 * sm(.74, 1, t); // past the mark, back, and still
+let turnTo = null, peek = false, coat = null, facing = 0, lastWorn = -1e9; const hem = { a: 0, v: 0, was: 0, wave: 0, drag: 0 };
 const mixPose = (a, b, u) => ({ ...Object.fromEntries(['at', 'hand', 'palm'].map(k => [k, a[k].map((v, i) => v + (b[k][i] - v) * u)])), curl: a.curl + (b.curl - a.curl) * u, thumb: a.thumb + (b.thumb - a.thumb) * u, lift: 1 });
-function holdCoat(grab, swing, dip) { // 0..1 each: hand on the edge, side swung open, right hand in the pocket
-  const a = W.player, o = a.fig.own, kh = a.fig.kh, H = o.hinge.value, P = a.mo.getPose(); if (!P?.live) return; o.flap.value = swing * WIDE_OPEN; const L = mixPose(POSES.hang, POSES.edge, grab), t = -o.flap.value, hx = H.x / kh, x = POSES.edge.at[0] - hx, z = POSES.edge.at[2]; if (swing > .001) { const w = mixPose(POSES.edge, POSES.wide, swing); Object.assign(L, w, { at: [hx + Math.cos(t) * x - Math.sin(t) * z, 1.02, Math.max(.06, Math.sin(t) * x + Math.cos(t) * z)].map((v, i) => L.at[i] + (v - L.at[i]) * Math.min(1, grab * 1.02)) }); } Object.assign(P.L, L, { pole: [.75, -.35 - .2 * (1 - swing), -.85] }); Object.assign(P.R, mixPose(POSES.hang, POSES.dip, dip));
+const spun = (o, k, r = 1, t = -o.flap.value + hem.drag * .35) => { const hx = o.hinge.value.x / k, x = (POSES.edge.at[0] - hx) * r, z = POSES.edge.at[2] * r; return [hx + Math.cos(t) * x - Math.sin(t) * z, Math.sin(t) * x + Math.cos(t) * z]; }; // where a point of the open side is, seen from above
+function holdCoat(grab, swing, hip) { // 0..1 each: hand on the edge, side swung open, other hand on the hip
+  const a = W.player, o = a.fig.own, P = a.mo.getPose(); if (!P?.live) return; o.flap.value = Math.max(0, swing) * WIDE_OPEN; const L = mixPose(POSES.hang, POSES.edge, grab); if (swing > .001) { const [x, z] = spun(o, a.fig.kh), [x0, z0] = spun(o, a.fig.kh, .5), dl = Math.hypot(x - x0, z - z0), off = .052 * Math.min(1, swing); /* the wrist stays on our side of the lining */ Object.assign(L, mixPose(POSES.edge, POSES.wide, Math.min(1, swing)), { at: [x + (z0 - z) / dl * -off, 1.02, Math.max(.06, z + (x - x0) / dl * off)].map((v, i) => L.at[i] + (v - L.at[i]) * Math.min(1, grab * 1.02)) }); }
+  L.at[1] += .035 * bell(.15, .55, 1, grab); Object.assign(P.L, L, { pole: [.75, -.35 - .2 * (1 - swing), -.85] }); Object.assign(P.R, mixPose(POSES.hang, POSES.hip, hip), { pole: [.55 + .41 * hip, -.55 + .57 * hip, -.6 + .32 * hip] });
+}
+function trail(dt) { // the hem is a pendulum hung from the hand; its speed makes the cloth ripple
+  const o = W.player.fig.own, f = o.flap.value, v = dt > 0 ? (f - hem.was) / dt : 0; hem.was = f; for (let i = 0, h = dt / 3; i < 3; i++) { hem.v += ((f - hem.a) * 92 - hem.v * 8.5) * h; hem.a += hem.v * h; } hem.a = Math.max(0, hem.a); hem.drag += (Math.max(-.5, Math.min(.5, v * .085)) - hem.drag) * (1 - Math.exp(-dt * 13)); hem.wave += (Math.min(.030, (Math.abs(v) + Math.abs(hem.v)) * .0052) - hem.wave) * (1 - Math.exp(-dt * 6)); o.flow.value.set(hem.a, hem.wave, o.flow.value.z + dt * 9, hem.drag);
 }
 const COAT = { // seconds; every move overlaps the next one
-  open: { d: 1.12, at: t => holdCoat(sm(0, .32, t), spring((t - .30) / .52), sm(.50, .92, t)), cues: [[0, () => coatCam(false)], [.27, () => S.fx('abrecasaco', { v: 1 })], [.60, () => { coatCam(true); W.player.mo.express('neutral'); }]] },
-  close: { d: .72, at: t => holdCoat(1 - sm(.40, .70, t), 1 - out(sm(.04, .44, t)), 1 - sm(0, .28, t)), cues: [[.02, () => coatCam(false, 9)], [.04, () => S.fx('fechacasaco', { v: .9 })], [.40, () => { W.glance = null; W.mode = 'walk'; W.cam.walk(); }]] },
+  open: { d: 1.72, at: t => { turnTo = facing - .13 * bell(.05, .34, .62, t) + .24 * sm(.40, 1.05, t); holdCoat(sm(.10, .46, t), swingUp(Math.max(0, (t - .44) / .92)), sm(.34, .92, t)); },
+    cues: [[0, () => { coatCam('gesture'); gaze('edge'); }], [.40, () => S.fx('abrecasaco', { v: 1 })], [.74, () => { gaze('us'); W.player.mo.express('happy'); }], [1.16, () => { coatCam('lining'); gaze('lining'); }]] },
+  close: { d: 1.06, at: t => { turnTo = facing + .24 * (1 - sm(.10, .60, t)); holdCoat(1 - sm(.66, 1.0, t), 1 - sm(.06, .60, t) - .03 * bell(0, .06, .14, t), 1 - sm(.24, .74, t)); },
+    cues: [[0, () => { coatCam('gesture', 7); gaze('edge'); }], [.12, () => S.fx('fechacasaco', { v: .9 })], [.56, () => { gaze('us'); }], [.72, () => { W.glance = null; W.mode = 'walk'; W.cam.walk(); }]] },
 };
-function coatCam(close, k) { // first the whole gesture, then into the lining of the open side
-  const p = W.player.root.position, y = turnTo, sx = Math.cos(y), sz = -Math.sin(y), at = (s, h, d) => new V3(p.x + sx * s + Math.sin(y) * d, h, p.z + sz * s + Math.cos(y) * d); W.glance = at(.42, .95, .5); if (close) W.cam.shot(at(.22, 1.00, .56), at(.24, .93, 0), 34, 0, 6.5); else W.cam.shot(at(.10, 1.36, 1.42), at(.10, 1.13, 0), 40, 0, k || 6);
-}
-const play = kind => new Promise(done => { coat = { ...COAT[kind], cues: [...COAT[kind].cues], t: 0, done }; });
-function moveCoat(dt) { if (!coat) return; const K = coat; K.t = Math.min(K.d, K.t + dt); while (K.cues.length && K.t >= K.cues[0][0]) K.cues.shift()[1](); K.at(K.t); if (K.t >= K.d) { coat = null; K.done(); } }
-const grip = () => W.player.mo.setPose({ live: true, L: { ...structuredClone(POSES.hang), lift: 1 }, R: { ...structuredClone(POSES.hang), lift: 1 } });
+/** a point beside Íris: to her left, up, forward (from where she was turned when she began) */
+const beside = (s, h, d) => { const p = W.player.root.position, y = facing; return new V3(p.x + Math.cos(y) * s + Math.sin(y) * d, h, p.z - Math.sin(y) * s + Math.cos(y) * d); };
+const gaze = at => { W.glance = at === 'us' ? W.camera.position : at === 'edge' ? beside(.16, .92, .55) : beside(.50, .90, .42); };
+function coatCam(shot, k) { if (shot === 'lining') W.cam.shot(beside(.30, 1.00, .66), beside(.31, .93, 0), 34, 0, 5.2); else W.cam.shot(beside(.02, 1.30, 1.62), beside(.12, 1.12, 0), 40, 0, k || 4.6); }
+const play = (kind, rate = 1) => new Promise(done => { coat = { ...COAT[kind], cues: [...COAT[kind].cues], t: 0, rate, done }; });
+function moveCoat(dt) { if (!coat) { if (W.player.mo.getPose()?.live) trail(dt); return; } const K = coat; K.t = Math.min(K.d, K.t + dt * K.rate); while (K.cues.length && K.t >= K.cues[0][0]) K.cues.shift()[1](); K.at(K.t); trail(dt); if (K.t >= K.d) { coat = null; K.done(); } }
+const grip = () => { Object.assign(hem, { a: 0, v: 0, was: 0, wave: 0, drag: 0 }); W.player.mo.setPose({ live: true, L: { ...structuredClone(POSES.hang), lift: 1 }, R: { ...structuredClone(POSES.hang), lift: 1 } }); };
 async function wear(on) {
   const a = W.player;
-  if (on) { W.stop(); busy = true; state = 'bag'; HUD(false); $('toast').hidden = true; peek = true; W.mode = 'coat'; a.root.visible = true; a.speed = 0; turnTo = W.cam.s.yaw; grip(); a.mo.express('happy'); await play('open'); busy = false; state = 'walk'; return; }
-  if (!a.mo.getPose()?.live) { W.mode = 'walk'; W.cam.walk(); return; } busy = true; peek = true; await play('close'); a.fig.own.flap.value = 0; a.setPose('stand'); turnTo = null; peek = false; W.glance = null; W.mode = 'walk'; W.cam.walk(); busy = false;
+  if (on) { const quick = performance.now() - lastWorn < 60000; W.stop(); busy = true; state = 'bag'; HUD(false); $('toast').hidden = true; peek = true; W.mode = 'coat'; a.root.visible = true; a.speed = 0; facing = turnTo = W.cam.s.yaw; grip(); a.mo.express('neutral'); await play('open', quick ? 1.5 : 1); busy = false; state = 'walk'; return; } // the full gesture once in a while, a brisk one when she has just done it
+  if (!a.mo.getPose()?.live) { W.mode = 'walk'; W.cam.walk(); return; } busy = true; peek = true; await play('close', 1.12); lastWorn = performance.now(); a.fig.own.flap.value = 0; a.fig.own.flow.value.set(0, 0, 0, 0); a.setPose('stand'); a.mo.express('neutral'); turnTo = null; peek = false; W.glance = null; W.mode = 'walk'; W.cam.walk(); busy = false;
 }
+addEventListener('pointerdown', () => { if (coat) coat.rate = 2.6; }, { capture: true }); // in a hurry: a tap speeds the gesture up
+/** the open lining as it is on the screen now: top left, top right, bottom right, bottom left */
+X.lining = () => { const a = W.player, o = a.fig.own, k = a.fig.kh, y = a.heading, p = a.root.position; return [[.12, 1.24], [1, 1.17], [1, .52], [.12, .50]].map(([r, h]) => { const [s, d] = spun(o, k, r); const q = W.project([p.x + (Math.cos(y) * s + Math.sin(y) * d) * k, h * k, p.z + (Math.cos(y) * d - Math.sin(y) * s) * k]); return [q.x, q.y]; }); };
 X.peek = on => { peek = on; }; Object.defineProperty(X, 'worn', { get: () => !!W.player?.mo.getPose()?.live });
 
 // ---------- conversations ----------

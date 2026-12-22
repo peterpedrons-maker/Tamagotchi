@@ -13,4 +13,4 @@ POSES.awake = { ...POSES.sleep, seat: { ...POSES.sleep.seat, lean: -.20, head: [
 POSES.hang = { at: [.215, .84, .07], hand: [.05, -1, .15], palm: [-.9, 0, -.2], curl: .4, thumb: .2 };
 POSES.edge = { at: [.085, 1.02, .205], hand: [-.72, .62, .25], palm: [-.1, .1, -1], curl: .70, thumb: .7 };
 POSES.wide = { at: [.36, 1.02, .10], hand: [.05, .92, .38], palm: [-.85, .15, -.45], curl: .72, thumb: .7 };
-POSES.dip = { at: [-.115, 1.00, .235], hand: [-.90, -.12, .30], palm: [.15, -.55, -.8], curl: .30, thumb: .3 };
+POSES.hip = { at: [.235, .985, .045], hand: [-.42, -.48, .77], palm: [-.88, .12, -.42], curl: .42, thumb: .2, pole: [.96, .02, -.28] };
