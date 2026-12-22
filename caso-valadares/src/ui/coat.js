@@ -17,11 +17,17 @@ export function createCoat(X) {
 
   // ---------- opening and closing ----------
   const B = $('bag'), L = $('lining'), wait = ms => new Promise(r => setTimeout(r, ms));
-  async function show(t) {
-    if (opening) return; msg = ''; first = null; sewing = t === 'costurar'; if (C.deductions[t]) t = 'conclusoes'; if (B.hidden && !X.calm && X.state === 'walk') { opening = true; S.fx('abrecasaco', { v: 1 }); await X.wear(true); opening = false; } else if (B.hidden) S.fx('abrecasaco', { v: .9 });
-    X.overlay('bag', B, true); S.music('casaco', 1.2); S.inside(true); B.classList.remove('shut'); draw(); $('bagPage').scrollTop = 0; if (t === 'conclusoes' || t === 'suspeitos' || t === 'falas') book(t); B.querySelector('.close').focus({ preventScroll: true });
+  let settle; const pose = c => { B.classList.remove('unfold', 'again', 'shut'); if (c) { void B.offsetWidth; B.classList.add(c); } };
+  async function show(t, home) {
+    if (opening) return; msg = ''; first = null; sewing = t === 'costurar'; if (C.deductions[t]) t = 'conclusoes'; const swing = B.hidden && !X.calm && X.state === 'walk' && !X.worn; if (swing) { opening = true; await X.wear(true); } else if (B.hidden && !X.worn) S.fx('abrecasaco', { v: .9 });
+    X.overlay('bag', B, true); S.music('casaco', 1.2); S.inside(true); draw(); $('bagPage').scrollTop = 0; clearTimeout(settle);
+    if (swing) { X.peek(true); pose('unfold'); setTimeout(() => { opening = false; X.peek(false); threads(); }, 640); settle = setTimeout(() => pose(), 1500); } else if (!X.calm) { pose(home ? '' : 'again'); if (home) { const b = L.querySelector(`[data-id="${home}"]`); if (b) { b.scrollIntoView({ block: 'nearest' }); b.classList.add('home'); } } else settle = setTimeout(() => pose(), 700); }
+    if (t === 'conclusoes' || t === 'suspeitos' || t === 'falas') book(t); B.querySelector('.close').focus({ preventScroll: true });
   }
-  async function hide() { if (opening) return; $('book').hidden = $('slip').hidden = true; S.fx('fechacasaco', { v: .9 }); S.inside(false); if (!X.calm) { opening = true; B.classList.add('shut'); await wait(230); opening = false; } X.wear(false); X.overlay(null, B, false); B.classList.remove('shut'); }
+  async function hide() {
+    if (opening) return; clearTimeout(settle); $('book').hidden = $('slip').hidden = true; S.inside(false); if (X.calm) S.fx('fechacasaco', { v: .9 }); else { opening = true; X.peek(true); pose('shut'); await wait(400); B.hidden = true; pose(); }
+    await X.wear(false); opening = false; X.overlay(null, B, false);
+  }
 
   // ---------- the lining ----------
   const PAPER = ['carta', 'metade', 'bloco', 'nota', 'vale', 'foto', 'gaveta'], THING = ['xicara', 'brinco', 'luvas', 'joias', 'sonifero', 'vaso'];
@@ -38,8 +44,8 @@ export function createCoat(X) {
     const sec = (kind, tag, cells) => el('section', `sec ${kind}`, el('h3', 'tag', tag), el('div', 'row', ...cells)); const notes = G().notes, slips = Object.keys(C.notes).length - notes.length;
     L.replaceChildren(el('div', 'side1', sec('fotos', 'Presas com alfinete', [...by.fotos.map(i => pocket(i, 'foto')), ...Array.from({ length: left.fotos }, () => empty('foto'))]), sec('papeis', 'Bolso de dentro', [...by.papeis.map(i => pocket(i, 'papel')), ...Array.from({ length: left.papeis }, () => empty('papel'))])),
       el('div', 'side2', sec('objetos', 'Bolsinhos', [...by.objetos.map(i => pocket(i, 'obj')), ...Array.from({ length: left.objetos }, () => empty('obj'))]), sec('falas', 'Bilhetes do que disseram', [...notes.map(i => pocket(i, 'slip')), ...Array.from({ length: slips }, () => empty('slip'))])));
-    const svg = document.createElementNS(NS, 'svg'); svg.id = 'threads'; svg.setAttribute('aria-hidden', 'true'); L.append(svg); threads();
-    B.classList.toggle('sewing', sewing); $('sew').setAttribute('aria-pressed', sewing); $('sew').querySelector('span').textContent = sewing ? 'Soltar' : 'Costurar'; $('bagSay').textContent = msg || (sewing ? first ? `Agora leve a linha de “${X.name(first)}” até a outra prova.` : 'Agulha na mão. Ligue duas provas que se explicam: toque numa e depois na outra, ou arraste a linha.' : have.length ? `${have.length} de ${Object.keys(C.clues).length} provas nos bolsos. Toque numa para tirar do bolso.` : 'Os bolsos estão vazios. O que servir de prova vem parar aqui.');
+    L.querySelectorAll('.pk').forEach((b, i) => b.style.setProperty('--i', Math.min(i, 16))); const svg = document.createElementNS(NS, 'svg'); svg.id = 'threads'; svg.setAttribute('aria-hidden', 'true'); L.append(svg); threads();
+    B.classList.toggle('sewing', sewing); $('sew').setAttribute('aria-pressed', sewing); $('sew').querySelector('span').textContent = sewing ? 'Soltar' : 'Costurar'; $('bagSay').textContent = msg || (sewing ? first ? `Agora leve a linha de “${X.name(first)}” até a outra prova.` : 'Agulha na mão. Ligue duas provas, ou uma prova e uma fala: toque numa e depois na outra, ou arraste a linha.' : have.length ? `${have.length} de ${Object.keys(C.clues).length} provas nos bolsos. Toque numa para tirar do bolso.` : 'Os bolsos estão vazios. O que servir de prova vem parar aqui.');
     const n = G().ded.length; $('bookN').textContent = n; $('bookN').hidden = !n; $('bagPage').scrollTop = y;
   }
   const mid = id => { const e = L.querySelector(`[data-id="${id}"]`); if (!e) return null; const a = e.getBoundingClientRect(), o = L.getBoundingClientRect(); return [a.left - o.left + a.width / 2, a.top - o.top + a.height * .40]; };
@@ -52,7 +58,7 @@ export function createCoat(X) {
   }
   function pickUp(id) {
     if (opening) return; if (sewing) { if (!first) { first = id; msg = ''; S.fx('agulha', { v: .8 }); return draw(); } if (first === id) { first = null; msg = ''; S.fx('solta', { v: .7 }); return draw(); } return join(first, id); }
-    if (C.notes[id]) return slip(id); S.pocket(); setTimeout(() => S.grab(id), 110); exam(id, order(), () => show());
+    if (C.notes[id]) return slip(id); S.pocket(); setTimeout(() => S.grab(id), 110); const it = L.querySelector(`[data-id="${id}"] .it`), go = () => { opening = false; exam(id, order(), () => show(undefined, cur)); }; if (X.calm || !it) return go(); opening = true; it.style.zIndex = 3; it.animate([{ transform: 'none' }, { transform: 'translateY(-30px) scale(1.16)', offset: .6 }, { transform: 'translateY(-46px) scale(1.5)', opacity: 0 }], { duration: 210, easing: 'ease-in', fill: 'forwards' }).finished.then(go, go);
   }
   const order = () => ['fotos', 'papeis', 'objetos'].flatMap(k => G().clues.filter(i => where(i) === k));
   function slip(id) { const n = C.notes[id]; S.paper(); seen(id); const ok = btn('Guardar', () => { P.hidden = true; S.pocket(); draw(); L.querySelector(`[data-id="${id}"]`)?.focus({ preventScroll: true }); }, 'go', 'check'), P = $('slip'); P.replaceChildren(el('article', 'note', el('div', 'top', pic('people', n.who), el('div', '', el('small', '', C.people[n.who].name), el('h3', '', n.title))), el('p', '', n.text), el('div', 'opts', btn('Costurar', () => { P.hidden = true; sewing = true; first = id; msg = ''; S.fx('agulha', { v: .8 }); draw(); }, 'half', 'needle'), ok))); P.hidden = false; ok.focus({ preventScroll: true }); }
@@ -62,12 +68,13 @@ export function createCoat(X) {
     const hit = Object.entries(C.deductions).find(([, d]) => d.pairs.some(p => p.includes(a) && p.includes(b))), un = [a, b].find(id => !X.ready(id)); first = null;
     if (hit && G().ded.includes(hit[0])) { msg = 'Essas duas já contam uma história só. Você já costurou essa conclusão.'; S.fx('solta'); return draw(); }
     if (hit && un) { msg = `A linha quase pega. Falta mexer melhor em: ${X.name(un)}.`; S.wrong(); return draw(); }
+    if (hit?.[1].need && [a, b].some(id => hit[1].need[id] && !G().found.includes(`${id}.${hit[1].need[id]}`))) { msg = 'A linha quase pega. Alguma dessas provas ainda não foi bem olhada.'; S.wrong(); return draw(); }
     if (!hit) { msg = 'O ponto soltou. Essas duas não se explicam.'; S.fx('solta'); S.wrong(); draw(); if (!X.calm) for (const id of [a, b]) L.querySelector(`[data-id="${id}"] .it`)?.animate([{ transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'none' }], { duration: 170, iterations: 2 }); return; }
     G().ded.push(hit[0]); (G().sewn ||= {})[hit[0]] = [a, b]; X.save(); msg = ''; draw(); threads(null, hit[0]); S.fx('costura', { v: 1, jitter: 0 }); const n = G().ded.length; opening = true; setTimeout(() => { opening = false; S.solved(); reveal(hit, a, b, n); }, X.calm ? 0 : 950);
   }
   function reveal([, d], a, b, n) {
     const R = $('reveal'), ok = btn('Anotar na caderneta', () => { R.hidden = true; S.fx('lapis', { v: .9 }); msg = 'Anotado. A linha fica aí para lembrar.'; draw(); X.goal(true); $('sew').focus({ preventScroll: true }); }, 'go', 'check');
-    R.replaceChildren(el('div', 'card3', el('div', 'pair', el('span', 'patch', thumb(a)), el('i', 'string'), el('span', 'patch', thumb(b))), el('h2', '', d.title), el('p', '', d.text), n === C.needDeductions ? el('p', 'plus', 'Com isso, o Inspetor Barros já aceita ouvir sua acusação.') : null, ok)); R.hidden = false; ok.focus({ preventScroll: true });
+    R.replaceChildren(el('div', 'card3', el('div', 'pair', el('span', 'patch', thumb(a)), el('i', 'string'), el('span', 'patch', thumb(b))), el('h2', '', d.title), el('p', '', d.text), n === C.needDeductions ? el('p', 'plus', 'São conclusões bastantes para uma acusação. Se é a acusação certa, só você sabe.') : null, ok)); R.hidden = false; ok.focus({ preventScroll: true });
   }
   // dragging the thread from pocket to pocket; the page follows near its edges
   let pull = null; L.addEventListener('pointerdown', e => { const b = e.target.closest('.pk[data-id]'); if (!sewing || !b || opening) return; pull = { id: b.dataset.id, x: e.clientX, y: e.clientY, on: false, p: e.pointerId, b }; });
@@ -81,7 +88,7 @@ export function createCoat(X) {
   const shut = () => { $('book').hidden = true; S.fx('livro', { v: .8, rate: .9 }); draw(); $('openBook').focus({ preventScroll: true }); }; $('openBook').addEventListener('click', () => { book(); $('book').querySelector('.close').focus({ preventScroll: true }); }); $('book').querySelector('.close').addEventListener('click', shut);
   function falas() { if (!G().notes.length) return [lead('Nenhuma fala importante ainda. Converse com a família e mostre as provas que encontrar.')]; return G().notes.map(id => { const n = C.notes[id]; seen(id); return el('article', 'quote', pic('people', n.who), el('div', '', el('h3', '', n.title), el('p', '', n.text))); }); }
   function conclusoes() {
-    const n = G().ded.length, need = C.needDeductions; return [lead(n >= need ? 'Já dá para fazer a acusação. O Inspetor Barros está no hall.' : `${n ? `${n} de ${need}.` : 'Nada ainda.'} Costure no casaco duas provas que se explicam. Com ${need} conclusões, o Inspetor Barros aceita ouvir sua acusação.`), ...G().ded.map(id => { const d = C.deductions[id], p = pairOf(id); return el('article', 'quote ded', el('div', 'duo', el('span', 'patch', thumb(p[0])), el('span', 'patch', thumb(p[1]))), el('div', '', el('h3', '', d.title), el('p', '', d.text))); })];
+    const n = G().ded.length, need = C.needDeductions; return [lead(n >= need ? 'Já dá para acusar alguém. Acertar quem é outra história.' : `${n ? `${n} de ${need}.` : 'Nada ainda.'} Costure no casaco duas provas ou falas que se explicam. O Inspetor Barros só ouve acusações com ${need} conclusões.`), ...G().ded.map(id => { const d = C.deductions[id], p = pairOf(id); return el('article', 'quote ded', el('div', 'duo', el('span', 'patch', thumb(p[0])), el('span', 'patch', thumb(p[1]))), el('div', '', el('h3', '', d.title), el('p', '', d.text))); })];
   }
   function suspeitos() {
     return [lead('A marca de suspeita é só sua: serve para organizar as ideias.'), ...Object.entries(C.people).filter(([, p]) => !p.inspector).map(([id, p]) => {

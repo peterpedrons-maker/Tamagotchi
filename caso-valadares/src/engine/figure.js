@@ -11,11 +11,11 @@ export async function loadFigure(who, shared) {
   META.bones.forEach(([, p, h], i) => { const o = p < 0 ? [0, 0, 0] : META.bones[p][2]; bones[i].position.set(h[0] - o[0], h[1] - o[1], h[2] - o[2]); if (p >= 0) bones[p].add(bones[i]); });
   const root = new THREE.Group(); root.add(bones[0]); root.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(bones);
   const id = n => META.bones.findIndex(b => b[0] === n), rest = n => new THREE.Vector3(...META.bones[id(n)][2]);
-  const own = { warmth: { value: .5 }, keyDir: { value: new THREE.Vector3(.4, .8, .5).normalize() }, fillUp: { value: 1 }, caps: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, .01)) }, bend: { value: new THREE.Vector4() } };
+  const own = { warmth: { value: .5 }, keyDir: { value: new THREE.Vector3(.4, .8, .5).normalize() }, fillUp: { value: 1 }, caps: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, .01)) }, bend: { value: new THREE.Vector4() }, flap: { value: 0 }, hinge: { value: new THREE.Vector4(rest('upperarm01.L').x * .93, 0, rest('upperarm01.L').y, META.kh) } };
   const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...own, ...PAINT, camPosW: shared.camPos, time: shared.time, flash: shared.flash,
     look: { value: META.mats.map(m => { const l = lookOf(who, m); return new THREE.Vector4(...l); }) }, face: { value: new THREE.Vector4(...(LOOKS[who]?.face || [.5, 0, 0, 0])) }, lip: { value: new THREE.Vector4(...(LOOKS[who]?.lip || [.70, .30, .28, .5])) },
     armA: { value: rest('upperarm01.L') }, armE: { value: rest('lowerarm01.L') }, armB: { value: rest('wrist.L') }, neckY: { value: rest('neck01').y }, eyeP: { value: rest('eye.L') }, hipY: { value: rest('root').y }, kneeP: { value: rest('lowerleg01.L') } };
-  const material = clothMaterial(META, uniforms), depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), lo = META.lo, hi = META.hi, meshes = {};
+  const material = clothMaterial(META, uniforms), depth = depthMaterial(own), lo = META.lo, hi = META.hi, meshes = {};
   for (const [name, g] of Object.entries(META.groups)) {
     const geo = new THREE.BufferGeometry(), p = new Uint16Array(buf, g.pos, g.n * 3), pos = new Float32Array(g.n * 3); for (let i = 0; i < g.n; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] = lo[k] + p[i * 3 + k] / 65535 * (hi[k] - lo[k]);
     const at = (n, A, off, s, norm) => geo.setAttribute(n, new THREE.BufferAttribute(new A(buf, off, g.n * s), s, norm)); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); at('normal', Int8Array, g.nor, 4, true); at('skinIndex', Uint8Array, g.bi, 4); at('skinWeight', Uint8Array, g.bw, 4, true); at('att', Uint8Array, g.att, 4); at('ext', Uint8Array, g.ext, 4, true);
@@ -33,6 +33,14 @@ export async function loadFigure(who, shared) {
     dispose() { root.removeFromParent(); for (const m of Object.values(meshes)) m.geometry.dispose(); skeleton.dispose(); } };
 }
 
+// The left front of the coat turns on a line down the side of the body, like a door made of cloth.
+const FLAP = /* glsl */`uniform float flap; uniform vec4 hinge; attribute vec4 ext; attribute vec4 att;
+      float leaf(vec3 p){ if (ext.z < .5 || ext.w > .5 || p.x < .004 || int(att.y + .5) == M_SCARF_) return 0.; float a = atan(p.x, p.z + .02); return smoothstep(1.42, 1.02, a) * smoothstep(hinge.z + .05 * hinge.w, hinge.z - .27 * hinge.w, p.y); }
+      void swing(inout vec3 p, inout vec3 n, float k){ float t = -flap * k, c = cos(t), s = sin(t); vec2 q = p.xz - hinge.xy; p.xz = hinge.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y); n.xz = vec2(c * n.x - s * n.z, s * n.x + c * n.z); p.z += .035 * k * sin(min(flap, 1.6)) * sin(p.y * 15.) * hinge.w * .5; }`;
+function depthMaterial(own) {
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = o => { o.uniforms.flap = own.flap; o.uniforms.hinge = own.hinge; o.vertexShader = o.vertexShader.replace('#include <common>', '#include <common>\n' + FLAP.replace('M_SCARF_', '6')).replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float k = leaf(position); vec3 n0 = vec3(0.); if (k > 0. && flap > .001) swing(transformed, n0, k); }'); }; return m;
+}
+
 function clothMaterial(META, uniforms) {
   const D = META.mats.map((m, i) => `#define M_${m.toUpperCase()} ${i}`).join('\n');
   return new THREE.ShaderMaterial({
@@ -43,14 +51,16 @@ function clothMaterial(META, uniforms) {
       #include <morphtarget_pars_vertex>
       #include <skinning_pars_vertex>
       #include <shadowmap_pars_vertex>
-      uniform vec4 caps[12]; uniform vec4 bend; uniform vec3 armE, kneeP; attribute vec4 att, ext; varying vec3 vRest, vN, vW, vRN; varying float vTone, vAO, vZ, vNail, vCover; flat varying float vMat; varying vec2 vPart;
+      uniform vec4 caps[12]; uniform vec4 bend; uniform vec3 armE, kneeP; ${FLAP.replace('M_SCARF_', 'M_SCARF')} varying float vLeaf; varying vec3 vRest, vN, vW, vRN; varying float vTone, vAO, vZ, vNail, vCover; flat varying float vMat; varying vec2 vPart;
       void main(){
         #include <beginnormal_vertex>
+        float kLeaf = leaf(position); vLeaf = kLeaf * step(.001, flap); vec3 pLeaf = position; if (vLeaf > 0.) swing(pLeaf, objectNormal, kLeaf);
         #include <skinbase_vertex>
         #include <skinnormal_vertex>
         #include <defaultnormal_vertex>
         #include <begin_vertex>
         #include <morphtarget_vertex>
+        if (vLeaf > 0.) transformed = pLeaf;
         // folds that appear when an elbow or a knee bends
         int mt = int(att.y + .5); vec3 rq = vec3(abs(position.x), position.yz);
         if (ext.w > .5 && mt != M_HAIR) { vec3 e = rq - armE; float b = position.x > 0. ? bend.x : bend.y; float w = exp(-dot(e, e) / .0052) * b; transformed += normal * w * .0085 * sin(e.y * 150. + e.z * 40. + e.x * 30.); }
@@ -73,7 +83,7 @@ function clothMaterial(META, uniforms) {
       #include <shadowmask_pars_fragment>
       ${OUT}
       uniform vec4 look[${META.mats.length}]; uniform vec3 keyDir, camPosW, armA, armE, armB, eyeP, kneeP; uniform vec4 bend; uniform vec4 face, lip; uniform float time, neckY, hipY, warmth, flash, fillUp;
-      varying vec3 vRest, vN, vW, vRN; varying float vTone, vAO, vZ, vNail, vCover; flat varying float vMat; varying vec2 vPart;
+      varying float vLeaf; uniform float flap; varying vec3 vRest, vN, vW, vRN; varying float vTone, vAO, vZ, vNail, vCover; flat varying float vMat; varying vec2 vPart;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
       float stripe(float x, float w){ float f = abs(fract(x) - .5) * 2.; float a = fwidth(x) * 2.; return a > 1.2 ? 0. : smoothstep(w + a, w - a, 1. - f) * smoothstep(1.2, .5, a); }
@@ -99,7 +109,7 @@ function clothMaterial(META, uniforms) {
         return vec2(0.);
       }
       void main(){
-        int m = int(vMat + .5); vec4 lk = look[m]; vec3 n = normalize(vN), V = normalize(camPosW - vW); bool inside = !gl_FrontFacing && vPart.y < .5 && m != M_SATIN; vec3 ar = vec3(abs(vRest.x), vRest.yz); if (!gl_FrontFacing && (m == M_COAT || m == M_TRIM) && (distance(ar, armA) < (vPart.y > .5 ? .30 : .17) || vPart.y < .5 && ar.x > armA.x * .82 && ar.y > armA.y - .32)) discard; if (dot(n, V) < 0.) n = -n; float arm; vec2 uv = clothUV(vRest, arm); float near = smoothstep(3.6, 1.0, vZ); int wv = int(lk.y + .5);
+        int m = int(vMat + .5); vec4 lk = look[m]; vec3 n = normalize(vN), V = normalize(camPosW - vW); bool inside = !gl_FrontFacing && vPart.y < .5 && m != M_SATIN; vec3 ar = vec3(abs(vRest.x), vRest.yz); if (!gl_FrontFacing && vLeaf < .02 && (m == M_COAT || m == M_TRIM) && (distance(ar, armA) < (vPart.y > .5 ? .30 : .17) || vPart.y < .5 && ar.x > armA.x * .82 && ar.y > armA.y - .32)) discard; if (vLeaf > .02 && flap > .35 && (m == M_BUTTON || m == M_METAL || (m == M_TRIM || m == M_INK || m == M_LACE) && atan(vRest.x, vRest.z + .02) > .62)) discard; if (dot(n, V) < 0.) n = -n; float arm; vec2 uv = clothUV(vRest, arm); float near = smoothstep(3.6, 1.0, vZ); int wv = int(lk.y + .5);
         bool cloth = m != M_SKIN && m != M_HAIR && m != M_BROW && m != M_WHISKER && m != M_LEATHER && m != M_SOLE && m != M_METAL && m != M_BUTTON && m != M_INK && m != M_LASH && m != M_LACE;
         if (cloth && wv != 6) { // hand of the fabric: soft irregular surface, plus creases where the joints fold
           float e = .0035; float f0 = vnoise(uv * vec2(34., 26.)) + .5 * vnoise(uv * vec2(78., 60.)), fx = vnoise((uv + vec2(e, 0.)) * vec2(34., 26.)) + .5 * vnoise((uv + vec2(e, 0.)) * vec2(78., 60.)), fy = vnoise((uv + vec2(0., e)) * vec2(34., 26.)) + .5 * vnoise((uv + vec2(0., e)) * vec2(78., 60.));
@@ -142,8 +152,14 @@ function clothMaterial(META, uniforms) {
           if ((m == M_COAT || m == M_SHIRT) && arm > .5) ink = max(ink, smoothstep(.0022, .0008, abs(uv.x + .083)) * .6 * near);
           if (m == M_TROUSERS) ink = max(ink, smoothstep(.0022, .0010, abs(abs(uv.x) - .108)) * .7 * step(vRest.y, hipY - .05));
           if (inside && m != M_FUR && m != M_TIE && m != M_SHIRT && m != M_DRESS && m != M_SWEATER) { albedo = min(albedo, .42) * .55; ramp = m == M_COAT ? 3. : ramp; }
+          if (vLeaf > .01 && inside && m == M_COAT) { // the lining: wine satin, quilted, with stitched pockets and something in each of them
+            float a = atan(vRest.x, vRest.z + .02), y = vRest.y / hipY; vec2 q = vec2(a, y * 5.2); albedo = .78; ramp = 3.; spec += .22 * pow(nh, 9.) + .16 * pow(fr, 2.); float dq = min(abs(fract((q.x + q.y) * 4.) - .5), abs(fract((q.x - q.y) * 4.) - .5)); albedo *= mix(.80, 1., smoothstep(0., .10, dq));
+            for (int i = 0; i < 3; i++) { vec2 c = vec2(i == 1 ? .74 : .70, i == 0 ? 5.98 : i == 1 ? 5.12 : 4.26), h = vec2(.27, .29), d2 = abs(q - c) - h; float bx = max(d2.x, d2.y), e2 = fwidth(q.y) + .004; vec2 k2 = q - c - vec2(i == 1 ? .06 : -.05, h.y + .03); float cs = cos(i == 1 ? .18 : -.14), sn = sin(i == 1 ? .18 : -.14); k2 = vec2(cs * k2.x - sn * k2.y, sn * k2.x + cs * k2.y); float pp = max(abs(k2.x) - .17, abs(k2.y) - .19);
+              if (pp < 0. && q.y > c.y + h.y) { ramp = 6.; albedo = .96 - .25 * stripe(k2.y * 16., .3); ink = max(ink, smoothstep(-e2 * 1.6, 0., pp)); }
+              if (bx < 0.) { ramp = 3.; albedo = .60; ink = max(ink, smoothstep(-e2 * 1.6, 0., bx) * .9); if (abs(bx + .05) < e2 * 1.2 && fract((q.x + q.y) * 14.) > .45) { ramp = 5.; albedo = .9; } } }
+          }
         }
-        float tone = pow(clamp(L * albedo * 1.14 + spec + rim * .10 * up, 0., 1.), .90); float id = (m == M_INK || m == M_LASH || m == M_BROW) ? 0. : m == M_BUTTON ? .30 : float(m) / 26.; if (inside && m == M_COAT) id = .97; else if (m == M_COAT && distance(vec3(abs(vRest.x), vRest.yz), armA) < .17) id = .50;
+        float tone = pow(clamp(L * albedo * 1.14 + spec + rim * .10 * up, 0., 1.), .90); float id = (m == M_INK || m == M_LASH || m == M_BROW) ? 0. : m == M_BUTTON ? .30 : float(m) / 26.; if (inside && m == M_COAT) id = vLeaf > .01 ? .93 : .97; else if (m == M_COAT && distance(vec3(abs(vRest.x), vRest.yz), armA) < .17) id = .50;
         float w = warmth * mix(.55, 1.25, k); vec3 col = paint(tone, ramp, w) * tint; col = mix(col, over.rgb * (.30 + .85 * tone) + spec * .5, over.a); emitC(col, ink, 1., (viewMatrix * vec4(n, 0.)).xyz, vZ, id);
       }`,
   });

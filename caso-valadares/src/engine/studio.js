@@ -10,6 +10,8 @@ function printTexture() {
   // a whorl: ovals drawn out downwards, each with a few breaks, inside the outline of a fingertip
   g.beginPath(); g.ellipse(0, 0, 45, 58, 0, 0, 6.3); g.clip(); g.lineWidth = 3;
   for (let i = 0; i < 13; i++) { const rx = 3 + i * 5.1, ry = 5 + i * 6.3, gap = (i * 2.4) % 6.28; for (const [a, b] of i < 2 ? [[0, 5.4]] : [[gap + .10, gap + 2.7], [gap + 2.86, gap + 6.18]]) { g.beginPath(); for (let t = a; t <= b; t += .06) { const y = Math.sin(t) * ry; g.lineTo(Math.cos(t) * rx + Math.sin(t * 3 + i) * .7, (y > 0 ? y * 1.12 : y * .94) - 6); } g.stroke(); } }
+  // the half-moon scar
+  g.globalCompositeOperation = 'destination-out'; g.lineWidth = 7; g.beginPath(); g.arc(-26, 2, 34, -.85, .95); g.stroke(); g.globalCompositeOperation = 'source-over'; g.lineWidth = 1.6; for (const k of [-3.6, 3.6]) { g.beginPath(); g.arc(-26, 2, 34 + k, -.85, .95); g.stroke(); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.NoColorSpace; return t;
 }
 

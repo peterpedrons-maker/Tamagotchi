@@ -111,8 +111,9 @@ def drape(T, fine=False):
     return info
 
 LAYER = dict(skin=0, shirt=1, sweater=1, dress=1, glove=0, trousers=1, tie=1.5, vest=2, coat=3, trim=3, satin=3, scarf=4, fur=4)
-def hide(T):
-    """Delete what other cloth covers completely; note how covered the rest is (p.cover)."""
+def hide(T, open_side=False):
+    """Delete what other cloth covers completely; note how covered the rest is (p.cover).
+    open_side: keep what is under the left front of the coat, because that side can be opened."""
     def lay(p): return 1.6 if p.name in ('belt', 'sash', 'buckle') else 3 if p.group == 'coat' and p.mat not in ('vest', 'dress', 'skirt', 'fur') else 2 if p.name == 'skirt' else .5 if p.group == 'boots' else LAYER.get(p.mat, 1.2)
     k = np.arange(9) * 2.4; cone = np.r_[[[0, 0, 1.]], np.c_[np.cos(k) * .62, np.sin(k) * .62, np.full(9, .785)]]; gone = 0
     for p in T.parts: p.cover = np.zeros(len(p.v))
@@ -132,6 +133,7 @@ def hide(T):
         s_ = c
         for _ in range(3): s_ = A @ s_
         p.cover = np.minimum(c, s_).clip(0, 1); keep = ~(e[p.f] > .5).all(1) | (p.group == 'coat' and p.name not in ('vest', 'skirt', 'coat')); gone += (~keep).sum()
+        if open_side and p.name in ('sweater', 'trousers', 'belt', 'sash', 'buckle'): keep |= (p.v[p.f][:, :, 0] > -.03).all(1)
         if not keep.all() and keep.any():
             u, inv = np.unique(p.f[keep], return_inverse=True); p.f = inv.reshape(-1, 3); p.v, p.W, p.tone, p.nail, p.ink, p.cover = p.v[u], p.W[u], p.tone[u], p.nail[u], p.ink[u], p.cover[u]
             if p.morph is not None: p.morph = p.morph[u]

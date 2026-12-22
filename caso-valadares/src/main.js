@@ -17,7 +17,6 @@ const S = createSound(); let W; onClick(() => S.click());
 // ---------- progress ----------
 let G = blank(C.start); const save = () => caseFile.set(G);
 const has = id => G.clues.includes(id) || G.notes.includes(id), entry = id => C.clues[id] || C.notes[id], ready = id => !C.clues[id]?.after || G.done[id], name = id => { const e = entry(id); return G.done[id] && e.item || e.title; };
-const openDeds = () => Object.entries(C.deductions).filter(([k, d]) => !G.ded.includes(k) && d.pairs.some(p => p.every(has)));
 // what the bag, the menus and this file share
 const X = { C, S, calm: calm || still, has, entry, ready, name, save, toast, overlay, goal, get G() { return G; }, get W() { return W; }, get state() { return state; }, begin: f => begin(f), title: () => title(), travel: r => travel(r), bagBack() { state = 'walk'; }, wear: on => wear(on) };
 const motes = X.motes = createMotes(calm || still);
@@ -28,14 +27,10 @@ function gain(kind, id, quiet) { if (!id || G[kind].includes(id)) return false; 
 const taken = () => W.taken(G.clues.filter(id => !['vaso', 'gaveta'].includes(id) || G.done[id])), gone = id => W.takeable(id) && G.clues.includes(id) && (!['vaso', 'gaveta'].includes(id) || G.done[id]);
 
 // ---------- screens on top of the walk ----------
-function overlay(kind, node, on) { if (on) { $('toast').hidden = true; if (state === 'walk') { W.stop(); HUD(false); } if (kind !== 'pause') menus.isOpen && menus.esc(); state = kind; if (node) node.hidden = false; } else { if (node) node.hidden = true; state = 'walk'; if (W.mode === 'walk') { HUD(true); marks(); goal(); badge(); } } }
+function overlay(kind, node, on) { if (on) { hush(); $('toast').hidden = true; if (state === 'walk') { W.stop(); HUD(false); } if (kind !== 'pause') menus.isOpen && menus.esc(); state = kind; if (node) node.hidden = false; } else { if (node) node.hidden = true; state = 'walk'; if (W.mode === 'walk') { HUD(true); marks(); goal(); badge(); } } }
 
-// ---------- what to do next ----------
-function objective() {
-  const lib = Object.entries(C.clues).filter(([k, c]) => c.room === 'biblioteca' && !c.hidden && (!G.clues.includes(k) || !ready(k))).length, fam = Object.entries(C.people).filter(([, p]) => !p.inspector), met = fam.filter(([k]) => G.met.includes(k)).length;
-  if (!G.met.includes('barros')) return 'Fale com o Inspetor Barros, no hall'; if (G.ded.length >= C.needDeductions) return 'Faça sua acusação ao Inspetor Barros'; if (lib) return `Examine a biblioteca (faltam ${lib})`.replace('(faltam 1)', '(falta 1)'); if (met < fam.length) return `Converse com a família (${met} de ${fam.length})`;
-  if (openDeds().length) return `Costure provas no casaco (${G.ded.length} de ${C.needDeductions})`; const c = Object.keys(C.clues); return G.clues.length < c.length ? `Procure mais provas pela casa (${G.clues.length} de ${c.length})` : 'Mostre as provas à família e ouça as reações';
-}
+// ---------- the case so far ----------
+function objective() { return !G.met.includes('barros') ? 'Fale com o Inspetor Barros, no hall' : G.ded.length >= C.needDeductions ? 'Faça sua acusação, quando tiver certeza' : 'Descubra quem levou a Estrela de Minas'; }
 let lastGoal = ''; function goal(flash) { const t = objective(), base = t.replace(/ \(.*/, ''); $('goalText').textContent = t; if ((flash || base !== lastGoal) && lastGoal && !calm && !still) $('goal').animate([{ transform: 'translateX(-10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'ease-out' }); lastGoal = base; }
 
 // ---------- fade ----------
@@ -57,7 +52,7 @@ const lift = () => { const h = $('panel').offsetHeight || 0; return Math.min(.27
 // ---------- walking around ----------
 let state = 'load', targets = [], busy = false;
 const HUD = on => { $('hud').hidden = !on; $('stick').hidden = !on; $('marks').hidden = !on; if (!on) { $('hint').hidden = true; $('act').hidden = true; } };
-function walkMode() { state = 'walk'; hands.stop(); $('tip').hidden = true; closePanel(); if (!hands.playing) S.home(); W.mode = 'walk'; W.partner = null; W.torch = null; W.player.root.visible = true; W.cam.walk(); taken(); HUD(true); marks(); goal(); badge(); }
+function walkMode() { state = 'walk'; if (X.worn) { W.player.fig.own.flap.value = 0; W.player.setPose('stand'); W.glance = null; turnTo = null; } hands.stop(); $('tip').hidden = true; closePanel(); if (!hands.playing) S.home(); W.mode = 'walk'; W.partner = null; W.torch = null; W.player.root.visible = true; W.cam.walk(); taken(); HUD(true); marks(); goal(); badge(); }
 const ICON = { clue: 'lens', look: 'help', talk: 'talk', door: 'door' }, VERB = { clue: 'Examinar', look: 'Olhar', talk: 'Falar', door: 'Entrar' };
 function marks() {
   const M = $('marks'); M.replaceChildren(); targets = []; lastNear = undefined; const R = W.room.META;
@@ -103,56 +98,78 @@ function aim(id, s, [a, b]) { const e = EYE[id], eye = new V3(...(e?.[0] || s.ey
 const hands = createHands(X, { aim, opened });
 
 // ---------- the coat ----------
-let turnTo = null, peek = false, arms = null; const HANG = { at: [.215, .84, .07], hand: [.05, -1, .15], palm: [-.9, 0, -.2], curl: .4 };
-// the hands travel instead of jumping: from the sides to the lapels, then outwards
-const reachFor = (name, sec) => { const A = W.player.mo.getPose(), from = A?.live ? structuredClone(A) : { L: HANG, R: HANG }; arms = { from, to: POSES[name], t: 0, d: sec }; if (!A?.live) W.player.mo.setPose({ live: true, L: { ...structuredClone(HANG), lift: 1 }, R: { ...structuredClone(HANG), lift: 1 } }); };
-function moveArms(dt) { if (!arms) return; arms.t = Math.min(1, arms.t + dt / arms.d); const u = arms.t * arms.t * (3 - 2 * arms.t), P = W.player.mo.getPose(); if (P?.live) for (const s of ['L', 'R']) { const a = arms.from[s], b = arms.to[s]; for (const k of ['at', 'hand', 'palm']) P[s][k] = a[k].map((v, i) => v + (b[k][i] - v) * u); P[s].curl = a.curl + (b.curl - a.curl) * u; } if (arms.t >= 1) arms = null; }
- /** Íris turns to us and takes hold of the lapels; the coat itself is ui/coat.js */
-async function wear(on) {
-  const a = W.player; if (!on) { peek = false; turnTo = null; arms = null; if (a.mo.getPose()) a.setPose('stand'); W.mode = 'walk'; W.cam.walk(); return; }
-  W.stop(); busy = true; state = 'bag'; HUD(false); $('toast').hidden = true; peek = true; W.mode = 'coat'; a.root.visible = true; a.speed = 0; turnTo = W.cam.s.yaw; const p = a.root.position, y = turnTo, d = .98; reachFor('lapels', .36); a.mo.express('happy'); W.cam.shot(new V3(p.x + Math.sin(y) * d, 1.38, p.z + Math.cos(y) * d), new V3(p.x, 1.20, p.z), 40, 0, 7); await wait(430); reachFor('open', .30); await wait(330); a.mo.express('neutral'); peek = false; busy = false; state = 'walk';
+let turnTo = null, peek = false, coat = null; const WIDE_OPEN = 1.72, sm = (a, b, t) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, out = u => 1 - (1 - u) ** 3, spring = u => u <= 0 ? 0 : u >= 1 ? 1 : 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2;
+/** Íris turns to us and opens one side of the coat; ui/coat.js takes over from the lining. wear(true) ends on the lining, wear(false) starts there */
+const mixPose = (a, b, u) => ({ ...Object.fromEntries(['at', 'hand', 'palm'].map(k => [k, a[k].map((v, i) => v + (b[k][i] - v) * u)])), curl: a.curl + (b.curl - a.curl) * u, thumb: a.thumb + (b.thumb - a.thumb) * u, lift: 1 });
+function holdCoat(grab, swing, dip) { // 0..1 each: hand on the edge, side swung open, right hand in the pocket
+  const a = W.player, o = a.fig.own, kh = a.fig.kh, H = o.hinge.value, P = a.mo.getPose(); if (!P?.live) return; o.flap.value = swing * WIDE_OPEN; const L = mixPose(POSES.hang, POSES.edge, grab), t = -o.flap.value, hx = H.x / kh, x = POSES.edge.at[0] - hx, z = POSES.edge.at[2]; if (swing > .001) { const w = mixPose(POSES.edge, POSES.wide, swing); Object.assign(L, w, { at: [hx + Math.cos(t) * x - Math.sin(t) * z, 1.02, Math.max(.06, Math.sin(t) * x + Math.cos(t) * z)].map((v, i) => L.at[i] + (v - L.at[i]) * Math.min(1, grab * 1.02)) }); } Object.assign(P.L, L, { pole: [.75, -.35 - .2 * (1 - swing), -.85] }); Object.assign(P.R, mixPose(POSES.hang, POSES.dip, dip));
 }
+const COAT = { // seconds; every move overlaps the next one
+  open: { d: 1.12, at: t => holdCoat(sm(0, .32, t), spring((t - .30) / .52), sm(.50, .92, t)), cues: [[0, () => coatCam(false)], [.27, () => S.fx('abrecasaco', { v: 1 })], [.60, () => { coatCam(true); W.player.mo.express('neutral'); }]] },
+  close: { d: .72, at: t => holdCoat(1 - sm(.40, .70, t), 1 - out(sm(.04, .44, t)), 1 - sm(0, .28, t)), cues: [[.02, () => coatCam(false, 9)], [.04, () => S.fx('fechacasaco', { v: .9 })], [.40, () => { W.glance = null; W.mode = 'walk'; W.cam.walk(); }]] },
+};
+function coatCam(close, k) { // first the whole gesture, then into the lining of the open side
+  const p = W.player.root.position, y = turnTo, sx = Math.cos(y), sz = -Math.sin(y), at = (s, h, d) => new V3(p.x + sx * s + Math.sin(y) * d, h, p.z + sz * s + Math.cos(y) * d); W.glance = at(.42, .95, .5); if (close) W.cam.shot(at(.22, 1.00, .56), at(.24, .93, 0), 34, 0, 6.5); else W.cam.shot(at(.10, 1.36, 1.42), at(.10, 1.13, 0), 40, 0, k || 6);
+}
+const play = kind => new Promise(done => { coat = { ...COAT[kind], cues: [...COAT[kind].cues], t: 0, done }; });
+function moveCoat(dt) { if (!coat) return; const K = coat; K.t = Math.min(K.d, K.t + dt); while (K.cues.length && K.t >= K.cues[0][0]) K.cues.shift()[1](); K.at(K.t); if (K.t >= K.d) { coat = null; K.done(); } }
+const grip = () => W.player.mo.setPose({ live: true, L: { ...structuredClone(POSES.hang), lift: 1 }, R: { ...structuredClone(POSES.hang), lift: 1 } });
+async function wear(on) {
+  const a = W.player;
+  if (on) { W.stop(); busy = true; state = 'bag'; HUD(false); $('toast').hidden = true; peek = true; W.mode = 'coat'; a.root.visible = true; a.speed = 0; turnTo = W.cam.s.yaw; grip(); a.mo.express('happy'); await play('open'); busy = false; state = 'walk'; return; }
+  if (!a.mo.getPose()?.live) { W.mode = 'walk'; W.cam.walk(); return; } busy = true; peek = true; await play('close'); a.fig.own.flap.value = 0; a.setPose('stand'); turnTo = null; peek = false; W.glance = null; W.mode = 'walk'; W.cam.walk(); busy = false;
+}
+X.peek = on => { peek = on; }; Object.defineProperty(X, 'worn', { get: () => !!W.player?.mo.getPose()?.live });
 
 // ---------- conversations ----------
 const expr = (who, e) => W.people.find(p => p.id === who)?.actor.mo.express(e);
 function face(who, side = .30, first = true) {
   const p = W.people.find(p => p.id === who), a = p.actor; W.partner = a; W.mode = 'talk'; W.player.root.visible = false; a.root.updateMatrixWorld(true); const h = a.head(), y = a.heading + side, d = p.pose === 'sleep' || p.seated ? .95 : 1.12; h.y -= .085; const S0 = W.room.META.size, eye = new V3(h.x + Math.sin(y) * d, h.y + .05, h.z + Math.cos(y) * d); eye.x = Math.max(-S0[0] / 2 + .2, Math.min(S0[0] / 2 - .2, eye.x)); eye.z = Math.max(-S0[1] / 2 + .2, Math.min(S0[1] / 2 - .2, eye.z)); W.cam.shot(eye, h, 30, lift(), first ? 4 : 5);
 }
-function speak(who, [mood, text], buttons, after) { const P = C.people[who] || { name: 'Dr. Augusto', role: 'O dono da casa' }; const a = W.people.find(p => p.id === who)?.actor; expr(who, mood); a?.mo.talk(calm || still ? 0 : text.length * .017 + .3); S.voice(who, mood); const r = panel(P.name, P.role, text, buttons, after); if (W.cam.s.mode === 'shot') W.cam.s.wantShift = lift(); return r; }
-function talk(who) {
-  const P = C.people[who]; state = 'talk'; HUD(false); S.music('conversa'); const first = !G.met.includes(who); if (first) { G.met.push(who); save(); } speak(who, first ? P.hello : ['neutral', { barros: 'E então, detetive? Alguma novidade?', lia: 'Voltou! Tem manchete nova?', celeste: 'Pois não, detetive?', otavio: 'Detetive! A festa melhora quando você chega.', severino: 'Às ordens, detetive.' }[who]], menu(who)); face(who);
+const VOICE = { augusto: { name: 'Dr. Augusto', role: 'O dono da casa' }, iris: { name: 'Íris', role: 'Detetive' } };
+function speak(who, [mood, text], buttons, after) { const P = C.people[who] || VOICE[who], a = W.people.find(p => p.id === who)?.actor; if (a) { expr(who, mood); a.mo.talk(calm || still ? 0 : text.length * .017 + .3); S.voice(who, mood === 'angry' ? 'suspicious' : mood); } else S.tap(); const r = panel(P.name, P.role, text, buttons, after); $('panel').classList.toggle('me', who === 'iris'); if (W.cam.s.mode === 'shot') W.cam.s.wantShift = lift(); return r; }
+/** a line or a whole exchange; Íris answers from behind the camera. Ends on `buttons` */
+const beats = v => { const L = typeof v[0] === 'string' ? [v] : v; return { lines: L.filter(Array.isArray), gift: L.find(x => !Array.isArray(x)) || (typeof v[0] === 'string' && v[2]) || null }; };
+function converse(who, v, buttons, onEnd) {
+  const { lines, gift } = beats(v); let i = 0; const next = () => { const [m, t] = lines[i++], end = i >= lines.length; if (m === 'iris') W.people.find(p => p.id === who)?.actor.mo.talk(0); speak(m === 'iris' ? 'iris' : who, [m, t], end ? (typeof buttons === 'function' ? buttons() : buttons) : [btn('Continuar', next, 'go', 'next')]); if (end) { if (gift?.clue) gain('clues', gift.clue); if (gift?.note) gain('notes', gift.note); onEnd?.(); } else $('panel').querySelector('.opts .btn')?.focus({ preventScroll: true }); }; next();
 }
+const turn = (who, list) => { const T = (G.turn ||= {}), n = T[who] || 0; T[who] = n + 1; return list[n % list.length]; };
+function talk(who) {
+  const P = C.people[who]; state = 'talk'; HUD(false); hush(); S.music('conversa'); const first = !G.met.includes(who); if (first) { G.met.push(who); save(); } converse(who, first ? P.hello : ['neutral', turn(who, P.again)], () => menu(who)); face(who);
+}
+const knows = id => !id || has(id) || G.ded.includes(id);
 function menu(who) {
-  const P = C.people[who], A = G.asked[who] ||= [], out = P.ask.map((q, i) => btn(q.q, () => { if (!A.includes(i)) A.push(i); save(); speak(who, q.a, menu(who)); if (q.note) gain('notes', q.note); }, A.includes(i) ? 'asked' : '', A.includes(i) ? 'check' : 'talk'));
-  if (P.inspector) { out.push(btn('Me dá uma dica?', () => speak(who, ['happy', hint()], menu(who)), '', 'bulb')); out.push(btn('Quero acusar alguém', () => accuse(), 'go', 'pin')); }
-  else if (G.clues.length) out.push(btn('Mostrar uma prova', () => pick(who), 'go', 'bag'));
+  const P = C.people[who], A = G.asked[who] ||= [], out = P.ask.map((q, i) => knows(q.need) && btn(q.q, () => { if (!A.includes(i)) A.push(i); save(); converse(who, q.a, () => menu(who), () => { if (q.note) gain('notes', q.note); }); }, A.includes(i) ? 'asked' : '', A.includes(i) ? 'check' : 'talk')).filter(Boolean);
+  if (P.inspector) out.push(btn('Quero acusar alguém', () => accuse(), 'go', 'pin')); else if (G.clues.length) out.push(btn('Mostrar uma prova', () => pick(who), 'go', 'bag'));
   out.push(btn('Encerrar', () => { expr(who, 'neutral'); walkMode(); }, 'half')); return out;
 }
-function pick(who) {
-  const P = C.people[who], shown = G.asked[who + '+'] ||= [], r0 = panel(`Mostrar a ${P.name}`, '', 'O que você quer mostrar?', [btn('Voltar', () => { speak(who, ['neutral', 'Diga, detetive.'], menu(who)); }, 'half')]);
-  r0.o.before(el('div', 'minis', ...G.clues.map(id => { const b = el('button', 'mini' + (shown.includes(id) ? ' seen' : ''), bag.thumb(id), el('span', 'nm', name(id))); b.type = 'button'; if (shown.includes(id)) b.append(icon('check')); b.setAttribute('aria-label', name(id) + (shown.includes(id) ? ', já mostrado' : '')); b.addEventListener('click', () => { S.grab(id); if (!shown.includes(id)) shown.push(id); save(); const r = P.react[id]; speak(who, r || P.other, menu(who)); if (r?.[2]?.clue) gain('clues', r[2].clue); if (r?.[2]?.note) gain('notes', r[2].note); }); return b; }))); W.cam.s.wantShift = lift();
+function tray(title, sub, ask, seen, choose, back) {
+  const r0 = panel(title, sub, ask, back ? [back] : []); $('panel').classList.remove('me'); r0.o.before(el('div', 'minis', ...G.clues.map(id => { const b = el('button', 'mini' + (seen.includes(id) ? ' seen' : ''), bag.thumb(id), el('span', 'nm', name(id))); b.type = 'button'; if (seen.includes(id)) b.append(icon('check')); b.setAttribute('aria-label', name(id) + (seen.includes(id) ? ', já mostrado' : '')); b.addEventListener('click', () => { S.grab(id); choose(id); }); return b; }))); W.cam.s.wantShift = lift();
 }
-function hint() {
-  const d = openDeds(); if (d.length) { const p = d[0][1].pairs.find(p => p.every(has)); const un = p.find(id => !ready(id)); return un ? C.nudge[un] : `Já tentou costurar “${name(p[0])}” com “${name(p[1])}”? Abra o casaco e pegue a agulha.`; }
-  const miss = Object.entries(C.clues).filter(([k, c]) => !c.hidden && !G.clues.includes(k)); if (miss.length) { const room = miss[0][1].room; return `Você já olhou ${{ hall: 'este hall', biblioteca: 'a biblioteca', salao: 'o salão', cozinha: 'a cozinha', jardim: 'o jardim de inverno', quarto: 'o quarto de Dona Celeste' }[room]} com calma? Sinto que ficou algo para trás.`; }
-  const shy = G.clues.find(id => !ready(id)); if (shy) return C.nudge[shy];
-  if (!has('metade')) return 'A Lia ficou estranha quando ouviu falar de carta. Mostre a ela o que você achou.'; if (!has('n_lia')) return 'Pergunte à Lia se ela notou alguma coisa estranha. Jornalista nota tudo.'; if (!has('n_brinde')) return 'Pergunte a Dona Celeste onde ela estava. E preste atenção na hora.'; if (!has('n_porta')) return 'Severino sabe se a xícara ficou sozinha. Pergunte a ele.';
-  return G.ded.length < C.needDeductions ? 'As pistas estão todas aí. Falta costurar umas nas outras, aí no seu casaco.' : 'Acho que você já sabe quem foi. É só ter coragem de dizer.';
+function pick(who) {
+  const P = C.people[who], shown = G.asked[who + '+'] ||= []; tray(`Mostrar a ${P.name}`, '', 'O que você quer mostrar?', shown, id => { if (!shown.includes(id)) shown.push(id); save(); converse(who, P.react[id] || turn(who + '?', P.other), () => menu(who)); }, btn('Voltar', () => { speak(who, ['neutral', turn(who, P.again)], menu(who)); }, 'half'));
+}
+// what people mutter while Íris walks by
+let mutter = null, quiet = 6; const hush = () => { mutter = null; $('mutter').hidden = true; };
+function chatter(dt) {
+  const M = $('mutter'); if (state !== 'walk' || busy) { if (mutter) hush(); return; } if (!mutter) { if ((quiet -= dt) > 0) return; const L = C.chatter[W.room.name], p = W.player.root.position; if (!L || !W.people.some(q => C.people[q.id] && Math.hypot(q.at[0] - p.x, q.at[2] - p.z) < 4.6)) { quiet = 2; return; } mutter = { lines: turn('~' + W.room.name, L), i: -1, t: 0 }; }
+  const m = mutter; if ((m.t -= dt) <= 0) { if (++m.i >= m.lines.length) { hush(); quiet = 13 + Math.random() * 9; return; } const [who, text] = m.lines[m.i]; m.who = who; m.t = 2.2 + text.length * .045; M.replaceChildren(el('b', '', C.people[who].name), text); M.hidden = false; const a = W.people.find(q => q.id === who)?.actor; a?.mo.talk(calm ? 0 : text.length * .03); }
+  const a = W.people.find(q => q.id === m.who)?.actor; if (!a) return hush(); const h = a.head(); h.y += .26; const q = W.project([h.x, h.y, h.z]), [w] = W.size(), half = M.offsetWidth / 2 + 10; M.style.visibility = q.ok && q.y > 90 ? '' : 'hidden'; if (q.ok) M.style.transform = `translate(${Math.max(half, Math.min(w - half, q.x)).toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-100%)`;
 }
 
 // ---------- accusation ----------
 function accuse() {
-  const B = 'barros'; if (G.ded.length < C.needDeductions) return speak(B, ['suspicious', `Calma. Acusar alguém desta família pede mais que um palpite. Traga pelo menos ${C.needDeductions} conclusões costuradas. Por enquanto ${G.ded.length === 0 ? 'não há nenhuma' : G.ded.length === 1 ? 'há uma' : `há ${G.ded.length}`}.`], menu(B));
-  const list = Object.entries(C.people).filter(([, p]) => !p.inspector); speak(B, ['suspicious', 'Certo. Vou reunir todo mundo na biblioteca. Quem pegou a Estrela de Minas?'], [...list.map(([id, p]) => btn(p.name, () => {
-    if (id !== C.accuse.culprit) { G.miss++; save(); S.fx('carimbo'); S.wrong(); return speak(B, ['sad', C.accuse.wrong[id] + ' Melhor revisar os bolsos.'], menu(B)); }
-    S.fx('carimbo'); speak(B, ['surprised', `${p.name}? Isso vai dar o que falar. E por que ela faria isso?`], C.accuse.motives.map(([m, t]) => btn(t, () => { const okM = m === C.accuse.motive; speak(B, [okM ? 'neutral' : 'suspicious', 'E qual prova coloca a pessoa na biblioteca antes das 22h15?'], C.accuse.proofs.map(([q, t2]) => btn(t2, () => finale(okM, q === C.accuse.proof)))); })));
-  })), btn('Ainda não', () => speak(B, ['neutral', 'Sem pressa. A chuva não vai a lugar nenhum.'], menu(B)), 'half')]);
+  const B = 'barros', A = C.accuse, left = C.needDeductions - G.ded.length; if (left > 0) return speak(B, ['suspicious', A.few.replace('{n}', left === C.needDeductions ? C.needDeductions : `mais ${left}`).replace('mais 1 conclusões costuradas', 'mais uma conclusão costurada')], menu(B)); let slips = 0;
+  const names = () => [...A.who.map(([id, t]) => btn(t, () => {
+    if (id !== A.culprit) { if (!A.joke.includes(id)) { G.miss++; save(); } S.fx('carimbo'); S.wrong(); return converse(B, A.wrong[id], () => menu(B)); }
+    S.fx('carimbo'); converse(B, A.stunned, [btn('Continuar', () => step(0), 'go', 'next')]);
+  })), btn('Ainda não', () => speak(B, ['neutral', 'Sem pressa. A chuva não vai a lugar nenhum, e o bolo, infelizmente, também não.'], menu(B)), 'half')];
+  const step = i => { const Q = A.steps[i]; if (!Q) return tray(C.people[B].name, C.people[B].role, A.proofAsk[1], [], id => { const ok = A.proofs.includes(id); if (!ok) slips++; S.fx('carimbo'); ok ? finale(slips) : speak(B, ['suspicious', A.proofMiss], [btn('Continuar', () => finale(slips), 'go', 'next')]); }); speak(B, Q.ask, Q.options.map(([id, t]) => btn(t, () => { S.fx('carimbo'); if (id === Q.right) return step(i + 1); slips++; speak(B, ['suspicious', Q.miss], [btn('Continuar', () => step(i + 1), 'go', 'next')]); }))); };
+  converse(B, A.ask, names);
 }
-const STAGE = [{ id: 'augusto', at: [-1.95, .45, .55], yaw: 62, pose: 'awake', seated: true }, { id: 'celeste', at: [-.55, 0, 1.95], yaw: 165, pose: 'clasp' }, { id: 'barros', at: [1.35, 0, 1.25], yaw: 235, pose: 'stand' }];
-async function finale(okM, okP) {
-  const stars = Math.max(1, 3 - Math.min(1, G.miss) - (okM && okP ? 0 : 1)); await travel('biblioteca', { stage: STAGE, at: [.6, 2.2, Math.PI] }); state = 'end'; HUD(false); S.music('acusacao', .8); S.thunder(1); let i = 0;
-  const lines = [...(okM ? [] : [['barros', 'neutral', C.accuse.wrongMotive]]), ...(okP ? [] : [['barros', 'neutral', C.accuse.wrongProof]]), ...C.ending];
-  const next = () => { if (i >= lines.length) return result(stars); const [who, mood, text] = lines[i++]; if (who === 'augusto' && mood === 'happy') S.music('final', 2.5); W.people.forEach(p => { if (p.id !== who) p.actor.mo.express('neutral'); }); speak(who, [mood, text], [btn('Continuar', next, 'go')]); face(who, who === 'barros' ? -.28 : .28, i === 1); }; next();
+async function finale(slips = 0) {
+  const stars = Math.max(1, 3 - Math.min(1, G.miss) - Math.min(1, slips)); await travel('biblioteca', { stage: C.stage, at: [.6, 2.2, Math.PI] }); state = 'end'; HUD(false); S.music('acusacao', .8); S.thunder(1); let i = 0, last = '';
+  const next = () => { if (i >= C.ending.length) return result(stars); const [who, mood, text] = C.ending[i++]; if (i - 1 === C.finalMusicAt) S.music('final', 2.5); if (who !== 'iris') W.people.forEach(p => { if (p.id !== who) p.actor.mo.express('neutral'); }); speak(who, [mood, text], [btn('Continuar', next, 'go')]); if (who !== 'iris' && who !== last) { face(who, ['barros', 'lia'].includes(who) ? -.28 : .28, i === 1); last = who; } }; next();
 }
 function result(stars) {
   G.solved = Math.max(G.solved, stars); save(); S.music('final'); S.fx('jornal'); W.mode = 'close'; W.cam.shot(new V3(2.6, 1.75, 2.7), new V3(-1.0, 1.0, .9), 46, 0, 1.6); 
@@ -188,7 +205,7 @@ canvas.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if
 const up = e => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); pinch = 0; if (!pts.size) W.dragging = false; const tap = e.type === 'pointerup' && travelled < 8; if (p && !pts.size && state === 'look') return hands.up(e.clientX, e.clientY, tap); if (p && !pts.size && state === 'exam') return bag.hand.up(e.clientX, e.clientY, tap); if (e.type === 'pointerup' && p && travelled < 8 && state === 'walk' && !busy) { const g = W.ground(e.clientX, e.clientY); if (g) { W.going = null; if (W.goTo(...g)) { const k = $('ping'); pingAt = [...W.path.at(-1)]; k.getAnimations().forEach(a => a.cancel()); k.animate([{ opacity: 1, scale: .4 }, { opacity: 0, scale: 1.6 }], { duration: calm ? 1 : 700 }); } } } };
 let pingAt = null; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('contextmenu', e => e.preventDefault()); canvas.addEventListener('wheel', e => { e.preventDefault(); const z = Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * .0014); if (state === 'walk') W.cam.zoom(z); else if (state === 'exam') W.studio.zoom(1 / z); }, { passive: false });
 canvas.addEventListener('dblclick', () => { if (state === 'exam') W.studio.reset(); });
-for (const [id, f] of [['bBag', () => bag.show()], ['bMap', () => menus.map()], ['bMenu', () => menus.pause()], ['goal', () => bag.show(G.ded.length || openDeds().length ? 'costurar' : 'itens')]]) $(id).addEventListener('click', () => { if (state === 'walk' && !busy && !bag.busy) { S.click(); f(); } });
+for (const [id, f] of [['bBag', () => bag.show()], ['bMap', () => menus.map()], ['bMenu', () => menus.pause()], ['goal', () => bag.show(G.ded.length ? 'conclusoes' : 'itens')]]) $(id).addEventListener('click', () => { if (state === 'walk' && !busy && !bag.busy) { S.click(); f(); } });
 $('act').addEventListener('click', () => { const t = nearest(); if (t) use(t); });
 
 // ---------- frame ----------
@@ -197,7 +214,7 @@ let lastNear = null; function drawMarks() { const near = nearest(), p = W.player
 const hidden = () => !peek && ['bag', 'map', 'pause', 'news'].includes(state); // nothing moves behind a full screen
 function frame(dt) {
   fade += Math.sign(fadeTo - fade) * Math.min(Math.abs(fadeTo - fade), dt * 3); W.ink.mat.uniforms.fade.value = fade; S.tick(); motes.tick(dt); hands.tick(dt); if (state === 'exam') return bag.tick(dt); if (!W.room || hidden()) return; if (state === 'walk') G.time += dt; const k = c => keys.has(c) ? 1 : 0, on = state === 'walk' && !busy; W.input.x = on ? stick.x + k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') : 0; W.input.y = on ? stick.y + k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') : 0; W.input.run = keys.has('ShiftLeft') || keys.has('ShiftRight'); if (state !== 'walk') keys.clear();
-  if (state === 'title') titleCam(dt); if (turnTo !== null && W.player) { const a = W.player, d = Math.atan2(Math.sin(turnTo - a.heading), Math.cos(turnTo - a.heading)); a.heading += d * (1 - Math.exp(-dt * 11)); moveArms(dt); } W.tick(dt); if (state === 'walk') drawMarks();
+  if (state === 'title') titleCam(dt); if (turnTo !== null && W.player) { const a = W.player, d = Math.atan2(Math.sin(turnTo - a.heading), Math.cos(turnTo - a.heading)); a.heading += d * (1 - Math.exp(-dt * 11)); moveCoat(dt); } W.tick(dt); chatter(dt); if (state === 'walk') drawMarks();
 }
 (async () => {
   try {

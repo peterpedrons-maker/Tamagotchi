@@ -8,16 +8,16 @@ npm run dev
 ```
 
 ## Onde mexer
-- `src/data/case1.js`: **toda a história** (pistas, detalhes dos itens, falas, reações, deduções, culpado e final). Dá para mudar sem tocar no motor.
+- `src/data/case1.js`: **toda a história** (pistas, detalhes dos itens, falas, reações, deduções, culpado e final). Dá para mudar sem tocar no motor. Uma fala pode ser uma conversa de ida e volta com a Íris; perguntas com `need` só surgem depois de uma descoberta; `chatter` é a conversa solta que se ouve ao passar.
 - `src/engine/looks.js`: tecidos e cores de cada pessoa.
 - `src/engine/papers.js`: cartas, fotos e bilhetes.
 - `src/engine/`: motor (`ink` traço, paletas e cor, `figure` corpo e tecidos, `motion` andar, poses e expressões, `room` cenários, `world` palco, `camera`, `nav`, `sound`).
-- `src/ui/`: telas. `coat` (casaco com bolsos, linha vermelha, caderneta, item na mão), `motes` (terra, pó e faíscas), `menus` (título, pausa, opções, planta, jornal), `kit` (botões e ícones).
+- `src/ui/`: telas. `coat` (um lado do casaco aberto, com bolsos, linha vermelha, caderneta, item na mão), `motes` (terra, pó e faíscas), `menus` (título, pausa, opções, planta, jornal), `kit` (botões e ícones).
 - `src/engine/studio.js`: a mesa de análise, onde um item gira em 3D.
 - `src/save.js`: progresso, opções e melhor resultado, guardados no navegador.
 - `src/hands.js`: o que se mexe com o dedo nos closes (quadros, portinha, gaveta, tampas, terra). As peças de cada cômodo ficam em `PARTS`, no `world.js`.
 - `src/engine/sound.js`: música por cômodo, sons ambientes, efeitos e o instrumento de cada personagem.
-- `src/main.js`: regras do jogo, andar, conversas e acusação.
+- `src/main.js`: regras do jogo, andar, conversas, acusação e o gesto de abrir o casaco (`COAT`).
 
 ## Como a arte é gerada
 Os arquivos de `src/gen/` são gerados por `tools/` (Python: numpy, scipy, scikit-image, trimesh, embreex, shapely, mapbox_earcut).

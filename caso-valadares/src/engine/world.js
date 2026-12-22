@@ -97,7 +97,7 @@ export function createWorld(canvas, calm) {
     // doors stand ajar and swing wide when someone comes close
     for (const D of W.room.META.doors) for (const [n, deg] of D.leaves || []) { const o = W.room.nodes[n]; if (!o) continue; const near = Math.hypot(a.root.position.x - D.at[0], a.root.position.z - D.at[2]) < 1.75 && inside ? 1 : 0; const k = o.userData.open ??= near; o.userData.open += (near - k) * (1 - Math.exp(-dt * 4.5)); o.rotation.y = o.userData.open * deg * D2R; }
     const tail = W.room.nodes.rabo; if (tail) tail.rotation.y = Math.sin(t * 1.3) * .16 + Math.sin(t * .4) * .1;
-    if (a.root.visible) { a.light(L, dt); a.update(dt, null); }
+    if (a.root.visible) { a.light(L, dt); a.update(dt, W.glance || null); }
     const eye = W.mode === 'talk' ? camera.position : a.head(tmp2.set(0, 0, 0)); for (const p of W.people) { const near = Math.hypot(p.at[0] - a.root.position.x, p.at[2] - a.root.position.z) < 3.2; p.actor.update(dt, p.pose === 'sleep' ? null : W.mode === 'talk' && p.actor === W.partner ? camera.position.clone() : near ? eye.clone() : null); }
     cam.update(dt, a.root.position, W.room.META.size, vw, vh, inside, W.room.META.solids); if (W.mode === 'walk') a.root.visible = camera.position.distanceTo(tmp.set(a.root.position.x, 1.45, a.root.position.z)) > .62 || !inside;
     // shadows follow whoever matters now

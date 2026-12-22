@@ -32,7 +32,7 @@ def still_chest(T, p):
     m = w[:, arm].sum(1) * q; w[:, arm] *= (1 - q)[:, None]; w[:, T.B.idx['spine02']] += m; return w
 
 def one(name):
-    k, f = people.CAST[name]; B = body.build(k['spec']); T = Tailor(B, k['spec']); f(T); drape.drape(T, name == 'iris'); drape.hide(T); hb = [c for ch in T.chains if ch['kind'] == 'coat' for c in ch['bones']]; P = Pack(); lo, hi = np.array([-.75, -.1, -.75]), np.array([.75, 2.1, .75]); meta = dict(mats=MATS, morphs=list(body.MORPHS), groups={}, lo=lo.tolist(), hi=hi.tolist())
+    k, f = people.CAST[name]; B = body.build(k['spec']); T = Tailor(B, k['spec']); f(T); drape.drape(T, name == 'iris'); drape.hide(T, name == 'iris'); hb = [c for ch in T.chains if ch['kind'] == 'coat' for c in ch['bones']]; P = Pack(); lo, hi = np.array([-.75, -.1, -.75]), np.array([.75, 2.1, .75]); meta = dict(mats=MATS, morphs=list(body.MORPHS), groups={}, lo=lo.tolist(), hi=hi.tolist())
     k0 = 0; Fs = []; occ = [p for p in T.parts if p.name not in ('lash', 'brow')]
     for p in occ: Fs.append(p.f + k0); k0 += len(p.v)
     om = trimesh.Trimesh(np.concatenate([p.v for p in occ]), np.concatenate(Fs), process=False)
