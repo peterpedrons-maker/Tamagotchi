@@ -15,3 +15,5 @@ POSES.edge = { at: [.085, 1.02, .205], hand: [-.92, .22, .10], palm: [-.10, .05,
 POSES.hip = { at: [.235, .985, .045], hand: [-.42, -.48, .77], palm: [-.88, .12, -.42], curl: .42, thumb: .2, pole: [.96, .02, -.28] };
 // holding the umbrella over the right shoulder
 POSES.umbrella = { R: { at: [.165, 1.165, .235], hand: [-.42, .22, .85], palm: [-.9, .12, -.35], curl: .98, thumb: .9, lift: 1.5 }, L: { at: [.225, .90, .065], hand: [-.15, -.85, .4], palm: [-.9, .1, -.3], curl: .45 } };
+// the hand that speaks: half open, palm up
+POSES.tell = { at: [.175, 1.075, .285], hand: [-.28, .30, .90], palm: [-.42, .82, -.30], curl: .32, thumb: .15, pole: [.62, -.62, -.42] };

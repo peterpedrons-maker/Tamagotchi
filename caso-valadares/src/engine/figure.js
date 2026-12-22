@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OUT, PAINT } from './ink.js';
 import { unpack } from './unpack.js';
 import { LOOKS, lookOf } from './looks.js';
-const PEOPLE = import.meta.glob(['../gen/*.js', '!../gen/room_*.js', '!../gen/pictures.js']);
+const PEOPLE = import.meta.glob(['../gen/*.js', '!../gen/room_*.js', '!../gen/pictures.js', '!../gen/hair.js']);
 
 export async function loadFigure(who, shared) {
   const { META, DATA } = await PEOPLE[`../gen/${who}.js`](); const buf = await unpack(DATA);
@@ -111,7 +111,7 @@ function clothMaterial(META, uniforms) {
       }
       void main(){
         int m = int(vMat + .5); vec4 lk = look[m]; vec3 n = normalize(vN), V = normalize(camPosW - vW); bool inside = !gl_FrontFacing && vPart.y < .5 && m != M_SATIN; vec3 ar = vec3(abs(vRest.x), vRest.yz); if (!gl_FrontFacing && vLeaf < .02 && (m == M_COAT || m == M_TRIM) && (distance(ar, armA) < (vPart.y > .5 ? .30 : .17) || vPart.y < .5 && ar.x > armA.x * .82 && ar.y > armA.y - .32)) discard; if (vLeaf > .02 && flap > .35 && (m == M_BUTTON || m == M_METAL || (m == M_TRIM || m == M_LACE) && atan(vRest.x, vRest.z + .02) > .50)) discard; if (m == M_INK && flap > .02 && vRest.x > .0 && vRest.y < armA.y - .10 && vPart.y < .5) discard; if (flap > 1.1 && vPart.y > .5 && vRest.x > 0. && m != M_SKIN && m != M_INK && distance(ar, armA) > .035 && distance(ar, armA) < .24) discard; if (dot(n, V) < 0.) n = -n; float arm; vec2 uv = clothUV(vRest, arm); float near = smoothstep(3.6, 1.0, vZ); int wv = int(lk.y + .5);
-        bool cloth = m != M_SKIN && m != M_HAIR && m != M_BROW && m != M_WHISKER && m != M_LEATHER && m != M_SOLE && m != M_METAL && m != M_BUTTON && m != M_INK && m != M_LASH && m != M_LACE;
+        bool cloth = m != M_MOUTH && m != M_SKIN && m != M_HAIR && m != M_BROW && m != M_WHISKER && m != M_LEATHER && m != M_SOLE && m != M_METAL && m != M_BUTTON && m != M_INK && m != M_LASH && m != M_LACE;
         if (cloth && wv != 6) { // hand of the fabric: soft irregular surface, plus creases where the joints fold
           float e = .0035; float f0 = vnoise(uv * vec2(34., 26.)) + .5 * vnoise(uv * vec2(78., 60.)), fx = vnoise((uv + vec2(e, 0.)) * vec2(34., 26.)) + .5 * vnoise((uv + vec2(e, 0.)) * vec2(78., 60.)), fy = vnoise((uv + vec2(0., e)) * vec2(34., 26.)) + .5 * vnoise((uv + vec2(0., e)) * vec2(78., 60.));
           vec3 up = normalize(vec3(0., 1., 0.) - n * n.y), sd = cross(up, n); n = normalize(n - (sd * (fx - f0) + up * (fy - f0)) * (wv == 4 ? .34 : .22) * near);
@@ -132,6 +132,7 @@ function clothMaterial(META, uniforms) {
         else if (m == M_HAIR) { // single hairs run along each lock and catch the light in a soft band
           float u = vPart.x * 26., s1 = vnoise(vec2(u, vPart.y * 3. + floor(vPart.x * 2.) * 7.)), s2 = vnoise(vec2(u * 2.7 + 5., vPart.y * 5.)); float hs = mix(.5, s1 * .6 + s2 * .4, smoothstep(2.6, .8, vZ)); albedo *= .74 + .52 * hs;
           float band = pow(max(1. - abs(dot(H, normalize(vec3(0., -1., 0.) + n * (.12 + .22 * hs)))), 0.), 3.5); spec = lk.w * band * (.25 + hs * .8) * (.35 + sh * .65) * .8; L = L * .9 + .05; }
+        else if (m == M_MOUTH) { L = .30 + .45 * fill; }
         else if (m == M_WHISKER) { spec = lk.w * pow(nh, 6.) * .5; }
         else if (m == M_LEATHER) { spec = lk.w * (pow(nh, 42.) * sh + .20 * pow(nh, 8.)) + .10 * rim; }
         else if (m == M_SOLE) { albedo = .40 * vTone * (1. - .5 * stripe(vRest.y * 210., .4)); }
@@ -161,7 +162,7 @@ function clothMaterial(META, uniforms) {
           }
         }
         float tone = pow(clamp(L * albedo * 1.14 + spec + rim * .10 * up, 0., 1.), .90); float id = (m == M_INK || m == M_LASH || m == M_BROW) ? 0. : m == M_BUTTON ? .30 : float(m) / 26.; if (inside && m == M_COAT) id = vLeaf > .01 ? .93 : .97; else if (m == M_COAT && distance(vec3(abs(vRest.x), vRest.yz), armA) < .17) id = .50;
-        float w = warmth * mix(.55, 1.25, k); vec3 col = paint(tone, ramp, w) * tint; col = mix(col, over.rgb * (.30 + .85 * tone) + spec * .5, over.a); emitC(col, ink, 1., (viewMatrix * vec4(n, 0.)).xyz, vZ, id);
+        float w = warmth * mix(.55, 1.25, k); vec3 col = paint(tone, ramp, w) * tint; if (m == M_MOUTH) { float f = .42 + .58 * smoothstep(.2, .9, fill); col = vNail > .75 ? vec3(.93, .89, .82) * f : vNail > .25 ? vec3(.62, .24, .24) * f : vec3(.17, .045, .065); } col = mix(col, over.rgb * (.30 + .85 * tone) + spec * .5, over.a); emitC(col, ink, 1., (viewMatrix * vec4(n, 0.)).xyz, vZ, id);
       }`,
   });
 }

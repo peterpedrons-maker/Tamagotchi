@@ -73,6 +73,7 @@ def soft_chest(B, tri, J):
     for _ in range(12): z = z + (A @ z - z) * w2 * (4 * w * (1 - w))[:, None] * .6
     B.v = z
 
+NODES = 10 # points along each lock of hair
 class Tailor:
     def __init__(s, B, spec=None):
         s.spec = spec or {}; s.lo = s.spec.get('lowres', False); s.marks = [0] + [B.head[B.idx[m]][1] for m in MARKS]; s.kh = s.marks[-1] / IRIS[-1]; s.Y = lambda y: np.interp(y, IRIS, s.marks) + np.maximum(np.asarray(y, float) - IRIS[-1], 0) * s.kh
@@ -109,6 +110,8 @@ class Tailor:
             hd = nm == 'head'; v, ff, W, lp, cv, mo = compact(B.v, ff, B.W, B.lips, cavity, B.morphs.reshape(B.n, -1)); times = 1 if hd or nm == 'chest' or (nm == 'hands' and not s.lo) else 0
             if times: v, ff, W, lp, cv, mo = subdiv(v, ff, W, times, (lp, cv, mo))
             lp, cv = lp.ravel(), cv.ravel(); tone = 1 - .06 * sstep(.25, .7, lp) - .30 * np.clip(cv, 0, 1); p = s.add(nm, mat, v, ff, W, tone=tone)
+            if hd:  # the skin that folds in behind the lips is in the dark
+                q = v[lp > .3]; inside = sstep(.15, -.25, vnormals(v, ff)[:, 2]) * (cKDTree(q).query(v)[0] < .018) * (np.abs(v[:, 0]) < np.abs(q[:, 0]).max() * 1.04) * (v[:, 2] > q[:, 2].min() - .012); p.tone = tone * (1 - .78 * inside)
             if hd: p.morph = mo.reshape(len(v), -1, 3); p.nail = sstep(.34, .68, lp)  # on the head this channel marks the lips
             elif nm == 'hands' and mat == 'skin': p.nail = s.nails(v, vnormals(v, ff))
 
@@ -504,6 +507,25 @@ class Tailor:
             f = tris([f for f, gg in zip(B.faces, B.groups) if gg == g]); v, f, W = compact(B.v, f, B.W); 
             if W.sum(1).min() < .5: W = W * 0; W[:, B.idx['head']] = 1
             s.follow(s.add('lash', 'lash', v, f, W), v)
+        s.mouth()
+
+    def mouth(s):
+        """What an open mouth shows: a dark hollow, a tongue and two rows of teeth. The nail channel tells them apart (0, .5, 1)."""
+        B = s.B; hw = s.headw(); hf = s.bt[(s.wHead > .4)[s.bt].all(1)]; hm = trimesh.Trimesh(B.v, hf, process=False); lips = B.lips > .25; lp = B.v[lips]; half = np.abs(lp[:, 0]).max()
+        # the skin folds back inside the lips; the slit lies between what stays and what drops when the mouth opens
+        near = np.zeros(B.n, bool); near[np.unique(hf)] = True; near &= (np.abs(B.v[:, 0]) < .004) & (B.v[:, 1] > lp[:, 1].min() - .012) & (B.v[:, 1] < lp[:, 1].max() + .008) & (B.v[:, 2] > lp[:, 2].min() - .012)
+        ids = np.nonzero(near)[0]; drop = B.morphs[ids, 2, 1] < -.012; yc = (B.v[ids[drop], 1].max() + np.min([y for y in B.v[ids[~drop], 1] if y > B.v[ids[drop], 1].max() - .001])) / 2; zf = B.v[ids, 2].min(); low = B.morphs[ids[drop]].mean(0)
+        def behind(V, gap):  # nothing may come through the face
+            o = np.c_[V[:, :2], np.full(len(V), zf - .035)]; loc, ri, _ = hm.ray.intersects_location(o, np.tile([0, 0, 1.], (len(o), 1)), multiple_hits=True); r = np.full(len(o), 9.); np.minimum.at(r, ri, loc[:, 2]); V[:, 2] = np.minimum(V[:, 2], r - gap); return V
+        def put(V, F, k, move):
+            p = s.add('hole', 'mouth', V, F, np.repeat(hw[None], len(V), 0)); p.nail = np.full(len(V), k); p.morph = np.repeat(np.asarray(move)[None], len(V), 0)
+        a = np.linspace(-1.25, 1.25, 33); w = half * .98; zero = np.zeros((B.morphs.shape[1], 3))
+        for top, bot, back, move in ((.0100, -.0012, .0012, zero), (-.0040, -.0130, .0030, low)):
+            rows = np.linspace(top, bot, 4); V = np.concatenate([np.c_[w * np.sin(a), yc + y - .0010 * np.cos(a) * (back < .002), zf - back - .018 * (1 - np.cos(a))] for y in rows]); V = behind(V, .0010); m = len(a)
+            F = np.array([t for r in range(3) for c in range(m - 1) for t in ((r * m + c, (r + 1) * m + c, r * m + c + 1), (r * m + c + 1, (r + 1) * m + c, (r + 1) * m + c + 1))]); put(V, F, 1., move)
+        b = trimesh.creation.icosphere(3); n = b.vertices; f = b.faces
+        put(np.array([0, yc - .0085, zf - .016]) + n * [w * .62, .0050, .0125], f, .5, low * .72)
+        f2 = f[n[f].mean(1)[:, 2] < .30]; v, f2, _ = compact(np.array([0, yc - .003, zf - .008]) + n * [half * 1.35, .021, .026], f2, n); v = behind(v, .0015); far = np.abs(v[:, 0]) / half; v[:, 2] -= .012 * np.clip(far - .85, 0, 1); v[:, 0] = np.clip(v[:, 0], -half * 1.12, half * 1.12); p = s.add('hole', 'mouth', v, f2, np.repeat(hw[None], len(v), 0)); sink = sstep(yc + .004, yc - .012, v[:, 1]); p.morph = sink[:, None, None] * low[None]
 
     def whiskers(s, style='thick'):
         B = s.B; hm = trimesh.Trimesh(B.v, s.bt[(s.wHead > .4)[s.bt].all(1)], process=False); hw = s.headw(); lp = B.v[B.lips > .25]; y0 = np.percentile(lp[:, 1], 92); half = np.abs(lp[:, 0]).max(); r0 = np.random.default_rng(5); n, L, w, up, lift = dict(thin=(26, .0085, .0015, .0100, .002), thick=(40, .019, .0030, .0110, .005), walrus=(46, .030, .0034, .0125, .007))[style]; Vs, Fs, k = [], [], 0
@@ -513,6 +535,7 @@ class Tailor:
         V = np.concatenate(Vs); s.follow(s.add('whisker', 'whisker', V, np.concatenate(Fs), np.repeat(hw[None], len(V), 0), tone=np.repeat(r0.uniform(.75, 1.2, 2 * n), 24)), V)
 
     def hair(s, style='bob'):
+        from outfit import NODES
         B = s.B; hw = np.zeros(len(s.bones)); hw[B.idx['head']] = 1; hd = s.wHead > .4; hf = s.bt[hd[s.bt].all(1)]; hm = trimesh.Trimesh(B.v, hf, process=False); c = s.J('head') + np.array([0, .055, -.012]); eyeY = s.J('eye.L')[1]
         def dirs(az, el): return np.stack([np.sin(az) * np.cos(el), np.sin(el), np.cos(az) * np.cos(el)], -1)
         def rad(D): return s.cast(hm, np.repeat(c[None], len(D), 0), D)
@@ -523,21 +546,23 @@ class Tailor:
         nv = 22; a = np.linspace(-np.pi, np.pi, na, endpoint=False); V = []
         for t in np.linspace(0, 1, nv): e = np.minimum(hl(a), hh(a)) * (1 - t) + hh(a) * t; D = dirs(a, e); V.append(c + D * (R(D) + (.006 + .006 * t if style != 'sides' else np.where(hl(a) < hh(a), .005 * np.sin(np.pi * min(1, t + .1)) - .003 * (t > .95), -.010)))[:, None])
         V = np.concatenate(V); p = s.add('haircap', 'hair', V, orient(V, grid_f(na, nv, True), V - c), np.repeat(hw[None], len(V), 0), tone=.78); p.center = c; p.hair = np.c_[np.tile(np.abs((np.arange(na) % 8) - 4) / 4, nv), np.repeat(np.linspace(0, 1, nv), na)]
-        r0 = np.random.default_rng(21); part = np.array([.030, 0, 0]); Vs, Fs, Ts, Ws, Us = [], [], [], [], []; hb = s.bone('hairL', B.idx['head'], s.J('head') + [.05, .05, 0]), s.bone('hairR', B.idx['head'], s.J('head') + [-.05, .05, 0]); s.hairBones = hb; nB = len(s.bones); hw = np.r_[hw, np.zeros(nB - len(hw))]
+        r0 = np.random.default_rng(21); part = np.array([.030, 0, 0]); s.guides = []; s.skull = dict(c=c, el=[-1.15, np.pi / 2], r=M)
+        def guide(P, width, free, kind, layer): # one lock: a curve, how wide it is, and how freely each point of it moves (0 = lies on the scalp, 1 = hangs)
+            P = np.asarray(P); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; u = np.linspace(0, d[-1], NODES); f = np.broadcast_to(np.asarray(free, float), len(P)); s.guides.append(dict(p=np.stack([np.interp(u, d, P[:, k]) for k in range(3)], 1), free=np.interp(u, d, f).clip(0, 1), width=width, tone=r0.uniform(.88, 1.12) * (.86 + 12 * min(layer, .018)), kind=kind))
         def clump(az, el, length, width, layer, kind):
             D = dirs(np.array([az]), np.array([el])); p = c + D[0] * (R(D)[0] + .004); px = p[0] - part[0]; n = D[0]; 
-            comb = np.array([np.sign(px) * 1.0, -.15, .25 if abs(az) < 1.3 else -.35]) if kind != 'fringe' else np.array([-.55 if az < .35 else .35, -.4, 1.0]); d = norm(comb - n * (comb @ n)); d = norm(d + n * (.16 if el < 1. else .04)); st = .011; ns = max(5, int(length / st)); P = [p]; 
+            comb = np.array([np.sign(px) * (1.0 if abs(az) < 1.7 else max(.12, 1.0 - 1.1 * (abs(az) - 1.7))), -.15 if abs(az) < 1.7 else -.5, .25 if abs(az) < 1.3 else -.35]) if kind != 'fringe' else np.array([-.55 if az < .35 else .35, -.4, 1.0]); d = norm(comb - n * (comb @ n)); d = norm(d + n * (.16 if el < 1. else .04)); st = .011; ns = max(5, int(length / st)); P = [p]; 
             for k in range(ns):
-                t = k / ns; g = np.array([0, -1., 0]); curl = np.array([-np.sign(P[-1][0] - c[0]) * .55, 0, .18]) * sstep(.55, 1, t) if kind != 'fringe' else np.array([.35 * np.sign(az - .3), 0, .0]) * t; d = norm(d * .66 + g * (.34 + .10 * t) + curl * .22 + r0.normal(0, .035, 3)); q = P[-1] + d * st
+                t = k / ns; g = np.array([0, -1., 0]); curl = np.array([-np.sign(P[-1][0] - c[0]) * .55, 0, .18]) * sstep(.55, 1, t) if kind != 'fringe' else np.array([.35 * np.sign(az - .3), 0, .0]) * t; d = norm(d * .66 + g * (.34 + .10 * t) + curl * .34 + r0.normal(0, .035, 3)); q = P[-1] + d * st
                 rel = q - c; l = np.linalg.norm(rel); DD = rel / l; mn = R(DD[None])[0] + layer * (.75 + .45 * np.sin(np.pi * min(1, t + .15))) + (.012 if q[1] < eyeY - .03 and kind != 'fringe' else 0)
                 if q[1] < eyeY - .07: mn = max(mn, .074)
                 if l < mn: q = c + DD * mn; d = norm(q - P[-1])
                 if q[2] > c[2] + .045 and abs(q[0]) < .046 and q[1] < eyeY + .022 + .010 * np.sin(az * 23): break
                 P.append(q)
             if len(P) < 5: return
-            P = gaussian_filter1d(np.array(P), 1.0, axis=0, mode='nearest'); m = len(P); T = norm(np.gradient(P, axis=0)); out = norm(P - c - np.outer((P[:, 1] - c[1]).clip(None, 0), [0, 1, 0])); out = norm(out - T * (out * T).sum(1, keepdims=True)); sd = np.cross(T, out); t = np.linspace(0, 1, m); w = width * np.interp(t, [0, .12, .55, .85, 1], [.55, 1, 1, .6, .06]); tk = .0030 * np.interp(t, [0, .5, 1], [.6, 1, .3]); cs = [(-1, -.2), (-.62, .75), (0, 1.15), (.62, .75), (1, -.2), (0, -.5)]; o = sum(len(x) for x in Vs); V = np.concatenate([[P[i] + sd[i] * w[i] * x + out[i] * tk[i] * y for x, y in cs] for i in range(m)]); Vs.append(V); Fs.append(orient(V, grid_f(6, m, True), V - np.repeat(P, 6, 0)) + o); Ts.append(np.repeat(.82 + .30 * np.sin(np.pi * t) + r0.uniform(-.12, .12), 6) * np.tile([.90, 1.02, 1.06, 1.02, .90, .7], m)); Us.append(np.c_[np.tile([0, .2, .5, .8, 1, .5], m) * .45 + r0.integers(0, 2) * .5, np.repeat(t, 6)]); q = np.repeat(sstep(.25, 1, t) * (kind != 'fringe'), 6); W = np.outer(1 - q, hw); W[:, hb[0] if P[-1][0] > c[0] else hb[1]] += q; Ws.append(W)
-        def rib(P, width, out=None, q=None, tk0=.0030, shade=0.):
-            P = np.asarray(P); m = len(P); T = norm(np.gradient(P, axis=0)); out = norm(P - c) if out is None else out; out = norm(out - T * (out * T).sum(1, keepdims=True)); sd = np.cross(T, out); t = np.linspace(0, 1, m); w = width * np.interp(t, [0, .12, .55, .85, 1], [.55, 1, 1, .7, .12]); tk = tk0 * np.interp(t, [0, .5, 1], [.6, 1, .3]); cs = [(-1, -.2), (-.62, .75), (0, 1.15), (.62, .75), (1, -.2), (0, -.5)]; o = sum(len(x) for x in Vs); V = np.concatenate([[P[i] + sd[i] * w[i] * x + out[i] * tk[i] * y for x, y in cs] for i in range(m)]); Vs.append(V); Fs.append(orient(V, grid_f(6, m, True), V - np.repeat(P, 6, 0)) + o); Ts.append(np.repeat(.85 + .28 * np.sin(np.pi * t) + r0.uniform(-.12, .12) + shade, 6) * np.tile([.90, 1.02, 1.06, 1.02, .90, .7], m)); Us.append(np.c_[np.tile([0, .2, .5, .8, 1, .5], m) * .45 + r0.integers(0, 2) * .5, np.repeat(t, 6)]); q = np.zeros(m) if q is None else q; W = np.outer(1 - np.repeat(q, 6), hw); W[:, hb[0] if P[-1][0] > c[0] else hb[1]] += np.repeat(q, 6); Ws.append(W)
+            P = gaussian_filter1d(np.array(P), 1.0, axis=0, mode='nearest'); t = np.linspace(0, 1, len(P)); hang = sstep(eyeY + .075, eyeY - .045, P[:, 1])
+            guide(P, width, .16 * t + .30 * t * layer / .018 + .62 * hang * t ** .7 if kind != 'fringe' else .42 * t ** 1.4, kind, layer)
+        def rib(P, width, out=None, q=None): guide(P, width, .0 if q is None else q, 'tail' if q is not None else 'held', .01)
         def comb(az, el, want, length, width, layer, stop=None):
             D = dirs(np.array([az]), np.array([el]))[0]; p = c + D * (R(D[None])[0] + .004); d = None; P = [p]; st = .010
             for k in range(int(length / st)):
@@ -580,7 +605,15 @@ class Tailor:
                     lo, hi = hl(az), hh(az) - .06
                     if lo > hi or (style == 'sides' and abs(az) < 1.08): continue
                     comb(az + r0.uniform(-.05, .05), lo + .02 + (hi - lo) * sh, want, .050 if style == 'sides' else .045, .0062, .008)
-        if Vs: p = s.add('hair', 'hair', np.concatenate(Vs), np.concatenate(Fs), np.concatenate(Ws), tone=np.concatenate(Ts)); p.hair = np.concatenate(Us); p.center = c
+        s.wisps(guide, dirs, R, c, hl, style, r0)
+
+    def wisps(s, guide, dirs, R, c, hl, style, r0):
+        """Short loose hairs at the temples and the nape, the ones no comb ever holds."""
+        for q in range(dict(bun=16, tail=20, slick=12, bob=0).get(style, 0)):
+            sg = 1 if q % 2 else -1; az = sg * (r0.uniform(1.12, 1.42) if q % 3 else r0.uniform(2.3, 3.05)); el = hl(np.array([az]))[0] + r0.uniform(-.02, .05); D = dirs(np.array([az]), np.array([el]))[0]; L = r0.uniform(.028, .066) * (.55 if style == 'slick' else 1); P = [c + D * (R(D[None])[0] + .004)]; d = norm(np.array([0, -.8, .35 if abs(az) < 1.5 else -.2]) + D * .5)
+            for k in range(9):
+                d = norm(d + np.array([-.06 * sg * (k > 4), -.12, .05])); x = P[-1] + d * L / 9; rel = x - c; l = np.linalg.norm(rel); mn = R((rel / l)[None])[0] + .004; P.append(c + rel / l * max(l, mn))
+            guide(P, .0016, np.linspace(0, 1, 10) ** .7, 'wisp', .012)
 
     def jewels(s):
         a = np.linspace(0, 2 * np.pi, 25); w = s.J('wrist.L'); e = s.J('lowerarm01.L')

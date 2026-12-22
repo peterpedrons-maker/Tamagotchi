@@ -99,7 +99,7 @@ def drape(T, fine=False):
         x = simulate(T, p, C, dict(sweater=.006, shirt=.004, dress=.004, trousers=.005).get(p.name, .0055)); moved.append((p, p.v.copy(), x - p.v)); info.append((p.name, round(float(np.linalg.norm(x - p.v, axis=1).mean()) * 1000, 1))); p.v = x
         C.add(p.v, p.f, 26000)
     # trimmings follow the cloth they are sewn to
-    trees = [cKDTree(v) for _, v, _ in moved]; hard = ('skin', 'hair', 'brow', 'lash', 'whisker', 'felt', 'fur', 'glove', 'sole', 'metal')
+    trees = [cKDTree(v) for _, v, _ in moved]; hard = ('skin', 'hair', 'brow', 'lash', 'whisker', 'felt', 'fur', 'glove', 'sole', 'metal', 'mouth')
     for p in T.parts:
         if any(p is q for q, _, _ in moved) or p.name in ('belt', 'sash') or (p.mat in hard and p.name != 'buckle') or p.group == 'boots' or not moved: continue
         sel = [k for k, (q, _, _) in enumerate(moved) if q.group == p.group] or range(len(moved)); d = [np.median(trees[k].query(p.v)[0]) for k in sel]; k = list(sel)[int(np.argmin(d))]

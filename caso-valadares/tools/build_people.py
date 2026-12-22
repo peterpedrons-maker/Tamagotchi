@@ -5,7 +5,7 @@ from multiprocessing import Pool
 import body, drape, outfit, people
 from outfit import Tailor
 GEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../src/gen')
-MATS = ['skin', 'hair', 'sweater', 'trousers', 'coat', 'trim', 'scarf', 'leather', 'sole', 'lace', 'metal', 'button', 'ink', 'lash', 'brow', 'whisker', 'shirt', 'vest', 'dress', 'skirt', 'glove', 'felt', 'tie', 'fur', 'satin']
+MATS = ['skin', 'hair', 'sweater', 'trousers', 'coat', 'trim', 'scarf', 'leather', 'sole', 'lace', 'metal', 'button', 'ink', 'lash', 'brow', 'whisker', 'shirt', 'vest', 'dress', 'skirt', 'glove', 'felt', 'tie', 'fur', 'satin', 'mouth']
 
 class Pack:
     """Collects typed arrays into one gzip blob."""
@@ -48,7 +48,7 @@ def one(name):
             M = np.concatenate([p.morph for p in ps]); sc = np.abs(M).max(); d['mscale'] = float(sc); d['morph'] = P.push(np.round(M.transpose(1, 0, 2) / sc * 127).astype('i1'))
         meta['groups'][g] = d
     ev = [np.unique(np.concatenate([f for f, gg in zip(B.faces, B.groups) if gg == f'helper-{s}-eye'])) for s in 'lr']; r5 = lambda a: [round(float(x), 5) for x in a]
-    meta.update(bones=[[b, int(p), r5(h)] for b, p, h in T.bones], chains=[dict(bones=c['bones'], tip=r5(c['tip']), kind=c['kind']) for c in T.chains], hair=list(T.hairBones), kh=round(float(T.kh), 4), eyes=[dict(bone=B.idx[f'eye.{s}'], c=r5(B.v[e].mean(0)), r=float(np.linalg.norm(B.v[e] - B.v[e].mean(0), axis=1).max().round(5))) for s, e in zip('LR', ev)])
+    meta.update(bones=[[b, int(p), r5(h)] for b, p, h in T.bones], chains=[dict(bones=c['bones'], tip=r5(c['tip']), kind=c['kind']) for c in T.chains], kh=round(float(T.kh), 4), eyes=[dict(bone=B.idx[f'eye.{s}'], c=r5(B.v[e].mean(0)), r=float(np.linalg.norm(B.v[e] - B.v[e].mean(0), axis=1).max().round(5))) for s, e in zip('LR', ev)])
     mb = P.write(name, meta); print(name, [meta['groups'][g]['n'] for g in meta['groups']], 'MB', round(mb, 2), 'bones', len(T.bones), flush=True)
 
 if __name__ == '__main__':

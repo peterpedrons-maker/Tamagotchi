@@ -1,0 +1,106 @@
+// Hair. Each head carries a few hundred locks, stored as curves (tools/build_hair.py). Every lock is a little chain with
+// weight: it lags behind the head, falls when the head tilts, rests on the scalp, the neck and the scarf, and stirs in the air.
+// The single hairs are grown along those chains by the vertex shader, so moving them costs next to nothing.
+import * as THREE from 'three';
+import { OUT, PAINT } from './ink.js';
+import { unpack } from './unpack.js';
+import { lookOf } from './looks.js';
+const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), KIND = { side: 0, fringe: 1, tail: 2, held: 3, wisp: 4 };
+// [hairs per lock, segments, half width of a hair in mm, thickness of a lock in mm, waviness in mm]
+const CUT = { bob: [13, 13, .92, 5, 1.5], tail: [11, 13, .85, 4, 2.0], bun: [9, 11, .80, 3, .8], slick: [11, 11, .85, 3.5, .8], sides: [6, 5, .85, 3, 1.4], crop: [5, 5, .90, 3.5, 1.2] };
+let file = null;
+
+const GROW = /* glsl */`
+  attribute vec4 hair; attribute vec3 own; uniform highp sampler2D tNode; uniform mat4 headM; uniform vec3 ctr; uniform vec4 cut; uniform float drawnH;
+  varying vec3 vN, vW; varying vec3 vTg; varying float vTone, vZ, vT, vR, vIn, vS;
+  vec3 node(int i, int g){ return texelFetch(tNode, ivec2(clamp(i, 0, ${10 - 1}), g), 0).xyz; }
+  // hair = (which lock, place across it, depth in it, chance), own = (length, width of the lock, tone)
+  vec3 grow(float s, float t, vec3 toEye, bool ortho, out vec3 N){
+    int g = int(hair.x + .5); float len = own.x, u = t * len * 8.999; int i = int(floor(u)); float f = u - float(i); vec3 a = node(i - 1, g), b = node(i, g), c = node(i + 1, g), d = node(i + 2, g);
+    if (i == 0) a = 2. * b - c; if (i >= 8) d = 2. * c - b;
+    vec3 P = .5 * (2. * b + (c - a) * f + (2. * a - 5. * b + 4. * c - d) * f * f + (3. * b - a - 3. * c + d) * f * f * f), T = normalize((c - a) + 2. * f * (2. * a - 5. * b + 4. * c - d) + 3. * f * f * (3. * b - a - 3. * c + d) + vec3(0., -1e-6, 0.));
+    vec3 o = P - ctr; o.y = max(o.y, 0.); o -= T * dot(o, T); o = normalize(o + vec3(0., 0., 1e-5)); vec3 sd = cross(T, o); float tl = t * len, stray = step(.955, hair.w), wide = own.y * mix(.85, 1., smoothstep(0., .2, t)) * mix(1., .50, tl * tl * tl) * (1. + stray * 1.1);
+    float w1 = sin(tl * 7. + hair.w * 40.) * tl, w2 = sin(tl * 11. + hair.w * 91.) * tl; P += sd * (hair.y * wide + w1 * cut.w) + o * (hair.z * cut.z * (1. - .3 * tl) + (w2 * .8 + stray * 2.2 * tl) * cut.w);
+    vec3 W = (headM * vec4(P, 1.)).xyz, Tw = mat3(headM) * T, O = mat3(headM) * o, S = mat3(headM) * sd, V = ortho ? toEye : normalize(toEye - W); vec3 ax = cross(Tw, V); float q = length(ax); ax = q > .02 ? ax / q : S;
+    float hw = cut.y * mix(.55, 1., smoothstep(0., .12, t)) * mix(1., .16, smoothstep(.62, 1., t)) * mix(1., .55, stray); hw = max(hw, 1.15 * distance(cameraPosition, W) * drawnH); vTg = Tw; W += ax * s * hw;
+    N = normalize(O * .95 + S * hair.y * .55 + ax * s * .35 + V * .22); vIn = smoothstep(.25, -.35, dot(O, V)); return W; }`;
+
+export async function growHair(who, fig, shared) {
+  file ||= import('../gen/hair.js'); const { META, DATA } = (await file).HAIR[who], buf = await unpack(DATA), { n, k: K, lo, hi, at, skull } = META, cut = CUT[META.style];
+  const u16 = new Uint16Array(buf, at[0], n * K * 3), free = new Uint8Array(buf, at[1], n * K), info = new Uint8Array(buf, at[2], n * 4), [ne, na] = skull.n, rad = Float32Array.from(new Uint8Array(buf, at[3], ne * na), v => v / 255 * .25);
+  const rest = new Float32Array(n * K * 3); for (let i = 0; i < rest.length; i++) rest[i] = lo[i % 3] + u16[i] / 65535 * (hi[i % 3] - lo[i % 3]);
+  const tex = new Float32Array(n * K * 4), map = new THREE.DataTexture(tex, K, n, THREE.RGBAFormat, THREE.FloatType); const calm = () => { for (let i = 0; i < n * K; i++) { tex[i * 4] = rest[i * 3]; tex[i * 4 + 1] = rest[i * 3 + 1]; tex[i * 4 + 2] = rest[i * 3 + 2]; tex[i * 4 + 3] = 1; } map.needsUpdate = true; }; calm();
+
+  // ---- the hairs ----
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, H = [], O = [];
+  const order = [...Array(n).keys()]; for (const i of order) { const kind = info[i * 4 + 2], w = info[i * 4] * 1e-4, m = kind === KIND.wisp ? 2 : Math.max(3, Math.round(cut[0] * clamp(w / .009, .6, 1.2))); for (let j = 0; j < m; j++) { const x = (j + .5) / m * 2 - 1 + (rnd() - .5) * .9 / m; H.push(i, x, (rnd() * 2 - 1) * Math.sqrt(Math.max(0, 1 - x * x * .8)), rnd()); O.push(1 - Math.pow(rnd(), 2.2) * (kind === KIND.held ? .10 : kind === KIND.tail ? .14 : .20), w, info[i * 4 + 1] / 127 * (.86 + .28 * rnd())); } }
+  // shuffled, so that a lighter picture can simply draw fewer of them
+  const N = O.length / 3, perm = [...Array(N).keys()]; for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+  const HA = new Float32Array(N * 4), OA = new Float32Array(N * 3); perm.forEach((p, i) => { for (let k = 0; k < 4; k++) HA[i * 4 + k] = H[p * 4 + k]; for (let k = 0; k < 3; k++) OA[i * 3 + k] = O[p * 3 + k]; });
+  const geo = new THREE.InstancedBufferGeometry(), seg = cut[1], P = [], I = []; for (let i = 0; i <= seg; i++) P.push(-1, i / seg, 0, 1, i / seg, 0); for (let i = 0; i < seg; i++) { const o = i * 2; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setIndex(I); geo.setAttribute('hair', new THREE.InstancedBufferAttribute(HA, 4)); geo.setAttribute('own', new THREE.InstancedBufferAttribute(OA, 3)); geo.instanceCount = N;
+  const mine = { tNode: { value: map }, headM: { value: new THREE.Matrix4() }, ctr: { value: new V3(...skull.c) }, drawnH: shared.dot, cut: { value: new THREE.Vector4(0, cut[2] * 1e-3, cut[3] * 1e-3, cut[4] * 1e-3) } }, look = lookOf(who, 'hair');
+  const mat = new THREE.ShaderMaterial({ lights: true, side: THREE.DoubleSide, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, ...mine, camPosW: shared.camPos, flash: shared.flash, keyDir: fig.own.keyDir, fillUp: fig.own.fillUp, warmth: fig.own.warmth, look: { value: new THREE.Vector4(...look) } },
+    vertexShader: /* glsl */`
+      #include <common>
+      #include <shadowmap_pars_vertex>
+      uniform vec3 camPosW; ${GROW}
+      void main(){ vec3 N; vec3 W = grow(position.x, position.y, camPosW, false, N); vec4 worldPosition = vec4(W, 1.); vec4 mv = viewMatrix * worldPosition; gl_Position = projectionMatrix * mv; vec3 transformedNormal = normalize((viewMatrix * vec4(N, 0.)).xyz);
+        #include <shadowmap_vertex>
+        vN = N; vW = W; vZ = -mv.z; vTone = own.z; vT = position.y * own.x; vR = hair.w; vS = hair.z; }`,
+    fragmentShader: /* glsl */`
+      #include <common>
+      #include <packing>
+      #include <lights_pars_begin>
+      #include <shadowmap_pars_fragment>
+      #include <shadowmask_pars_fragment>
+      ${OUT}
+      uniform vec4 look; uniform vec3 keyDir, camPosW; uniform float fillUp, warmth, flash; varying vec3 vN, vW, vTg; varying float vTone, vZ, vT, vR, vIn, vS;
+      void main(){
+        vec3 n = normalize(vN), V = normalize(camPosW - vW), H = normalize(keyDir + V); float sh = max(mix(getShadowMask(), 1., .15), .35), d = dot(n, keyDir), k = smoothstep(-.12, 1., d) * sh, fill = .5 + .5 * dot(n, V), up = .5 + .5 * n.y, fr = 1. - max(dot(n, V), 0.), rim = pow(fr, 3.);
+        float ao = mix(.62, 1., smoothstep(-1., .5, vS)) * mix(1., .50, vIn), back = pow(max(dot(n, normalize(vec3(-keyDir.x, .35, -keyDir.z))), 0.), 1.5);
+        float L = (.12 + .16 * up + .20 * fill) * ao * fillUp + .66 * k * mix(.6, 1., ao) + .18 * back * ao + flash * .5 * up; L = L * .9 + .05;
+        float albedo = look.x * vTone * mix(.84, 1.10, vT); float hs = fract(vR * 17.3); vec3 T1 = normalize(vTg + n * (.02 + .16 * hs)), T2 = normalize(vTg - n * (.10 + .20 * hs)); float a1 = dot(T1, H), a2 = dot(T2, H), face = smoothstep(-.25, .45, d); float spec = look.w * (.50 * pow(1. - a1 * a1, 34.) * (.35 + .65 * hs) + .22 * pow(1. - a2 * a2, 9.)) * face * (.35 + sh * .65) * ao;
+        float tone = pow(clamp(L * albedo * 1.14 + spec + rim * .10 * up, 0., 1.), .90); emitC(paint(tone, look.z, warmth * mix(.55, 1.25, k)), 0., 1., (viewMatrix * vec4(n, 0.)).xyz, vZ, 1. / 26.);
+      }` });
+  const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: mine, vertexShader: `${GROW} void main(){ vec3 N; vec3 W = grow(position.x, position.y, vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z), true, N); gl_Position = projectionMatrix * viewMatrix * vec4(W, 1.); }`, fragmentShader: '#include <packing>\nvoid main(){ gl_FragColor = packDepthToRGBA(gl_FragCoord.z); }' });
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depth; mesh.matrixAutoUpdate = false; fig.root.add(mesh);
+
+  // ---- the movement ----
+  const p = new Float32Array(n * K * 3), q = p.slice(), g0 = p.slice(), g1 = p.slice(), len = new Float32Array(n * K), lay = new Float32Array(n * K), loose = new Uint8Array(n * K), [cx, cy, cz] = skull.c, [e0, e1] = skull.el;
+  const scalp = (x, y, z, r) => { const e = clamp((Math.asin(clamp(y / r, -1, 1)) - e0) / (e1 - e0), 0, 1) * (ne - 1), a = (Math.atan2(x, z) / (2 * Math.PI) + .5) * na, i = Math.min(ne - 2, e | 0), j = a | 0, u = e - i, v = a - j, j0 = j % na, j1 = (j + 1) % na; return (rad[i * na + j0] * (1 - v) + rad[i * na + j1] * v) * (1 - u) + (rad[(i + 1) * na + j0] * (1 - v) + rad[(i + 1) * na + j1] * v) * u; };
+  for (let i = 0; i < n; i++) { const own = .86 + .28 * rnd(); for (let k = 0; k < K; k++) { const c = i * K + k, o = c * 3, x = rest[o] - cx, y = rest[o + 1] - cy, z = rest[o + 2] - cz, r = Math.hypot(x, y, z); lay[c] = clamp(r - scalp(x, y, z, r), -.012, .016); loose[c] = clamp(free[c] * own, 0, 255); if (k) len[c] = Math.hypot(rest[o] - rest[o - 3], rest[o + 1] - rest[o - 2], rest[o + 2] - rest[o - 1]); } }
+  // the four locks that hang closest to each one: hair moves in sheets, not one lock at a time
+  const near = new Uint16Array(n * 4), mid = i => (i * K + 6) * 3; for (let i = 0; i < n; i++) { const L = []; for (let j = 0; j < n; j++) if (j !== i && (info[i * 4 + 2] === 2) === (info[j * 4 + 2] === 2)) L.push([(rest[mid(i)] - rest[mid(j)]) ** 2 + (rest[mid(i) + 1] - rest[mid(j) + 1]) ** 2 + (rest[mid(i) + 2] - rest[mid(j) + 2]) ** 2, j]); L.sort((a, b) => a[0] - b[0]); for (let k = 0; k < 4; k++) near[i * 4 + k] = L[k]?.[1] ?? i; }
+  const B = fig.B, kh = fig.kh, A = new V3(), C = new V3(), headInv = new THREE.Matrix4().makeTranslation(...META.head.map(v => -v)), M = new THREE.Matrix4(), DAMP = new Float32Array(256), PULL = new Float32Array(256);
+  // neck and shoulders, in world space: [from, to, radius]
+  const caps = [['neck01', 'head', (who === 'iris' ? .078 : .056) * kh], ['upperarm01.L', 'upperarm01.R', (who === 'iris' ? .098 : .075) * kh]].map(([a, b, r]) => ({ a: B[a], b: B[b], r, v: new Float32Array(7), lim: new Float32Array(n * K).fill(-1) }));
+  const off = new Float32Array(n * K * 3); let ready = false, t = 0, idle = false;
+  const place = out => { const e = M.elements; for (let i = 0; i < n * K; i++) { const o = i * 3, x = rest[o], y = rest[o + 1], z = rest[o + 2]; out[o] = e[0] * x + e[4] * y + e[8] * z + e[12]; out[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; out[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } };
+  function step(dt, wind) {
+    M.multiplyMatrices(B.head.matrixWorld, headInv); mine.headM.value.copy(M); if (idle) { if (ready) { calm(); ready = false; } return; }
+    if (!ready || dt <= 0) { if (!ready) { place(g1); g0.set(g1); p.set(g1); q.set(g1); off.fill(0); ready = true; } return; }
+    dt = Math.min(dt, .05); t += dt; g0.set(g1); place(g1); const e = M.elements, S = Math.max(1, Math.ceil(dt / .0125)), h = dt / S, gx = 9.8 * e[4], gy = 9.8 * e[5] - 9.8, gz = 9.8 * e[6];
+    for (let f = 0; f < 256; f++) { const u = f / 255, w = 8.5 + 60 * (1 - u) * (1 - u); PULL[f] = Math.min(1, w * w * h * h); DAMP[f] = Math.exp(-(4.2 + 26 * (1 - u) * (1 - u)) * h); }
+    for (const c of caps) { c.a.getWorldPosition(A); c.b.getWorldPosition(C).sub(A); c.v.set([A.x, A.y, A.z, C.x, C.y, C.z, 1 / Math.max(1e-6, C.lengthSq())]); }
+    const cX = e[0] * cx + e[4] * cy + e[8] * cz + e[12], cY = e[1] * cx + e[5] * cy + e[9] * cz + e[13], cZ = e[2] * cx + e[6] * cy + e[10] * cz + e[14];
+    for (let s = 1; s <= S; s++) { const a = s / S, tm = t - dt + a * dt;
+      const stiff = Math.min(.9, 1400 * h * h), flock = Math.min(.5, 420 * h * h);
+      for (let i = 0; i < n; i++) { const c0 = i * K, ph = i * 2.4, gust = .55 + .45 * Math.sin(tm * .83 + rest[c0 * 3] * 9 + rest[c0 * 3 + 2] * 6), wx = wind.x * gust + wind.w * Math.sin(tm * 3.1 + ph), wy = wind.w * .6 * Math.sin(tm * 2.3 + ph * 1.7), wz = wind.z * gust + wind.w * Math.cos(tm * 2.7 + ph * 1.3);
+        for (let k = 0; k < K; k++) { const c = c0 + k, o = c * 3, f = loose[c], tx = g0[o] + (g1[o] - g0[o]) * a, ty = g0[o + 1] + (g1[o + 1] - g0[o + 1]) * a, tz = g0[o + 2] + (g1[o + 2] - g0[o + 2]) * a;
+          if (!k || f < 6) { p[o] = q[o] = tx; p[o + 1] = q[o + 1] = ty; p[o + 2] = q[o + 2] = tz; continue; }
+          const fr = f / 255, hh = h * h * fr, dm = DAMP[f], pl = PULL[f], rx = (g1[o] - g0[o]) / S * .55, ry = (g1[o + 1] - g0[o + 1]) / S * .55, rz = (g1[o + 2] - g0[o + 2]) / S * .55; // half dragged by the head, half by the still air
+          let x = p[o], y = p[o + 1], z = p[o + 2]; const nx = x + rx + (x - q[o] - rx) * dm + (gx + wx) * hh, ny = y + ry + (y - q[o + 1] - ry) * dm + (gy + wy) * hh, nz = z + rz + (z - q[o + 2] - rz) * dm + (gz + wz) * hh; q[o] = x; q[o + 1] = y; q[o + 2] = z;
+          x = nx + (tx - nx) * pl; y = ny + (ty - ny) * pl; z = nz + (tz - nz) * pl;
+          if (k > 1) { // a lock bends in one curve: what a point has moved carries on into the next
+            const o1 = o - 3, o2 = o - 6, ex = tx + off[o1] * 1.75 - off[o2] * .75, ey = ty + off[o1 + 1] * 1.75 - off[o2 + 1] * .75, ez = tz + off[o1 + 2] * 1.75 - off[o2 + 2] * .75; x += (ex - x) * stiff; y += (ey - y) * stiff; z += (ez - z) * stiff;
+            const j = i * 4, a0 = (near[j] * K + k) * 3, a1 = (near[j + 1] * K + k) * 3, a2 = (near[j + 2] * K + k) * 3, a3 = (near[j + 3] * K + k) * 3, m = flock * .25; x += (off[a0] + off[a1] + off[a2] + off[a3]) * m - (x - tx) * flock; y += (off[a0 + 1] + off[a1 + 1] + off[a2 + 1] + off[a3 + 1]) * m - (y - ty) * flock; z += (off[a0 + 2] + off[a1 + 2] + off[a2 + 2] + off[a3 + 2]) * m - (z - tz) * flock; }
+          if (info[i * 4 + 2] !== KIND.tail) { const fw = (x - tx) * e[8] + (y - ty) * e[9] + (z - tz) * e[10]; if (fw > .010) { const m = .010 + .016 * (1 - Math.exp((.010 - fw) / .016)) - fw; x += e[8] * m; y += e[9] * m; z += e[10] * m; } } // it may swing back freely, but not across the face
+          const lx = p[o - 3], ly = p[o - 2], lz = p[o - 1]; let dx = x - lx, dy = y - ly, dz = z - lz, l = len[c] / (Math.hypot(dx, dy, dz) || 1e-6); x = lx + dx * l; y = ly + dy * l; z = lz + dz * l;
+          dx = x - cX; dy = y - cY; dz = z - cZ; const r = Math.hypot(dx, dy, dz); if (r < .16) { const R = scalp(e[0] * dx + e[1] * dy + e[2] * dz, e[4] * dx + e[5] * dy + e[6] * dz, e[8] * dx + e[9] * dy + e[10] * dz, r) + lay[c]; if (r < R) { l = R / r; x = cX + dx * l; y = cY + dy * l; z = cZ + dz * l; } }
+          for (const cp of caps) { const v = cp.v, u = clamp(((x - v[0]) * v[3] + (y - v[1]) * v[4] + (z - v[2]) * v[5]) * v[6], 0, 1); dx = x - v[0] - v[3] * u; dy = y - v[1] - v[4] * u; dz = z - v[2] - v[5] * u; const d = Math.hypot(dx, dy, dz) || 1e-6; let L = cp.lim[c]; if (L < 0) L = cp.lim[c] = Math.min(cp.r, d - .002); if (d < L) { l = L / d - 1; x += dx * l; y += dy * l; z += dz * l; } }
+          p[o] = x; p[o + 1] = y; p[o + 2] = z; off[o] = x - tx; off[o + 1] = y - ty; off[o + 2] = z - tz; } } }
+    for (let i = 0; i < n * K; i++) { const o = i * 3, x = p[o] - e[12], y = p[o + 1] - e[13], z = p[o + 2] - e[14]; tex[i * 4] = e[0] * x + e[1] * y + e[2] * z; tex[i * 4 + 1] = e[4] * x + e[5] * y + e[6] * z; tex[i * 4 + 2] = e[8] * x + e[9] * y + e[10] * z; } map.needsUpdate = true;
+  }
+  return { mesh, step, count: N, guides: n, reset() { ready = false; }, /** Far away nobody sees it move. */ rest(v) { idle = v; }, share(k) { geo.instanceCount = Math.ceil(N * k); mine.cut.value.y = cut[2] * 1e-3 / Math.sqrt(k); }, dispose() { geo.dispose(); mat.dispose(); depth.dispose(); map.dispose(); } };
+}

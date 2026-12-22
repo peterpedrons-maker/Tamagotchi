@@ -1,10 +1,13 @@
 // Procedural walk/run with feet locked to the ground (two-bone IK), poses, expressions, idle life, and verlet cloth.
 import * as THREE from 'three';
+import { POSES } from './poses.js';
 const V3 = THREE.Vector3, Q = THREE.Quaternion, PI = Math.PI, TAU = PI * 2;
 const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
 const q1 = new Q(), q2 = new Q(), q3 = new Q(), e1 = new THREE.Euler();
 const lerpTab = (xs, ys, x) => { let i = 0; while (i < xs.length - 2 && x > xs[i + 1]) i++; const t = clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1), u = t * t * (3 - 2 * t); return mix(ys[i], ys[i + 1], u); };
+
+const FINGERS = [1, 2, 3, 4, 5].flatMap(i => [1, 2, 3].map(j => `finger${i}-${j}.R`));
 
 export function createMotion(ch) {
   let jx = 0, jv = 0;
@@ -63,12 +66,6 @@ export function createMotion(ch) {
     }
     for (const c of chains) { let pq = c.q.clone(); for (let i = 0; i < 3; i++) { tmp.copy(c.seg[i]).applyQuaternion(pq).normalize(); tmp2.subVectors(c.p[i + 1], c.p[i]).normalize(); q1.setFromUnitVectors(tmp, tmp2); const wq = q1.multiply(pq); const b = bones[c.bones[i]]; b.quaternion.copy(q2.copy(pq).invert().multiply(wq)); pq = wq.clone(); } }
   }
-  const hairS = [0, 1].map(() => ({ x: 0, z: 0, vx: 0, vz: 0 })); const headP = new V3(), headV = new V3(), headA = new V3(), prevP = new V3(), prevV = new V3(); let hairReady = false;
-  function hair(dt) {
-    if (dt <= 0) return; B.head.getWorldPosition(headP); if (!hairReady) { prevP.copy(headP); hairReady = true; } headV.subVectors(headP, prevP).divideScalar(dt); headA.subVectors(headV, prevV).divideScalar(dt).clampLength(0, 25); prevP.copy(headP); prevV.copy(headV); B.head.getWorldQuaternion(q1).invert(); headA.applyQuaternion(q1); const g = new V3(0, -1, 0).applyQuaternion(q1);
-    META.hair.forEach((bi, k) => { const s = hairS[k], tx = clamp(-headA.z * .010 - g.z * -.9 - headV.length() * .03, -.5, .5), tz = clamp(headA.x * .010 + g.x * .9, -.4, .4); s.vx += ((tx - s.x) * 120 - s.vx * 9) * dt; s.vz += ((tz - s.z) * 120 - s.vz * 9) * dt; s.x += s.vx * dt; s.z += s.vz * dt; bones[bi].quaternion.setFromEuler(e1.set(s.x, 0, s.z)); });
-  }
-
   // ---- poses: arms reach for a point, bodies may sit ----
   let pose = null; const inv = new THREE.Matrix4(), rootQ = new Q(), sPos = new V3(), pq0 = new Q(), hq = new Q();
   const toLocal = (b, out) => b.getWorldPosition(out).applyMatrix4(inv), quatIn = (b, out) => b.getWorldQuaternion(out).premultiply(rootQ);
@@ -95,7 +92,7 @@ export function createMotion(ch) {
 
   return {
     state: st,
-    setPose(p) { pose = p; clothReady = false; }, getPose: () => pose, express(e) { expr = e; }, /** Speak for some seconds; `src` tells what the mouth does, or null to mime. */ talk(sec, src = null) { talkT = sec; heard = src; }, /** The body gives when it walks into something (0 to 1). */ jolt(k) { jv = -2.1 * k; }, resetCloth() { clothReady = false; hairReady = false; },
+    setPose(p) { pose = p; clothReady = false; }, getPose: () => pose, express(e) { expr = e; }, /** Speak for some seconds; `src` tells what the mouth does, or null to mime. */ talk(sec, src = null) { talkT = sec; heard = src; }, /** Follows what the other one says, with a nod now and then. */ listen(on) { st.listen = on; }, /** The body gives when it walks into something (0 to 1). */ jolt(k) { jv = -2.1 * k; }, resetCloth() { clothReady = false; },
     /** speed in m/s; look = world point the eyes follow (or null) */
     update(dt, speed, look, turn, wind) {
       st.t += dt; const amt = ss(.02, .9, speed); st.move += (amt - st.move) * (1 - Math.exp(-dt * 9)); const rT = ss(1.7, 2.9, speed); st.run += (rT - st.run) * (1 - Math.exp(-dt * 6)); const m = st.move, r = st.run, cyc = mix(1.30, 2.35, r) * kh; if (m > .01) st.phase = (st.phase + speed / (cyc * Math.max(m, .35)) * dt) % 1; else st.phase = 0;
@@ -109,7 +106,9 @@ export function createMotion(ch) {
       // head: level, looks at the camera when it is in front
       let hy = Math.sin(st.t * .31) * .16 * idle, hp = Math.sin(st.t * .43) * .03; let lw = 0; if (look) { ch.root.updateMatrixWorld(true); const l = look.clone().sub(B['neck03'].getWorldPosition(new V3()).add(new V3(0, .12, 0))); l.applyQuaternion(ch.root.getWorldQuaternion(new Q()).invert()); const ay = Math.atan2(l.x, l.z), ap = -Math.atan2(l.y, Math.hypot(l.x, l.z)); lw = ss(2.1, 1.2, Math.abs(ay)) * mix(1, .45, m); st.gy = clamp(ay, -1.25, 1.25); st.gp = clamp(ap, -.5, .5); }
       st.lookW += (lw - st.lookW) * (1 - Math.exp(-dt * 3)); st.hy = (st.hy || 0) + (mix(hy, (st.gy || 0) * .72, st.lookW) - (st.hy || 0)) * (1 - Math.exp(-dt * 5)); st.hp = (st.hp || 0) + (mix(hp, (st.gp || 0) * .55, st.lookW) - (st.hp || 0)) * (1 - Math.exp(-dt * 5));
-      const ny = st.hy - tw * .9 - turn * .10 + turn * .18 * m, np = st.hp - lean * .75 + .010 * c2 * m; setE('neck01', np * .2, ny * .2, 0); setE('neck02', np * .25, ny * .25, 0); setE('neck03', np * .25, ny * .25, 0); setE('head', np * .3, ny * .3, sway * -.02);
+      // talking moves the head: it dips on the stressed words, leans and turns a little; whoever listens nods now and then
+      const T = st.t, tk = talkA, beat = Math.max(0, Math.sin(T * 5.3) * Math.sin(T * 1.9 + 1)), nod = st.listen ? Math.pow(Math.max(0, Math.sin(T * 1.05 + 2)), 14) * Math.sin(T * 7.5) * .09 : 0; st.sp = (st.sp || 0) + ((tk * (.085 * beat + .10 * mouthO - .035) + nod) - (st.sp || 0)) * (1 - Math.exp(-dt * 11)); st.sy = tk * (.085 * Math.sin(T * 1.7) + .04 * Math.sin(T * 3.7 + 2)); st.sr = (tk * .075 + .022 * idle) * Math.sin(T * 1.15 + .6) + (st.listen ? .045 : 0) * Math.sin(T * .5);
+      const ny = st.hy + st.sy - tw * .9 - turn * .10 + turn * .18 * m, np = st.hp + st.sp - lean * .75 + .010 * c2 * m; setE('neck01', np * .2, ny * .2, 0); setE('neck02', np * .25, ny * .25, 0); setE('neck03', np * .25, ny * .25, st.sr * .3); setE('head', np * .3, ny * .3, sway * -.02 + st.sr * .7);
       const sac = Math.sin(st.t * 1.7) > .93 ? .06 : 0, ey = clamp((st.gy || 0) * st.lookW - st.hy * st.lookW, -.42, .42) + sac * (1 - st.lookW), ep = clamp((st.gp || 0) * st.lookW - st.hp * st.lookW, -.3, .3);
       const X_ = pose; st.blink -= dt; if (st.blink < -.16) st.blink = 1.6 + Math.random() * 3.4; const bl = Math.max(st.shut || 0, st.blink < 0 ? Math.sin(PI * clamp(-st.blink / .16, 0, 1)) : 0);
       for (const s of ['L', 'R']) { setE('eye.' + s, ep, ey, 0); setE('orbicularis03.' + s, .04 + ep * .5 + bl * .52, 0, 0); setE('orbicularis04.' + s, -bl * .10 + ep * .2, 0, 0); }
@@ -117,10 +116,12 @@ export function createMotion(ch) {
       for (const s of ['L', 'R']) { const sg = L[s].sg, sw = (s === 'L' ? 1 : -1) * Math.cos(TAU * p - .15); const am = mix(.30, .72, r) * m; setE('clavicle.' + s, 0, sg * sw * -.05 * m, sg * (.012 * br * idle + .03 * r * m)); setE('upperarm01.' + s, sw * am + mix(0, .16, r) * m + .02 * br * idle, 0, sg * (.02 + .015 * br * idle + .05 * r)); const flex = mix(.05 + .02 * br, mix(.20, 1.42, r) + (-sw) * mix(.20, .22, r), m); setE('lowerarm01.' + s, -Math.max(flex, .02), 0, sg * -.02); B['lowerarm01.' + s].quaternion.multiply(q1.setFromAxisAngle(Y, -sg * mix(0, .5, r * m))); setE('wrist.' + s, .05 * sw * m, 0, sg * .04 * Math.sin(st.t * .8));
         fingers(s, sg, r * m, idle, sw * m); }
       if (pose) applyPose(dt);
+      // empty hands talk too: one comes up, opens and beats time
+      const want = talkA > .5 && m < .05 && !pose?.live && !pose?.R ? .5 + .5 * Math.sin(T * 1.25 - 1.1) : 0; st.hand = (st.hand || 0) + (ss(.25, .8, want) - (st.hand || 0)) * (1 - Math.exp(-dt * 4.2)); if (st.hand > .004) { const A = ['upperarm01.R', 'lowerarm01.R', 'wrist.R', ...FINGERS].map(b => B[b]), was = A.map(b => b.quaternion.clone()), g = POSES.tell, k = st.hand; ch.root.updateMatrixWorld(true); reach('R', { ...g, at: [g.at[0] + .02 * Math.sin(T * 2.1), g.at[1] + .030 * beat, g.at[2] + .025 * Math.sin(T * 2.7)] }); A.forEach((b, i) => { b.quaternion.slerpQuaternions(was[i], b.quaternion.clone(), k * k * (3 - 2 * k)); }); }
       face(dt);
       ch.root.updateMatrixWorld(true); const bd = (a, b) => B[a].quaternion.w < 1 ? 2 * Math.acos(clamp(Math.abs(B[a].quaternion.w), 0, 1)) : 0; ch.own.bend.value.set(ss(.35, 1.5, bd('lowerarm01.L')), ss(.35, 1.5, bd('lowerarm01.R')), ss(.3, 1.4, bd('lowerleg01.L')), ss(.3, 1.4, bd('lowerleg01.R')));
     },
-    cloth, hair, tgt,
+    cloth, tgt,
   };
   function fingers(s, sg, fist, idle, sw) {
     const k = knuckle[s] || (knuckle[s] = rest('finger5-1.' + s).sub(rest('finger2-1.' + s)).normalize());

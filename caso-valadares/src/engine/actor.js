@@ -4,6 +4,7 @@ import { OUT, PAINT, GLASS } from './ink.js';
 import { loadFigure } from './figure.js';
 import { createMotion } from './motion.js';
 import { POSES } from './poses.js';
+import { growHair } from './hair.js';
 const V3 = THREE.Vector3, Q = THREE.Quaternion;
 
 const propMat = (tone, ramp, shine = 0, see = 1) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...PAINT }, ...(see < 1 ? GLASS : {}),
@@ -15,10 +16,10 @@ function pencil() { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.Cy
 const HOLD = { notes: [['L', notebook, [0, .035, .075], [-.35, 0, 0]], ['R', pencil, [.012, .035, .085], [.5, 0, -.35]]], glass: [['R', flute, [.0, .025, .085], [.06, 0, .05]]], toast: [['R', flute, [.0, .025, .085], [.05, 0, .05]]] };
 
 export async function createActor(who, shared) {
-  const fig = await loadFigure(who, shared), mo = createMotion(fig), wind = new V3(), a = { who, fig, mo, root: fig.root, heading: 0, speed: 0, turn: 0, held: [], pose: 'stand' };
+  const fig = await loadFigure(who, shared), locks = await growHair(who, fig, shared), air = new THREE.Vector4(), mo = createMotion(fig), wind = new V3(), a = { who, fig, mo, locks, root: fig.root, heading: 0, speed: 0, turn: 0, held: [], pose: 'stand' };
   const wq = new Q(), rq = new Q(), up = new V3(), tq = new Q(), eu = new THREE.Euler(), wp = new V3();
   a.setPose = name => { a.held.forEach(h => h.obj.removeFromParent()); a.held = []; a.pose = name; mo.setPose(POSES[name] || null); for (const [s, make, off, rot] of HOLD[name] || []) { const obj = make(); obj.traverse(o => { o.frustumCulled = false; }); fig.root.add(obj); a.held.push({ s, obj, off, rot }); } };
-  a.place = (x, y, z, yaw) => { a.root.position.set(x, y, z); a.heading = yaw; a.root.rotation.y = yaw; mo.resetCloth(); };
+  a.place = (x, y, z, yaw) => { a.root.position.set(x, y, z); a.heading = yaw; a.root.rotation.y = yaw; mo.resetCloth(); locks.reset(); };
   // lamps add up to one soft key light; the moon fills in
   const key = new V3(), t = new V3();
   a.light = (lights, dt) => {
@@ -27,7 +28,7 @@ export async function createActor(who, shared) {
     const k = dt ? 1 - Math.exp(-dt * 3) : 1, o = fig.own; o.keyDir.value.lerp(key, k).normalize(); const w = Math.min(.92, warm / (warm + .30)), b = .74 + .42 * Math.min(1, sum / 1.6); o.warmth.value += (w - o.warmth.value) * k; o.fillUp.value += (b - o.fillUp.value) * k;
   };
   a.update = (dt, look) => {
-    a.root.rotation.y = a.heading; wind.set(0, 0, 0); mo.update(dt, a.speed, look, a.turn, wind); mo.cloth(dt, wind); mo.hair(dt); a.root.updateMatrixWorld(true); fig.capsules();
+    a.root.rotation.y = a.heading; wind.set(0, 0, 0); mo.update(dt, a.speed, look, a.turn, wind); mo.cloth(dt, wind); a.root.updateMatrixWorld(true); const W = shared.wind.value; locks.rest(shared.camPos.value.distanceTo(a.root.position) > 7); locks.step(dt, W); fig.capsules();
     if (a.held.length) { a.root.getWorldQuaternion(rq); for (const h of a.held) { const wr = fig.B['wrist.' + h.s], f = fig.B['finger3-1.' + h.s], f2 = fig.B['finger1-2.' + h.s]; wr.getWorldPosition(wp); f.getWorldPosition(up); wp.lerp(up, .82); f2.getWorldPosition(up); wp.lerp(up, .42); h.obj.position.copy(a.root.worldToLocal(wp)); h.obj.position.x += h.off[0]; h.obj.position.y += h.off[1]; h.obj.position.z += h.off[2] - .07; h.obj.quaternion.setFromEuler(eu.set(...h.rot)); } }
   };
   a.head = (out = new V3()) => { fig.B.head.getWorldPosition(out); out.y += .055 * fig.kh; return out; };

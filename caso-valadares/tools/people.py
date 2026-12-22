@@ -42,7 +42,7 @@ def severino(T):
 
 @person('barros', spec=dict(lowres=True, **shape('male', dict(caucasian=.5, african=.3, asian=.2), .35, weight=dict(averageweight=.15, maxweight=.85), extra=[('minheight', .30), ('head/head-round', .55), ('nose/nose-volume-incr', .4), ('neck/neck-double-incr', .4)], lr=[('cheek/@-cheek-volume-incr', .5), ('eyes/@-eye-scale-incr', .95)])))
 def barros(T):
-    T.skin(); T.shirt(); T.necktie(); T.trousers(long=True); T.coat(hem=.44, gap=(.050, .030, .012, .010, .045, .058), mat='coat', trim='trim', ease=.026, chains=True, lapel=(.004, .030, .075, .088, .080, .052), buttons=((1.10, .20), (1.01, .16), (.92, .13)), pockets=True, belt=True, flare=.05, slim=.93, collar=.85)
+    T.skin(); T.shirt(); T.necktie(); T.trousers(long=True); T.coat(hem=.44, gap=(.050, .030, .012, .010, .045, .058), mat='coat', trim='trim', ease=.026, chains=True, lapel=(.004, .030, .075, .088, .080, .052), buttons=((1.10, .20), (1.01, .16), (.92, .13)), pockets=True, belt=True, flare=.05, slim=.93, collar=.85, straight=.92)
     T.shoes(); T.face(1.9, False, .002, 1.15); T.whiskers('thick'); T.hair('crop'); T.fedora()
 
 @person('augusto', spec=dict(lowres=True, **shape('male', dict(caucasian=1.), .95, weight=dict(averageweight=.55, maxweight=.45), extra=[('head/head-rectangular', .2), ('nose/nose-volume-incr', .5), ('nose/nose-hump-incr', .3), ('head/head-fat-incr', .3)], lr=[('eyes/@-eye-bag-incr', .6), ('ears/@-ear-scale-incr', .4)])))
