@@ -42,7 +42,7 @@ export function createWorld(canvas, calm) {
     for (const p of people) { p.actor.setPose(p.pose); p.actor.place(p.at[0], 0, p.at[2], p.yaw * D2R); p.actor.speed = 0; p.actor.root.visible = true; p.actor.light(R.META.lights, 0); p.actor.mo.express(p.expr || (p.pose === 'sleep' ? 'sleep' : 'neutral')); }
     const d = R.META.doors.find(d => d.to === from); let x = 0, z = 0, yaw = Math.PI; if (at) [x, z, yaw] = at; else if (d) { yaw = d.yaw * D2R; x = d.at[0] + Math.sin(yaw) * 1.55; z = d.at[2] + Math.cos(yaw) * 1.55; } const f = nearestFree(R.nav, x, z); if (f && name !== 'fachada') [x, z] = R.nav.xz(...f);
     me.setPose('stand'); me.speed = 0; me.place(x, 0, z, yaw); me.light(R.META.lights, 0); me.root.visible = true; cam.s.yaw = yaw + Math.PI + .28; cam.s.pitch = .20; cam.s.want = cam.s.dist = vw < vh ? 3.0 : 2.8; ink.mat.uniforms.rainy.value = name === 'fachada' ? 1 : 0; W.mode = 'walk'; cam.walk();
-    for (let i = 0; i < 3; i++) for (const a of [me, ...people.map(p => p.actor)]) a.update(1 / 60, null); cam.update(1, me.root.position, R.META.size, vw, vh, name !== 'fachada'); cam.snap();
+    for (let i = 0; i < 3; i++) for (const a of [me, ...people.map(p => p.actor)]) a.update(1 / 60, null); cam.update(1, me.root.position, R.META.size, vw, vh, name !== 'fachada', R.META.solids); cam.snap();
   };
 
   // ---------- movement ----------
@@ -62,7 +62,7 @@ export function createWorld(canvas, calm) {
     const ph = Math.floor(a.mo.state.phase * 2); if (ph !== stepPhase && a.speed > .4) W.onStep?.(); stepPhase = ph;
     // camera drifts behind the player when nobody is steering it
     if (top && !W.dragging && Date.now() - (W.dragAt || 0) > 900) cam.s.yaw += wrap(a.heading + Math.PI - cam.s.yaw) * (1 - Math.exp(-dt * (W.path.length ? 1.5 : .7))) * (Math.abs(wrap(a.heading + Math.PI - cam.s.yaw)) > 2.4 ? .15 : 1);
-    if (W.mode === 'walk') { let near = null; for (const D of W.room.META.doors) { const y = D.yaw * D2R, q = Math.hypot(p.x - D.at[0], p.z - D.at[2]); if (q < .62) near = D; } if (!near) doorArmed = true; else if (doorArmed && a.speed > .2 && !W.path.length) { doorArmed = false; W.onDoor?.(near.to); } }
+    if (W.mode === 'walk') { let near = null; for (const D of W.room.META.doors) { const y = D.yaw * D2R, q = Math.hypot(p.x - D.at[0] + Math.sin(y) * .30, p.z - D.at[2] + Math.cos(y) * .30); if (q < .50) near = D; } if (!near) doorArmed = true; else if (doorArmed && a.speed > .2 && !W.path.length) { doorArmed = false; W.onDoor?.(near.to); } }
   }
 
   // ---------- storm ----------
@@ -76,10 +76,12 @@ export function createWorld(canvas, calm) {
     if (W.room.name !== 'fachada') move(dt);
     for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt; const u = clamp(w.t / w.d, 0, 1); w.o[w.k][w.x] = w.a + (w.b - w.a) * u * u * (3 - 2 * u); if (u >= 1) tweens.splice(i, 1); }
     const tv = shared.torch.value; tv.w += ((W.mode === 'close' && W.torch ? .42 : 0) - tv.w) * (1 - Math.exp(-dt * 5)); if (W.torch) tv.set(W.torch[0], W.torch[1], W.torch[2], tv.w);
+    // doors stand ajar and swing wide when someone comes close
+    for (const D of W.room.META.doors) for (const [n, deg] of D.leaves || []) { const o = W.room.nodes[n]; if (!o) continue; const near = Math.hypot(a.root.position.x - D.at[0], a.root.position.z - D.at[2]) < 1.75 && inside ? 1 : 0; const k = o.userData.open ??= near; o.userData.open += (near - k) * (1 - Math.exp(-dt * 4.5)); o.rotation.y = o.userData.open * deg * D2R; }
     const tail = W.room.nodes.rabo; if (tail) tail.rotation.y = Math.sin(t * 1.3) * .16 + Math.sin(t * .4) * .1;
     if (a.root.visible) { a.light(L, dt); a.update(dt, null); }
     const eye = W.mode === 'talk' ? camera.position : a.head(tmp2.set(0, 0, 0)); for (const p of W.people) { const near = Math.hypot(p.at[0] - a.root.position.x, p.at[2] - a.root.position.z) < 3.2; p.actor.update(dt, p.pose === 'sleep' ? null : W.mode === 'talk' && p.actor === W.partner ? camera.position.clone() : near ? eye.clone() : null); }
-    cam.update(dt, a.root.position, W.room.META.size, vw, vh, inside); if (W.mode === 'walk') a.root.visible = camera.position.distanceTo(tmp.set(a.root.position.x, 1.45, a.root.position.z)) > .62 || !inside;
+    cam.update(dt, a.root.position, W.room.META.size, vw, vh, inside, W.room.META.solids); if (W.mode === 'walk') a.root.visible = camera.position.distanceTo(tmp.set(a.root.position.x, 1.45, a.root.position.z)) > .62 || !inside;
     // shadows follow whoever matters now
     const F = W.mode === 'talk' && W.partner ? W.partner : a; sun.target.position.set(F.root.position.x, .8, F.root.position.z); sun.position.copy(sun.target.position).addScaledVector(F.fig.own.keyDir.value, 5);
     if (W.mode === 'walk' && inside) { const p = a.root.position; camD.set(p.x, .95, p.z); const depth = -tmp.copy(camD).applyMatrix4(camera.matrixWorldInverse).z; const s = W.project([p.x, .95, p.z]); shared.cut.value.set(s.x / vw * iw, (1 - s.y / vh) * ih, ih * .62 / Math.max(.6, depth) / Math.tan(camera.fov * D2R / 2) / 2 * 1.15, depth); } else shared.cut.value.w = 0;

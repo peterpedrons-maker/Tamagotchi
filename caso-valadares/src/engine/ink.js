@@ -40,7 +40,7 @@ void emitC(vec3 col, float ink, float cls, vec3 n, float depth, float id) { gl_F
 void emit(float tone, float ink, float ramp, float warm, float cls, vec3 n, float depth, float id) { emitC(paint(tone, ramp, warm), ink, cls, n, depth, id); }
 // see-through things blend their colour and leave the shape buffer alone
 void emitGlass(vec3 col, float a) { gl_FragColor = vec4(col * a, a); gGeo = vec4(0.); }`;
-export const GLASS = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
+export const GLASS = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', FLAT = { depthTest: false, depthWrite: false, toneMapped: false };
 
@@ -60,15 +60,17 @@ export function createInk(renderer) {
       void main(){
         vec4 c = texture2D(tTone, vUv), g = texture2D(tGeo, vUv); vec3 col = c.rgb; bool isChar = c.a > .75, isSky = c.a < .25;
         float asp = px.y / px.x; if (isSky) { vec2 q = vec2(vUv.x * asp, vUv.y); float cl = vn(q * vec2(2.2, 4.) + vec2(time * .012, 0.)) * .6 + vn(q * vec2(5., 9.) + vec2(time * .02, 3.)) * .4; col = rampAt(0., .10 + .34 * smoothstep(.35, .85, cl) * (.4 + .6 * vUv.y) + flash * .5 * cl); }
-        float edge = 0., crease = 0.;
+        float edge = 0., crease = 0.; vec4 hit = vec4(0.);
         for (int i = 0; i < 4; i++) {
           vec2 o = (i == 0 ? vec2(1, 0) : i == 1 ? vec2(-1, 0) : i == 2 ? vec2(0, 1) : vec2(0, -1)) * px * line;
           float a2 = texture2D(tTone, vUv + o).a; vec4 g2 = texture2D(tGeo, vUv + o); float dz = g2.z - g.z, nd = distance(g.xy, g2.xy);
           if (isChar) {
             if (a2 < .75) { if (dz > -.05) edge = 1.; }
             else { bool k1 = abs(g.w - .154) < .004 || abs(g.w - .5) < .003, k2 = abs(g2.w - .154) < .004 || abs(g2.w - .5) < .003, sk = g.w < .004 && g2.w < .004; float th = (k1 && k2 ? .038 : .010) + g.z * .006; float same = step(abs(g2.w - g.w), .005) * step(nd, .45); bool hr = abs(g.w - .0385) < .004 && abs(g2.w - .0385) < .004; if (dz > th * (1. + 2.2 * same + (hr ? 3. : 0.))) edge = max(edge, hr ? .55 : 1.); if (abs(g2.w - g.w) > .01 && dz > -.002) edge = max(edge, .80); bool a5 = abs(g.w - .5) < .003, b5 = abs(g2.w - .5) < .003; if ((a5 && (g2.w > .44 && g2.w < .66 || abs(g2.w - .154) < .004) || b5 && (g.w > .44 && g.w < .66 || abs(g.w - .154) < .004)) && dz < .16) edge = 0.; else if (!hr) crease = max(crease, smoothstep(sk ? .75 : .45, sk ? 1.2 : .85, nd) * step(-.001, dz)); }
-          } else if (a2 < .75 && !isSky) { float far = smoothstep(11., 3., g.z); if (dz > .035 + g.z * .022 || a2 < .25) edge = 1.; if (nd > .22) edge = max(edge, .30 + .55 * far); if (abs(g2.w - g.w) > .002 && dz > -.004) edge = max(edge, .75 * far); }
+          } else if (a2 < .75 && !isSky) { float far = smoothstep(11., 3., g.z); float e = 0.; if (dz > .035 + g.z * .022 || a2 < .25) e = 1.; if (nd > .22) e = max(e, .30 + .55 * far); if (abs(g2.w - g.w) > .002 && dz > -.004) e = max(e, .75 * far); hit[i] = e; }
         }
+        /* things thinner than their own outline keep their colour instead of turning into a black tangle */
+        if (!isChar) { float px2 = min(hit.x, hit.y), py2 = min(hit.z, hit.w); float thin = max(px2, py2); edge = max(max(hit.x, hit.y), max(hit.z, hit.w)) * (1. - .72 * thin); }
         if (isChar) { float e = max(edge * .92, crease * .40); col = mix(col, mix(INK, col * .22, .45), e); }
         else if (!isSky) { float t = luma(col), lit = smoothstep(.10, .24, t); col = mix(col, mix(col * 1.25 + vec3(.030, .032, .062), col * .22, lit), edge * (.85 - .25 * step(12., g.z))); }
         if (rainy > .5) { float v = 0.; for (int i = 0; i < 3; i++) { float k = 26. + float(i) * 22.; vec2 r = vec2(vUv.x * asp + vUv.y * .06, vUv.y) * vec2(k, k * .13); float cx = floor(r.x); r.y += time * (5. - float(i)) + h21(vec2(cx, float(i))) * 17.; v += step(.80, h21(vec2(cx, floor(r.y)))) * smoothstep(.07, .02, abs(fract(r.x) - .5)) * smoothstep(0., .5, fract(r.y)) * step(fract(r.y), .8) * (.30 - float(i) * .07); } col += vec3(.62, .70, .95) * v * (isChar ? .5 : 1.); }

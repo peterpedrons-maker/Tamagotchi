@@ -188,3 +188,47 @@ def bunting(R, a, b, sag=.4, n=11):
 
 def balloon(R, x, y, z, k=1., tone=1., string=.9):
     P = at(x, y, z); R.add('balloon', P(M(lathe([(0, -.15), (.012, -.145), (.008, -.135), (.07, -.09), (.115, .0), (.108, .07), (.07, .125), (0, .148)], 20).v * k, lathe([(0, -.15), (.012, -.145), (.008, -.135), (.07, -.09), (.115, .0), (.108, .07), (.07, .125), (0, .148)], 20).f)), tone, walk=False); R.add('ivory', P(tube(curve([[0, -.15 * k, 0], [.02, -.15 - string * .5, .02], [-.01, -.15 - string, 0]], 10), .0016, 4)), .9, cast=False, walk=False)
+
+# ---------- things that make the rooms feel lived in. dye(palette, lightness): palettes 0 blue 1 orange 2 wine 3 green 4 gold 5 ivory 6 camel 7 charcoal ----------
+def dye(p, l=.6): return p + min(.95, max(.06, l))
+def flowers(R, x, y, z, k=1., tone=2.7, seed=0, vase='china', n=24):
+    """A vase with a full bouquet; every bloom has an open outer ring and a cupped heart."""
+    g = np.random.default_rng(seed); P = at(x, y, z); body = curve([(.050, 0, 0), (.064, .03, 0), (.094, .10, 0), (.086, .17, 0), (.046, .235, 0), (.058, .268, 0)], 20)[:, :2]; m = lathe([(0, 0), (.046, 0)] + [tuple(q) for q in body] + [(.050, .268), (.040, .23), (0, .20)], 30); R.add(vase, P(M(m.v * k, m.f)), 1., walk=False); F, T, L = [], [], []; n = int(n * .8)
+    for i in range(n):
+        a, e = i * 2.39996 + g.uniform(-.2, .2), np.sqrt((i + .5) / n); c = k * np.array([np.sin(a) * e * .185, .315 + .185 * (1 - e * e) + g.uniform(-.012, .012), np.cos(a) * e * .185]); s = k * g.uniform(.050, .066); L.append(P(tube(curve([[0, .22 * k, 0], c * [.5, .92, .5], c], 5), .0026 * k, 4))); t = int(tone) + np.clip(tone % 1 + g.uniform(-.16, .14), .08, .93); tilt = 52 * e; B = lambda m: P(m.t(rx=tilt).t(ry=np.degrees(a)), *c)
+        for q in range(6): F.append(B(blade(s, s * .36, .30, .42, 5, .2).t(ry=q * 60))); T.append(t)
+        for q in range(4): F.append(B(blade(s * .62, s * .27, .2, 1.1, 4, .3).t(ry=q * 90 + 20))); T.append(int(tone) + min(.94, t % 1 + .16))
+        F.append(B(ball(s * .17, 1).t(0, s * .20, 0))); T.append(4.75)
+    for i in range(16): L.append(P(blade(.17 * k, .030 * k, .8, .75, 6), 0, .25 * k, 0, i * 22.5 + g.uniform(-9, 9)))
+    R.many('dye', F, T, two=True, walk=False); R.many('leaf', L, two=True, walk=False)
+
+def floor_lamp(R, x, z, power=.9, tone=.62):
+    P = at(x, 0, z); R.add('gold', P(lathe([(0, 0), (.15, 0), (.145, .018), (.05, .035), (.016, .06), (.012, .70), (.024, .73), (.012, .76), (.010, 1.42), (0, 1.43)], 22)), .9); n = 40; a = np.linspace(0, 2 * np.pi, n, endpoint=False); s = lathe([(.24, 0), (.20, .13), (.11, .25), (.075, .27)], n); s.v[:, [0, 2]] *= (1 + .035 * np.abs(np.sin(np.arctan2(s.v[:, 0], s.v[:, 2]) * 5)))[:, None]; R.add('lamp', P(s, 0, 1.36, 0), tone, cast=False, two=True, walk=False)
+    R.many('gold', [P(tube([[np.sin(q) * .245, 1.36, np.cos(q) * .245], [np.sin(q) * .245, 1.315, np.cos(q) * .245]], .0028, 4)) for q in np.linspace(0, 6.283, 34, endpoint=False)], walk=False, cast=False); R.light(x, 1.42, z, power, .08)
+
+def hook_rack(R, put, q, y=1.75, w=.9, things=(('coat', 7.45), ('coat', 6.55), ('hat', 7.35))):
+    R.add('darkwood', put(box(w, .11, .025, .006), q, y, .012), 1.25, walk=False); n = len(things)
+    for i, (kd, t) in enumerate(things):
+        x = q + (i - (n - 1) / 2) * w / n; R.add('gold', put(tube(curve([[0, 0, .02], [0, -.02, .08], [0, .03, .10]], 8), .007, 6), x, y + .05), 1., walk=False)
+        if kd == 'hat': R.add('dye', put(M(lathe([(.165, 0), (.168, .006), (.095, .014), (.092, .085), (.07, .115), (0, .10)], 28).v * [1, 1, .85], lathe([(.165, 0), (.168, .006), (.095, .014), (.092, .085), (.07, .115), (0, .10)], 28).f).t(rx=72), x, y + .06, .10), t, two=True, walk=False); continue
+        nu, nv = 30, 18; u, v = np.meshgrid(np.linspace(0, 2 * np.pi, nu, endpoint=False), np.linspace(0, 1, nv)); wd = (.035 + .115 * sstep(0, .14, v) + .03 * v) * (.75 if kd == 'apron' else 1); L = .62 if kd == 'apron' else .98; V = np.c_[(np.sin(u) * wd).ravel(), (-v * L).ravel(), (.10 + np.cos(u) * (.03 + .035 * sstep(0, .2, v)) * (1 + .22 * np.sin(u * 5 + v * 2))).ravel()]; R.add('dye', put(M(V, orient(V, grid_f(nu, nv, True), V - [0, 0, .10] * np.ones((len(V), 1)) - np.c_[0 * V[:, 0], V[:, 1], 0 * V[:, 0]])), x, y + .035), t, two=True, walk=False)
+        if kd == 'coat': [R.add('dye', put(tube(curve([[sg * .105, -.10, .11], [sg * .165, -.24, .115], [sg * .175, -.45, .12], [sg * .160, -.64, .13]], 12), np.linspace(.048, .038, 12), 12), x, y + .035), t - .06, walk=False) for sg in (1, -1)]; [R.add('dye', put(blade(.24, .045, 0, 0, 5, .1).t(rx=90).t(rz=sg * 12), x + sg * .035, y - .02, .185), t + .06, two=True, walk=False) for sg in (1, -1)]; R.many('gold', [put(ball(.010, 1), x + .012, y - .34 - j * .13, .195) for j in range(4)], walk=False)
+
+def jar(R, x, y, z, h=.16, r=.05, tone=5.8, lid=6.4): P = at(x, y, z); R.add('dye', P(lathe([(0, 0), (r, 0), (r * 1.05, .01), (r * 1.05, h * .74), (r * .8, h * .86), (0, h * .86)], 22)), tone, walk=False); R.add('dye', P(lathe([(r * .86, h * .84), (r * .88, h * .86), (r * .88, h * .98), (0, h)], 20)), lid, walk=False)
+
+def pile(R, x, y, z, n=4, seed=0, k=1.):
+    g = np.random.default_rng(seed + 40)
+    for i in range(n): w = k * g.uniform(.17, .25); R.add('book', box(w, .036, w * .72, .004), g.choice([.6, .9, 1.3, 1.6]), x=x + g.normal(0, .008), y=y + i * .037, z=z + g.normal(0, .008), ry=g.uniform(-24, 24), walk=False)
+
+def ivy(R, put, q0, q1, y0, y1, n=130, seed=0, off=.05):
+    """Climbing plant with a trellis of its own stems."""
+    g = np.random.default_rng(seed); L, T = [], []
+    for s in range(max(3, int((q1 - q0) / .28))):
+        x = g.uniform(q0, q1); t = np.linspace(0, 1, 26); pth = np.c_[x + .16 * np.sin(t * 7 + s) * t, y0 + (y1 - y0) * g.uniform(.6, 1.) * t, off * .5 + 0 * t]; L.append(tube(pth, np.linspace(.010, .003, 26), 5)); T.append(.6)
+        for j in range(3, 26):
+            for _ in range(2): z = g.uniform(.06, .105); L.append(blade(z, z * .46, .35, .1, 4).t(rx=g.uniform(35, 80), rz=g.uniform(-70, 70)).t(pth[j, 0] + g.normal(0, .05), pth[j, 1] + g.normal(0, .03), off + g.uniform(0, .05))); T.append(g.uniform(.65, 1.35))
+    R.many('leaf', [put(m, 0, 0) for m in L], T, two=True, walk=False, cast=False)
+def beam(R, q, y, w, h, z, d, L=3.2, tone=1.):
+    """Moonlight falling from a window at (q, y): three slanted veils along direction d."""
+    d = np.array(d, float); d /= np.linalg.norm(d)
+    for k in (-.32, 0, .32): a = np.array([[q + k * w - .10 * w, y + h, z], [q + k * w + .10 * w, y, z]]); V = np.array([a[0], a[0] + d * L, a[1] + d * L, a[1]]); R.add('beam', M(V, [[0, 1, 2], [0, 2, 3]], False, np.array([[0, 0], [1, 0], [1, 1], [0, 1.]])), tone, cast=False, two=True, walk=False, tess=None)

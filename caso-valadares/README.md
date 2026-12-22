@@ -18,6 +18,7 @@ npm run dev
 Os arquivos de `src/gen/` são gerados por `tools/` (Python: numpy, scipy, scikit-image, trimesh, embreex, shapely, mapbox_earcut).
 - `build_people.py [nomes]`: veste cada pessoa. As roupas passam por uma simulação de pano (`drape.py`) que as assenta sobre o corpo e apaga o que ficaria escondido por baixo. Precisa dos dados do MakeHuman.
 - `build_rooms.py [nomes]`: constrói os cômodos e calcula a luz.
+- `doors.py`: abre o vão das portas, monta as folhas e a passagem que mostra o cômodo vizinho.
 - `pics.cjs`: tira as fotos e retratos da família dentro do próprio jogo (com `vite preview --port 4196` rodando).
 
 Corpos de base: MakeHuman (dados CC0). Roupas, cabelos, animação, cenários, texto e som são deste projeto.

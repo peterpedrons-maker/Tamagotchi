@@ -2,7 +2,7 @@
 import numpy as np, trimesh
 from scipy.ndimage import binary_dilation, gaussian_filter, gaussian_filter1d
 from outfit import grid_f, vnormals, orient, norm, sstep
-MATS = ['plaster', 'paper', 'wood', 'darkwood', 'parquet', 'checker', 'stone', 'tile', 'rug', 'leather', 'velvet', 'cloth', 'metal', 'gold', 'iron', 'glass', 'book', 'tex', 'leaf', 'petal', 'soil', 'china', 'night', 'lamp', 'flame', 'water', 'lace', 'rubber', 'cat', 'eye', 'brick', 'roof', 'grass', 'cake', 'bottle', 'mirror', 'copper', 'ivory', 'ink', 'cobble', 'gem', 'runner', 'floral', 'balloon']
+MATS = ['plaster', 'paper', 'wood', 'darkwood', 'parquet', 'checker', 'stone', 'tile', 'rug', 'leather', 'velvet', 'cloth', 'metal', 'gold', 'iron', 'glass', 'book', 'tex', 'leaf', 'petal', 'soil', 'china', 'night', 'lamp', 'flame', 'water', 'lace', 'rubber', 'cat', 'eye', 'brick', 'roof', 'grass', 'cake', 'bottle', 'mirror', 'copper', 'ivory', 'ink', 'cobble', 'gem', 'runner', 'floral', 'balloon', 'damask', 'gilt', 'boiserie', 'planks', 'terracotta', 'azulejo', 'dye', 'straw', 'beam', 'ivy']
 rng = np.random.default_rng(11)
 
 def Rm(rx=0, ry=0, rz=0):
@@ -39,7 +39,7 @@ def quads(Q, size=.26):
 def face_out(m, c):
     """Turn every triangle away from the point c."""
     t = m.v[m.f]; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); bad = (n * (t.mean(1) - c)).sum(1) < 0; m.f[bad] = m.f[bad][:, ::-1]; return m
-def box(w, h, d, b=.006, base=True):
+def box(w, h, d, b=.006, base=True, s=.26):
     """Bevelled box; origin at the bottom centre."""
     H = np.array([w, h, d]) / 2; b = min(b, w * .3, h * .3, d * .3); I = H - b; Q = []; e = np.eye(3)
     for a in range(3):
@@ -48,7 +48,7 @@ def box(w, h, d, b=.006, base=True):
         if b > .0015:
             for su in (1, -1):
                 for sv in (1, -1): Q.append([e[a] * x * I[a] + e[u] * su * p + e[v] * sv * q for x, p, q in ((-1, H[u], I[v]), (1, H[u], I[v]), (1, I[u], H[v]), (-1, I[u], H[v]))])
-    m = face_out(quads(Q), np.zeros(3))
+    m = face_out(quads(Q, s), np.zeros(3))
     if b > .0015:
         T = [[[sx * H[0], sy * I[1], sz * I[2]], [sx * I[0], sy * H[1], sz * I[2]], [sx * I[0], sy * I[1], sz * H[2]]] for sx in (1, -1) for sy in (1, -1) for sz in (1, -1)]; k = len(m.v); c = face_out(M(np.array(T).reshape(-1, 3), np.arange(24).reshape(-1, 3)), np.zeros(3)); m = M(np.r_[m.v, c.v], np.r_[m.f, c.f + k])
     return m.t(0, h / 2) if base else m
@@ -95,7 +95,7 @@ def frame(w, h, t=.05, d=.04):
     prof = np.array([(0, 0), (0, d * .6), (t * .2, d), (t * .45, d * .7), (t * .7, d * .85), (t, d * .3), (t, 0)]); C = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; R = [[np.array([cx * (w / 2 + t - a), cy * (h / 2 + t - a), z]) for cx, cy in C] for a, z in prof]; m = quads([[R[i][j], R[i][(j + 1) % 4], R[i + 1][(j + 1) % 4], R[i + 1][j]] for i in range(len(prof) - 1) for j in range(4)]); return m
 
 class Room:
-    def __init__(s, name, w, d, h=3.4): s.name, s.w, s.d, s.h, s.parts, s.nodes, s.lights, s.spots, s.doors, s.people, s.tex = name, w, d, h, [], {}, [], {}, [], [], []; s.oid = 0; s.cur = None
+    def __init__(s, name, w, d, h=3.4): s.name, s.w, s.d, s.h, s.parts, s.nodes, s.lights, s.spots, s.doors, s.people, s.tex = name, w, d, h, [], {}, [], {}, [], [], []; s.oid = 0; s.cur = None; s.solids = []
     def node(s, name, pivot): s.nodes[name] = [float(x) for x in pivot]; s.cur = name; return s
     def end(s): s.cur = None
     def add(s, mat, m, tone=1., x=0, y=0, z=0, ry=0, rx=0, rz=0, k=1., cast=True, two=False, tess=.24, walk=True):
@@ -109,33 +109,37 @@ class Room:
     def light(s, x, y, z, power, r=.08, kind='warm', key=False): s.lights.append(dict(p=[x, y, z], power=power, r=r, kind=kind, key=key))
     def moon(s, d, power): s.lights.append(dict(d=[float(q) for q in norm(np.array(d, float))], power=power, kind='moon'))
     def spot(s, id, at, eye, look=None, fov=30, stand=None): s.spots[id] = dict(at=list(map(float, at)), eye=list(map(float, eye)), look=list(map(float, at if look is None else look)), fov=fov, stand=stand)
-    def door(s, to, x, z, ry, spawn=None): s.doors.append(dict(to=to, at=[x, 1.25, z], yaw=ry, spawn=spawn))
+    def door(s, to, x, z, ry, spawn=None, leaves=()): s.doors.append(dict(to=to, at=[x, 1.25, z], yaw=ry, spawn=spawn, leaves=list(leaves)))
 
     # ---- shell ----
     def wall(s, a, b, holes=(), mat='paper', y0=0, y1=None, dado=1.0, dadomat='wood', trim='wood', step=.085, tone=1., skirt=True, corn=True):
         """Wall from a to b (x, z); q runs left to right as seen from inside the room. holes: (from, to, bottom, top) along the wall."""
         a, b = np.array(a, float), np.array(b, float); L = np.linalg.norm(b - a); u = (b - a) / L; nrm = np.array([-u[1], u[0]]); y1 = s.h if y1 is None else y1; ry = np.degrees(np.arctan2(nrm[0], nrm[1])); put = lambda m, q, y, off=0.: m.t(a[0] + u[0] * q + nrm[0] * off, y, a[1] + u[1] * q + nrm[1] * off, ry)
+        DH = [h for h in holes if h[2] <= y0 + .01]; low_, up_ = [], []
         ys = sorted({y0, y1, *([dado] if dado else []), *[h[2] for h in holes], *[h[3] for h in holes]}); xs = sorted({0, L, *[h[0] for h in holes], *[h[1] for h in holes]}); inside = lambda x, y: any(h[0] < x < h[1] and h[2] < y < h[3] for h in holes)
         for i in range(len(xs) - 1):
             for j in range(len(ys) - 1):
                 x0, x1, q0, q1 = xs[i], xs[i + 1], ys[j], ys[j + 1]
                 if x1 - x0 < 1e-3 or q1 - q0 < 1e-3 or inside((x0 + x1) / 2, (q0 + q1) / 2): continue
-                m = put(sheet(x1 - x0, q1 - q0, step), (x0 + x1) / 2, (q0 + q1) / 2); m.uv = None; low = dado and q1 <= dado + 1e-6; s.add(dadomat if low else mat, m, tone)
+                m = put(sheet(x1 - x0, q1 - q0, step), (x0 + x1) / 2, (q0 + q1) / 2); m.uv = None; (low_ if dado and q1 <= dado + 1e-6 else up_).append(m)
+        # one mesh per finish, so no ink line shows where the sheets meet
+        if low_: s.many(dadomat, low_, [tone] * len(low_))
+        if up_: s.many(mat, up_, [tone] * len(up_))
         def rail(y, h_, d_, x0=0, x1=L): s.add(trim, put(box(x1 - x0, h_, d_, .008), (x0 + x1) / 2, y, d_ / 2), 1.05, tess=.2)
         def runs(y): 
-            cuts = sorted([h for h in holes if h[2] <= y < h[3]]); q = 0
+            cuts = sorted([(h[0] - .13, h[1] + .13, *h[2:]) if h in DH else h for h in holes if h[2] <= y < h[3]]); q = 0
             for h in cuts: 
-                if h[0] - q > .02: yield q, h[0]
+                if h[0] - q > .06: yield q, h[0]
                 q = h[1]
-            if L - q > .02: yield q, L
+            if L - q > .06: yield q, L
         if skirt:
             for r in runs(.02): rail(0, .13, .025, *r)
         if dado:
             for r in runs(dado): rail(dado - .03, .055, .035, *r)
             for r in runs(dado * .5):
                 n = max(1, round((r[1] - r[0]) / .75)); w = (r[1] - r[0]) / n
-                for i in range(n): s.add(dadomat, put(frame(w - .24, dado - .42, .022, .014), r[0] + w * (i + .5), .09 + dado / 2, .0), 1.12)
-        if corn: rail(y1 - .13, .13, .10); rail(y1 - .19, .05, .05)
+                for i in range(n): fw = max(.10, w - .20); s.add(dadomat, put(frame(fw, dado - .42, .026, .016), r[0] + w * (i + .5), .09 + dado / 2, .0), 1.14); s.add(dadomat, put(box(fw - .07, dado - .49, .012, .008), r[0] + w * (i + .5), .09 + dado / 2 - (dado - .49) / 2, .004), 1.05)
+        if corn: rail(y1 - .10, .10, .15); rail(y1 - .17, .075, .10); rail(y1 - .23, .045, .05); n = int(L / .16); s.many(trim, [put(box(.075, .055, .05, .004), L * (i + .5) / n, y1 - .165, .118) for i in range(n)], [1.25] * n, walk=False)
         return put
     def window(s, put, q, w, y, h, cols=2, rows=4, curtain='velvet', tone=1., mat='wood', pane='night', depth=.16):
         for x in (-w / 2, w / 2): s.add(mat, put(box(.07, h + .14, depth, .006), q + x, y - .07, -depth / 2 + .04), 1.1)
@@ -149,19 +153,12 @@ class Room:
                 u, t = np.meshgrid(np.linspace(0, 1, nu), np.linspace(0, 1, nv)); wd = (w * .30 + .16) * (1 - .42 * np.exp(-((t - .60) / .20) ** 2)); X = sg * (w / 2 + .24) - sg * u * wd; Z = .10 + .030 * np.sin(u * 34 + t * 2) * (.6 + .4 * t) + .012 * np.sin(u * 61); Y = H * (1 - t) + .02; V = np.c_[X.ravel(), Y.ravel(), Z.ravel()]; f = grid_f(nu, nv); s.add(curtain, put(M(V, orient(V, f, np.tile([0, 0, 1.], (len(V), 1)))), q, 0), tone, two=True)
                 s.add('gold', put(tube([[sg * (w / 2 + .25), H * .40, .06], [sg * (w / 2 + .12), H * .385, .15], [sg * (w / 2 - .02), H * .40, .10]], .012), q, 0), 1.)
             s.add('gold', put(tube([[-w / 2 - .42, H + .02, .10], [w / 2 + .42, H + .02, .10]], .017, 10), q, 0)); s.many('gold', [put(ball(.036), q + x, H + .02, .10) for x in (-w / 2 - .43, w / 2 + .43)])
-    def doorway(s, put, q, to, spawn=None, w=1.0, h=2.25, mat='darkwood', glass=False):
-        s.add(mat, put(box(w, h, .05, .004), q, 0, -.06), .95)
-        for x, y0, ww, hh in ((-.23, .16, .34, .70), (.23, .16, .34, .70), (-.23, 1.02, .34, 1.02), (.23, 1.02, .34, 1.02)):
-            if glass and y0 > 1: s.add('lamp', put(sheet(ww * w, hh, .3), q + x * w, y0 + hh / 2, -.030), .55, cast=False)
-            s.add(mat, put(frame(ww * w, hh, .030, .018), q + x * w, y0 + hh / 2, -.036), 1.25)
-        for x in (-w / 2 - .055, w / 2 + .055): s.add(mat, put(box(.12, h + .05, .07, .01), q + x, 0, .015), 1.2)
-        s.add(mat, put(box(w + .36, .14, .09, .012), q, h + .02, .02), 1.25); s.add(mat, put(box(w + .44, .035, .13, .008), q, h + .16, .03), 1.3)
-        s.many('gold', [put(ball(.030), q + w * .40, 1.02, .015), put(lathe([(.0, 0), (.028, 0), (.028, .006), (.010, .010), (.010, .04)], 14).t(rx=90), q + w * .40, 1.02, -.035)]); p = put(M([[0, 0, .3]], [[0, 0, 0]]), q, 0).v[0]; c = put(M([[0, 0, .0]], [[0, 0, 0]]), q, 0).v[0]; s.door(to, float(c[0]), float(c[2]), float(np.degrees(np.arctan2(*(p - c)[[0, 2]]))), spawn)
     def walls(s, holes=((), (), (), ()), **k):
         """Back, right, front, left. Returns the four placing functions."""
         W, D = s.w / 2, s.d / 2; C = [((-W, -D), (W, -D)), ((W, -D), (W, D)), ((W, D), (-W, D)), ((-W, D), (-W, -D))]; return [s.wall(a, b, h, **k) for (a, b), h in zip(C, holes)]
     def wspot(s, id, put, q, y, dist, fov=30, side=0., up=0., look=None):
         f = lambda *p: put(M([[0, 0, 0]], [[0, 0, 0]]), *p).v[0]; s.spot(id, f(q, y, .03), f(q + side, y + up, dist), None if look is None else f(*look), fov)
+    def solid(s, x0, x1, y1, z0, z1): s.solids.append([x0, x1, y1, z0, z1])    # the camera stays out of these
     def person(s, id, x, z, yaw, pose='stand', y=0.): s.people.append(dict(id=id, at=[x, y, z], yaw=yaw, pose=pose))
     def shell(s, floor='parquet', ceil='plaster', tone=1., beams=0, ctone=.8):
         m = plane(s.w, s.d, .075); m.uv = None; s.add(floor, m, tone)
@@ -194,13 +191,13 @@ class Room:
             if L['kind'] == 'warm': dist = np.linalg.norm(np.array(L['p']) - V, axis=1); warm += acc + .10 * L['power'] / (dist ** 2 + 1.6) * ao
             else: cool += acc
         return V, N, ao, warm, cool, occ
-    def walkgrid(s, cell=.08, pad=.24):
-        nx, nz = int(np.ceil(s.w / cell)), int(np.ceil(s.d / cell)); g = np.zeros((nz, nx), bool)
+    def walkgrid(s, cell=.08, pad=.24, out=8):
+        nx, nz = int(np.ceil(s.w / cell)) + 2 * out, int(np.ceil(s.d / cell)) + 2 * out; g = np.zeros((nz, nx), bool)
         for p in s.parts:
             if not p['walk'] or p['node'] == 'fx': continue
             t = p['m'].v[p['m'].f]; t = t[(t[:, :, 1].max(1) > .10) & (t[:, :, 1].min(1) < 1.45)]
             if not len(t): continue
-            n = 12; u = rng.random((n, 2)); u[u.sum(1) > 1] = 1 - u[u.sum(1) > 1]; u = np.r_[u, [[0, 0], [1, 0], [0, 1], [.5, .5], [.33, .33]]]; q = (t[:, None, 0] + (t[:, None, 1] - t[:, None, 0]) * u[None, :, :1] + (t[:, None, 2] - t[:, None, 0]) * u[None, :, 1:]).reshape(-1, 3); q = q[(q[:, 1] > .10) & (q[:, 1] < 1.45)]; i = ((q[:, 0] + s.w / 2) / cell).astype(int); j = ((q[:, 2] + s.d / 2) / cell).astype(int); ok = (i >= 0) & (i < nx) & (j >= 0) & (j < nz); g[j[ok], i[ok]] = True
+            n = 12; u = rng.random((n, 2)); u[u.sum(1) > 1] = 1 - u[u.sum(1) > 1]; u = np.r_[u, [[0, 0], [1, 0], [0, 1], [.5, .5], [.33, .33]]]; q = (t[:, None, 0] + (t[:, None, 1] - t[:, None, 0]) * u[None, :, :1] + (t[:, None, 2] - t[:, None, 0]) * u[None, :, 1:]).reshape(-1, 3); q = q[(q[:, 1] > .10) & (q[:, 1] < 1.45)]; i = np.floor((q[:, 0] + s.w / 2) / cell).astype(int) + out; j = np.floor((q[:, 2] + s.d / 2) / cell).astype(int) + out; ok = (i >= 0) & (i < nx) & (j >= 0) & (j < nz); g[j[ok], i[ok]] = True
         r = int(round(pad / cell)); yy, xx = np.mgrid[-r:r + 1, -r:r + 1]; g[0] = g[-1] = True; g[:, 0] = g[:, -1] = True; g = binary_dilation(g, xx * xx + yy * yy <= r * r + .5)
         from scipy.ndimage import label
-        lab, n = label(~g); best = 1 + np.argmax([(lab == i).sum() for i in range(1, n + 1)]); return cell, (lab == best)
+        lab, n = label(~g); inner = np.zeros_like(g); inner[out:-out, out:-out] = True; best = 1 + np.argmax([((lab == i) & inner).sum() for i in range(1, n + 1)]); return cell, (lab == best), out

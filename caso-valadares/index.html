@@ -43,7 +43,7 @@ h1,h2,h3,.btn,#where,#tabs button,#toast,#load{font-family:var(--display);font-w
 .mk.near span,.mk:hover span,.mk:focus-visible span{opacity:1}
 #ping{position:absolute;left:0;top:0;width:26px;height:14px;margin:-7px -13px;border:2px solid var(--amber);border-radius:50%;pointer-events:none;opacity:0}
 /* panel */
-#panel{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 14px);width:min(660px,calc(100% - 2*var(--gut)));max-height:56vh;overflow:auto;background:var(--ink);padding:16px 18px 18px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin}
+#panel{position:absolute;left:0;right:0;margin-inline:auto;clip-path:inset(0 round 8px);bottom:calc(env(safe-area-inset-bottom) + 14px);width:min(660px,calc(100% - 2*var(--gut)));max-height:min(66vh,560px);overflow:auto;background:var(--ink);padding:16px 18px 18px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin}
 #panel h2{font-size:22px;line-height:1.15;color:var(--amber)}#panel h2 small{display:block;font-size:15px;color:var(--haze)}
 #panel>*{flex:none}#panel p{min-height:3em;text-wrap:pretty}
 .opts{display:flex;flex-wrap:wrap;gap:8px}.opts .btn{flex:1 1 210px}.opts .btn.half{flex:1 1 120px;text-align:center}
