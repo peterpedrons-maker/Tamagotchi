@@ -1,0 +1,9 @@
+// Everything the browser remembers: the case in progress, the options and the best results.
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: play on without saving */ } };
+export const blank = start => ({ room: start, clues: [], done: {}, notes: [], ded: [], asked: {}, met: [], looked: [], found: [], sus: {}, miss: 0, solved: 0, time: 0, began: false });
+export const caseFile = { get: () => read('valadares-cap1'), set: g => write('valadares-cap1', g) };
+export const best = { get: () => ({ stars: Math.max(read('valadares-geral')?.stars || 0, read('valadares-cap1')?.solved || 0) }), set: stars => write('valadares-geral', { stars: Math.max(best.get().stars, stars) }) };
+const DEF = { sound: true, music: 7, fx: 8, cam: 5, quality: 'auto', speed: 'normal', big: false };
+export const options = { ...DEF, ...(read('valadares-opcoes') || {}) };
+if (!read('valadares-opcoes') && read('valadares-som') === 0) options.sound = false; // carried over from the first version
+export const saveOptions = () => write('valadares-opcoes', options);

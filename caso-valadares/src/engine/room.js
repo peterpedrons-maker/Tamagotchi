@@ -7,7 +7,7 @@ const ROOMS = import.meta.glob('../gen/room_*.js');
 
 export async function loadRoom(name, shared) {
   const { META, DATA } = await ROOMS[`../gen/room_${name}.js`](); const buf = await unpack(DATA); const group = new THREE.Group(), nodes = {}, lo = META.lo, hi = META.hi;
-  const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, time: shared.time, flash: shared.flash, camPosW: shared.camPos, cut: shared.cut, torch: shared.torch, hs: { value: new THREE.Vector2(META.size[0] / 2, META.size[1] / 2) }, gain: { value: name === 'fachada' ? 1.25 : 1.5 }, tPaper: { value: null }, outside: { value: name === 'fachada' ? 1 : 0 } };
+  const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, time: shared.time, flash: shared.flash, camPosW: shared.camPos, cut: shared.cut, torch: shared.torch, hs: { value: new THREE.Vector2(META.size[0] / 2, META.size[1] / 2) }, gain: { value: name === 'fachada' ? 1.25 : 1.5 }, tPaper: { value: null }, outside: { value: name === 'fachada' ? 1 : 0 }, studio: { value: name === 'itens' ? 1 : 0 }, powder: shared.powder || { value: 0 } }; if (name === 'itens') uniforms.hs.value.set(1e4, 1e4);
   const mat = envMaterial(META, uniforms), mats = [mat];
   for (const [key, g] of Object.entries(META.groups)) {
     const geo = new THREE.BufferGeometry(), p = new Uint16Array(buf, g.pos, g.n * 3), pos = new Float32Array(g.n * 3); for (let i = 0; i < pos.length; i++) pos[i] = lo[i % 3] + p[i] / 65535 * (hi[i % 3] - lo[i % 3]);
@@ -18,7 +18,7 @@ export async function loadRoom(name, shared) {
     if (key && key !== 'fx') { const pv = g.pivot, h = new THREE.Group(); geo.translate(-pv[0], -pv[1], -pv[2]); h.position.set(...pv); h.add(mesh); mesh.userData.off = pv; m = mesh.material = m === mat ? envMaterial(META, { ...uniforms, tPaper: { value: null } }) : m; m.uniforms.off = { value: new THREE.Vector3(...pv) }; mats.push(m); nodes[key] = { obj: h, parent }; } else group.add(mesh);
     if (pane) { pane.material = envMaterial(META, m.uniforms, true); mats.push(pane.material); }
   }
-  for (const [k, n] of Object.entries(nodes)) { if (n.parent && nodes[n.parent]) { const a = META.groups[k].pivot, b = META.groups[n.parent].pivot; n.obj.position.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]); nodes[n.parent].obj.add(n.obj); } else group.add(n.obj); }
+  for (const [k, n] of Object.entries(nodes)) { const up = n.parent && Object.keys(nodes).find(q => q.split('@')[0] === n.parent); if (up) { const a = META.groups[k].pivot, b = META.groups[up].pivot; n.obj.position.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]); nodes[up].obj.add(n.obj); } else group.add(n.obj); }
   const G = META.grid, bits = new Uint8Array(buf, G.o, Math.ceil(G.w * G.h / 8)), W = META.size[0], D = META.size[1];
   const free = (i, j) => i >= 0 && j >= 0 && i < G.w && j < G.h && (bits[(j * G.w + i) >> 3] >> (7 - ((j * G.w + i) & 7)) & 1) === 1;
   const nav = { cell: G.cell, w: G.w, h: G.h, free, ij: (x, z) => [Math.floor((x + W / 2) / G.cell) + G.out, Math.floor((z + D / 2) / G.cell) + G.out], xz: (i, j) => [(i + .5 - G.out) * G.cell - W / 2, (j + .5 - G.out) * G.cell - D / 2] };
@@ -50,7 +50,7 @@ function envMaterial(META, uniforms, clear = false) {
         #include <project_vertex>
         #include <worldpos_vertex>
         #include <shadowmap_vertex>
-        vNo = normal; vN = mat3(modelMatrix) * normal; vW = worldPosition.xyz; vTone = att.x / 32.; vAO = att.z / 255.; vL = lit.xy * lit.xy * 2.; vUv = uv; vZ = -mvPosition.z;
+        vNo = normal; vN = mat3(modelMatrix) * normal; vW = (modelMatrix * vec4(transformed, 1.)).xyz; vTone = att.x / 32.; vAO = att.z / 255.; vL = lit.xy * lit.xy * 2.; vUv = uv; vZ = -mvPosition.z;
       }`.replace('if (m == E_CURTAINX) {}', ''),
     fragmentShader: /* glsl */`
       ${D}
@@ -60,7 +60,7 @@ function envMaterial(META, uniforms, clear = false) {
       #include <shadowmap_pars_fragment>
       #include <shadowmask_pars_fragment>
       ${OUT}
-      uniform float time, flash, gain, outside; uniform vec3 camPosW; uniform vec4 cut, torch; uniform vec2 hs; uniform sampler2D tPaper;
+      uniform float time, flash, gain, outside, studio, powder; uniform vec3 camPosW; uniform vec4 cut, torch; uniform vec2 hs; uniform sampler2D tPaper;
       varying vec3 vP, vN, vW, vNo; varying vec2 vUv, vL; varying float vTone, vAO, vZ; flat varying float vMat, vId;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
@@ -120,7 +120,7 @@ function envMaterial(META, uniforms, clear = false) {
         else if (m == E_COPPER) { alb = .58; ramp = 2.; spec = .75 * pow(nh, 18.) + .30 * fr; }
         else if (m == E_IRON) { alb = .17; spec = .42 * pow(nh, 14.) + .16 * fr; if (outside < .5 && vTone > 1.05 && vTone < 1.45) alb = .22; }
         else if (m == E_GLASS) { see = clamp(.10 + .75 * fr + pow(nh, 30.), 0., .92); alb = .75; ramp = 7.; spec = .7 * pow(nh, 30.) + .3; glow = .22 + .30 * fr; }
-        else if (m == E_GEM) { alb = .60; ramp = 7.; vec3 fn = normalize(cross(dFdx(vW), dFdy(vW))); float s = fract(dot(fn, vec3(3.1, 5.7, 2.3)) + dot(V, vec3(1.7, .9, 2.1)) * 1.6); spec = .55 * smoothstep(.55, .95, s) + .4 * step(.93, s); if (vId > 0. && vP.y > 1.0 && outside < .5 && vUv.y > 0.) { vec2 c = vUv * vec2(3., 6.); vec2 f = fract(c) - .5; float r2 = abs(f.x) + abs(f.y); ramp = mod(floor(c.x) + floor(c.y), 3.) + 2.; alb = .7 + .2 * step(r2, .3); ink = smoothstep(.05, .0, abs(r2 - .42)) * .9; glow = .35; } }
+        else if (m == E_GEM) { alb = .60; ramp = 7.; vec3 fn = normalize(cross(dFdx(vW), dFdy(vW))); if (studio > .5) { vec3 r = reflect(-V, n); alb = .10 + .16 * (.5 + .5 * sin(dot(r, vec3(7.1, 4.3, 5.9)))) + .10 * step(.6, fract(dot(r, vec3(2.3, 3.1, 1.7)))); } float s = fract(dot(fn, vec3(3.1, 5.7, 2.3)) + dot(V, vec3(1.7, .9, 2.1)) * 1.6); spec = .55 * smoothstep(.55, .95, s) + .4 * step(.93, s); if (vId > 0. && vP.y > 1.0 && outside < .5 && vUv.y > 0.) { vec2 c = vUv * vec2(3., 6.); vec2 f = fract(c) - .5; float r2 = abs(f.x) + abs(f.y); ramp = mod(floor(c.x) + floor(c.y), 3.) + 2.; alb = .7 + .2 * step(r2, .3); ink = smoothstep(.05, .0, abs(r2 - .42)) * .9; glow = .35; } }
         else if (m == E_BOOK) { float h = hash(vec2(vId, floor(vP.x * 61.) + floor(vP.z * 61.) * 7.)); alb = .46 - .1 * vn(q * 60.); ramp = floor(mod(vTone * 37. + floor(vId * .5), 5.)); ramp = ramp == 1. ? 3. : ramp; if (outside > .5) { ramp = 7.; alb = .36; } }
         else if (m == E_TEX) { vec4 t = texture2D(tPaper, vUv); alb = t.r * 1.04; ramp = floor(t.g * 8. + .1); if (t.a < .5) discard; w0 = 1.; }
         else if (m == E_LEAF) { alb = .46 + .10 * vn(vP.xz * 40.); ramp = 4.; spec = .20 * pow(nh, 10.); }
@@ -140,9 +140,10 @@ function envMaterial(META, uniforms, clear = false) {
         else if (m == E_CAT) { alb = .10 + .05 * vn(q * vec2(200., 60.)); spec = .25 * fr + .16 * pow(nh, 8.); }
         else if (m == E_EYE) { alb = .9; ramp = 5.; glow = .5; }
         else if (m == E_RUBBER) alb = .15;
-        float sh = getShadowMask(); float warm = vL.x * mix(.42, 1., sh), cool = vL.y; float up = .5 + .5 * n.y; float amb = (.050 + .035 * up) * vAO; float I = amb + warm + cool * .85 + flash * .35 * (.4 + .6 * up) * vAO;
+        float sh = getShadowMask(); float warm = vL.x * mix(.42, 1., sh), cool = vL.y; if (studio > .5) { float k = max(dot(n, vec3(-.46, .62, .63)), 0.); warm = (.60 * k + .22) * mix(.5, 1., vAO); cool = (.20 * max(dot(n, vec3(.80, .10, .59)), 0.) + .16 * max(-n.y, 0.) + .22) * vAO; if (m == E_TEX) warm += .75; } float up = .5 + .5 * n.y; float amb = (.050 + .035 * up) * vAO; float I = amb + warm + cool * .85 + flash * .35 * (.4 + .6 * up) * vAO;
         I += torch.w * smoothstep(.62, .0, distance(vW, torch.xyz)) * (.35 + .65 * max(dot(n, V), 0.)); warm += torch.w * .06;
         float A = alb * vTone * w0; float t = 1. - exp(-I * A * gain * 2.6); float E = 1. - exp(-I * 2.2); if (m == E_TEX) t = A * min(1., E * 1.05); if (m == E_RUG || m == E_RUNNER || m == E_VELVET || m == E_LEATHER || m == E_PAPER || m == E_DAMASK || m == E_FLORAL || m == E_BRICK || m == E_TERRACOTTA || m == E_DYE || m == E_LEAF || m == E_PETAL) { float cap = m == E_DYE ? .30 + .52 * alb : .47 + .38 * alb; t = cap * (1. - exp(-t / cap * 1.2)); } /* strong light never washes the colour out */ t += spec * E * .9 + glow; float wf = warm / (warm + cool + amb * 1.4 + flash * .2);
+        if (powder > .01) { float d = dot(vec2(t, .0), vec2(1., 0.)); t = mix(t, d * .34, powder); ramp = powder > .5 ? 7. : ramp; wf *= 1. - powder; } /* lights down for the fingerprint powder */
         if (m == E_BEAM) t = glow;
         ${clear ? 'emitGlass(paint(clamp(t, 0., 1.), ramp, wf * .92), see); return;' : ''}
         emit(clamp(t, 0., 1.), ink, ramp, wf * .92, .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.);

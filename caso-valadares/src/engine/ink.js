@@ -48,10 +48,10 @@ export function createInk(renderer) {
   const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
   const target = new THREE.WebGLRenderTarget(4, 4, { count: 2, type: THREE.HalfFloatType, ...near, depthBuffer: true }), drawn = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...PAINT, tTone: { value: target.textures[0] }, tGeo: { value: target.textures[1] }, px: { value: new THREE.Vector2() }, line: { value: 1 }, fade: { value: 0 }, vign: { value: 1 }, sepia: { value: 0 }, plain: { value: 0 }, rainy: { value: 0 }, time: { value: 0 }, flash: { value: 0 } },
+    uniforms: { ...PAINT, tTone: { value: target.textures[0] }, tGeo: { value: target.textures[1] }, px: { value: new THREE.Vector2() }, line: { value: 1 }, fade: { value: 0 }, vign: { value: 1 }, sepia: { value: 0 }, plain: { value: 0 }, rainy: { value: 0 }, studio: { value: 0 }, time: { value: 0 }, flash: { value: 0 } },
     vertexShader: VERT,
     fragmentShader: /* glsl */`
-      varying vec2 vUv; uniform sampler2D tTone, tGeo, tRamp; uniform vec2 px; uniform float line, plain, fade, vign, sepia, rainy, time, flash;
+      varying vec2 vUv; uniform sampler2D tTone, tGeo, tRamp; uniform vec2 px; uniform float line, plain, fade, vign, sepia, rainy, studio, time, flash;
       vec3 rampAt(float r, float t) { return texture2D(tRamp, vec2((.5 + clamp(t, 0., 1.) * ${SW - 1}.) / ${SW}., (r + .5) / ${RAMPS.length}.)).rgb; }
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + 1.), f.x), f.y); }
@@ -59,7 +59,7 @@ export function createInk(renderer) {
       const vec3 INK = vec3(.030, .024, .070);
       void main(){
         vec4 c = texture2D(tTone, vUv), g = texture2D(tGeo, vUv); vec3 col = c.rgb; bool isChar = c.a > .75, isSky = c.a < .25;
-        float asp = px.y / px.x; if (isSky) { vec2 q = vec2(vUv.x * asp, vUv.y); float cl = vn(q * vec2(2.2, 4.) + vec2(time * .012, 0.)) * .6 + vn(q * vec2(5., 9.) + vec2(time * .02, 3.)) * .4; col = rampAt(0., .10 + .34 * smoothstep(.35, .85, cl) * (.4 + .6 * vUv.y) + flash * .5 * cl); }
+        float asp = px.y / px.x; if (isSky) { vec2 q = vec2(vUv.x * asp, vUv.y); float cl = vn(q * vec2(2.2, 4.) + vec2(time * .012, 0.)) * .6 + vn(q * vec2(5., 9.) + vec2(time * .02, 3.)) * .4; col = rampAt(0., .10 + .34 * smoothstep(.35, .85, cl) * (.4 + .6 * vUv.y) + flash * .5 * cl); if (studio > .5) { vec2 k = (vUv - vec2(.5, .56)) * vec2(asp, 1.); float r = length(k), an = atan(k.y, k.x); float ray = smoothstep(.0, .02, abs(fract(an * 16. / 6.2832) - .5) - .25); float dm = smoothstep(.02, .0, abs(abs(fract(k.x * 7.) - .5) + abs(fract(k.y * 7.) - .5) - .5)); col = rampAt(3., clamp(.40 - .42 * r + .020 * ray * smoothstep(.1, .5, r) + .030 * dm * smoothstep(.75, .2, r), .03, 1.)); col = mix(col, INK, .16 * studio); if (studio > 1.) col = mix(col, rampAt(0., .16 - .12 * r), studio - 1.); } }
         float edge = 0., crease = 0.; vec4 hit = vec4(0.);
         for (int i = 0; i < 4; i++) {
           vec2 o = (i == 0 ? vec2(1, 0) : i == 1 ? vec2(-1, 0) : i == 2 ? vec2(0, 1) : vec2(0, -1)) * px * line;

@@ -4,6 +4,7 @@ import { createInk } from './ink.js';
 import { loadRoom } from './room.js';
 import { createActor } from './actor.js';
 import { createCamera } from './camera.js';
+import { createStudio } from './studio.js';
 import { route, nearestFree } from './nav.js';
 const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), D2R = Math.PI / 180, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -14,10 +15,11 @@ export function createWorld(canvas, calm) {
   const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048); sun.shadow.bias = -.0008; sun.shadow.normalBias = .010; sun.shadow.radius = 3; Object.assign(sun.shadow.camera, { left: -2.3, right: 2.3, top: 2.3, bottom: -2.3, near: .3, far: 11 }); scene.add(sun, sun.target);
   const ink = createInk(renderer), cam = createCamera(camera), rooms = {}, actors = {}, W = { renderer, scene, camera, shared, ink, cam, actors, rooms, room: null, people: [], player: null, mode: 'walk', path: [], input: { x: 0, y: 0, run: false }, onStep: null, onThunder: null, onDoor: null, coarse };
 
-  // ---------- picture size: drawn pixels per screen point; slow phones get fewer ----------
+  // ---------- picture size and quality: drawn pixels per screen point; slow phones get fewer ----------
   let sharp = coarse ? 1.7 : 2, vw = 1, vh = 1, iw = 1, ih = 1; const dprOf = () => Math.min(devicePixelRatio || 1, 3);
   W.resize = () => { vw = innerWidth; vh = innerHeight; const k = Math.min(sharp, dprOf()); iw = Math.ceil(vw * k); ih = Math.ceil(vh * k); renderer.setPixelRatio(1); renderer.setSize(iw, ih, false); ink.resize(iw, ih, Math.max(1, Math.round(k * .8))); };
-  let slow = 0; W.pace = dt => { slow = dt > .036 ? slow + dt : Math.max(0, slow - dt * .5); if (slow > 1.6 && sharp > .75) { sharp = Math.max(.75, Math.min(sharp, dprOf()) * .8); slow = 0; W.resize(); } };
+  W.quality = q => { W.auto = q === 'auto'; sharp = q === 'alta' ? 2.4 : q === 'leve' ? .9 : coarse ? 1.7 : 2; const sm = q === 'leve' ? 512 : coarse ? 1024 : 2048; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.setScalar(sm); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.resize(); }; W.auto = true;
+  let slow = 0; W.pace = dt => { if (!W.auto) return; slow = dt > .036 ? slow + dt : Math.max(0, slow - dt * .5); if (slow > 1.6 && sharp > .75) { sharp = Math.max(.75, Math.min(sharp, dprOf()) * .8); slow = 0; W.resize(); } };
 
   // ---------- loading ----------
   W.getRoom = n => rooms[n] || (rooms[n] = loadRoom(n, shared).then(r => { r.group.visible = false; scene.add(r.group); return r; }).catch(e => { delete rooms[n]; throw e; }));
@@ -32,6 +34,9 @@ export function createWorld(canvas, calm) {
   const base = (o, k, x) => (o.userData.base ||= { position: o.position.clone(), rotation: o.rotation.clone() })[k][x];
   W.act = (id, now) => { const R = W.room; for (const [n, k, x, v, d, t] of PARTS[id] || []) { const o = R.nodes[n]; if (!o) continue; const b = base(o, k, x); if (now) o[k][x] = b + v; else tweens.push({ o, k, x, a: b, b: b + v, t: -d, d: t }); } if (id === 'vaso') R.nodes.joia && (R.nodes.joia.visible = true); };
   W.resetParts = () => { tweens.length = 0; for (const r of Object.values(W.loaded)) for (const o of Object.values(r.nodes)) { const b = o.userData.base; if (b) { o.position.copy(b.position); o.rotation.copy(b.rotation); } } }; W.loaded = {};
+  // evidence already in the bag is gone from the room
+  const TAKE = { xicara: ['item_xicara'], carta: ['tex_carta'], brinco: ['item_brinco'], foto: ['tex_foto'], vale: ['tex_vale'], bloco: ['item_bloco', 'tex_bloco'], nota: ['tex_nota'], luvas: ['item_luvas'], joias: ['item_joias', 'caixa_tampa'], sonifero: ['item_sonifero', 'tampa'], vaso: ['joia'], gaveta: ['tex_recibo@gaveta'] };
+  W.takeable = id => !!TAKE[id]; W.taken = ids => { for (const [id, L] of Object.entries(TAKE)) for (const n of L) { const o = W.room?.nodes[n]; if (o) o.visible = !ids.includes(id); } };
 
   // ---------- entering a room ----------
   let doorArmed = false; const tmp = new V3(), tmp2 = new V3();
@@ -86,5 +91,5 @@ export function createWorld(canvas, calm) {
     const F = W.mode === 'talk' && W.partner ? W.partner : a; sun.target.position.set(F.root.position.x, .8, F.root.position.z); sun.position.copy(sun.target.position).addScaledVector(F.fig.own.keyDir.value, 5);
     if (W.mode === 'walk' && inside) { const p = a.root.position; camD.set(p.x, .95, p.z); const depth = -tmp.copy(camD).applyMatrix4(camera.matrixWorldInverse).z; const s = W.project([p.x, .95, p.z]); shared.cut.value.set(s.x / vw * iw, (1 - s.y / vh) * ih, ih * .62 / Math.max(.6, depth) / Math.tan(camera.fov * D2R / 2) / 2 * 1.15, depth); } else shared.cut.value.w = 0;
   };
-  W.render = () => ink.render(scene, camera); W.size = () => [vw, vh]; return W;
+  W.size = () => [vw, vh]; W.studio = createStudio(W); W.table = false; W.render = () => W.table ? W.studio.render() : ink.render(scene, camera); return W;
 }

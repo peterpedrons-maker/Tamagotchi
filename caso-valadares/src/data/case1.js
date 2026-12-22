@@ -23,15 +23,68 @@ export const CASE = {
     bloco: { room: 'hall', title: 'Bloco do telefone', text: 'O recado foi arrancado, mas o lápis marcou a folha de baixo: “22h05, Nogueira. Até sexta, sem falta!!!”' },
     bandeja: { room: 'cozinha', title: 'Bandeja do chá', text: 'O bule de camomila está limpo: nada de pó branco aqui dentro. O que quer que tenha sido, foi direto na xícara do doutor.' },
     nota: { room: 'cozinha', title: 'Nota de entrega', text: '“Armazém São José: 3 caixas de tomate e 1 barra de gelo. Entregue às 21h35. Recebido por: Severino.”' },
-    vaso: { room: 'jardim', title: 'Orquídea recém-plantada', text: 'A terra deste vaso está fofa e escura; a dos outros, seca. Quem troca orquídea de vaso no meio de uma festa?', act: 'Cavar a terra', after: 'A Estrela de Minas! Só que… há uma bolhinha de ar bem no meio da pedra. Diamante não tem bolha. Isto é vidro.' },
+    vaso: { room: 'jardim', title: 'Orquídea recém-plantada', item: 'Pedra enterrada', text: 'A terra deste vaso está fofa e escura; a dos outros, seca. Quem troca orquídea de vaso no meio de uma festa?', act: 'Cavar a terra', after: 'A Estrela de Minas! Só que… há uma bolhinha de ar bem no meio da pedra. Diamante não tem bolha. Isto é vidro.' },
     luvas: { room: 'jardim', title: 'Luvas de jardim', text: 'Terra ainda úmida nas pontas dos dedos. São luvas pequenas, com um “C” bordado no punho.' },
     joias: { room: 'quarto', title: 'Caixa de joias', text: 'Uma caixinha de nogueira com um cartão: “Para minha Celeste, com fecho de ouro desta vez. Seu Augusto.”', act: 'Abrir a caixa', after: 'Um colar e um único brinco de pérola, com fecho de ouro. O lugar do par está vazio.' },
     sonifero: { room: 'quarto', title: 'Latinha de sonífero', text: '“Pó Bom Sono. Uma dose ao deitar.”', act: 'Abrir a latinha', after: 'Faltam pelo menos três doses, e o pó é branco, de grãos miúdos. A receita está no nome de Celeste Valadares.' },
-    gaveta: { room: 'quarto', title: 'Gaveta da escrivaninha', text: 'A gaveta do meio está emperrada, como se alguém a fechasse sempre às pressas.', act: 'Puxar a gaveta', after: 'Um recibo de 1948: “Vendida a gema Estrela de Minas. Entregue réplica em vidro lapidado. Vendedora: C. V. Comprador: V. Valadares.” Ninguém da família tem nome com V.' },
+    gaveta: { room: 'quarto', title: 'Gaveta da escrivaninha', item: 'Recibo de 1948', text: 'A gaveta do meio está emperrada, como se alguém a fechasse sempre às pressas.', act: 'Puxar a gaveta', after: 'Um recibo de 1948: “Vendida a gema Estrela de Minas. Entregue réplica em vidro lapidado. Vendedora: C. V. Comprador: V. Valadares.” Ninguém da família tem nome com V.' },
     metade: { room: 'hall', title: 'A outra metade da carta', text: '“…é uma réplica de vidro, muito bem-feita. A verdadeira deve ter sido trocada há anos. Se quiser, conto tudo ao Dr. Paiva amanhã cedo. Vidal, joalheiro.”', hidden: true },
   },
 
-  // ---- falas importantes que entram no caderno ----
+  // ---- detalhes para achar girando o item na mão: at = ponto do objeto (tools/items.py) ou uv = lugar no papel (back = verso);
+  // po = só aparece com o pó de digitais; open = só com a tampa aberta ----
+  details: {
+    augusto: [{ key: 'oculos', uv: [.50, .33], title: 'De óculos no rosto', text: 'Ele dormiu de óculos, no meio da leitura. O sono veio de repente, sem dar tempo nem de tirá-los.' }],
+    xicara: [
+      { key: 'graos', title: 'Grãos no pires', text: 'Miúdos, brancos e sem cheiro. Açúcar já teria derretido no chá quente. Isto não é açúcar.' },
+      { key: 'fundo', title: 'Marca da porcelana', text: '“Serra Azul, Minas, 1909.” O ano do casamento. É a xícara de estimação do doutor: todos na casa sabem qual é a dele.' },
+      { key: 'digital', po: true, title: 'Digital na xícara', text: 'Um polegar largo, com uma cicatriz pequena. É do próprio doutor. Quem mexeu no chá nem precisou pegar na xícara.' }],
+    carta: [
+      { key: 'lacre', uv: [.78, .76], title: 'Lacre com um V', text: 'Cera de primeira, sinete de joalheiro. O V pode ser um nome… ou um sobrenome.' },
+      { key: 'rasgo', uv: [.45, .965], title: 'Rasgo recente', text: 'As fibras ainda estão soltas e claras. A carta foi rasgada hoje, com a mão, num gesto só.' },
+      { key: 'verso', uv: [.40, .42], back: true, title: 'Anotação a lápis', text: '“Outra vez isto? A. V.” É a letra do doutor. Outra vez? Então não é a primeira vez que ele ouve falar do assunto.' }],
+    relogio: [{ key: 'hora', uv: [.52, .30], title: 'Ponteiros', text: 'O das horas está um fio fora do lugar para 22h15. Num relógio que parou sozinho, os dois ponteiros combinam.' }],
+    quadro: [{ key: 'moldura', uv: [.20, .50], title: 'Moldura', text: 'A borda da esquerda está gasta e brilhante. Este quadro é afastado há anos, sempre pelo mesmo lado.' }],
+    brinco: [
+      { key: 'gancho', title: 'Gancho torto', text: 'Ouro novo, macio, entortado para fora. Enganchou em alguma coisa alta: um batente de porta, ou a borda de um cofre.' },
+      { key: 'violeta', title: 'Florzinha no fecho', text: 'Cinco pétalas esmaltadas de azul. É uma violeta. Joia sob encomenda, feita para alguém em especial.' }],
+    foto: [
+      { key: 'pose', uv: [.50, .36], title: 'Meio de lado', text: 'Num brinde, todo mundo olha para a frente. Ela virou o rosto bem na hora do clique, como quem esconde um lado.' },
+      { key: 'verso', uv: [.42, .56], back: true, title: 'Verso da foto', text: '“Revelada às 22h20. 1 brinco só?” Lia também reparou, e não contou para ninguém.' }],
+    vale: [
+      { key: 'mancha', uv: [.83, .66], title: 'Marca de taça', text: 'Um círculo de champanhe por cima da tinta. A dívida foi assinada antes, no meio da festa.' },
+      { key: 'verso', uv: [.45, .60], back: true, title: 'Contas no verso', text: '“Pedir ao papai? não. Pedir à Lia? pior.” Quem planeja pedir dinheiro emprestado não está contando com um diamante.' }],
+    bloco: [
+      { key: 'lapis', title: 'Lápis mordido', text: 'A ponta está gasta de um lado só: foi com ele que o recado apareceu. As marcas de dente são de quem ouve má notícia.' },
+      { key: 'recado', uv: [.50, .42], title: 'Letra afundada', text: 'A folha de cima foi escrita com força, em pé, com o fone no ombro..' }],
+    bandeja: [{ key: 'bule', uv: [.55, .33], title: 'Bule', text: 'Tampa seca e bico limpo. O chá saiu daqui sem nada além de camomila.' }],
+    nota: [
+      { key: 'hora', uv: [.48, .55], title: 'Hora da entrega', text: '21h35. Conferir, assinar e carregar uma barra de gelo leva uns cinco minutos. Nesse tempo, a cozinha ficou vazia.' },
+      { key: 'verso', uv: [.45, .44], back: true, title: 'Manchas de água', text: 'O gelo pingou no papel enquanto Severino assinava. A história dele bate com a entrega.' }],
+    vaso: [
+      { key: 'bolha', title: 'Bolhinha de ar', text: 'Presa bem no meio da pedra. Diamante nasce debaixo da terra; bolha nasce em forno de vidraceiro.' },
+      { key: 'aresta', title: 'Aresta gasta', text: 'As quinas estão arredondadas de tanto pano e polimento. Um diamante não se gasta assim nem em cem anos.' }],
+    luvas: [
+      { key: 'mono', title: 'Um C bordado', text: 'Fio dourado, ponto caprichado. Bordado de presente, não de loja.' },
+      { key: 'terra', title: 'Terra nas pontas', text: 'Escura, úmida e com fiapos de raiz. É terra de vaso, não de canteiro.' },
+      { key: 'forro', title: 'Costas da luva', text: 'Limpas e secas. Quem usou as luvas cavou depressa e pouco: só a ponta dos dedos entrou na terra.' }],
+    joias: [
+      { key: 'fundo', title: 'Etiqueta da joalheria', text: '“Vidal, joalheiro. Par nº 57, com violeta.” Vidal… Um nome com V.' },
+      { key: 'par', open: true, title: 'O lugar vazio', text: 'Dois encaixes no veludo, e só um ocupado. O outro ainda está fundo: o par saiu daqui hoje.' },
+      { key: 'digital', po: true, lid: true, title: 'Digitais na tampa', text: 'Uma mão pequena, várias vezes, e por cima uma mão grande. Um presente aberto muitas vezes, com carinho.' }],
+    sonifero: [
+      { key: 'fundo', title: 'Etiqueta da farmácia', text: 'Trinta doses, compradas em 6 de maio, segunda-feira. Ainda era para estar quase cheia.' },
+      { key: 'nivel', open: true, title: 'Nível do pó', text: 'A marca na lata mostra onde o pó estava. Falta bem mais que uma colherada, e a beirada está toda respingada.' },
+      { key: 'digital', po: true, lid: true, title: 'Digitais na lata', text: 'Só uma mão, pequena, de ponta a ponta. Ninguém mais abriu esta latinha.' }],
+    gaveta: [
+      { key: 'comprador', uv: [.60, .80], title: 'V. Valadares', text: 'A assinatura é firme e sem pressa. Quem assinou assim já tinha usado esse nome outras vezes.' },
+      { key: 'verso', uv: [.50, .45], back: true, title: 'Carimbo do banco', text: '“Hipoteca quitada, 4 de novembro de 1948.” Um dia depois da venda da pedra. O dinheiro salvou a casa.' }],
+    metade: [
+      { key: 'vidal', uv: [.50, .66], title: 'Assinatura', text: '“Vidal, joalheiro.” Então o V do lacre é dele.' },
+      { key: 'verso', uv: [.45, .52], back: true, title: 'Rascunho de manchete', text: '“Escândalo no casarão?”, riscado. “Forte demais.” Lia começou a escrever a notícia e parou.' }],
+  },
+
+  // ---- falas importantes que entram na maleta ----
   notes: {
     n_lia: { who: 'lia', title: 'Lia e o relógio', text: 'Ouviu o relógio da biblioteca bater às dez. Às 22h15, na hora do brinde, ele não bateu.' },
     n_brinde: { who: 'celeste', title: 'Celeste e o brinde', text: 'Garante que às 22h15 em ponto estava no salão, propondo o brinde na frente de todos.' },
@@ -70,11 +123,11 @@ export const CASE = {
         vale: ['neutral', 'Doze contos? Esse mês ele até que se comportou.'],
       }, other: ['neutral', 'Hm, isso não me diz nada. Mas posso anotar?'] },
     barros: { name: 'Inspetor Barros', role: 'Polícia de Minas', inspector: true,
-      hello: ['happy', 'Detetive Íris! Que bom. Eu já interroguei o bolo, e ele não sabe de nada. Olhe os cômodos, converse com a família e cruze as pistas no caderno. Quando tiver certeza, me procure.'],
+      hello: ['happy', 'Detetive Íris! Que bom. Eu já interroguei o bolo, e ele não sabe de nada. Olhe os cômodos, converse com a família e cruze as pistas na maleta. Quando tiver certeza, me procure.'],
       ask: [
         { q: 'O que já se sabe?', a: ['neutral', 'O doutor tomou o chá de sempre e apagou. O cofre está vazio e não foi arrombado. As portas estão trancadas desde as dez. O diamante ainda está nesta casa.'] },
         { q: 'Quem são os suspeitos?', a: ['suspicious', 'A esposa, Dona Celeste, no jardim de inverno. O filho Otávio, no salão. A neta Lia, aqui no hall. E o mordomo Severino, na cozinha. Todos muito educados. É isso que me preocupa.'] },
-      ], react: {}, other: ['neutral', 'Interessante. Já tentou cruzar isso com outra pista, no caderno?'] },
+      ], react: {}, other: ['neutral', 'Interessante. Já tentou cruzar isso com outra pista, na maleta?'] },
     celeste: { name: 'Dona Celeste', role: 'A esposa',
       hello: ['neutral', 'Detetive, que bom que veio. Meu marido dorme como um anjo. Já aquele diamante, receio que não volte sozinho.'],
       ask: [
@@ -132,6 +185,9 @@ export const CASE = {
       }, other: ['neutral', 'Lamento, detetive. Disso eu não tenho notícia.'] },
   },
 
+  // ---- onde cada pessoa está ----
+  at: { lia: 'hall', barros: 'hall', celeste: 'jardim', otavio: 'salao', severino: 'cozinha', augusto: 'biblioteca' },
+
   // ---- detalhes para olhar, sem valor de prova ----
   looks: {
     gato: ['O gato', 'Preto, elegante e nada disposto a depor. Chama-se Delegado.'],
@@ -170,4 +226,7 @@ export const CASE = {
     ['barros', 'suspicious', '“Comprador: V. Valadares.” Não existe nenhum Valadares com V. Então quem está com a verdadeira Estrela de Minas?'],
   ],
   next: 'Continua no Capítulo 2',
+  chapters: [{ n: 1, title: 'A Estrela de Minas', text: 'Um casarão, uma tempestade e um diamante que sumiu entre o chá e o bolo.', room: 'fachada' }, { n: 2, title: 'O Homem com V', text: 'Quem comprou a verdadeira Estrela, em 1948?', soon: true }],
+  tips: ['O verso de um papel às vezes conta mais que a frente.', 'O pó de digitais só funciona em objetos lisos.', 'Mostre as pistas para mais de uma pessoa. Cada uma lembra de uma coisa.', 'Empacou? O Inspetor Barros sempre tem uma dica.', 'Todo mundo nesta casa esconde alguma coisa. Quase ninguém é culpado.', 'O nome do gato é Delegado. Ele não aceita suborno.'],
+  news: { paper: 'Diário de Minas', date: 'Minas Gerais, domingo, 12 de maio de 1957', head: 'Estrela de Minas era de vidro, e o doutor já sabia', sub: 'Detetive Íris resolve o caso do casarão antes de cortarem o bolo', by: 'Por Lia Valadares', text: 'A festa de 70 anos do Dr. Augusto Valadares terminou com abraço, chuva e bolo de três andares. Ninguém foi preso. O Inspetor Barros procura agora quem assinou “V. Valadares” em um recibo de 1948.' },
 };
