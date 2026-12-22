@@ -15,20 +15,30 @@ export const CASE = {
     augusto: { room: 'biblioteca', title: 'Dr. Augusto, dormindo', text: 'Pulso calmo, respiração lenta, ronco de trovão. Ninguém dorme assim por cansaço. O bigode cheira a camomila.' },
     xicara: { room: 'biblioteca', title: 'Xícara derrubada', text: 'Chá de camomila, já frio. No pires, uns grãozinhos brancos que não dissolveram. Alguém pôs alguma coisa no chá do doutor.' },
     carta: { room: 'biblioteca', title: 'Meia carta', text: '“Caro Dr. Augusto, examinei a pedra conforme seu pedido. Lamento informar que a Estrela de Minas é…” O resto foi rasgado. Lacre vermelho com a letra V.' },
-    relogio: { room: 'biblioteca', title: 'Relógio parado', text: 'O relógio de pêndulo marca 22h15 e não anda mais. A portinhola de vidro está encostada.', act: 'Abrir a portinhola', after: 'O pêndulo foi preso com a mão, e há marcas de dedo nos ponteiros. Alguém escolheu essa hora.' },
-    quadro: { room: 'biblioteca', title: 'Retrato torto', text: 'O retrato do patriarca está torto. Um quadro desse peso não entorta sozinho.', act: 'Afastar o quadro', after: 'Atrás dele, o cofre, aberto e vazio. A fechadura está inteira: quem abriu sabia a combinação.' },
+    relogio: { room: 'biblioteca', title: 'Relógio parado', text: 'O relógio de pêndulo marca 22h15 e não anda mais. A portinhola de vidro está encostada.', after: 'O pêndulo foi preso com a mão, e há marcas de dedo nos ponteiros. Alguém escolheu essa hora.' },
+    quadro: { room: 'biblioteca', title: 'Retrato torto', text: 'O retrato do patriarca está torto. Um quadro desse peso não entorta sozinho, e a parede em volta está limpa demais.', after: 'Atrás dele, o cofre, aberto e vazio. A fechadura está inteira: quem abriu sabia a combinação.' },
     brinco: { room: 'biblioteca', title: 'Brinco de pérola', text: 'Uma pérola com fecho de ouro, caída bem embaixo do cofre. O gancho entortou: saiu num puxão, de quem estava com pressa.' },
     foto: { room: 'salao', title: 'Foto do brinde', text: 'Foto instantânea, ainda com cheiro de química. Embaixo, a letra de Lia: “Brinde da vovó, 22h15 em ponto!” Dona Celeste ergue a taça. Só uma das orelhas tem brinco.' },
     vale: { room: 'salao', title: 'Vale de jogo', text: '“Devo ao Sr. Nogueira doze contos de réis. Pago até sexta. Otávio Valadares.” Escrito nas costas de um guardanapo, com mancha de champanhe.' },
     bloco: { room: 'hall', title: 'Bloco do telefone', text: 'O recado foi arrancado, mas o lápis marcou a folha de baixo: “22h05, Nogueira. Até sexta, sem falta!!!”' },
     bandeja: { room: 'cozinha', title: 'Bandeja do chá', text: 'O bule de camomila está limpo: nada de pó branco aqui dentro. O que quer que tenha sido, foi direto na xícara do doutor.' },
     nota: { room: 'cozinha', title: 'Nota de entrega', text: '“Armazém São José: 3 caixas de tomate e 1 barra de gelo. Entregue às 21h35. Recebido por: Severino.”' },
-    vaso: { room: 'jardim', title: 'Orquídea recém-plantada', item: 'Pedra enterrada', text: 'A terra deste vaso está fofa e escura; a dos outros, seca. Quem troca orquídea de vaso no meio de uma festa?', act: 'Cavar a terra', after: 'A Estrela de Minas! Só que… há uma bolhinha de ar bem no meio da pedra. Diamante não tem bolha. Isto é vidro.' },
+    vaso: { room: 'jardim', title: 'Orquídea recém-plantada', item: 'Pedra enterrada', text: 'A terra deste vaso está fofa e escura; a dos outros, seca. Quem troca orquídea de vaso no meio de uma festa?', after: 'A Estrela de Minas! Só que… há uma bolhinha de ar bem no meio da pedra. Diamante não tem bolha. Isto é vidro.' },
     luvas: { room: 'jardim', title: 'Luvas de jardim', text: 'Terra ainda úmida nas pontas dos dedos. São luvas pequenas, com um “C” bordado no punho.' },
-    joias: { room: 'quarto', title: 'Caixa de joias', text: 'Uma caixinha de nogueira com um cartão: “Para minha Celeste, com fecho de ouro desta vez. Seu Augusto.”', act: 'Abrir a caixa', after: 'Um colar e um único brinco de pérola, com fecho de ouro. O lugar do par está vazio.' },
-    sonifero: { room: 'quarto', title: 'Latinha de sonífero', text: '“Pó Bom Sono. Uma dose ao deitar.”', act: 'Abrir a latinha', after: 'Faltam pelo menos três doses, e o pó é branco, de grãos miúdos. A receita está no nome de Celeste Valadares.' },
-    gaveta: { room: 'quarto', title: 'Gaveta da escrivaninha', item: 'Recibo de 1948', text: 'A gaveta do meio está emperrada, como se alguém a fechasse sempre às pressas.', act: 'Puxar a gaveta', after: 'Um recibo de 1948: “Vendida a gema Estrela de Minas. Entregue réplica em vidro lapidado. Vendedora: C. V. Comprador: V. Valadares.” Ninguém da família tem nome com V.' },
+    joias: { room: 'quarto', title: 'Caixa de joias', text: 'Uma caixinha de nogueira com um cartão: “Para minha Celeste, com fecho de ouro desta vez. Seu Augusto.” Está destrancada.', after: 'Um colar e um único brinco de pérola, com fecho de ouro. O lugar do par está vazio.' },
+    sonifero: { room: 'quarto', title: 'Latinha de sonífero', text: '“Pó Bom Sono. Uma dose ao deitar.” A tampa é de encaixe. Pesa menos do que uma lata cheia deveria.', after: 'Faltam pelo menos três doses, e o pó é branco, de grãos miúdos. A receita está no nome de Celeste Valadares.' },
+    gaveta: { room: 'quarto', title: 'Gaveta da escrivaninha', item: 'Recibo de 1948', text: 'A gaveta do meio está emperrada, como se alguém a fechasse sempre às pressas.', after: 'Um recibo de 1948: “Vendida a gema Estrela de Minas. Entregue réplica em vidro lapidado. Vendedora: C. V. Comprador: V. Valadares.” Ninguém da família tem nome com V.' },
     metade: { room: 'hall', title: 'A outra metade da carta', text: '“…é uma réplica de vidro, muito bem-feita. A verdadeira deve ter sido trocada há anos. Se quiser, conto tudo ao Dr. Paiva amanhã cedo. Vidal, joalheiro.”', hidden: true },
+  },
+
+  // ---- o que o Inspetor Barros diz quando falta mexer em alguma coisa (nada na tela avisa) ----
+  nudge: {
+    relogio: 'Aquele relógio parado me incomoda. A portinhola de vidro não estava encostada por acaso. Eu enfiaria a mão ali.',
+    quadro: 'Um quadro torto me dá aflição. Se eu fosse você, punha a mão na moldura e empurrava para ver o que acontece.',
+    vaso: 'Terra fofa é terra mexida. Quando eu era menino, cavava com os dedos mesmo.',
+    joias: 'Caixinha de joias fechada não conta nada. Já levantou a tampa?',
+    sonifero: 'Latinha se julga por dentro. Puxe a tampa para cima e dê uma olhada.',
+    gaveta: 'Gaveta emperrada é gaveta com segredo. Puxe com vontade.',
   },
 
   // ---- detalhes para achar girando o item na mão: at = ponto do objeto (tools/items.py) ou uv = lugar no papel (back = verso);
@@ -84,7 +94,7 @@ export const CASE = {
       { key: 'verso', uv: [.45, .52], back: true, title: 'Rascunho de manchete', text: '“Escândalo no casarão?”, riscado. “Forte demais.” Lia começou a escrever a notícia e parou.' }],
   },
 
-  // ---- falas importantes que entram na maleta ----
+  // ---- falas importantes: viram bilhetes no casaco ----
   notes: {
     n_lia: { who: 'lia', title: 'Lia e o relógio', text: 'Ouviu o relógio da biblioteca bater às dez. Às 22h15, na hora do brinde, ele não bateu.' },
     n_brinde: { who: 'celeste', title: 'Celeste e o brinde', text: 'Garante que às 22h15 em ponto estava no salão, propondo o brinde na frente de todos.' },
@@ -123,11 +133,11 @@ export const CASE = {
         vale: ['neutral', 'Doze contos? Esse mês ele até que se comportou.'],
       }, other: ['neutral', 'Hm, isso não me diz nada. Mas posso anotar?'] },
     barros: { name: 'Inspetor Barros', role: 'Polícia de Minas', inspector: true,
-      hello: ['happy', 'Detetive Íris! Que bom. Eu já interroguei o bolo, e ele não sabe de nada. Olhe os cômodos, converse com a família e cruze as pistas na maleta. Quando tiver certeza, me procure.'],
+      hello: ['happy', 'Detetive Íris! Que bom. Eu já interroguei o bolo, e ele não sabe de nada. Olhe os cômodos, converse com a família e costure uma pista na outra, aí no seu casaco. Quando tiver certeza, me procure.'],
       ask: [
         { q: 'O que já se sabe?', a: ['neutral', 'O doutor tomou o chá de sempre e apagou. O cofre está vazio e não foi arrombado. As portas estão trancadas desde as dez. O diamante ainda está nesta casa.'] },
         { q: 'Quem são os suspeitos?', a: ['suspicious', 'A esposa, Dona Celeste, no jardim de inverno. O filho Otávio, no salão. A neta Lia, aqui no hall. E o mordomo Severino, na cozinha. Todos muito educados. É isso que me preocupa.'] },
-      ], react: {}, other: ['neutral', 'Interessante. Já tentou cruzar isso com outra pista, na maleta?'] },
+      ], react: {}, other: ['neutral', 'Interessante. Já tentou costurar isso com outra pista?'] },
     celeste: { name: 'Dona Celeste', role: 'A esposa',
       hello: ['neutral', 'Detetive, que bom que veio. Meu marido dorme como um anjo. Já aquele diamante, receio que não volte sozinho.'],
       ask: [
@@ -188,21 +198,21 @@ export const CASE = {
   // ---- onde cada pessoa está ----
   at: { lia: 'hall', barros: 'hall', celeste: 'jardim', otavio: 'salao', severino: 'cozinha', augusto: 'biblioteca' },
 
-  // ---- detalhes para olhar, sem valor de prova ----
+  // ---- detalhes para olhar, sem valor de prova; o terceiro texto aparece quando alguém mexe ----
   looks: {
     gato: ['O gato', 'Preto, elegante e nada disposto a depor. Chama-se Delegado.'],
-    globo: ['Globo terrestre', 'Alguém marcou Minas Gerais com um pontinho dourado. O resto do mundo está empoeirado.'],
+    globo: ['Globo terrestre', 'Alguém marcou Minas Gerais com um pontinho dourado. O resto do mundo está empoeirado.', 'Gira macio. Por baixo do Japão, alguém escreveu a lápis: “Augusto, um dia a gente vai.”'],
     lareira: ['Lareira', 'O fogo estala. Nenhum papel queimado nas cinzas: a outra metade da carta não veio parar aqui.'],
-    retrato_familia: ['Retrato da família', 'Dr. Augusto e Dona Celeste no dia em que compraram o casarão. Ela sorri, mas aperta as mãos com força.'],
+    retrato_familia: ['Retrato da família', 'Dr. Augusto e Dona Celeste no dia em que compraram o casarão. Ela sorri, mas aperta as mãos com força.', 'Atrás, só parede e um prego torto. Nem todo quadro esconde um cofre.'],
     escada: ['Escadaria', 'Leva ao quarto de Dona Celeste. O tapete range no quarto degrau.'],
     piano: ['Piano de cauda', 'A partitura aberta é “Feitiço da Vila”. Alguém deixou uma taça em cima. Severino vai ter um infarto.'],
     bolo: ['Bolo de aniversário', 'Três andares, setenta velinhas e ninguém teve coragem de cortar. Está com uma cara ótima.'],
     champanhe: ['Torre de champanhe', 'Trinta taças equilibradas. Melhor investigar de longe.'],
-    gramofone: ['Gramofone', 'O disco parou no meio de um samba. Foi quando deram pela falta do doutor.'],
+    gramofone: ['Gramofone', 'O disco parou no meio de um samba. Foi quando deram pela falta do doutor.', 'O samba volta do meio do compasso. Por um instante, a festa parece que nem parou.'],
     fogao: ['Fogão de lenha', 'Ainda quente. Cheira a café, pão de queijo e segredo.'],
     fonte: ['Fonte', 'A água cai sem pressa. Dá para entender por que Dona Celeste se esconde aqui.'],
-    casamento: ['Foto de casamento', '“1909.” Ela ri, ele olha para ela. Nenhum dos dois olha para a câmera.'],
-    cama: ['Cama de dossel', 'Dois travesseiros, um bem mais amassado. Embaixo dele, um lenço com perfume de violeta.'],
+    casamento: ['Foto de casamento', '“1909.” Ela ri, ele olha para ela. Nenhum dos dois olha para a câmera.', 'Atrás do quadro, um trevo seco preso com alfinete. Está ali há quase cinquenta anos.'],
+    cama: ['Cama de dossel', 'Dois travesseiros, um bem mais amassado que o outro.', 'Embaixo dele, um lenço bordado, ainda úmido, com perfume de violeta. Alguém chorou aqui hoje.'],
   },
 
   accuse: {
@@ -227,6 +237,6 @@ export const CASE = {
   ],
   next: 'Continua no Capítulo 2',
   chapters: [{ n: 1, title: 'A Estrela de Minas', text: 'Um casarão, uma tempestade e um diamante que sumiu entre o chá e o bolo.', room: 'fachada' }, { n: 2, title: 'O Homem com V', text: 'Quem comprou a verdadeira Estrela, em 1948?', soon: true }],
-  tips: ['O verso de um papel às vezes conta mais que a frente.', 'O pó de digitais só funciona em objetos lisos.', 'Mostre as pistas para mais de uma pessoa. Cada uma lembra de uma coisa.', 'Empacou? O Inspetor Barros sempre tem uma dica.', 'Todo mundo nesta casa esconde alguma coisa. Quase ninguém é culpado.', 'O nome do gato é Delegado. Ele não aceita suborno.'],
+  tips: ['O verso de um papel às vezes conta mais que a frente.', 'O pó só pega digital em coisa lisa: louça, lata, madeira encerada.', 'Quadro, tampa, portinhola, terra: ninguém avisa o que está solto. Mexa.', 'O gato gosta de carinho. O gramofone, de corda.', 'Mostre as pistas para mais de uma pessoa. Cada uma lembra de uma coisa.', 'Empacou? O Inspetor Barros sempre tem uma dica.', 'Todo mundo nesta casa esconde alguma coisa. Quase ninguém é culpado.', 'O nome do gato é Delegado. Ele não aceita suborno.'],
   news: { paper: 'Diário de Minas', date: 'Minas Gerais, domingo, 12 de maio de 1957', head: 'Estrela de Minas era de vidro, e o doutor já sabia', sub: 'Detetive Íris resolve o caso do casarão antes de cortarem o bolo', by: 'Por Lia Valadares', text: 'A festa de 70 anos do Dr. Augusto Valadares terminou com abraço, chuva e bolo de três andares. Ninguém foi preso. O Inspetor Barros procura agora quem assinou “V. Valadares” em um recibo de 1948.' },
 };

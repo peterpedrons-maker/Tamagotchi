@@ -9,3 +9,6 @@ export const POSES = {
   sleep: { seat: { y: .60, z: -.10, lean: -.30, feet: [.13, .50], curl: .10, head: [.62, .10, .30] }, L: { at: [.10, .62, .20], hand: [-.8, -.35, .45], palm: [-.1, -.85, -.35], curl: .35, lift: 3 }, R: { at: [.30, .60, .14], hand: [.05, -.35, .9], palm: [-.1, -.95, -.2], curl: .30 } },
 };
 POSES.awake = { ...POSES.sleep, seat: { ...POSES.sleep.seat, lean: -.20, head: [.12, .0, 0] } };
+// both hands on the lapels, then the coat held open
+POSES.lapels = { L: { at: [.085, 1.20, .19], hand: [-.55, .75, .25], palm: [-.1, .1, -1], curl: .75, thumb: .7, lift: 1 }, R: { at: [.085, 1.20, .19], hand: [-.55, .75, .25], palm: [-.1, .1, -1], curl: .75, thumb: .7, lift: 1 } };
+POSES.open = { L: { at: [.27, 1.12, .20], hand: [-.45, .70, .55], palm: [-.4, .1, -.9], curl: .75, thumb: .7, lift: 1 }, R: { at: [.27, 1.12, .20], hand: [-.45, .70, .55], palm: [-.4, .1, -.9], curl: .75, thumb: .7, lift: 1 } };

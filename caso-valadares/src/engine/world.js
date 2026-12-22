@@ -26,13 +26,26 @@ export function createWorld(canvas, calm) {
   W.getActor = n => actors[n] || (actors[n] = createActor(n, shared).then(a => { a.root.visible = false; scene.add(a.root); return a; }).catch(e => { delete actors[n]; throw e; }));
 
   // ---------- movable parts ----------
+  // [node, position|rotation, axis, how far, delay, seconds]. What has no delay follows the hand; the rest plays once it is done.
   const PARTS = {
-    quadro: [['quadro', 'rotation', 'y', -2.0, 0, 1.5], ['cofre_porta', 'rotation', 'y', -1.35, 1.2, 1.4]], relogio: [['relogio_porta', 'rotation', 'y', -1.75, 0, 1.4]],
-    vaso: [['terra', 'position', 'y', -.055, 0, 1.0], ['joia', 'position', 'y', .115, .8, 1.6], ['joia', 'rotation', 'y', 5.2, .8, 2.4]], joias: [['caixa_tampa', 'rotation', 'z', -1.75, 0, 1.2]],
+    quadro: [['quadro', 'rotation', 'y', -2.0, 0, 1.5], ['cofre_porta', 'rotation', 'y', -1.35, .9, 1.4]], relogio: [['relogio_porta', 'rotation', 'y', -1.75, 0, 1.4]],
+    vaso: [['terra', 'position', 'y', -.055, 0, 1.0], ['joia', 'position', 'y', .115, .6, 1.6], ['joia', 'rotation', 'y', 5.2, .6, 2.4]], joias: [['caixa_tampa', 'rotation', 'z', -1.75, 0, 1.2]],
     gaveta: [['gaveta', 'position', 'z', -.30, 0, 1.2]], sonifero: [['tampa', 'position', 'y', .075, 0, .8], ['tampa', 'position', 'x', -.085, .5, .8], ['tampa', 'rotation', 'z', .55, .5, .8]],
-  }; const tweens = [];
-  const base = (o, k, x) => (o.userData.base ||= { position: o.position.clone(), rotation: o.rotation.clone() })[k][x];
-  W.act = (id, now) => { const R = W.room; for (const [n, k, x, v, d, t] of PARTS[id] || []) { const o = R.nodes[n]; if (!o) continue; const b = base(o, k, x); if (now) o[k][x] = b + v; else tweens.push({ o, k, x, a: b, b: b + v, t: -d, d: t }); } if (id === 'vaso') R.nodes.joia && (R.nodes.joia.visible = true); };
+    retrato_familia: [['familia', 'rotation', 'y', -1.35, 0, 1.4]], casamento: [['casamento', 'rotation', 'y', -1.35, 0, 1.4]], cama: [['travesseiro', 'position', 'y', .30, 0, 1.0], ['travesseiro', 'rotation', 'x', -.5, 0, 1.0]], globo: [['globo', 'rotation', 'y', 0, 0, 1]], gramofone: [['disco', 'rotation', 'y', 0, 0, 1]],
+  }; const HAND = { sonifero: 3 }; // how many of the moves above the hand itself makes
+  const tweens = [], byHand = id => PARTS[id].filter((q, i) => i < (HAND[id] || 1) || !q[4]);
+  const base = (o, k, x) => (o.userData.base ||= { position: o.position.clone(), rotation: o.rotation.clone() })[k][x], piece = id => PARTS[id] && W.room.nodes[PARTS[id][0][0]];
+  W.act = (id, now) => { const R = W.room; for (const [n, k, x, v, d, t] of PARTS[id] || []) { const o = R.nodes[n]; if (!o) continue; const b = base(o, k, x); if (now) o[k][x] = b + v; else tweens.push({ o, k, x, a: o[k][x], b: b + v, t: -d, d: t }); } if (id === 'vaso') R.nodes.joia && (R.nodes.joia.visible = true); };
+  /** Moves a part by hand: 0 = as found, 1 = all the way. */
+  W.setPart = (id, u) => { for (const [n, k, x, v, d] of byHand(id)) { const o = W.room.nodes[n]; if (o) o[k][x] = base(o, k, x) + v * clamp((u - d * .6) / (1 - d * .6), 0, 1); } };
+  /** Lets go: the part falls back to where it was. */
+  W.dropPart = (id, u) => { for (const [n, k, x] of byHand(id)) { const o = W.room.nodes[n]; if (o) tweens.push({ o, k, x, a: o[k][x], b: base(o, k, x), t: 0, d: .18 + .4 * u }); } };
+  W.grabPart = id => { const o = piece(id); if (o) for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].o === o) tweens.splice(i, 1); return o; };
+  W.spinPart = (id, a) => { const o = piece(id); if (o) { base(o, 'rotation', 'y'); o.rotation.y += a; } };
+  const box3 = new THREE.Box3(), cor = new V3(); /** Where a part is on the screen: its middle and its rectangle. */
+  W.partBox = id => { const o = piece(id); if (!o) return null; o.updateWorldMatrix(true, true); box3.setFromObject(o); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < 8; i++) { cor.set(i & 1 ? box3.max.x : box3.min.x, i & 2 ? box3.max.y : box3.min.y, i & 4 ? box3.max.z : box3.min.z); const q = W.project([cor.x, cor.y, cor.z]); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); } return { x0, y0, x1, y1, x: (x0 + x1) / 2, y: (y0 + y1) / 2 }; };
+  /** Which way on the screen the hand has to go to move a part. */
+  W.partWay = id => { const a = W.partBox(id); if (!a) return [0, -1]; W.setPart(id, .55); const b = W.partBox(id); W.setPart(id, 0); const x = b.x - a.x, y = b.y - a.y, l = Math.hypot(x, y); return l < 4 ? [0, 1] : [x / l, y / l]; };
   W.resetParts = () => { tweens.length = 0; for (const r of Object.values(W.loaded)) for (const o of Object.values(r.nodes)) { const b = o.userData.base; if (b) { o.position.copy(b.position); o.rotation.copy(b.rotation); } } }; W.loaded = {};
   // evidence already in the bag is gone from the room
   const TAKE = { xicara: ['item_xicara'], carta: ['tex_carta'], brinco: ['item_brinco'], foto: ['tex_foto'], vale: ['tex_vale'], bloco: ['item_bloco', 'tex_bloco'], nota: ['tex_nota'], luvas: ['item_luvas'], joias: ['item_joias', 'caixa_tampa'], sonifero: ['item_sonifero', 'tampa'], vaso: ['joia'], gaveta: ['tex_recibo@gaveta'] };

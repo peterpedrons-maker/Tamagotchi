@@ -73,8 +73,8 @@ def grandfather(R, x, z, ry):
     for q in (-.085, .085): R.add('gold', P(lathe([(0, 0), (.026, 0), (.026, .20), (0, .20)], 16), q, .92, -.03), .8, walk=False); R.add('metal', P(tube([[q, 1.12, -.03], [q, 1.52, -.03]], .003, 5)), 1., walk=False)
     h = P(M([[-.145, 0, .13]], [[0, 0, 0]])).v[0]; R.node('relogio_porta', h); R.add(W, P(frame(.25, .98, .028, .020), 0, 1.0, .13), 1.35, walk=False); R.add('glass', P(sheet(.25, .98, .4), 0, 1.0, .136), 1., cast=False, two=True, walk=False); R.add('gold', P(ball(.011), .135, 1.02, .152), walk=False); R.end()
 
-def picture(R, put, q, y, w, h, tex=None, node=None, tone=1., t=.07):
-    c = put(M([[0, 0, 0]], [[0, 0, 0]]), q, y, 0).v[0]
+def picture(R, put, q, y, w, h, tex=None, node=None, tone=1., t=.07, hinge=0):
+    c = put(M([[0, 0, 0]], [[0, 0, 0]]), q + hinge * (w / 2 + t), y, 0).v[0]
     if node: R.node(node, c)
     R.add('gold', put(frame(w, h, t, .045), q, y, .012), .95, walk=False); keep = R.cur; R.node(('tex_' if tex else 'x_') + (tex or 'x') + (('@' + node) if node else ''), c) if tex else None; R.add('tex' if tex else 'velvet', put(sheet(w, h, .12), q, y, .028), tone, walk=False); R.cur = keep; R.end()
 
