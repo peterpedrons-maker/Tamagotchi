@@ -37,7 +37,7 @@ Os arquivos de `src/gen/` são gerados por `tools/` (Python: numpy, scipy, sciki
 O jogo foi pensado para o celular deitado. O primeiro toque pede tela cheia e trava a posição horizontal onde o navegador deixa (`wide`, em `src/main.js`); com o celular em pé, aparece o aviso para virar. No iPhone, a tela cheia vem de instalar na tela inicial.
 
 ## Como o som é gerado
-- `voices.py <pasta do Kokoro> <cache> [pasta do Whisper] [--takes]`: dubla todas as falas do caso (`lines.mjs` as lista). Cada personagem é uma mistura de vozes do modelo Kokoro 82M (Apache 2.0); nenhuma pessoa real é imitada. Com o Whisper, confere se cada fala é entendida; `--takes` regrava as curtas que saíram ruins. Gera `public/som/voz_*.mp3` e `src/gen/vox.js`. **Mudou uma fala no `case1.js`? Rode de novo**, senão ela aparece só como texto.
+- `voices.py <pasta do Supertonic> <cache> <pasta do Whisper> [--again]`: dubla todas as falas do caso (`lines.mjs` as lista). Usa o [Supertonic 3](https://github.com/supertone-inc/supertonic) (código MIT, modelo OpenRAIL-M) pelo `sherpa-onnx`, com uma voz para cada personagem. Cada fala é lida três vezes; fica a tomada de melodia mais viva que o Whisper ainda entende. A tabela `ACT` guarda as marcações de cena: onde a voz faz pausa. Gera `public/som/voz_*.mp3` e `src/gen/vox.js`. A boca dos personagens segue o som (`mouth`, em `sound.js`). **Mudou uma fala no `case1.js`? Rode de novo**, senão ela aparece só como texto.
 - `music.py <pasta>`: corta, nivela e empacota as músicas (`public/som/m_*.mp3`).
 - `sounds.py <pastas>`: recorta as gravações e gera `efeitos.mp3`, os sons ambientes e `src/gen/fx.js`. Usa `score.py` só para as notas de piano e harpa da casa (MuseScore General, MIT).
 

@@ -59,14 +59,21 @@ export function createSound() {
   function speak(who, text, at = 1) {
     shut(); const V = VOX[`${who}|${text}`]; if (!V) return 0; const [pack, a, d] = V, me = line = {}; if (!ac || !on || !vol[2]) return d;
     keep.delete(pack); keep.add(pack); if (keep.size > 2) keep.delete(keep.values().next().value); const asked = performance.now();
-    reel(pack).then(b => { if (line !== me || performance.now() - asked > 2500) return; const s = me.s = ac.createBufferSource(), g = me.g = ac.createGain(); s.buffer = b; g.gain.value = at; const w = ac.createGain(); w.gain.value = who === 'narra' ? .05 : .10; s.connect(g); g.connect(voice); g.connect(w).connect(verb); s.start(ac.currentTime + .04, b.lead + a, d); lean(.42, .25); s.onended = () => { if (line === me) { line = null; lean(1, 1.4); } }; }).catch(() => 0); return d;
+    reel(pack).then(b => { if (line !== me || performance.now() - asked > 2500) return; const s = me.s = ac.createBufferSource(), g = me.g = ac.createGain(); s.buffer = b; g.gain.value = at; const w = ac.createGain(); w.gain.value = who === 'narra' ? .05 : .10; const an = me.an = ac.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = .35; s.connect(an); s.connect(g); g.connect(voice); g.connect(w).connect(verb); s.start(ac.currentTime + .04, b.lead + a, d); lean(.42, .25); s.onended = () => { if (line === me) { line = null; lean(1, 1.4); } }; }).catch(() => 0); return d;
+  }
+  const bins = new Uint8Array(512), mouthful = [0, 0];
+  /** What the mouth does right now: how open, how round. null when nothing can be heard, so the figure mimes instead. */
+  function mouth() {
+    if (!line || !ac || ac.state !== 'running') return null; const an = line.an; mouthful[0] = mouthful[1] = 0; if (!an) return mouthful; an.getByteFrequencyData(bins);
+    const hz = ac.sampleRate / 1024, band = (a, b) => { let v = 0, n = 0; for (let i = Math.floor(a / hz); i < b / hz; i++) { v += bins[i]; n++; } return v / n / 255; }, first = band(300, 1000), low = band(120, 420), front = band(1500, 3000);
+    mouthful[0] = Math.max(0, Math.min(1, (first - .47) * 2.4)); mouthful[1] = Math.max(0, Math.min(1, (low - front - .22) * 2.2)) * Math.min(1, low * 1.6); return mouthful;
   }
   function shut() { const l = line; line = null; if (!l) return; if (l.s) { ramp(l.g.gain, 0, .06); try { l.s.stop(ac.currentTime + .08); } catch { /* already over */ } } lean(1, 1.4); }
 
   function room(name, now) { place = name; const P = PLACE[name] || PLACE.hall; if (!ac) return; const t = now ? .8 : 1.6; music(P.tune, t); loop('chuva', P.rain * 1.4, t); ramp(rainF.frequency, P.open, t); for (const k of ['calha', 'fogo', 'fonte']) loop(k, P[k] || 0, t); loop('ronrom', 0, .4); }
   const levels = t => { if (ac) { ramp(out.gain, on ? vol[1] : 0, t); ramp(song.gain, level(), t); ramp(voice.gain, on ? vol[2] : 0, t); } };
   const S = {
-    start, fx, music, tick, loop, duck, speak, shut,
+    start, fx, music, tick, loop, duck, speak, shut, mouth,
     /** get these voices ready */
     cast(...L) { if (ac && on && vol[2]) for (const n of L.slice(0, 2)) { keep.add(n); if (keep.size > 2) keep.delete(keep.values().next().value); reel(n).catch(() => 0); } },
     get on() { return on; }, set on(v) { on = v; levels(.1); if (!v) shut(); }, volume(m, f, v) { vol = [m, f, v]; levels(.08); if (!v) shut(); },

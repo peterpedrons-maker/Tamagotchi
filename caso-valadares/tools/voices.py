@@ -1,74 +1,94 @@
-"""Dubs the case: every line of tools/lines.mjs read by a synthetic cast (Kokoro 82M, Apache 2.0), one mp3 pack per conversation.
-usage: python3 voices.py <folder with kokoro-v1.0.onnx and voices-v1.0.bin> <cache folder> [folder with sherpa-onnx whisper, to check each line]
-Each voice is a blend of Kokoro's styles; `pitch` also moves the formants, `mood` shades speed and tone."""
+"""Dubs the case: every line of tools/lines.mjs acted by a synthetic cast (Supertonic 3, MIT code, OpenRAIL-M weights), one mp3 pack per conversation.
+usage: python3 voices.py <folder of sherpa-onnx-supertonic-3-tts-int8> <cache folder> <folder with sherpa-onnx whisper small> [--again]
+Each person has a voice of their own. Every line is read a few times; the liveliest take that whisper still understands is kept. ACT holds the stage directions."""
 import sys, os, re, json, hashlib, subprocess, difflib, unicodedata, numpy as np, soundfile as sf
 from multiprocessing import Pool
-HERE = os.path.dirname(os.path.abspath(__file__)); D, CACHE = sys.argv[1:3]; ASR = sys.argv[3] if len(sys.argv) > 3 else None; SR = 24000; os.makedirs(CACHE, exist_ok=True)
-CAST = {  # styles, speed, pitch, how much the mood moves it, eq
-    'iris': ('pf_dora:.6,bf_emma:.4', 1.02, .975, .6), 'lia': ('pf_dora:.6,jf_alpha:.4', 1.12, 1.01, 1.2), 'celeste': ('pf_dora:.6,af_kore:.4', .93, .955, .9),
-    'otavio': ('pm_alex:.65,am_puck:.35', 1.08, 1.05, 1.3), 'severino': ('pm_alex:.6,bm_george:.4', .95, .985, .5), 'barros': ('pm_santa:.6,am_onyx:.4', 1.04, .935, 1.1), 'augusto': ('pm_santa:.55,bm_daniel:.45', .92, .93, .9), 'narra': ('pm_alex:.5,bm_fable:.5', .94, .96, 0)}
-MOOD = {'neutral': (0, 0), 'happy': (.05, .025), 'sad': (-.09, -.025), 'nervous': (.09, .02), 'surprised': (.05, .045), 'suspicious': (-.06, -.02), 'angry': (.05, .01)}
+HERE = os.path.dirname(os.path.abspath(__file__)); D, CACHE, ASR = sys.argv[1:4]; SR = 44100; OUT = 32000; TAKES = 3; STEPS = 12; os.makedirs(CACHE, exist_ok=True)
+CAST = {  # voice, speed, how far the melody should move (semitones), eq
+    'iris': (0, 1.10, 8, ''), 'lia': (1, 1.17, 12, ''), 'celeste': (4, 1.04, 9, ',equalizer=f=220:t=q:w=1:g=1.5'), 'otavio': (5, 1.10, 12, ''),
+    'severino': (7, .98, 7, ',equalizer=f=180:t=q:w=1:g=1'), 'barros': (6, 1.10, 11, ',equalizer=f=160:t=q:w=1:g=1.5'), 'augusto': (9, .98, 9, ''), 'narra': (8, 1.0, 8, ''),
+}
+MOOD = {'neutral': (0, 0), 'iris': (0, 0), 'happy': (.04, 2), 'sad': (-.09, -1.5), 'nervous': (.06, 2), 'surprised': (.03, 4), 'suspicious': (-.04, -1), 'angry': (.03, 3)}  # speed, melody
 SAY = [(r'21h(\d\d)', r'vinte e uma e \1'), (r'22h(\d\d)', r'vinte e duas e \1'), (r'e 05\b', 'e cinco'), (r'e 10\b', 'e dez'), (r'e 15\b', 'e quinze'), (r'e 30\b', 'e trinta'), (r'e 35\b', 'e trinta e cinco'), (r'e 40\b', 'e quarenta'), (r'e 45\b', 'e quarenta e cinco'), (r'\b19(\d\d)', r'mil novecentos e \1'), (r'e 09\b', 'e nove'), (r'\b23\b', 'vinte e três'), (r'\b26\b', 'vinte e seis'), (r'\b39\b', 'trinta e nove'), (r'\b48\b', 'quarenta e oito'), (r'\b50\b', 'cinquenta'), (r'\b57\b', 'cinquenta e sete'),
-       (r'\bDr\.', 'doutor'), (r'\bSr\.', 'senhor'), (r'\bV\. Valadares', 'Vê Valadares'), (r'\bV\.\?', 'Vê?'), (r'd’água', 'dágua'), (r'[“”]', ''), (r'^…', ''), (r'\.? ?… ?', '... '), (r'Cattleya', 'catléia'), (r'\?!', '?')]
-def spoken(t):
+       (r'\bDr\.', 'doutor'), (r'\bSr\.', 'senhor'), (r'\bV\. Valadares', 'Vê Valadares'), (r'\bV\.\?', 'Vê?'), (r'’', "'"), (r'[“”]', ''), (r'\bhall\b', 'ról'), (r'Cattleya', 'catléia'), (r'\?!', '?!')]
+# stage directions: what is written -> how it is played. | is a beat, a fifth of a second (the model's own <sigh> and <breath> are read aloud by some voices, so they are not used)
+ACT = [
+    ('Chove como se', '| Chove como se'), ('E a Estrela de Minas, o diamante', '| E a Estrela de Minas, o diamante'), ('Sobrou a família.', '|| Sobrou a família.'),
+    ('Ajudaria muito! …Isso', 'Ajudaria muito! || Isso'), ('soou? Risca. Risca isso', 'soou? | Risca. Risca isso'), ('Inteirinha. Ficou ótima', 'Inteirinha. | Ficou ótima'), ('Áries: evite', '| Áries: evite'), ('Ah. Essa carta.', 'Ah. || Essa carta.'), ('Não, me empresta dois', '| Não, me empresta dois'), ('E nada. Nunca vi', 'E nada. | Nunca vi'), ('Hoje está em dó maior.', '| Hoje está em dó maior. |'),
+    ('E o mordomo, que é mordomo', '| E o mordomo, || que é mordomo'), ('Principalmente no bolo', '| Principalmente no bolo'), ('Não entendi, mas', '| Não entendi, mas'), ('Ou tarde. Meu', 'Ou tarde. | Meu'), ('O bolo vai ter que esperar. Eu', 'O bolo vai ter que esperar. || Eu'), ('Aí riu mais um pouco', '| Aí riu mais um pouco'), ('E não era eu.', '|| E não era eu.'), ('nenhum remorso… Faz', 'nenhum remorso. || Faz'), ('O delegado gente, não', '| O delegado gente, não'), ('Vou precisar de um formulário maior.', 'Vou precisar de um formulário maior. |'), ('É prova. Não', 'É prova. || Não'), ('A vítima?', 'A… vítima?'),
+    ('Que dedicação. Que', 'Que dedicação. || Que'), ('o brinde. Às vinte', 'o brinde. | Às vinte'), ('Fica. Dá um', 'Fica. | Dá um'), ('…Eu arrumei', 'Eu arrumei'), ('Você teria coragem', '| Você teria coragem'), ('Então ele leu isso hoje.', 'Então ele leu isso hoje. ||'), ('Quatro? Mas eu… eu', 'Quatro? | Mas eu… || eu'), ('quarenta pessoas. Sim', 'quarenta pessoas. || Sim'), ('Onde você… Ah.', 'Onde você… || Ah. |'), ('consertar. Ou queimar', 'consertar. || Ou queimar'), ('Doze contos. Ah, meu filho.', 'Doze contos. Ah, meu filho. |'), ('inspetor. Por favor', 'inspetor. | Por favor'), ('Ou eram. Olhe', '| Ou eram. Olhe'), ('dormindo… pensei', 'dormindo… || pensei'), ('Setembro, detetive. Setembro', 'Setembro, detetive. | Setembro'), ('Disse que eu estava bonita', '|| Disse que eu estava bonita'), 
+    ('o direito de… arejar', 'o direito de… || arejar'), ('Aos quarenta, é', '|| Aos quarenta, é'), ('Isso é… uma', 'Isso é… || uma'), ('De jogo! Isso.', 'De jogo! | Isso.'), ('Está bem. Às', 'Está bem. | Às'), ('Ele me levava', '| Ele me levava'), ('santa mãe? …Estou', 'santa mãe? ||| Estou'), ('Já tentei. Não', 'Já tentei. || Não'), ('Eu contei. Vinte e oito. Vinte', 'Eu contei. | Vinte e oito. || Vinte'), ('estou de luto. Pelo', 'estou de luto. || Pelo'), ('E, se eu souber', '| E, se eu souber'), ('Meio molhado', '| Meio molhado'),
+    ('detetive. Limpou os pés', 'detetive. || Limpou os pés'), ('Se não for, também', '|| Se não for, também'), ('Alguém parou com ele', '|| Alguém parou com ele'), ('Do doutor. Estavam', 'Do doutor. | Estavam'), ('É uma técnica', '|| É uma técnica'), ('Ele ofereceu a porta', '|| Ele ofereceu a porta'), ('E, se vi, espanei', '|| E, se vi, espanei'), ('trovão. …Não. É', 'trovão. ||| Não. | É'), ('Se contar, eu nego', '| Se contar, eu nego'), ('Lá fora, eu', '|| Lá fora, eu'), ('Sempre chutou', '| Sempre chutou'), ('Estavam um horror', '|| Estavam um horror'), ('É o único nesta casa', '| É o único nesta casa'), ('O mundo está acabando', '|| O mundo está acabando'),
+    ('…Já cortaram', 'Já cortaram'), ('Quatro doses. Eu', 'Quatro doses. | Eu'), ('Nunca disse que estava', '|| Nunca disse que estava'), ('Vê? Não faço', 'Vê? || Não faço'),
+]
+def acted(t):
     for a, b in SAY: t = re.sub(a, b, t)
-    return re.sub(r'\s+', ' ', t).strip()
-norm = lambda s: re.sub(r'[^a-z0-9 ]', '', unicodedata.normalize('NFD', s.lower().replace('-', ' ')).encode('ascii', 'ignore').decode()).split()
+    for a, b in ACT:
+        if a in t: t = t.replace(a, b, 1)
+    return re.sub(r'\s+', ' ', re.sub(r'^…|(?<=[.!?|>]) ?…', ' ', t)).strip()
+plain = lambda t: re.sub(r'\s+', ' ', t.replace('|', ' ')).strip()
+U = 'zero um dois três quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis dezessete dezoito dezenove'.split(); T10 = 'x x vinte trinta quarenta cinquenta sessenta setenta oitenta noventa'.split()
+def words(n):  # whisper writes numbers as digits
+    n = int(n); return U[n] if n < 20 else T10[n // 10] + (' e ' + U[n % 10] if n % 10 else '') if n < 100 else 'mil novecentos' + (' e ' + words(n % 100) if n % 100 else '') if 1900 <= n < 2000 else str(n)
+norm = lambda s: re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFD', re.sub(r'\d+', lambda m: words(m[0]), s.lower()).replace('uma', 'um').replace('duas', 'dois')).encode('ascii', 'ignore').decode())
 def init():
-    global K, R; import onnxruntime as ort; from kokoro_onnx import Kokoro
-    o = ort.SessionOptions(); o.intra_op_num_threads = 1; K = Kokoro.from_session(ort.InferenceSession(D + '/kokoro-v1.0.onnx', o), D + '/voices-v1.0.bin'); R = None
-    if ASR: import sherpa_onnx; m = ASR + '/small-'; R = sherpa_onnx.OfflineRecognizer.from_whisper(encoder=m + 'encoder.int8.onnx', decoder=m + 'decoder.int8.onnx', tokens=m + 'tokens.txt', language='pt', task='transcribe', num_threads=1)
+    global V, R, so; import sherpa_onnx as so; m = D + '/'
+    V = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(supertonic=so.OfflineTtsSupertonicModelConfig(duration_predictor=m + 'duration_predictor.int8.onnx', text_encoder=m + 'text_encoder.int8.onnx', vector_estimator=m + 'vector_estimator.int8.onnx', vocoder=m + 'vocoder.int8.onnx', tts_json=m + 'tts.json', unicode_indexer=m + 'unicode_indexer.bin', voice_style=m + 'voice.bin'), num_threads=1)))
+    w = ASR + '/small-'; R = so.OfflineRecognizer.from_whisper(encoder=w + 'encoder.int8.onnx', decoder=w + 'decoder.int8.onnx', tokens=w + 'tokens.txt', language='pt', task='transcribe', num_threads=1)
 def hear(a, t):
-    if not R: return 1, ''
-    s = R.create_stream(); s.set_option('max_tokens_per_second', '12'); s.accept_waveform(SR, a); R.decode_stream(s); x, y = ''.join(norm(t)), ''.join(norm(s.result.text)); return difflib.SequenceMatcher(None, x, y, False).ratio(), s.result.text
-def key(L):
-    pack, who, mood, text = L; ds, dp = MOOD.get(mood, (0, 0)); feel = CAST[who][3]; return f'{CACHE}/' + hashlib.md5(json.dumps([spoken(text), CAST[who], ds * feel, dp * feel, TAKE.get(text, 1)]).encode()).hexdigest()[:16]
-# very short lines come out mumbled on their own: they are read after another sentence, which is cut off. line -> [sentence before, speed factor]; chosen by takes()
-TAKES = f'{HERE}/takes.json'; TAKE = json.load(open(TAKES)) if os.path.exists(TAKES) else {}
-def read(lead, t, st, v):
-    a, sr = K.create((lead + ' ' + t).strip(), voice=st, speed=v, lang='pt-br'); assert sr == SR
-    if lead: # cut in the middle of the longest rest near where the first sentence ends
-        w = 240; e = np.array([np.sqrt((a[i:i + w] ** 2).mean()) for i in range(0, len(a) - w, w)]); q = e < max(.004, e.max() * .035); on = np.where(~q)[0]; runs, i = [], on[0]
-        while i < on[-1]:
-            if q[i]:
-                j = i
-                while q[j]: j += 1
-                runs.append((j - i, i, j)); i = j
-            i += 1
-        if runs: n, i, j = max(runs); a = a[max(0, j * w - 700):]
-    return a
-def takes(L):
-    pack, who, mood, text = L; styles, speed, pitch, feel = CAST[who]; t = spoken(text); best = [0, '', 1, '']; st = sum(float(g) * K.get_voice_style(n) for n, g in (p.split(':') for p in styles.split(','))).astype('f4')
-    for lead in ('Muito bem.', 'Está certo.', 'Eu entendi.', 'Boa noite.'):
-        for k in (.88, 1.):
-            a = read(lead, t, st, speed / pitch * k); d = len(a) / SR; q, h = hear(np.r_[np.zeros(4000, 'f4'), a, np.zeros(4000, 'f4')], t)
-            if .25 + len(t) * .03 < d < 1.2 + len(t) * .10 and q > best[0]: best = [round(q, 2), lead, k, h]
-            if best[0] > .97: return text, best
-    return text, best
+    s = R.create_stream(); s.set_option('max_tokens_per_second', '14'); s.accept_waveform(SR, np.r_[np.zeros(9000, 'f4'), a, np.zeros(9000, 'f4')]); R.decode_stream(s); return difflib.SequenceMatcher(None, norm(plain(t)), norm(s.result.text), False).ratio(), s.result.text
+def tune(a):  # pitch of the voiced parts, every 20 ms
+    w, h, o = int(.04 * SR), int(.02 * SR), []
+    for i in range(0, len(a) - w, h):
+        x = a[i:i + w] * np.hanning(w)
+        if np.sqrt((x ** 2).mean()) < .012: continue
+        r = np.fft.irfft(np.abs(np.fft.rfft(x, 2 * w)) ** 2); lo, hi = int(SR / 420), int(SR / 65); k = lo + int(np.argmax(r[lo:hi]))
+        if r[k] > .45 * r[0]: o.append(12 * np.log2(SR / k / 100))
+    return np.array(o)
+def trim(a):
+    on = np.where(np.abs(a) > .006)[0]; return a[max(0, on[0] - 700):on[-1] + 2600] if len(on) else a
+def read(t, sid, speed):  # a line is read whole, so its melody holds together, unless a beat cuts it
+    y = []
+    for p in re.split(r'(\|(?:\s*\|)*)', t):
+        if not p.strip(): continue
+        if p.strip()[0] == '|': y.append(np.zeros(int(.2 * SR * p.count('|')), 'f4')); continue
+        g = so.GenerationConfig(); g.sid = sid; g.num_steps = STEPS; g.speed = speed; g.extra = {'lang': 'pt'}; y.append(trim(np.array(V.generate(p.strip(), g).samples, 'f4')))
+    return np.concatenate(y)
+key = lambda L: f'{CACHE}/' + hashlib.md5(json.dumps([acted(L[3]), CAST[L[1]][:3], MOOD[L[2]], TAKES, STEPS]).encode()).hexdigest()[:16]
 def one(L):
-    pack, who, mood, text = L; styles, speed, pitch, feel = CAST[who]; ds, dp = MOOD.get(mood, (0, 0)); t = spoken(text); f = key(L)
-    if os.path.exists(f + '.wav'): return f + '.wav'
-    st = sum(float(g) * K.get_voice_style(n) for n, g in (p.split(':') for p in styles.split(','))).astype('f4'); p = pitch * (1 + dp * feel); lead, k = TAKE.get(text, ['', 1])
-    a = read(lead, t, st, float(np.clip(speed * (1 + ds * feel) / p * k, .6, 1.6))); sf.write(f + '.raw.wav', a, SR)
-    eq = 'highpass=f=75,equalizer=f=260:t=q:w=1:g=-1.5,equalizer=f=3200:t=q:w=1.2:g=1.5' + (',lowpass=f=7600' if who in ('augusto', 'narra') else '')
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f + '.raw.wav', '-af', f'asetrate={int(SR * p)},aresample={SR},{eq},acompressor=threshold=-20dB:ratio=2.6:attack=8:release=140:makeup=1.5,deesser=i=.25', '-ar', str(SR), f + '.wav'], check=True); os.remove(f + '.raw.wav'); return f + '.wav'
-def check(L):
-    f = key(L)
-    if not os.path.exists(f + '.json'): a, _ = sf.read(f + '.wav', dtype='float32'); q, h = hear(a, spoken(L[3])); json.dump([round(q, 3), h], open(f + '.json', 'w'))
-    return json.load(open(f + '.json'))
+    pack, who, mood, text = L; f = key(L)
+    if os.path.exists(f + '.json') and not ('--again' in sys.argv and json.load(open(f + '.json'))[0] < .95): return
+    sid, speed, want, eq = CAST[who]; ds, dm = MOOD[mood]; t = acted(text); ask = t.rstrip().endswith('?') and not re.search(r'\b(quem|que|onde|quando|como|quanto|qual)\b[^.!?]*\?$', t.lower()); C = []
+    for _ in range(TAKES):
+        a = read(t, sid, speed * (1 + ds)); o = tune(a); s = -9 if len(o) < 4 else -abs(np.percentile(o, 92) - np.percentile(o, 8) - want - dm)
+        if ask and len(o) > 12: s += float(np.clip(np.median(o[-5:]) - np.median(o[-14:-5]), -3, 3))  # yes/no questions go up at the end
+        C.append((s, a))
+    C.sort(key=lambda c: -c[0]); best = None
+    for s, a in C:
+        q, h = hear(a, t)
+        if best is None or q > best[0] + .03: best = (q, h, a, s)
+        if q > .94: break
+    for k in (.92, 1.05, .86, 1., .95, .9) if best[0] < .95 else ():  # not clear enough: more takes, some slower
+        a = read(t, sid, speed * (1 + ds) * k); q, h = hear(a, t)
+        if q > best[0]: best = (q, h, a, 0)
+        if q > .97: break
+    sf.write(f + '.wav', best[2], SR); json.dump([round(best[0], 3), best[1], round(float(best[3]), 1)], open(f + '.json', 'w'))
+def finish(L):
+    f = key(L); eq = CAST[L[1]][3]; r = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f + '.wav', '-af', f'highpass=f=65{eq},acompressor=threshold=-18dB:ratio=1.8:attack=12:release=180,deesser=i=.2,aresample={OUT}', '-f', 'f32le', '-ac', '1', '-'], check=True, capture_output=True).stdout
+    a = np.frombuffer(r, 'f4').astype('f8'); w = int(.4 * OUT); e = np.sqrt(np.convolve(a ** 2, np.ones(w) / w, 'same')); a = a * .135 / np.percentile(e[e > e.max() * .1], 70); a = np.where(np.abs(a) < .7, a, np.sign(a) * (.7 + .28 * np.tanh((np.abs(a) - .7) / .28))); a[:320] *= np.linspace(0, 1, 320); a[-1200:] *= np.linspace(1, 0, 1200); return a
 def main():
     L = json.loads(subprocess.run(['node', HERE + '/lines.mjs', HERE + '/../src/data/case1.js'], capture_output=True, check=True, text=True).stdout)
+    for a, _ in ACT: assert sum(a in acted_raw(l[3]) for l in L), 'no line has: ' + a
     with Pool(4, init) as p:
-        F = p.map(one, L, 4)
-        if ASR: Q = p.map(check, L, 4); [print(q, l[1], '|', l[3], '|', h) for (q, h), l in sorted(zip(Q, L), key=lambda x: x[0][0])[:30]]; print('understood', np.mean([q for q, _ in Q]))
-        if ASR and '--takes' in sys.argv:
-            W = [l for (q, _), l in zip(Q, L) if q < .86 and len(l[3]) < 24 and not re.search(r'\d', l[3])]; T = dict(p.imap_unordered(takes, W)); [print(k, v) for k, v in T.items()]; old = {l[3]: q for (q, _), l in zip(Q, L)}
-            TAKE.update({k: v[1:3] for k, v in T.items() if v[0] > old[k] + .04}); json.dump(TAKE, open(TAKES, 'w'), ensure_ascii=False, indent=0); return print('run again to use the new takes')
+        for i, _ in enumerate(p.imap_unordered(one, sorted(L, key=lambda l: -len(l[3])))): i % 20 == 19 and print(i + 1, flush=True)
+    Q = [json.load(open(key(l) + '.json')) for l in L]; [print(q, l[1], '|', plain(acted(l[3])), '|', h) for (q, h, _), l in sorted(zip(Q, L), key=lambda x: x[0][0])[:34]]; print('understood', np.mean([q[0] for q in Q]))
     idx, packs = {}, {}
-    for (pack, who, mood, t), f in zip(L, F):
-        a, _ = sf.read(f); on = np.where(np.abs(a) > .006)[0]; a = a[max(0, on[0] - 480):on[-1] + 1900]; w = int(.4 * SR); e = np.sqrt(np.convolve(a ** 2, np.ones(w) / w, 'same')); a = a * .135 / np.percentile(e, 80); a = np.tanh(a * 1.05); a[:240] *= np.linspace(0, 1, 240); a[-900:] *= np.linspace(1, 0, 900)
-        y = packs.setdefault(pack, [np.zeros(int(.05 * SR)), np.r_[.95 * np.ones(5), -.95 * np.ones(5)], np.zeros(int(.25 * SR))]); pos = sum(map(len, y)); idx[f'{who}|{t}'] = [pack, round(pos / SR - .05, 3), round(len(a) / SR, 3)]; y += [a, np.zeros(int(.12 * SR))]
+    for l in L:
+        pack, who, _, t = l; a = finish(l); y = packs.setdefault(pack, [np.zeros(int(.05 * OUT)), np.r_[.95 * np.ones(5), -.95 * np.ones(5)], np.zeros(int(.25 * OUT))]); pos = sum(map(len, y)); idx[f'{who}|{t}'] = [pack, round(pos / OUT - .05, 3), round(len(a) / OUT, 3)]; y += [a, np.zeros(int(.12 * OUT))]
     for k, y in packs.items():
-        y = np.concatenate(y); sf.write(CACHE + '/pack.wav', y, SR); o = f'{HERE}/../public/som/voz_{k}.mp3'; subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', CACHE + '/pack.wav', '-ac', '1', '-b:a', '56k', '-map_metadata', '-1', o], check=True); print(k, round(len(y) / SR), 's', os.path.getsize(o) // 1024, 'KB')
+        y = np.concatenate(y); sf.write(CACHE + '/pack.wav', y, OUT); o = f'{HERE}/../public/som/voz_{k}.mp3'; subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', CACHE + '/pack.wav', '-ac', '1', '-b:a', '64k', '-map_metadata', '-1', o], check=True); print(k, round(len(y) / OUT), 's', os.path.getsize(o) // 1024, 'KB')
     with open(HERE + '/../src/gen/vox.js', 'w') as f: f.write('// made by tools/voices.py: "who|line" -> [pack, start, length] in seconds after the opening click\nexport const VOX = ' + json.dumps(idx, ensure_ascii=False, separators=(',', ':')) + ';\n')
+def acted_raw(t):
+    for a, b in SAY: t = re.sub(a, b, t)
+    return t
 if __name__ == '__main__': main()

@@ -86,15 +86,15 @@ export function createMotion(ch) {
     ch.root.updateMatrixWorld(true); for (const s of ['L', 'R']) if (pose[s]) reach(s, pose[s]);
   }
   // ---- expressions and speech ----
-  const EX = { neutral: {}, happy: { smile: .75, wide: .38, browUp: .25 }, nervous: { sad: .45, browIn: .75, browUp: .35, wide: .35 }, suspicious: { squint: .32, browDown: .55, purse: .4 }, surprised: { wide: .9, browUp: .95, open: .35 }, sad: { sad: .8, browIn: .8, squint: .2 }, angry: { browDown: .95, squint: .45, purse: .35 }, sleep: { blink: 1 } }, cur = {}; let expr = 'neutral', talkT = 0, talkA = 0;
+  const EX = { neutral: {}, happy: { smile: .75, wide: .38, browUp: .25 }, nervous: { sad: .45, browIn: .75, browUp: .35, wide: .35 }, suspicious: { squint: .32, browDown: .55, purse: .4 }, surprised: { wide: .9, browUp: .95, open: .35 }, sad: { sad: .8, browIn: .8, squint: .2 }, angry: { browDown: .95, squint: .45, purse: .35 }, sleep: { blink: 1 } }, cur = {}; let heard = null, mouthO = 0, mouthR = 0, expr = 'neutral', talkT = 0, talkA = 0;
   function face(dt) {
-    const e = EX[expr] || EX.neutral, a = 1 - Math.exp(-dt * 7); talkT = Math.max(0, talkT - dt); talkA += ((talkT > 0 ? 1 : 0) - talkA) * (1 - Math.exp(-dt * 14)); const sy = Math.max(0, Math.sin(st.t * 17) * .6 + Math.sin(st.t * 11.3) * .5) * (.55 + .45 * Math.sin(st.t * 3.1));
-    for (const n of META.morphs) { cur[n] = (cur[n] || 0) + ((e[n] || 0) - (cur[n] || 0)) * a; let v = cur[n]; if (n === 'open') v = Math.min(1, v + sy * talkA * .62); if (n === 'purse') v = v * (1 - talkA) + talkA * .35 * Math.max(0, Math.sin(st.t * 7.3)); ch.morph(n, v); } st.shut = cur.blink || 0;
+    const e = EX[expr] || EX.neutral, a = 1 - Math.exp(-dt * 7); talkT = Math.max(0, talkT - dt); talkA += ((talkT > 0 ? 1 : 0) - talkA) * (1 - Math.exp(-dt * 14)); const live = talkT > 0 && heard ? heard() : null; if (live) { mouthO += (live[0] - mouthO) * (1 - Math.exp(-dt * 30)); mouthR += (live[1] - mouthR) * (1 - Math.exp(-dt * 18)); } const sy = live ? mouthO * 1.15 : Math.max(0, Math.sin(st.t * 17) * .6 + Math.sin(st.t * 11.3) * .5) * (.55 + .45 * Math.sin(st.t * 3.1));
+    for (const n of META.morphs) { cur[n] = (cur[n] || 0) + ((e[n] || 0) - (cur[n] || 0)) * a; let v = cur[n]; if (n === 'open') v = Math.min(1, v + sy * talkA * .62); if (n === 'purse') v = v * (1 - talkA) + talkA * (live ? mouthR * .6 : .35 * Math.max(0, Math.sin(st.t * 7.3))); ch.morph(n, v); } st.shut = cur.blink || 0;
   }
 
   return {
     state: st,
-    setPose(p) { pose = p; clothReady = false; }, getPose: () => pose, express(e) { expr = e; }, talk(sec) { talkT = sec; }, resetCloth() { clothReady = false; hairReady = false; },
+    setPose(p) { pose = p; clothReady = false; }, getPose: () => pose, express(e) { expr = e; }, /** Speak for some seconds; `src` tells what the mouth does, or null to mime. */ talk(sec, src = null) { talkT = sec; heard = src; }, resetCloth() { clothReady = false; hairReady = false; },
     /** speed in m/s; look = world point the eyes follow (or null) */
     update(dt, speed, look, turn, wind) {
       st.t += dt; const amt = ss(.02, .9, speed); st.move += (amt - st.move) * (1 - Math.exp(-dt * 9)); const rT = ss(1.7, 2.9, speed); st.run += (rT - st.run) * (1 - Math.exp(-dt * 6)); const m = st.move, r = st.run, cyc = mix(1.30, 2.35, r) * kh; if (m > .01) st.phase = (st.phase + speed / (cyc * Math.max(m, .35)) * dt) % 1; else st.phase = 0;
