@@ -332,9 +332,9 @@ class Tailor:
 
     # ---- scarf ----
     def scarf(s):
-        n = 150; a = np.linspace(-.5, 4 * np.pi + .9, n); c = s.J('neck01') + np.array([0, .012, .004]); r = .083 + .010 * np.sin(a * 1.5) + np.where(a > 2 * np.pi, .010, 0); y = np.interp(a, [a[0], np.pi, 2 * np.pi, 3 * np.pi, a[-1]], [-.030, .012, -.012, .030, -.020]) - .020 * np.cos(a) * 1.1
+        n = 150; a = np.linspace(-.5, 4 * np.pi + .9, n); c = s.J('neck01') + np.array([0, .012, .004]); nape = sstep(.1, -.8, np.cos(a)); r = .083 + .010 * np.sin(a * 1.5) * (1 - nape) + np.where(a > 2 * np.pi, .010 - .005 * nape, 0) - .008 * nape; y = -.010 * nape + np.interp(a, [a[0], np.pi, 2 * np.pi, 3 * np.pi, a[-1]], [-.030, .012, -.012, .030, -.020]) - .020 * np.cos(a) * 1.1
         P = np.c_[c[0] + np.sin(a) * r * 1.04, c[1] + y, c[2] + np.cos(a) * r * 1.05 + .006]; k = 22; T = norm(np.gradient(P, axis=0)); out = norm((P - c) * [1, 0, 1]); up = np.cross(T, out); b = np.linspace(0, 2 * np.pi, k, endpoint=False); V = []
-        for i in range(n): f = 1 + .13 * np.sin(b * 5 + 3 * np.sin(a[i] * 2.3)) + .06 * np.sin(b * 9 + a[i] * 5); V.append(P[i] + .021 * f[:, None] * np.cos(b)[:, None] * out[i] + .031 * f[:, None] * np.sin(b)[:, None] * up[i])
+        for i in range(n): f = 1 + .13 * np.sin(b * 5 + 3 * np.sin(a[i] * 2.3)) + .06 * np.sin(b * 9 + a[i] * 5); V.append(P[i] + (.021 - .009 * nape[i]) * f[:, None] * np.cos(b)[:, None] * out[i] + .031 * f[:, None] * np.sin(b)[:, None] * up[i])
         V = np.concatenate(V); W = s.weights(V, (s.wTorso + s.wHead + s.wSh > .7), 24); s.add('scarf', 'scarf', V, orient(V, grid_f(k, n, True), V - np.repeat(P, k, 0)), W)
         # two hanging ends with fringe
         sp = s.B.idx['spine02']
@@ -541,15 +541,15 @@ class Tailor:
         def rad(D): return s.cast(hm, np.repeat(c[None], len(D), 0), D)
         # skull radius map
         na, ne = 72, 40; A = np.linspace(-np.pi, np.pi, na, endpoint=False); E = np.linspace(-1.15, np.pi / 2, ne); M = np.array([rad(dirs(A, np.full(na, e))) for e in E]); M = gaussian_filter(M, (1.2, 1.5), mode=('nearest', 'wrap')); from scipy.interpolate import RegularGridInterpolator; I = RegularGridInterpolator((E, np.r_[A, np.pi]), np.c_[M, M[:, 0]], bounds_error=False, fill_value=None)
-        R = lambda D: I(np.c_[np.arcsin(np.clip(D[:, 1], -1, 1)), np.arctan2(D[:, 0], D[:, 2])]); HL = dict(bob=[.62, .58, .30, .02, -.18, -.50, -.62], tail=[.66, .62, .36, .05, -.16, -.46, -.55], bun=[.62, .59, .40, .08, -.14, -.42, -.50], slick=[.60, .66, .44, .06, -.16, -.46, -.55], sides=[1.2, 1.2, .6, .05, -.16, -.46, -.55], crop=[.72, .70, .42, .05, -.16, -.44, -.52])[style]; hl = lambda az: np.interp(np.abs(az), [0, .5, .95, 1.25, 1.6, 2.2, np.pi], HL); hh = lambda az: np.interp(np.abs(az), [0, 1.0, 1.35, 2.0, np.pi], [.0, .30, .42, .48, .52]) if style == 'sides' else 0 * az + np.pi / 2 - .001  # hairline elevation
+        R = lambda D: I(np.c_[np.arcsin(np.clip(D[:, 1], -1, 1)), np.arctan2(D[:, 0], D[:, 2])]); HL = dict(wavy=[.66, .63, .38, .06, -.16, -.50, -.62], bob=[.62, .58, .30, .02, -.18, -.50, -.62], tail=[.66, .62, .36, .05, -.16, -.46, -.55], bun=[.62, .59, .40, .08, -.14, -.42, -.50], slick=[.60, .66, .44, .06, -.16, -.46, -.55], sides=[1.2, 1.2, .6, .05, -.16, -.46, -.55], crop=[.72, .70, .42, .05, -.16, -.44, -.52])[style]; hl = lambda az: np.interp(np.abs(az), [0, .5, .95, 1.25, 1.6, 2.2, np.pi], HL); hh = lambda az: np.interp(np.abs(az), [0, 1.0, 1.35, 2.0, np.pi], [.0, .30, .42, .48, .52]) if style == 'sides' else 0 * az + np.pi / 2 - .001  # hairline elevation
         # cap
         nv = 22; a = np.linspace(-np.pi, np.pi, na, endpoint=False); V = []
         for t in np.linspace(0, 1, nv): e = np.minimum(hl(a), hh(a)) * (1 - t) + hh(a) * t; D = dirs(a, e); V.append(c + D * (R(D) + (.006 + .006 * t if style != 'sides' else np.where(hl(a) < hh(a), .005 * np.sin(np.pi * min(1, t + .1)) - .003 * (t > .95), -.010)))[:, None])
         V = np.concatenate(V); p = s.add('haircap', 'hair', V, orient(V, grid_f(na, nv, True), V - c), np.repeat(hw[None], len(V), 0), tone=.78); p.center = c; p.hair = np.c_[np.tile(np.abs((np.arange(na) % 8) - 4) / 4, nv), np.repeat(np.linspace(0, 1, nv), na)]
         r0 = np.random.default_rng(21); part = np.array([.030, 0, 0]); s.guides = []; s.skull = dict(c=c, el=[-1.15, np.pi / 2], r=M)
         def guide(P, width, free, kind, layer): # one lock: a curve, how wide it is, and how freely each point of it moves (0 = lies on the scalp, 1 = hangs)
-            P = np.asarray(P); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; u = np.linspace(0, d[-1], NODES); f = np.broadcast_to(np.asarray(free, float), len(P)); s.guides.append(dict(p=np.stack([np.interp(u, d, P[:, k]) for k in range(3)], 1), free=np.interp(u, d, f).clip(0, 1), width=width, tone=r0.uniform(.88, 1.12) * (.86 + 12 * min(layer, .018)), kind=kind))
-        hem = lambda q: eyeY - .172 - .10 * max(0, q[2] - c[2]) + r0.uniform(-.0035, .0035)  # a bob is cut in one line, a little longer towards the face
+            P = np.asarray(P); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; u = np.linspace(0, d[-1], 14 if style == 'wavy' else NODES); f = np.broadcast_to(np.asarray(free, float), len(P)); s.guides.append(dict(p=np.stack([np.interp(u, d, P[:, k]) for k in range(3)], 1), free=np.interp(u, d, f).clip(0, 1), width=width, layer=layer, tone=r0.uniform(.88, 1.12) * (.86 + 12 * min(layer, .018)), kind=kind))
+        hem = lambda q: eyeY - .172 - .10 * max(0, q[2] - c[2]) + .052 * sstep(c[2] - .005, c[2] - .075, q[2]) + r0.uniform(-.0035, .0035)  # a bob is cut in one line, short at the nape and longer towards the face
         brow = lambda x: eyeY + np.interp(abs(x + .004), [0, .030, .050, .064, .074], [.036, .032, .023, .008, -.020]) + r0.uniform(-.006, .005)  # and so is the fringe, just above the eyebrows
         def clump(az, el, length, width, layer, kind):
             D = dirs(np.array([az]), np.array([el])); p = c + D[0] * (R(D)[0] + .004); px = p[0] - part[0]; n = D[0]; 
@@ -573,7 +573,39 @@ class Tailor:
                 q = c + rel / l * mn if l < mn or l > mn + .006 else q; P.append(q)
                 if stop is not None and np.linalg.norm(q - stop) < .034: break
             if len(P) > 4: rib(gaussian_filter1d(np.array(P), 1.0, axis=0, mode='nearest'), width)
-        if style == 'bob':
+        def wave(az, el, length, width, layer, amp=.009, lam=.060, stop=None, kind='side'):
+            """A lock of loose waves: combed away from a deep side parting, over the brow on one side and off the face on the other, then down."""
+            D = dirs(np.array([az]), np.array([el]))[0]; p = c + D * (R(D[None])[0] + .004); big = p[0] > c[0] + part[0] * (1 - sstep(1.6, 2.4, abs(az))); front = sstep(1.5, .5, abs(az)); st = .010; P = [p]
+            d = np.array([1., .10, .30 * front - .25 * (1 - front)]) if big else np.array([-1., -.10, -.12]); d = d * [1 - .85 * sstep(1.7, 2.7, abs(az)), 1, 1] + [0, -.6 * sstep(1.5, 2.4, abs(az)) - 1.2 * sstep(.45, .0, el), 0]; d = norm(d - D * (d @ D)); d = norm(d + D * (.26 * sstep(.5, 1.1, el) + .08))
+            for k in range(int(length / st)):
+                q = P[-1]; out = norm((q - c) * [1, 0, 1]); low = sstep(eyeY + .02, eyeY - .10, q[1]); d = norm(d * .74 + np.array([0, -1., 0]) * (.20 + .16 * min(1, k * st / .10)) + out * .055 * low + r0.normal(0, .02, 3)); q = q + d * st
+                rel = q - c; l = np.linalg.norm(rel); mn = R((rel / l)[None])[0] + layer * (.55 + .60 * np.sin(np.pi * min(1, (k + 2) * st / .16))) + .006 * low; mn = max(mn, .078) if q[1] < eyeY - .07 else mn; q = c + rel / l * mn if l < mn else q
+                if q[2] > c[2] + .02 and kind == 'side':  # it frames the face and stays off it
+                    x = np.interp(q[1] - eyeY, [-.10, -.05, .0, .035, .065, .095], [.056, .061, .063, .050, .016, -.2]) if q[0] > c[0] else np.interp(q[1] - eyeY, [-.10, -.05, .0, .04, .075, .10], [.056, .060, .063, .064, .054, -.2]); sg = 1 if q[0] > c[0] else -1
+                    if abs(q[0]) < x: q[0] = sg * (abs(q[0]) + min(.011, x - abs(q[0])))
+                if stop is not None and q[1] < stop: break
+                P.append(q)
+            if len(P) < 6: return
+            P = gaussian_filter1d(np.array(P), 1.1, axis=0, mode='nearest'); S = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; T = norm(np.gradient(P, axis=0)); o = norm((P - c) * [1, .3, 1]); o = norm(o - T * (o * T).sum(1)[:, None]); sd = np.cross(T, o)
+            ph = 2 * np.pi * S / (lam * r0.uniform(.9, 1.15)) + 1.6 * np.sin(az * 2.5) + r0.uniform(-.6, .6); a = amp * sstep(.03, .13, S) * r0.uniform(.75, 1.25); e = sstep(S[-1] - .05, S[-1], S) ** 2; P = P + sd * (a * np.sin(ph) + e * r0.uniform(-.016, .016))[:, None] + o * (a * .75 * (1 + np.cos(ph)) + e * r0.uniform(-.002, .024))[:, None]
+            t = np.linspace(0, 1, len(P)); hang = sstep(eyeY + .075, eyeY - .045, P[:, 1]); guide(P, width, .14 * t + .25 * t * layer / .02 + .60 * hang * t ** .7 if kind == 'side' else .30 * t ** 1.3, kind, layer)
+        if style == 'wavy':
+            part[0] = -.032; end = lambda az: eyeY - .146 + .006 * sstep(2.0, 2.9, abs(az)) - .020 * (az > 0) * sstep(2.4, 1.6, az) + r0.uniform(-.018, .018)
+            for e0, n, ln, wd, ly in ((-.45, 34, .12, .0090, .003), (-.15, 40, .18, .0090, .005), (.15, 42, .23, .0085, .0075), (.45, 46, .27, .0080, .010), (.78, 46, .31, .0078, .0125), (1.05, 38, .34, .0078, .015), (1.28, 26, .36, .0078, .017)):
+                for k in range(n):
+                    az = -np.pi + 2 * np.pi * (k + r0.uniform(-.35, .35)) / n; el = max(e0 + r0.uniform(-.07, .07), hl(az) + .02)
+                    if abs(az) < 1.15 and e0 < .7: continue
+                    wave(az, el, ln * 1.1, wd * r0.uniform(.85, 1.2), ly, .0105 * (.6 + .4 * (ly > .007)), .088, end(az))
+            for x in np.linspace(-.30, 1.15, 26): wave(x + r0.uniform(-.02, .02), hl(x) + r0.uniform(.02, .10), .34, .0085 * r0.uniform(.85, 1.15), .008 + .010 * r0.random(), .011, .090, end(1.))  # what sweeps over the brow
+            for x in np.linspace(-1.2, -.42, 14): wave(x + r0.uniform(-.02, .02), hl(x) + r0.uniform(.02, .10), .30, .0085, .006 + .007 * r0.random(), .010, .086, end(-1.))
+            for x in np.linspace(-1.36, -1.0, 12): wave(x, min(.42, hl(x) + .06 + .2 * r0.random()), .26, .0085, .006 + .008 * r0.random(), .009, .086, end(-1.))  # in front of the ear
+            for q, x in enumerate(np.linspace(np.pi - .62, np.pi + .62, 30)): wave((x + np.pi) % (2 * np.pi) - np.pi, (.10, .45, .80)[q % 3], .34, .0092, (.007, .011, .015)[q % 3], .008, .088, end(3.) + .004)  # enough of it at the nape
+            for x in np.linspace(-1.27, -1.08, 7):  # and what hangs down along the cheek
+                a = hl(x) - .02 + .10 * r0.random(); El = np.linspace(a, -.62, 11); D = dirs(np.linspace(x, x - .10, 11), El); Q = c + D * (R(D) + .007 + .008 * np.sin(np.linspace(0, np.pi, 11)))[:, None]; n = max(2, int((Q[-1, 1] - end(-1.)) / .012)); Q = np.r_[Q, Q[-1] + np.arange(1, n + 1)[:, None] * [-.0012, -.012, 0]]; f = np.linspace(0, 1, len(Q)); w0 = r0.uniform(0, 6)
+                Q[:, 0] += -.0045 * f * (1 + np.sin(f * 11 + w0)); Q[:, 2] += .007 * f * np.cos(f * 11 + w0); guide(Q, .0080, .10 * f + .55 * sstep(eyeY + .06, eyeY - .06, Q[:, 1]) * f ** .7, 'side', .010)
+            for a0, a1, y, w in ((-.24, .16, .030, .0040), (-.16, .30, .020, .0050), (-.08, .40, .026, .0045), (.02, .50, .012, .0050), (.12, .58, .018, .0045)):  # loose strands across the forehead
+                t = np.linspace(0, 1, 16); e1 = np.arcsin(np.clip((eyeY + y - c[1]) / .105, -1, 1)); A = a0 + (a1 - a0) * (t ** 1.2 + .10 * np.sin(t * 5.5)); El = (hl(a0) + .03) * (1 - t) + e1 * t; D = dirs(A, El); guide(c + D * (R(D) + .004 + .010 * np.sin(np.pi * t ** .8) + .003 * t)[:, None], w, .22 * t ** 1.5, 'fringe', .010)
+        elif style == 'bob':
             for ring, (e0, n, ln, wd, ly) in enumerate([(-.45, 34, .085, .009, .005), (-.15, 40, .135, .009, .008), (.15, 42, .180, .0095, .011), (.45, 42, .215, .010, .014), (.78, 38, .245, .010, .0165), (1.05, 30, .270, .0105, .0185)]):
                 for k in range(n):
                     az = -np.pi + 2 * np.pi * (k + .5 * (ring % 2) + r0.uniform(-.3, .3)) / n; el = max(e0 + r0.uniform(-.06, .06), hl(az) + .03)

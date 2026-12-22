@@ -17,7 +17,7 @@ def person(name, **k):
 
 @person('iris', spec=None)
 def iris(T):
-    T.skin(); T.sweater(); T.trousers(); T.coat(straight=.92); T.scarf(); T.boots(); T.face(); T.hair('bob'); T.jewels()
+    T.skin(); T.sweater(); T.trousers(); T.coat(straight=.92); T.scarf(); T.boots(); T.face(); T.hair('wavy'); T.jewels()
 
 @person('lia', spec=dict(lowres=True, legmat='skin', **shape('female', dict(caucasian=.35, african=.45, asian=.2), 0, extra=[('minheight', .25), ('head/head-round', .35), ('nose/nose-scale-horiz-decr', .2), ('nose/nose-point-up', .35), ('nose/nose-scale-depth-decr', .2), ('mouth/mouth-upperlip-volume-incr', .3), ('mouth/mouth-lowerlip-volume-incr', .3), ('mouth/mouth-angles-up', .3), ('breast/female-young-averagemuscle-averageweight-mincup-averagefirmness', .4)], lr=[('eyes/@-eye-scale-incr', .8), ('eyes/@-eye-height2-incr', .3), ('cheek/@-cheek-volume-incr', .3)])))
 def lia(T):

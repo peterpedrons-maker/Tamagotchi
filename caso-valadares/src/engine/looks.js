@@ -8,7 +8,7 @@ const base = {
 };
 // face: [blush, shaved beard, eyeshadow], lip: colour and strength, iris: eye colour
 export const LOOKS = {
-  iris: { face: [.55, 0, .16, 0], lip: [.70, .24, .24, .60], iris: [.40, .52, .66], leather: [.34, 0, 11, .8] },
+  iris: { hair: [.26, 0, 11, .60], brow: [.24, 0, 11, 0], face: [.55, 0, .16, 0], lip: [.70, .24, .24, .60], iris: [.40, .52, .66], leather: [.34, 0, 11, .8] },
   lia: { face: [.80, 0, .10, 0], lip: [.80, .32, .30, .55], iris: [.46, .30, .14], skin: [.97, 0, 9, .08], hair: [.46, 0, 17, .45], brow: [.28, 0, 17, 0], coat: [.78, W.knit, 5, 0], trim: [.70, W.knit, 5, 0], skirt: [.60, W.tartan, 4, 0], tie: [.55, W.satin, 2, .5], leather: [.40, 0, 3, .8] },
   celeste: { face: [.60, 0, .34, 0], lip: [.74, .12, .20, .80], iris: [.36, .56, .54], hair: [.86, 0, 13, .35], brow: [.45, 0, 13, 0], dress: [.60, W.velvet, 3, .3], skirt: [.60, W.velvet, 3, .3], satin: [.62, W.satin, 3, 1.], leather: [.40, 0, 3, .8] },
   otavio: { face: [.75, .60, 0, 0], lip: [.72, .36, .32, .40], iris: [.40, .46, .24], hair: [.50, 0, 11, .8], brow: [.36, 0, 11, 0], whisker: [.46, 0, 11, .3], coat: [.95, W.twill, 6, 0], trim: [.9, W.twill, 6, 0], satin: [.86, W.satin, 6, .5], trousers: [.42, W.twill, 14, 0], tie: [.40, W.satin, 3, .8] },
