@@ -30,6 +30,7 @@ Os arquivos de `src/gen/` são gerados por `tools/` (Python: numpy, scipy, sciki
 - `pics.cjs`: tira as fotos e retratos da família dentro do próprio jogo (com `vite preview --port 4196` rodando).
 - `shades.cjs`: recorta as silhuetas da família para as janelas do título.
 - `thumbs.cjs`: miniaturas dos itens, pessoas e cômodos para os menus. Rode depois de `pics.cjs` e de um novo build.
+- `plans.cjs`: fotografa cada cômodo de cima para o mapa (`src/gen/plans.js`). Rode depois de mudar um cenário e de um novo build. A posição de cada cômodo na casa está em `src/ui/plan.js`.
 
 ## Publicar
 `npm run build` gera a pasta `dist/`, um site estático que roda em qualquer endereço, inclusive no GitHub Pages. `public/app.webmanifest`, os ícones e `sw.js` deixam o jogo ser instalado na tela inicial do celular e abrir sem internet depois da primeira vez.

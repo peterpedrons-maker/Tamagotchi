@@ -3,6 +3,8 @@
 import { META, DATA } from '../gen/solids.js';
 import { unpack } from './unpack.js';
 export const BODY = .20, PERSON = .24, REACH = BODY + .015; let blob = null;
+/** the raw field of a room, for drawing it */
+export async function outline(name) { const M = META[name], buf = await (blob ||= unpack(DATA)); return { M, D: new Int8Array(buf, M.d, M.w * M.h) }; }
 export async function loadNav(name) {
   const M = META[name]; if (!M) return null; const buf = await (blob ||= unpack(DATA)), D = new Int8Array(buf, M.d, M.w * M.h), K = new Uint8Array(buf, M.k, M.w * M.h), c = M.cell, at = (i, j) => i < 0 || j < 0 || i >= M.w || j >= M.h ? -127 : D[j * M.w + i];
   const wall = (x, z) => { const u = (x - M.x) / c - .5, v = (z - M.z) / c - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j; return ((at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b) / 100; };

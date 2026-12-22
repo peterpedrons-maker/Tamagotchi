@@ -10,6 +10,7 @@ import { createCoat } from './ui/coat.js';
 import { createMotes } from './ui/motes.js';
 import { createHands } from './hands.js';
 import { createMenus } from './ui/menus.js';
+import { createPlan } from './ui/plan.js';
 import { createPrizes } from './ui/prizes.js';
 import { createShades, holdUmbrella } from './engine/shades.js';
 
@@ -20,9 +21,9 @@ const S = createSound(); let W, prizes; onClick(() => S.click());
 let G = blank(C.start); const save = () => { caseFile.set(G); prizes?.check(G); };
 const has = id => G.clues.includes(id) || G.notes.includes(id), entry = id => C.clues[id] || C.notes[id], ready = id => !C.clues[id]?.after || G.done[id], name = id => { const e = entry(id); return G.done[id] && e.item || e.title; };
 // what the bag, the menus and this file share
-const X = { C, S, calm: calm || still, has, entry, ready, name, save, toast, overlay, goal, get G() { return G; }, get W() { return W; }, get state() { return state; }, begin: f => begin(f), title: () => title(), travel: r => travel(r), bagBack() { state = 'walk'; }, wear: on => wear(on) };
+const X = { C, S, calm: calm || still, has, entry, ready, name, save, toast, overlay, goal, get G() { return G; }, get W() { return W; }, get state() { return state; }, begin: f => begin(f), title: () => title(), travel: r => travel(r), walkTo: (r, at, who) => walkTo(r, at, who), bagBack() { state = 'walk'; }, wear: on => wear(on) };
 const motes = X.motes = createMotes(calm || still);
-const bag = X.bag = createCoat(X); prizes = X.prizes = createPrizes(X); const menus = createMenus(X);
+const bag = X.bag = createCoat(X); prizes = X.prizes = createPrizes(X); const menus = createMenus(X), plan = createPlan(X);
 let toastT; function toast(t, id) { const T = $('toast'); T.replaceChildren(...(id ? [bag.thumb(id)] : []), el('span', '', t)); T.classList.toggle('pic', !!id); T.onclick = id && C.clues[id] ? () => { if (state === 'walk' && !busy) { T.hidden = true; bag.exam(id, G.clues, null); } } : null; T.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { T.hidden = true; }, 3600); }
 const badge = () => { const n = bag.fresh(); $('badge').hidden = !n; $('badge').textContent = n; };
 function gain(kind, id, quiet) { if (!id || G[kind].includes(id)) return false; G[kind].push(id); save(); badge(); if (!quiet) { toast((kind === 'clues' ? 'Nova prova: ' : 'Anotado: ') + name(id), id); S.found(kind === 'clues'); } return true; }
@@ -71,8 +72,12 @@ function use(t) {
 async function travel(to, opt = {}) {
   if (busy) return; busy = true; const from = W.room?.name; HUD(false); if (umbrella) rain(false); closePanel(); hands.left(); S.fx(from && from !== 'fachada' ? 'porta' : 'portasai', { v: .9 }); await dark(true); const slow = setTimeout(() => loading(to), 450);
   try { await W.enter(to, { from, done: G.done, ...opt }); } catch (e) { console.error(e); clearTimeout(slow); $('load').hidden = true; busy = false; dark(false); toast('Não consegui abrir este cômodo. Tente de novo.'); if (W.room && from !== 'fachada') walkMode(); return; }
-  clearTimeout(slow); $('load').hidden = true; W.going = null; if (!opt.stage) { S.room(to); S.cast(...W.people.filter(p => C.people[p.id] && p.pose !== 'sleep').map(p => p.id)); } G.room = to; if (!opt.stage) save(); taken(); busy = false; dark(false); if (!opt.stage) { walkMode(); banner(C.rooms[to]); } preload();
+  clearTimeout(slow); $('load').hidden = true; W.going = null; if (!opt.stage) { S.room(to); S.cast(...W.people.filter(p => C.people[p.id] && p.pose !== 'sleep').map(p => p.id)); } G.room = to; if (!opt.stage) { if (!G.rooms.includes(to)) G.rooms.push(to); save(); } taken(); busy = false; dark(false); if (!opt.stage) { walkMode(); banner(C.rooms[to]); } preload();
 }
+/** From the map: go to a room, then walk to a point of it or up to someone. */
+async function walkTo(room, at, who) { if (W.room?.name !== room) await travel(room); if (state !== 'walk' || busy) return; const t = who && targets.find(t => t.kind === 'talk' && t.id === who); if (t) use(t); else if (at) { W.going = null; W.goTo(...at); } }
+/** The red thread on the map: where she has walked, every half metre or so. */
+function thread() { const r = G.rooms.indexOf(W.room.name), p = W.player.root.position, T = G.trail, l = T[T.length - 1], x = Math.round(p.x * 100), z = Math.round(p.z * 100); if (r < 0 || W.room.name === 'fachada' || l && l[0] === r && Math.hypot(l[1] - x, l[2] - z) < 45) return; T.push([r, x, z]); if (T.length > 220) T.shift(); }
 function loading(to) { const t = C.tips[Math.floor(Math.random() * C.tips.length)]; $('load').replaceChildren(...(to ? [pic('rooms', to, 'bg')] : []), el('div', 'in', emblem(), el('h2', '', to ? C.rooms[to] : C.title), el('i', 'bar', el('b')), el('p', '', t))); progress(loaded); $('load').hidden = false; }
 let loaded = 0; const progress = f => { loaded = f; const b = document.querySelector('#load .bar b'); if (b) b.style.width = Math.round(12 + 88 * f) + '%'; };
 const cine = on => document.body.classList.toggle('cine', on);
@@ -221,7 +226,7 @@ let orbit = 0; function titleCam(dt) { orbit += dt; const s = calm ? 0 : Math.si
 /** the chapter's title card; a tap moves on */
 const card = () => new Promise(done => { const K = $('card'); K.replaceChildren(el('div', 'in', emblem(), el('p', 'n', C.chapter), el('h2', '', C.title), el('p', 'd', 'Minas Gerais, 1957'))); K.hidden = false; let end = () => { end = () => 0; K.classList.add('off'); setTimeout(() => { K.hidden = true; K.classList.remove('off'); done(); }, calm ? 0 : 420); }; K.onclick = () => end(); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => end(), 3400))); });
 async function begin(fresh) {
-  if (busy) return; S.start(); wide.enter(); S.fx('novocaso', { v: .8, jitter: 0 }); const old = caseFile.get(); $('title').hidden = true; if (!fresh && old?.began && !old.solved) { G = { ...blank(C.start), ...old }; const r = G.room === 'fachada' ? C.start : G.room; return travel(r); }
+  if (busy) return; S.start(); wide.enter(); S.fx('novocaso', { v: .8, jitter: 0 }); const old = caseFile.get(); $('title').hidden = true; if (!fresh && old?.began && !old.solved) { G = { ...blank(C.start), ...old }; if (!old.rooms) G.rooms = [...new Set(['hall', ...G.clues.map(k => C.clues[k]?.room), ...G.met.map(w => C.at[w])])].filter(Boolean); const r = G.room === 'fachada' ? C.start : G.room; return travel(r); }
   G = blank(C.start); lastGoal = ''; W.resetParts(); state = 'intro'; S.cast('abertura'); if (!still) await card(); S.near(true); cine(true); let i = 0; const shots = [[[-2.6, 1.0, 10], [0, 3.6, -3], 44], [[3.4, 2.2, 3.6], [-.6, 3.1, -4], 46], [[1.25, 1.55, 3.0], [.3, 1.35, 4.1], 32], [[-.75, 1.62, 5.9], [.7, 2.2, -4], 46]];
   const next = () => { if (i >= C.intro.length) { G.began = true; save(); cine(false); return travel(C.start, { from: null, at: [.4, 3.3, Math.PI] }).then(() => { $('hint').textContent = W.coarse ? 'Use o direcional para andar, arraste para olhar em volta e toque nos símbolos.' : 'Ande com WASD ou clique no chão. Arraste para olhar em volta e clique nos símbolos.'; $('hint').hidden = false; setTimeout(() => { $('hint').hidden = true; }, 11000); }); } const [e, l, f] = shots[i]; const dur = S.speak('narra', C.intro[i]); panel(i ? '' : C.chapter, i ? '' : C.title, C.intro[i++], [btn(i === C.intro.length ? 'Entrar no casarão' : 'Continuar', next, 'go', i === C.intro.length ? 'door' : 'next'), ...(i === 1 ? [btn('Pular', () => { i = C.intro.length; next(); }, 'half')] : [])], null, dur); W.cam.shot(new V3(...e), new V3(...l), f, lift(), 1.4); }; next();
 }
@@ -229,11 +234,11 @@ async function begin(fresh) {
 // ---------- input ----------
 const keys = new Set(), stick = { x: 0, y: 0, id: null };
 addEventListener('keydown', e => {
-  if (e.code === 'Escape') { if (bag.busy) return; if (menus.isOpen) menus.esc(); else if (state === 'bag' || state === 'exam') bag.esc(); else if (state === 'map') menus.leaveMap(); else if (state === 'look' || state === 'talk') { W.people.forEach(p => p.pose !== 'sleep' && p.actor.mo.express('neutral')); walkMode(); } else if (state === 'walk' && !busy) menus.pause(); return; }
+  if (e.code === 'Escape') { if (bag.busy) return; if (menus.isOpen) menus.esc(); else if (state === 'bag' || state === 'exam') bag.esc(); else if (state === 'map') plan.esc(); else if (state === 'look' || state === 'talk') { W.people.forEach(p => p.pose !== 'sleep' && p.actor.mo.express('neutral')); walkMode(); } else if (state === 'walk' && !busy) menus.pause(); return; }
   if (e.ctrlKey || e.metaKey || menus.isOpen) return; if (state === 'exam') { const d = { ArrowLeft: [-26, 0], ArrowRight: [26, 0], ArrowUp: [0, -26], ArrowDown: [0, 26] }[e.code]; if (d && e.target.tagName !== 'INPUT') { e.preventDefault(); W.studio.drag(...d); } if (e.code === 'Equal' || e.code === 'NumpadAdd') W.studio.zoom(1.2); if (e.code === 'Minus' || e.code === 'NumpadSubtract') W.studio.zoom(1 / 1.2); if (!(e.code === 'Enter' && e.target.tagName === 'BUTTON')) bag.hand.key(e.code); return; }
   if (state === 'look') { if (!(e.code === 'Enter' && e.target.tagName === 'BUTTON') && hands.key(e.code)) e.preventDefault(); return; }
-  if (e.code === 'KeyM' && state === 'bag' && $('reveal').hidden) return void bag.hide(); if (e.code === 'KeyN' && state === 'map') return menus.leaveMap(); if (state !== 'walk') return; keys.add(e.code); if (/Arrow|Space/.test(e.code) && !(e.code === 'Space' && e.target.tagName === 'BUTTON')) e.preventDefault(); if (e.repeat || busy) return;
-  if (e.code === 'KeyE') { const t = nearest(); if (t) use(t); } if (e.code === 'KeyM' || e.code === 'KeyC') bag.show(); if (e.code === 'KeyN') menus.map();
+  if (e.code === 'KeyM' && state === 'bag' && $('reveal').hidden) return void bag.hide(); if (e.code === 'KeyN' && state === 'map') return plan.close(); if (state !== 'walk') return; keys.add(e.code); if (/Arrow|Space/.test(e.code) && !(e.code === 'Space' && e.target.tagName === 'BUTTON')) e.preventDefault(); if (e.repeat || busy) return;
+  if (e.code === 'KeyE') { const t = nearest(); if (t) use(t); } if (e.code === 'KeyM' || e.code === 'KeyC') bag.show(); if (e.code === 'KeyN') plan.show();
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 const pad = $('stick'), knob = pad.firstElementChild, moveStick = e => { if (e.pointerId !== stick.id) return; const r = pad.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / (R * .7), y = (e.clientY - r.top - R) / (R * .7); const l = Math.hypot(x, y); stick.x = x; stick.y = -y; if (l > 1.5) { stick.x *= 1.5 / l; stick.y *= 1.5 / l; } const k = Math.min(1, l) / (l || 1); knob.style.transform = `translate(${x * k * R * .56}px, ${y * k * R * .56}px)`; };
@@ -244,7 +249,7 @@ canvas.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if
 const up = e => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); pinch = 0; if (!pts.size) W.dragging = false; const tap = e.type === 'pointerup' && travelled < 8; if (p && !pts.size && state === 'look') return hands.up(e.clientX, e.clientY, tap); if (p && !pts.size && state === 'exam') return bag.hand.up(e.clientX, e.clientY, tap); if (e.type === 'pointerup' && p && travelled < 8 && state === 'walk' && !busy) { const g = W.ground(e.clientX, e.clientY); if (g) { W.going = null; if (W.goTo(...g)) { const k = $('ping'); pingAt = [...W.path.at(-1)]; k.getAnimations().forEach(a => a.cancel()); k.animate([{ opacity: 1, scale: .4 }, { opacity: 0, scale: 1.6 }], { duration: calm ? 1 : 700 }); } } } };
 let pingAt = null; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('contextmenu', e => e.preventDefault()); canvas.addEventListener('wheel', e => { e.preventDefault(); const z = Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * .0014); if (state === 'walk') W.cam.zoom(z); else if (state === 'exam') W.studio.zoom(1 / z); }, { passive: false });
 canvas.addEventListener('dblclick', () => { if (state === 'exam') W.studio.reset(); });
-for (const [id, f] of [['bBag', () => bag.show()], ['bMap', () => menus.map()], ['bMenu', () => menus.pause()], ['goal', () => bag.show(G.ded.length ? 'conclusoes' : 'itens')]]) $(id).addEventListener('click', () => { if (state === 'walk' && !busy && !bag.busy) { S.click(); f(); } });
+for (const [id, f] of [['bBag', () => bag.show()], ['bMap', () => plan.show()], ['bMenu', () => menus.pause()], ['goal', () => bag.show(G.ded.length ? 'conclusoes' : 'itens')]]) $(id).addEventListener('click', () => { if (state === 'walk' && !busy && !bag.busy) { S.click(); f(); } });
 $('act').addEventListener('click', () => { const t = nearest(); if (t) use(t); });
 
 // ---------- frame ----------
@@ -253,7 +258,7 @@ let lastNear = null; function drawMarks() { const near = nearest(), p = W.player
 const hidden = () => !peek && ['bag', 'map', 'pause', 'news'].includes(state); // nothing moves behind a full screen
 function frame(dt) {
   fade += Math.sign(fadeTo - fade) * Math.min(Math.abs(fadeTo - fade), dt * 2.5); W.ink.mat.uniforms.fade.value = fade; S.tick(); motes.tick(dt); hands.tick(dt); if (state === 'exam') return bag.tick(dt); if (!W.room || hidden()) return; if (state === 'walk') G.time += dt; const k = c => keys.has(c) ? 1 : 0, on = state === 'walk' && !busy; W.input.x = on ? stick.x + k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') : 0; W.input.y = on ? stick.y + k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') : 0; W.input.run = keys.has('ShiftLeft') || keys.has('ShiftRight'); if (state !== 'walk') keys.clear();
-  if (umbrella && W.room.nodes.guarda_chuva) { shades.tick(dt); holdUmbrella(W.room.nodes.guarda_chuva, W.player, W.time()); } if (state === 'title') titleCam(dt); if (turnTo !== null && W.player) { const a = W.player, d = Math.atan2(Math.sin(turnTo - a.heading), Math.cos(turnTo - a.heading)); a.heading += d * (1 - Math.exp(-dt * 11)); moveCoat(dt); } W.tick(dt); chatter(dt); if (state === 'walk') drawMarks();
+  if (umbrella && W.room.nodes.guarda_chuva) { shades.tick(dt); holdUmbrella(W.room.nodes.guarda_chuva, W.player, W.time()); } if (state === 'title') titleCam(dt); if (turnTo !== null && W.player) { const a = W.player, d = Math.atan2(Math.sin(turnTo - a.heading), Math.cos(turnTo - a.heading)); a.heading += d * (1 - Math.exp(-dt * 11)); moveCoat(dt); } W.tick(dt); chatter(dt); if (state === 'walk') { drawMarks(); if (!busy) thread(); }
 }
 (async () => {
   try {
