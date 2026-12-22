@@ -5,7 +5,7 @@ import { options, saveOptions, best, caseFile } from '../save.js';
 export function createMenus(X) {
   const { C, S } = X, M = $('modal'); let stack = null;
   /** A framed window over a dimmed scene. */
-  function win(title, kids, onClose, cls = '') { const x = tool('close', 'Fechar', () => { hide(); onClose?.(); }, 'close'), box = el('div', 'window ' + cls, el('header', '', el('h2', '', title), x), el('div', 'body', ...kids)); M.replaceChildren(box); M.setAttribute('aria-label', title); M.hidden = false; stack = () => { hide(); onClose?.(); }; x.focus({ preventScroll: true }); return box; }
+  function win(title, kids, onClose, cls = '') { const x = tool('close', 'Fechar', () => { hide(); onClose?.(); }, 'close'), box = el('div', 'window ' + cls, el('header', '', el('h2', '', title), x), el('div', 'body', ...kids)); M.replaceChildren(box); M.setAttribute('aria-label', title); M.hidden = false; stack = () => { hide(); onClose?.(); }; x.focus({ preventScroll: true }); const b = box.lastChild, more = () => box.classList.toggle('more', b.scrollHeight - b.scrollTop - b.clientHeight > 14); b.onscroll = more; more(); return box; }
   const hide = () => { M.hidden = true; M.replaceChildren(); stack = null; };
 
   const apply = () => { S.volume((options.music / 10) ** 1.4 * 1.05, (options.fx / 10) ** 1.3 * 1.35, (options.voice / 10) ** 1.3 * 1.5); S.on = options.sound; X.W?.quality(options.quality); document.documentElement.classList.toggle('big', options.big); saveOptions(); };

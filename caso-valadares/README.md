@@ -24,6 +24,7 @@ npm run dev
 Os arquivos de `src/gen/` são gerados por `tools/` (Python: numpy, scipy, scikit-image, trimesh, embreex, shapely, mapbox_earcut).
 - `build_people.py [nomes]`: veste cada pessoa. As roupas passam por uma simulação de pano (`drape.py`) que as assenta sobre o corpo e apaga o que ficaria escondido por baixo. Precisa dos dados do MakeHuman.
 - `build_rooms.py [nomes]`: constrói os cômodos e calcula a luz.
+- `tools/stationery.py`: gera as molduras a nanquim e a fibra do papel da interface; o resultado fica nas variáveis CSS marcadas `stationery` em `index.html`.
 - `tools/build_solids.py`: gera `src/gen/solids.js`, o contorno de tudo em que a Íris pode esbarrar. Rode depois de mudar um cenário (leva segundos). O movimento usa isso em `src/engine/nav.js`.
 - `items.py`: os objetos do casaco e os pontos de detalhe de cada um (cômodo `itens`).
 - `doors.py`: abre o vão das portas, monta as folhas e a passagem que mostra o cômodo vizinho.
