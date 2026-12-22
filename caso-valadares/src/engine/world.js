@@ -1,0 +1,88 @@
+// The stage: renderer, rooms, people, player movement, moving parts, storm and camera.
+import * as THREE from 'three';
+import { createInk } from './ink.js';
+import { loadRoom } from './room.js';
+import { createActor } from './actor.js';
+import { createCamera } from './camera.js';
+import { route, nearestFree } from './nav.js';
+const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), D2R = Math.PI / 180, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+export function createWorld(canvas, calm) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.setClearColor(0, 0);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .04, 90), coarse = matchMedia('(pointer: coarse)').matches;
+  const shared = { time: { value: 0 }, flash: { value: 0 }, camPos: { value: camera.position }, cut: { value: new THREE.Vector4() }, torch: { value: new THREE.Vector4() } };
+  const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048); sun.shadow.bias = -.0008; sun.shadow.normalBias = .010; sun.shadow.radius = 3; Object.assign(sun.shadow.camera, { left: -2.3, right: 2.3, top: 2.3, bottom: -2.3, near: .3, far: 11 }); scene.add(sun, sun.target);
+  const ink = createInk(renderer), cam = createCamera(camera), rooms = {}, actors = {}, W = { renderer, scene, camera, shared, ink, cam, actors, rooms, room: null, people: [], player: null, mode: 'walk', path: [], input: { x: 0, y: 0, run: false }, onStep: null, onThunder: null, onDoor: null, coarse };
+
+  // ---------- picture size: whole device pixels per drawn pixel; slow phones get bigger ones ----------
+  let grain = 1.3, extra = 0, vw = 1, vh = 1, iw = 1, ih = 1; const dprOf = () => Math.min(devicePixelRatio || 1, 3);
+  W.resize = () => { vw = innerWidth; vh = innerHeight; const dpr = dprOf(), n = Math.max(1, Math.round(grain * dpr)) + extra; iw = Math.ceil(vw * dpr / n); ih = Math.ceil(vh * dpr / n); renderer.setPixelRatio(1); renderer.setSize(iw, ih, false); canvas.style.width = iw * n / dpr + 'px'; canvas.style.height = ih * n / dpr + 'px'; ink.resize(iw, ih); };
+  W.grain = v => { grain = v; W.resize(); }; let slow = 0; W.pace = dt => { slow = dt > .042 ? slow + dt : Math.max(0, slow - dt * .5); if (slow > 2.5 && extra < 2) { extra++; slow = 0; W.resize(); } };
+
+  // ---------- loading ----------
+  W.getRoom = n => rooms[n] || (rooms[n] = loadRoom(n, shared).then(r => { r.group.visible = false; scene.add(r.group); return r; }).catch(e => { delete rooms[n]; throw e; }));
+  W.getActor = n => actors[n] || (actors[n] = createActor(n, shared).then(a => { a.root.visible = false; scene.add(a.root); return a; }).catch(e => { delete actors[n]; throw e; }));
+
+  // ---------- movable parts ----------
+  const PARTS = {
+    quadro: [['quadro', 'rotation', 'y', -2.0, 0, 1.5], ['cofre_porta', 'rotation', 'y', -1.35, 1.2, 1.4]], relogio: [['relogio_porta', 'rotation', 'y', -1.75, 0, 1.4]],
+    vaso: [['terra', 'position', 'y', -.055, 0, 1.0], ['joia', 'position', 'y', .115, .8, 1.6], ['joia', 'rotation', 'y', 5.2, .8, 2.4]], joias: [['caixa_tampa', 'rotation', 'z', -1.75, 0, 1.2]],
+    gaveta: [['gaveta', 'position', 'z', -.30, 0, 1.2]], sonifero: [['tampa', 'position', 'y', .075, 0, .8], ['tampa', 'position', 'x', -.085, .5, .8], ['tampa', 'rotation', 'z', .55, .5, .8]],
+  }; const tweens = [];
+  const base = (o, k, x) => (o.userData.base ||= { position: o.position.clone(), rotation: o.rotation.clone() })[k][x];
+  W.act = (id, now) => { const R = W.room; for (const [n, k, x, v, d, t] of PARTS[id] || []) { const o = R.nodes[n]; if (!o) continue; const b = base(o, k, x); if (now) o[k][x] = b + v; else tweens.push({ o, k, x, a: b, b: b + v, t: -d, d: t }); } if (id === 'vaso') R.nodes.joia && (R.nodes.joia.visible = true); };
+  W.resetParts = () => { tweens.length = 0; for (const r of Object.values(W.loaded)) for (const o of Object.values(r.nodes)) { const b = o.userData.base; if (b) { o.position.copy(b.position); o.rotation.copy(b.rotation); } } }; W.loaded = {};
+
+  // ---------- entering a room ----------
+  let doorArmed = false; const tmp = new V3(), tmp2 = new V3();
+  W.enter = async (name, { from = null, at = null, stage = null, done = {} } = {}) => {
+    const R = await W.getRoom(name), cast = stage || R.META.people.filter(p => p.id !== 'iris'), people = await Promise.all(cast.map(async p => ({ ...p, actor: await W.getActor(p.id) }))), me = await W.getActor('iris');
+    if (W.room) W.room.group.visible = false; for (const p of W.people) p.actor.root.visible = false; W.room = R; W.loaded[name] = R; R.group.visible = true; W.people = people; W.player = me; W.path = []; doorArmed = false; if (R.nodes.joia) R.nodes.joia.visible = !!done.vaso;
+    for (const id of Object.keys(PARTS)) if (done[id]) W.act(id, true);
+    for (const p of people) { p.actor.setPose(p.pose); p.actor.place(p.at[0], 0, p.at[2], p.yaw * D2R); p.actor.speed = 0; p.actor.root.visible = true; p.actor.light(R.META.lights, 0); p.actor.mo.express(p.expr || (p.pose === 'sleep' ? 'sleep' : 'neutral')); }
+    const d = R.META.doors.find(d => d.to === from); let x = 0, z = 0, yaw = Math.PI; if (at) [x, z, yaw] = at; else if (d) { yaw = d.yaw * D2R; x = d.at[0] + Math.sin(yaw) * 1.55; z = d.at[2] + Math.cos(yaw) * 1.55; } const f = nearestFree(R.nav, x, z); if (f && name !== 'fachada') [x, z] = R.nav.xz(...f);
+    me.setPose('stand'); me.speed = 0; me.place(x, 0, z, yaw); me.light(R.META.lights, 0); me.root.visible = true; cam.s.yaw = yaw + Math.PI + .28; cam.s.pitch = .20; cam.s.want = cam.s.dist = vw < vh ? 3.0 : 2.8; ink.mat.uniforms.rainy.value = name === 'fachada' ? 1 : 0; W.mode = 'walk'; cam.walk();
+    for (let i = 0; i < 3; i++) for (const a of [me, ...people.map(p => p.actor)]) a.update(1 / 60, null); cam.update(1, me.root.position, R.META.size, vw, vh, name !== 'fachada'); cam.snap();
+  };
+
+  // ---------- movement ----------
+  W.goTo = (x, z, then) => { W.path = route(W.room.nav, [W.player.root.position.x, W.player.root.position.z], [x, z]); W.arrive = then || null; if (!W.path.length && then) { W.arrive = null; then(); } return W.path.length > 0; };
+  W.stop = () => { W.path = []; W.arrive = null; };
+  W.ground = (cx, cy) => { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(cx / vw * 2 - 1, 1 - cy / vh * 2), camera); const { origin: o, direction: d } = r.ray; if (d.y > -.02) return null; const t = -o.y / d.y; const S = W.room.META.size; const x = o.x + d.x * t, z = o.z + d.z * t; return t < 14 && Math.abs(x) < S[0] / 2 && Math.abs(z) < S[1] / 2 ? [x, z] : null; };
+  W.project = p => { tmp.set(...p).project(camera); return { x: (tmp.x + 1) / 2 * vw, y: (1 - tmp.y) / 2 * vh, ok: tmp.z < 1 && tmp.z > -1 }; };
+  let stepPhase = 0;
+  function move(dt) {
+    const a = W.player, p = a.root.position, nav = W.room.nav, I = W.input; let ix = I.x, iy = I.y, l = Math.hypot(ix, iy), dirX = 0, dirZ = 0, top = 0;
+    if (W.mode === 'walk' && l > .08) { W.stop(); const s = Math.sin(cam.s.yaw), c = Math.cos(cam.s.yaw); dirX = (ix * c - iy * s) / l; dirZ = (-ix * s - iy * c) / l; top = (I.run || l > 1.35) ? 2.9 : 1.35 * clamp(l, .5, 1); }
+    else if (W.mode === 'walk' && W.path.length) { const [tx, tz] = W.path[0]; let dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d < (W.path.length > 1 ? .16 : .07)) { W.path.shift(); if (!W.path.length) { const f = W.arrive; W.arrive = null; f?.(); } } else { dirX = dx / d; dirZ = dz / d; let rest = d; for (let i = 1; i < W.path.length; i++) rest += Math.hypot(W.path[i][0] - W.path[i - 1][0], W.path[i][1] - W.path[i - 1][1]); top = Math.min(rest > 3 ? 2.4 : 1.5, .35 + rest * 2.2); } }
+    let d = 0; if (top) { d = wrap(Math.atan2(dirX, dirZ) - a.heading); a.heading += d * (1 - Math.exp(-dt * (W.path.length ? 11 : 9))); } a.turn += (clamp(d, -1, 1) - a.turn) * (1 - Math.exp(-dt * 6));
+    a.speed += (top - a.speed) * (1 - Math.exp(-dt * (top > a.speed ? 5 : 9))); if (a.speed < .02) a.speed = 0; const v = a.speed * Math.max(.2, Math.cos(d)) * dt, h = a.heading; let nx = p.x + (W.path.length ? dirX : Math.sin(h)) * v, nz = p.z + (W.path.length ? dirZ : Math.cos(h)) * v;
+    for (const q of W.people) { const dx = nx - q.at[0], dz = nz - q.at[2], r = Math.hypot(dx, dz); if (r < .48 && q.pose !== 'sleep') { nx = q.at[0] + dx / r * .48; nz = q.at[2] + dz / r * .48; } }
+    const ok = (x, z) => nav.free(...nav.ij(x, z)); const x0 = p.x, z0 = p.z; if (v > 0) { if (ok(nx, nz)) p.set(nx, 0, nz); else if (ok(nx, p.z)) p.x = nx; else if (ok(p.x, nz)) p.z = nz; const real = Math.hypot(p.x - x0, p.z - z0) / dt; if (real < a.speed * .4) a.speed += (real - a.speed) * (1 - Math.exp(-dt * 12)); }
+    const ph = Math.floor(a.mo.state.phase * 2); if (ph !== stepPhase && a.speed > .4) W.onStep?.(); stepPhase = ph;
+    // camera drifts behind the player when nobody is steering it
+    if (top && !W.dragging && Date.now() - (W.dragAt || 0) > 900) cam.s.yaw += wrap(a.heading + Math.PI - cam.s.yaw) * (1 - Math.exp(-dt * (W.path.length ? 1.5 : .7))) * (Math.abs(wrap(a.heading + Math.PI - cam.s.yaw)) > 2.4 ? .15 : 1);
+    if (W.mode === 'walk') { let near = null; for (const D of W.room.META.doors) { const y = D.yaw * D2R, q = Math.hypot(p.x - D.at[0], p.z - D.at[2]); if (q < .62) near = D; } if (!near) doorArmed = true; else if (doorArmed && a.speed > .2 && !W.path.length) { doorArmed = false; W.onDoor?.(near.to); } }
+  }
+
+  // ---------- storm ----------
+  let bolt = 9, fl = 0; function storm(dt) { bolt -= dt; if (bolt < 0) { bolt = 14 + Math.random() * 18; fl = 1; setTimeout(() => W.onThunder?.(), 500 + Math.random() * 900); } fl = Math.max(0, fl - dt * 1.5); shared.flash.value = calm ? 0 : fl * fl * .8; ink.mat.uniforms.time.value = calm ? 1 : shared.time.value; ink.mat.uniforms.flash.value = shared.flash.value; }
+  W.flash = v => { fl = v; bolt = 60; };
+
+  // ---------- one tick ----------
+  const camD = new V3();
+  W.tick = dt => {
+    if (!W.room) return; const t = shared.time.value += dt; storm(dt); const a = W.player, L = W.room.META.lights, inside = W.room.name !== 'fachada';
+    if (W.room.name !== 'fachada') move(dt);
+    for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt; const u = clamp(w.t / w.d, 0, 1); w.o[w.k][w.x] = w.a + (w.b - w.a) * u * u * (3 - 2 * u); if (u >= 1) tweens.splice(i, 1); }
+    const tv = shared.torch.value; tv.w += ((W.mode === 'close' && W.torch ? .42 : 0) - tv.w) * (1 - Math.exp(-dt * 5)); if (W.torch) tv.set(W.torch[0], W.torch[1], W.torch[2], tv.w);
+    const tail = W.room.nodes.rabo; if (tail) tail.rotation.y = Math.sin(t * 1.3) * .16 + Math.sin(t * .4) * .1;
+    if (a.root.visible) { a.light(L, dt); a.update(dt, null); }
+    const eye = W.mode === 'talk' ? camera.position : a.head(tmp2.set(0, 0, 0)); for (const p of W.people) { const near = Math.hypot(p.at[0] - a.root.position.x, p.at[2] - a.root.position.z) < 3.2; p.actor.update(dt, p.pose === 'sleep' ? null : W.mode === 'talk' && p.actor === W.partner ? camera.position.clone() : near ? eye.clone() : null); }
+    cam.update(dt, a.root.position, W.room.META.size, vw, vh, inside); if (W.mode === 'walk') a.root.visible = camera.position.distanceTo(tmp.set(a.root.position.x, 1.45, a.root.position.z)) > .62 || !inside;
+    // shadows follow whoever matters now
+    const F = W.mode === 'talk' && W.partner ? W.partner : a; sun.target.position.set(F.root.position.x, .8, F.root.position.z); sun.position.copy(sun.target.position).addScaledVector(F.fig.own.keyDir.value, 5);
+    if (W.mode === 'walk' && inside) { const p = a.root.position; camD.set(p.x, .95, p.z); const depth = -tmp.copy(camD).applyMatrix4(camera.matrixWorldInverse).z; const s = W.project([p.x, .95, p.z]); shared.cut.value.set(s.x / vw * iw, (1 - s.y / vh) * ih, ih * .62 / Math.max(.6, depth) / Math.tan(camera.fov * D2R / 2) / 2 * 1.15, depth); } else shared.cut.value.w = 0;
+  };
+  W.render = () => ink.render(scene, camera); W.size = () => [vw, vh]; return W;
+}
