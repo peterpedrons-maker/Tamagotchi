@@ -4,6 +4,8 @@ from scipy.ndimage import binary_dilation, gaussian_filter, gaussian_filter1d
 from outfit import grid_f, vnormals, orient, norm, sstep
 MATS = ['plaster', 'paper', 'wood', 'darkwood', 'parquet', 'checker', 'stone', 'tile', 'rug', 'leather', 'velvet', 'cloth', 'metal', 'gold', 'iron', 'glass', 'book', 'tex', 'leaf', 'petal', 'soil', 'china', 'night', 'lamp', 'flame', 'water', 'lace', 'rubber', 'cat', 'eye', 'brick', 'roof', 'grass', 'cake', 'bottle', 'mirror', 'copper', 'ivory', 'ink', 'cobble', 'gem', 'runner', 'floral', 'balloon', 'damask', 'gilt', 'boiserie', 'planks', 'terracotta', 'azulejo', 'dye', 'straw', 'beam', 'ivy']
 rng = np.random.default_rng(11)
+SOFT = {'leaf', 'petal', 'ivy', 'lace', 'balloon'}    # she brushes past these
+FEEL = {**{m: 2 for m in ('leather', 'velvet', 'cloth', 'rug')}, **{m: 3 for m in ('iron', 'metal', 'copper', 'gold')}, **{m: 4 for m in ('stone', 'brick', 'plaster', 'terracotta', 'china', 'azulejo', 'tile', 'soil')}}    # bump sound: 1 wood, 2 cloth, 3 metal, 4 stone
 
 def Rm(rx=0, ry=0, rz=0):
     a, b, c = np.radians([rx, ry, rz]); X = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]); Y = np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]); Z = np.array([[np.cos(c), -np.sin(c), 0], [np.sin(c), np.cos(c), 0], [0, 0, 1]]); return Y @ X @ Z
@@ -191,13 +193,21 @@ class Room:
             if L['kind'] == 'warm': dist = np.linalg.norm(np.array(L['p']) - V, axis=1); warm += acc + .10 * L['power'] / (dist ** 2 + 1.6) * ao
             else: cool += acc
         return V, N, ao, warm, cool, occ
-    def walkgrid(s, cell=.08, pad=.24, out=8):
-        nx, nz = int(np.ceil(s.w / cell)) + 2 * out, int(np.ceil(s.d / cell)) + 2 * out; g = np.zeros((nz, nx), bool)
+    def outline(s, cell=.04, rad=.20, out=.64):
+        """What a walking body meets: signed distance to the nearest solid on a fine grid, and what that solid is made of.
+        Body height counts in full; things at head height (shelves, the stairs' underside) may come 10 cm closer. Leaves and
+        light are not solid: they are only marked, so they can rustle."""
+        from scipy.ndimage import distance_transform_edt as edt, label
+        nx, nz = int(np.ceil((s.w + 2 * out) / cell)), int(np.ceil((s.d + 2 * out) / cell)); g = np.zeros((3, nz, nx), bool); of = np.zeros((nz, nx), np.uint8); r = np.random.default_rng(5); u = r.random((60, 2)); f = u.sum(1) > 1; u[f] = 1 - u[f]; u = np.r_[u, [[0, 0], [1, 0], [0, 1], [.5, 0], [0, .5], [.5, .5]]]
         for p in s.parts:
-            if not p['walk'] or p['node'] == 'fx': continue
-            t = p['m'].v[p['m'].f]; t = t[(t[:, :, 1].max(1) > .10) & (t[:, :, 1].min(1) < 1.45)]
-            if not len(t): continue
-            n = 12; u = rng.random((n, 2)); u[u.sum(1) > 1] = 1 - u[u.sum(1) > 1]; u = np.r_[u, [[0, 0], [1, 0], [0, 1], [.5, .5], [.33, .33]]]; q = (t[:, None, 0] + (t[:, None, 1] - t[:, None, 0]) * u[None, :, :1] + (t[:, None, 2] - t[:, None, 0]) * u[None, :, 1:]).reshape(-1, 3); q = q[(q[:, 1] > .10) & (q[:, 1] < 1.45)]; i = np.floor((q[:, 0] + s.w / 2) / cell).astype(int) + out; j = np.floor((q[:, 2] + s.d / 2) / cell).astype(int) + out; ok = (i >= 0) & (i < nx) & (j >= 0) & (j < nz); g[j[ok], i[ok]] = True
-        r = int(round(pad / cell)); yy, xx = np.mgrid[-r:r + 1, -r:r + 1]; g[0] = g[-1] = True; g[:, 0] = g[:, -1] = True; g = binary_dilation(g, xx * xx + yy * yy <= r * r + .5)
-        from scipy.ndimage import label
-        lab, n = label(~g); inner = np.zeros_like(g); inner[out:-out, out:-out] = True; best = 1 + np.argmax([((lab == i) & inner).sum() for i in range(1, n + 1)]); return cell, (lab == best), out
+            mat = MATS[p['mat']]; soft = mat in SOFT
+            if p['node'] == 'fx' or mat == 'beam' or not p['walk'] and not soft: continue
+            t = p['m'].v[p['m'].f]; t = t[(t[:, :, 1].max(1) > .10) & (t[:, :, 1].min(1) < 1.72)]
+            for t in np.array_split(t, len(t) // 60000 + 1) if len(t) else ():
+                q = (t[:, None, 0] + (t[:, None, 1] - t[:, None, 0]) * u[None, :, :1] + (t[:, None, 2] - t[:, None, 0]) * u[None, :, 1:]).reshape(-1, 3); q = q[(q[:, 1] > .10) & (q[:, 1] < 1.72)]; i = ((q[:, 0] + s.w / 2 + out) / cell).astype(int); j = ((q[:, 2] + s.d / 2 + out) / cell).astype(int); ok = (i >= 0) & (i < nx) & (j >= 0) & (j < nz); i, j, y = i[ok], j[ok], q[ok, 1]; lay = np.full(len(i), 2) if soft else (y > 1.45).astype(int); g[lay, j, i] = True
+                if not soft: of[j, i] = FEEL.get(mat, 1)
+        for k in (0, 1): g[k, 0] = g[k, -1] = True; g[k, :, 0] = g[k, :, -1] = True
+        d = np.minimum(edt(~g[0]) * cell, edt(~g[1]) * cell + .10) - cell / 2
+        # only the part of the floor she can get to stays open: hollow furniture and shut nooks become solid
+        lab, n = label(d >= rad); mid = np.zeros_like(g[0]); e = int(out / cell) + 4; mid[e:-e, e:-e] = True; best = 1 + np.argmax([((lab == i) & mid).sum() for i in range(1, n + 1)]); room = edt(lab != best) * cell < rad; sd = edt(room) * cell - edt(~room) * cell
+        near = edt(~(g[0] | g[1]), return_distances=False, return_indices=True); return dict(cell=cell, w=nx, h=nz, x=-s.w / 2 - out, z=-s.d / 2 - out), np.clip(np.round(sd * 100), -127, 127).astype('i1'), (of[near[0], near[1]] | g[2] * 128).astype('u1')

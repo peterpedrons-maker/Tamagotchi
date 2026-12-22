@@ -7,6 +7,7 @@ const q1 = new Q(), q2 = new Q(), q3 = new Q(), e1 = new THREE.Euler();
 const lerpTab = (xs, ys, x) => { let i = 0; while (i < xs.length - 2 && x > xs[i + 1]) i++; const t = clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1), u = t * t * (3 - 2 * t); return mix(ys[i], ys[i + 1], u); };
 
 export function createMotion(ch) {
+  let jx = 0, jv = 0;
   const { B, rest, META, bones, kh } = ch; const L = {}, knuckle = {}, thumb = {};
   for (const s of ['L', 'R']) {
     const hip = rest('upperleg01.' + s), knee = rest('lowerleg01.' + s), ank = rest('foot.' + s), ball = rest('toe2-1.' + s);
@@ -94,14 +95,14 @@ export function createMotion(ch) {
 
   return {
     state: st,
-    setPose(p) { pose = p; clothReady = false; }, getPose: () => pose, express(e) { expr = e; }, /** Speak for some seconds; `src` tells what the mouth does, or null to mime. */ talk(sec, src = null) { talkT = sec; heard = src; }, resetCloth() { clothReady = false; hairReady = false; },
+    setPose(p) { pose = p; clothReady = false; }, getPose: () => pose, express(e) { expr = e; }, /** Speak for some seconds; `src` tells what the mouth does, or null to mime. */ talk(sec, src = null) { talkT = sec; heard = src; }, /** The body gives when it walks into something (0 to 1). */ jolt(k) { jv = -2.1 * k; }, resetCloth() { clothReady = false; hairReady = false; },
     /** speed in m/s; look = world point the eyes follow (or null) */
     update(dt, speed, look, turn, wind) {
       st.t += dt; const amt = ss(.02, .9, speed); st.move += (amt - st.move) * (1 - Math.exp(-dt * 9)); const rT = ss(1.7, 2.9, speed); st.run += (rT - st.run) * (1 - Math.exp(-dt * 6)); const m = st.move, r = st.run, cyc = mix(1.30, 2.35, r) * kh; if (m > .01) st.phase = (st.phase + speed / (cyc * Math.max(m, .35)) * dt) % 1; else st.phase = 0;
       const p = st.phase, c = Math.cos(TAU * p), s1 = Math.sin(TAU * p), c2 = Math.cos(TAU * 2 * p), idle = 1 - m; st.toeIdle = idle; const br = Math.sin(st.t * 1.55), sway = Math.sin(st.t * .55) * idle;
       // left foot strikes at p = 0
       const bounce = mix(-.020 * Math.cos(TAU * 2 * p - .25), .045 * Math.cos(TAU * 2 * p - TAU * .52 ), r) * m; rp.copy(rootRest); rp.y += -.006 * idle - mix(.022, .055, r) * m + bounce; rp.x += (.018 * s1 * (1 - r * .6)) * m + sway * .016; rp.z += .01 * m;
-      const lean = mix(.03, .20, r) * m; e1.set(lean * .55, -.10 * c * m * mix(1, 1.5, r), (-.055 * s1 * (1 - r * .5)) * m + sway * .035 - turn * .06 * m, 'YXZ'); bodyQ.setFromEuler(e1); B.root.position.copy(rp); B.root.quaternion.copy(bodyQ);
+      jv += (-jx * 190 - jv * 17) * dt; jx += jv * dt; const lean = mix(.03, .20, r) * m + jx; e1.set(lean * .55, -.10 * c * m * mix(1, 1.5, r), (-.055 * s1 * (1 - r * .5)) * m + sway * .035 - turn * .06 * m, 'YXZ'); bodyQ.setFromEuler(e1); B.root.position.copy(rp); B.root.quaternion.copy(bodyQ);
       for (const s of ['L', 'R']) { const f = footTarget(L[s], (p + (s === 'L' ? 0 : .5)) % 1, r, m, tgt[s]); f.x = L[s].ank.x * mix(1, mix(.42, .30, r), m); f.z += L[s].ank.z + idle * (s === 'L' ? .02 : -.03); solveLeg(s); }
       // spine unwinds the hips so the head stays level
       const tw = .10 * c * m * mix(1, 1.5, r), sl = .055 * s1 * (1 - r * .5) * m - sway * .035; const sp = (b, k, bend) => setE(b, bend, tw * 1.9 * k + turn * .10 * k, sl * 1.15 * k); sp('spine05', .12, lean * .05); sp('spine04', .2, lean * .1); sp('spine03', .24, lean * .12 - .012 * br * .4); sp('spine02', .24, .010 * br); sp('spine01', .2, -.008 * br);

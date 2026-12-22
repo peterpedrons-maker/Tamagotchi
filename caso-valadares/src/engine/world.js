@@ -5,13 +5,13 @@ import { loadRoom } from './room.js';
 import { createActor } from './actor.js';
 import { createCamera } from './camera.js';
 import { createStudio } from './studio.js';
-import { route, nearestFree } from './nav.js';
+import { route, nearestFree, BODY, PERSON } from './nav.js';
 const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), D2R = Math.PI / 180, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function createWorld(canvas, calm) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setClearColor(0, 0);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .04, 90), coarse = matchMedia('(pointer: coarse)').matches;
-  const shared = { time: { value: 0 }, flash: { value: 0 }, camPos: { value: camera.position }, cut: { value: new THREE.Vector4() }, torch: { value: new THREE.Vector4() } };
+  const shared = { time: { value: 0 }, flash: { value: 0 }, camPos: { value: camera.position }, cut: { value: new THREE.Vector4() }, torch: { value: new THREE.Vector4() }, brush: { value: new THREE.Vector4() } };
   const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048); sun.shadow.bias = -.0008; sun.shadow.normalBias = .010; sun.shadow.radius = 3; Object.assign(sun.shadow.camera, { left: -2.3, right: 2.3, top: 2.3, bottom: -2.3, near: .3, far: 11 }); scene.add(sun, sun.target);
   const ink = createInk(renderer), cam = createCamera(camera), rooms = {}, actors = {}, W = { renderer, scene, camera, shared, ink, cam, actors, rooms, room: null, people: [], player: null, mode: 'walk', path: [], input: { x: 0, y: 0, run: false }, onStep: null, onThunder: null, onDoor: null, coarse };
 
@@ -58,25 +58,36 @@ export function createWorld(canvas, calm) {
     if (W.room) W.room.group.visible = false; for (const p of W.people) p.actor.root.visible = false; W.room = R; W.loaded[name] = R; R.group.visible = true; W.people = people; W.player = me; W.path = []; doorArmed = false; if (R.nodes.joia) R.nodes.joia.visible = !!done.vaso;
     for (const id of Object.keys(PARTS)) if (done[id]) W.act(id, true);
     for (const p of people) { p.actor.setPose(p.pose); p.actor.place(p.at[0], 0, p.at[2], p.yaw * D2R); p.actor.speed = 0; p.actor.root.visible = true; p.actor.light(R.META.lights, 0); p.actor.mo.express(p.expr || (p.pose === 'sleep' ? 'sleep' : 'neutral')); }
-    const d = R.META.doors.find(d => d.to === from); let x = 0, z = 0, yaw = Math.PI; if (at) [x, z, yaw] = at; else if (d) { yaw = d.yaw * D2R; x = d.at[0] + Math.sin(yaw) * 1.55; z = d.at[2] + Math.cos(yaw) * 1.55; } const f = nearestFree(R.nav, x, z); if (f && name !== 'fachada') [x, z] = R.nav.xz(...f);
+    const d = R.META.doors.find(d => d.to === from); let x = 0, z = 0, yaw = Math.PI; if (at) [x, z, yaw] = at; else if (d) { yaw = d.yaw * D2R; x = d.at[0] + Math.sin(yaw) * 1.55; z = d.at[2] + Math.cos(yaw) * 1.55; } if (R.nav) { R.nav.bodies = people.map(p => { const y = p.yaw * D2R, o = p.pose === 'sleep' ? .50 : 0; return [p.at[0] + Math.sin(y) * o, p.at[2] + Math.cos(y) * o, PERSON]; }); if (R.nav.room(x, z) < BODY) { const f = nearestFree(R.nav, x, z); if (f) [x, z] = R.nav.xz(...f); } } shared.brush.value.set(x, z, 0, 0); touch = null; stuck = 0;
     me.setPose('stand'); me.speed = 0; me.place(x, 0, z, yaw); me.light(R.META.lights, 0); me.root.visible = true; cam.s.yaw = yaw + Math.PI + .28; cam.s.pitch = .20; cam.s.want = cam.s.dist = vw < vh ? 3.0 : 2.8; ink.mat.uniforms.rainy.value = name === 'fachada' ? 1 : 0; W.mode = 'walk'; cam.walk();
     for (let i = 0; i < 3; i++) for (const a of [me, ...people.map(p => p.actor)]) a.update(1 / 60, null); cam.update(1, me.root.position, R.META.size, vw, vh, name !== 'fachada', R.META.solids); cam.snap();
   };
 
   // ---------- movement ----------
-  W.goTo = (x, z, then) => { W.path = route(W.room.nav, [W.player.root.position.x, W.player.root.position.z], [x, z]); W.arrive = then || null; if (!W.path.length && then) { W.arrive = null; then(); } return W.path.length > 0; };
+  W.goTo = (x, z, then) => { stuck = 0; W.path = route(W.room.nav, [W.player.root.position.x, W.player.root.position.z], [x, z]); W.arrive = then || null; if (!W.path.length && then) { W.arrive = null; then(); } return W.path.length > 0; };
   W.stop = () => { W.path = []; W.arrive = null; };
-  W.ground = (cx, cy) => { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(cx / vw * 2 - 1, 1 - cy / vh * 2), camera); const { origin: o, direction: d } = r.ray; if (d.y > -.02) return null; const t = -o.y / d.y; const S = W.room.META.size; const x = o.x + d.x * t, z = o.z + d.z * t; return t < 14 && Math.abs(x) < S[0] / 2 && Math.abs(z) < S[1] / 2 ? [x, z] : null; };
+  /** The floor under a tap; a tap on furniture means the floor in front of it. */
+  W.ground = (cx, cy) => { const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(cx / vw * 2 - 1, 1 - cy / vh * 2), camera); const { origin: o, direction: d } = r.ray; const [hx, hz] = W.room.META.size.map(q => q / 2), cut = shared.cut.value, solid = []; W.room.group.traverseVisible(m => m.isMesh && !m.renderOrder && solid.push(m));
+    const px = (cx / vw - .5) * vw / vh, py = .5 - cy / vh, k0 = cut.w ? cut.z / ih : 0, ex = (cut.x / iw - .5) * vw / vh, ey = cut.y / ih - .5, holed = Math.hypot(px - ex, (py - ey) * .62) < k0 * .8;
+    const hit = r.intersectObjects(solid, false).find(({ point: q }) => { if (Math.abs(q.x) > hx - .02 || Math.abs(q.z) > hz - .02 || q.y > 2.2) return false; return !(holed && -tmp.copy(q).applyMatrix4(camera.matrixWorldInverse).z < cut.w - .45); }); if (hit && hit.point.y > .10) { const f = nearestFree(W.room.nav, hit.point.x - d.x * .15, hit.point.z - d.z * .15); if (f) return W.room.nav.xz(...f); } if (d.y > -.02) return null; const t = -o.y / d.y; const S = W.room.META.size; const x = o.x + d.x * t, z = o.z + d.z * t; return t < 14 && Math.abs(x) < S[0] / 2 && Math.abs(z) < S[1] / 2 ? [x, z] : null; };
   W.project = p => { tmp.set(...p).project(camera); return { x: (tmp.x + 1) / 2 * vw, y: (1 - tmp.y) / 2 * vh, ok: tmp.z < 1 && tmp.z > -1 }; };
-  let stepPhase = 0;
+  let stepPhase = 0, touch = null, stuck = 0, rustle = 0;
   function move(dt) {
     const a = W.player, p = a.root.position, nav = W.room.nav, I = W.input; let ix = I.x, iy = I.y, l = Math.hypot(ix, iy), dirX = 0, dirZ = 0, top = 0;
     if (W.mode === 'walk' && l > .08) { W.stop(); const s = Math.sin(cam.s.yaw), c = Math.cos(cam.s.yaw); dirX = (ix * c - iy * s) / l; dirZ = (-ix * s - iy * c) / l; top = (I.run || l > 1.35) ? 2.9 : 1.35 * clamp(l, .5, 1); }
     else if (W.mode === 'walk' && W.path.length) { const [tx, tz] = W.path[0]; let dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d < (W.path.length > 1 ? .16 : .07)) { W.path.shift(); if (!W.path.length) { const f = W.arrive; W.arrive = null; f?.(); } } else { dirX = dx / d; dirZ = dz / d; let rest = d; for (let i = 1; i < W.path.length; i++) rest += Math.hypot(W.path[i][0] - W.path[i - 1][0], W.path[i][1] - W.path[i - 1][1]); top = Math.min(rest > 3 ? 2.4 : 1.5, .35 + rest * 2.2); } }
-    let d = 0; if (top) { d = wrap(Math.atan2(dirX, dirZ) - a.heading); a.heading += d * (1 - Math.exp(-dt * (W.path.length ? 11 : 9))); } a.turn += (clamp(d, -1, 1) - a.turn) * (1 - Math.exp(-dt * 6));
+    if (top && touch && !W.path.length) { // against something: walk along it, or stop when it is straight ahead
+      const into = dirX * touch[0] + dirZ * touch[1]; if (into < 0) { const tx = dirX - touch[0] * into, tz = dirZ - touch[1] * into, l = Math.hypot(tx, tz); if (l > .30) { dirX = tx / l; dirZ = tz / l; top *= .35 + .65 * l; } else top = 0; } }
+    let d = 0; if (top || touch && l > .08 && W.mode === 'walk') { d = wrap(Math.atan2(dirX, dirZ) - a.heading); a.heading += d * (1 - Math.exp(-dt * (W.path.length ? 11 : 9))); } a.turn += (clamp(d, -1, 1) - a.turn) * (1 - Math.exp(-dt * 6));
     a.speed += (top - a.speed) * (1 - Math.exp(-dt * (top > a.speed ? 5 : 9))); if (a.speed < .02) a.speed = 0; const v = a.speed * Math.max(.2, Math.cos(d)) * dt, h = a.heading; let nx = p.x + (W.path.length ? dirX : Math.sin(h)) * v, nz = p.z + (W.path.length ? dirZ : Math.cos(h)) * v;
-    for (const q of W.people) { const dx = nx - q.at[0], dz = nz - q.at[2], r = Math.hypot(dx, dz); if (r < .48 && q.pose !== 'sleep') { nx = q.at[0] + dx / r * .48; nz = q.at[2] + dz / r * .48; } }
-    const ok = (x, z) => nav.free(...nav.ij(x, z)); const x0 = p.x, z0 = p.z; if (v > 0) { if (ok(nx, nz)) p.set(nx, 0, nz); else if (ok(nx, p.z)) p.x = nx; else if (ok(p.x, nz)) p.z = nz; const real = Math.hypot(p.x - x0, p.z - z0) / dt; if (real < a.speed * .4) a.speed += (real - a.speed) * (1 - Math.exp(-dt * 12)); }
+    if (v > 0) { // short steps, each one pushed out of whatever it touches
+      const x0 = p.x, z0 = p.z, n = Math.ceil(v / .05); let hx = 0, hz = 0, who = -1; for (let k = 0; k < n; k++) { const q = nav.settle(p.x + (nx - x0) / n, p.z + (nz - z0) / n); p.x = q[0]; p.z = q[1]; if (q[2] || q[3]) { hx = q[2]; hz = q[3]; who = q[4]; } }
+      const real = Math.hypot(p.x - x0, p.z - z0) / dt; if (hx || hz) { const into = -(Math.sin(h) * hx + Math.cos(h) * hz); if (!touch && into > .55 && a.speed > .7) { const hard = Math.min(1, into * a.speed / 2.6); a.mo.jolt(hard); W.onBump?.(who < 0 ? nav.feel(p.x, p.z, hx, hz) : 0, hard, who < 0 ? null : W.people[who]); } touch = [hx, hz]; }
+      a.speed = Math.min(a.speed, Math.max(real * 1.1, a.speed * Math.exp(-dt * 14))); // legs never run on the spot
+      if (W.path.length) { stuck = real < .12 ? stuck + dt : 0; if (stuck > .6) { const e = W.path[W.path.length - 1], f = W.arrive; W.stop(); stuck = 0; if (Math.hypot(e[0] - p.x, e[1] - p.z) < .6) f?.(); } }
+    }
+    if (touch && nav.room(p.x, p.z) > BODY + .05) touch = null;
+    { const b = shared.brush.value, k = 1 - Math.exp(-dt * 7); b.x += (p.x - b.x) * k; b.y += (p.z - b.y) * k; b.w += (1 - b.w) * k; const L = nav.leafy(p.x, p.z); if (L && a.speed > .5 && (rustle -= dt * a.speed) < 0) { rustle = .55; W.onRustle?.(); } else if (!L) rustle = Math.min(rustle, .1); }
     const ph = Math.floor(a.mo.state.phase * 2); if (ph !== stepPhase && a.speed > .4) W.onStep?.(); stepPhase = ph;
     // camera drifts behind the player when nobody is steering it
     if (top && !W.dragging && Date.now() - (W.dragAt || 0) > 900) cam.s.yaw += wrap(a.heading + Math.PI - cam.s.yaw) * (1 - Math.exp(-dt * (W.path.length ? 1.5 : .7))) * (Math.abs(wrap(a.heading + Math.PI - cam.s.yaw)) > 2.4 ? .15 : 1);

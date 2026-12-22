@@ -83,6 +83,8 @@ export function createSound() {
     /** Under the coat everything is heard through cloth. */
     inside(v) { if (!ac || v === inside) return; inside = v; if (amb.chuva?.g) ramp(rainF.frequency, v ? 420 : PLACE[place]?.open || 900, .35); ramp(soft.frequency, v ? 900 : 15000, .45); },
     step(hard) { const f = PLACE[place]?.floor || 'passo'; fx(f, { v: f === 'pedra' ? .30 : .42, rate: hard ? 1.04 : .98, jitter: .09, air: .12 }); },
+    /** Walking into things: 0 a person, 1 wood, 2 cloth, 3 metal, 4 stone. */
+    bump(kind, hard) { const [n, v, rate] = [['pano', .5, .9], ['bate', .5, .72], ['pano', .55, .8], ['lata', .28, .8], ['bate', .34, .55]][kind] || ['bate', .4, .7]; fx(n, { v: v * (.45 + .55 * hard), rate, jitter: .08, air: .12 }); }, rustle() { fx('pano', { v: .26, rate: 1.5, jitter: .2, air: .1 }); },
     click() { fx('botao', { v: .55, air: .05 }); }, tap() { fx('toque', { v: .6, air: .05 }); }, page() { fx('vira', { v: .7 }); }, paper() { fx('papel', { v: .8 }); },
     /** The sound of taking a given piece of evidence. */
     grab(id) { fx(TOUCH[id] || 'papel', { v: .8 }); }, pocket() { fx('bolso', { v: .9 }); },

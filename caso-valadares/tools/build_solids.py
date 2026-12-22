@@ -1,0 +1,13 @@
+"""Writes src/gen/solids.js: the outline of everything she can bump into, room by room. python3 build_solids.py
+Run it after changing a set (seconds; the light does not have to be baked again)."""
+import warnings; warnings.filterwarnings('ignore')
+from multiprocessing import Pool
+from build_people import Pack
+import rooms
+NAMES = ['salao', 'jardim', 'hall', 'biblioteca', 'quarto', 'cozinha']
+def one(name): return name, *rooms.ROOMS[name]().outline()
+if __name__ == '__main__':
+    P = Pack(); meta = {}
+    with Pool(4) as p:
+        for name, m, d, k in p.imap(one, NAMES): meta[name] = dict(m, d=P.push(d), k=P.push(k)); print(name, m['w'], m['h'], 'open m2', round(float((d > 20).sum()) * m['cell'] ** 2, 1), flush=True)
+    print('MB', round(P.write('solids', meta), 2))

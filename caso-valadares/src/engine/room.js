@@ -1,13 +1,14 @@
-// Loads one set: baked geometry, its patterned materials, painted papers, movable parts and walk grid.
+// Loads one set: baked geometry, its patterned materials, painted papers, movable parts and collision field.
 import * as THREE from 'three';
 import { OUT, PAINT, GLASS } from './ink.js';
 import { unpack } from './unpack.js';
+import { loadNav } from './nav.js';
 import { paperTexture } from './papers.js';
 const ROOMS = import.meta.glob('../gen/room_*.js');
 
 export async function loadRoom(name, shared) {
-  const { META, DATA } = await ROOMS[`../gen/room_${name}.js`](); const buf = await unpack(DATA); const group = new THREE.Group(), nodes = {}, lo = META.lo, hi = META.hi;
-  const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, time: shared.time, flash: shared.flash, camPosW: shared.camPos, cut: shared.cut, torch: shared.torch, hs: { value: new THREE.Vector2(META.size[0] / 2, META.size[1] / 2) }, gain: { value: name === 'fachada' ? 1.25 : 1.5 }, tPaper: { value: null }, outside: { value: name === 'fachada' ? 1 : 0 }, studio: { value: name === 'itens' ? 1 : 0 }, powder: shared.powder || { value: 0 } }; if (name === 'itens') uniforms.hs.value.set(1e4, 1e4);
+  const [{ META, DATA }, nav] = await Promise.all([ROOMS[`../gen/room_${name}.js`](), loadNav(name)]); const buf = await unpack(DATA); const group = new THREE.Group(), nodes = {}, lo = META.lo, hi = META.hi;
+  const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, time: shared.time, flash: shared.flash, camPosW: shared.camPos, cut: shared.cut, torch: shared.torch, hs: { value: new THREE.Vector2(META.size[0] / 2, META.size[1] / 2) }, gain: { value: name === 'fachada' ? 1.25 : 1.5 }, tPaper: { value: null }, outside: { value: name === 'fachada' ? 1 : 0 }, studio: { value: name === 'itens' ? 1 : 0 }, brush: shared.brush || { value: new THREE.Vector4(0, 0, 0, 0) }, powder: shared.powder || { value: 0 } }; if (name === 'itens') uniforms.hs.value.set(1e4, 1e4);
   const mat = envMaterial(META, uniforms), mats = [mat];
   for (const [key, g] of Object.entries(META.groups)) {
     const geo = new THREE.BufferGeometry(), p = new Uint16Array(buf, g.pos, g.n * 3), pos = new Float32Array(g.n * 3); for (let i = 0; i < pos.length; i++) pos[i] = lo[i % 3] + p[i] / 65535 * (hi[i % 3] - lo[i % 3]);
@@ -19,9 +20,6 @@ export async function loadRoom(name, shared) {
     if (pane) { pane.material = envMaterial(META, m.uniforms, true); mats.push(pane.material); }
   }
   for (const [k, n] of Object.entries(nodes)) { const up = n.parent && Object.keys(nodes).find(q => q.split('@')[0] === n.parent); if (up) { const a = META.groups[k].pivot, b = META.groups[up].pivot; n.obj.position.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]); nodes[up].obj.add(n.obj); } else group.add(n.obj); }
-  const G = META.grid, bits = new Uint8Array(buf, G.o, Math.ceil(G.w * G.h / 8)), W = META.size[0], D = META.size[1];
-  const free = (i, j) => i >= 0 && j >= 0 && i < G.w && j < G.h && (bits[(j * G.w + i) >> 3] >> (7 - ((j * G.w + i) & 7)) & 1) === 1;
-  const nav = { cell: G.cell, w: G.w, h: G.h, free, ij: (x, z) => [Math.floor((x + W / 2) / G.cell) + G.out, Math.floor((z + D / 2) / G.cell) + G.out], xz: (i, j) => [(i + .5 - G.out) * G.cell - W / 2, (j + .5 - G.out) * G.cell - D / 2] };
   return { name, group, nodes: Object.fromEntries(Object.entries(nodes).map(([k, n]) => [k, n.obj])), META, nav, mats, uniforms, dispose() { group.removeFromParent(); group.traverse(o => o.geometry?.dispose()); mats.forEach(m => m.dispose()); } };
 }
 
@@ -39,19 +37,21 @@ function envMaterial(META, uniforms, clear = false) {
       ${D}
       #include <common>
       #include <shadowmap_pars_vertex>
-      uniform float time; uniform vec3 off; attribute vec4 att, lit; varying vec3 vP, vN, vW, vNo; varying vec2 vUv, vL; varying float vTone, vAO, vZ; flat varying float vMat, vId;
+      uniform float time; uniform vec3 off; uniform vec4 brush; attribute vec4 att, lit; varying vec3 vP, vN, vW, vNo; varying vec2 vUv, vL; varying float vTone, vAO, vZ; flat varying float vMat, vId;
       void main(){
         #include <beginnormal_vertex>
         #include <defaultnormal_vertex>
         #include <begin_vertex>
         vMat = att.y; vId = att.w; int m = int(att.y + .5); vP = position + off;
         if (m == E_FLAME) { float h = fract(att.w * .137); transformed.x += .010 * sin(time * 9. + att.w + position.y * 30.) ; transformed.z += .008 * sin(time * 7.3 + att.w * 2. + position.y * 26.); }
-        if (m == E_CURTAINX) {}
+        if (brush.w > 0. && (m == E_LEAF || m == E_PETAL || m == E_IVY || m == E_LACE)) { // foliage and lace give way to whoever brushes past, and spring back
+          vec3 w = (modelMatrix * vec4(transformed, 1.)).xyz; vec2 d = w.xz - brush.xy; float r = length(d) + 1e-4, k = brush.w * exp(-r * r / .075) * smoothstep(.02, .30, w.y) * smoothstep(1.95, 1.60, w.y); if (m == E_LACE) k *= .45;
+          transformed.xz += d / r * .24 * k; transformed.y -= .07 * k; }
         #include <project_vertex>
         #include <worldpos_vertex>
         #include <shadowmap_vertex>
         vNo = normal; vN = mat3(modelMatrix) * normal; vW = (modelMatrix * vec4(transformed, 1.)).xyz; vTone = att.x / 32.; vAO = att.z / 255.; vL = lit.xy * lit.xy * 2.; vUv = uv; vZ = -mvPosition.z;
-      }`.replace('if (m == E_CURTAINX) {}', ''),
+      }`,
     fragmentShader: /* glsl */`
       ${D}
       #include <common>
