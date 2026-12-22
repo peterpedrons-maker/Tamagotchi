@@ -11,6 +11,7 @@ export const POSES = {
 POSES.awake = { ...POSES.sleep, seat: { ...POSES.sleep.seat, lean: -.20, head: [.12, .0, 0] } };
 // one side of the coat: the left hand takes the front edge and carries it round, the right hand goes to an inside pocket
 POSES.hang = { at: [.215, .84, .07], hand: [.05, -1, .15], palm: [-.9, 0, -.2], curl: .4, thumb: .2 };
-POSES.edge = { at: [.085, 1.02, .205], hand: [-.72, .62, .25], palm: [-.1, .1, -1], curl: .70, thumb: .7 };
-POSES.wide = { at: [.36, 1.02, .10], hand: [.05, .92, .38], palm: [-.85, .15, -.45], curl: .72, thumb: .7 };
+POSES.edge = { at: [.085, 1.02, .205], hand: [-.92, .22, .10], palm: [-.10, .05, -1], curl: .92, thumb: .8 }; // `at` is the edge itself; the wrist rides outside the cloth
 POSES.hip = { at: [.235, .985, .045], hand: [-.42, -.48, .77], palm: [-.88, .12, -.42], curl: .42, thumb: .2, pole: [.96, .02, -.28] };
+// holding the umbrella over the right shoulder
+POSES.umbrella = { R: { at: [.165, 1.165, .235], hand: [-.42, .22, .85], palm: [-.9, .12, -.35], curl: .98, thumb: .9, lift: 1.5 }, L: { at: [.225, .90, .065], hand: [-.15, -.85, .4], palm: [-.9, .1, -.3], curl: .45 } };
