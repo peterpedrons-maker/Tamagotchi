@@ -1,0 +1,102 @@
+// Procedural walk/run with feet locked to the ground (two-bone IK), idle life, and verlet cloth.
+import * as THREE from 'three';
+const V3 = THREE.Vector3, Q = THREE.Quaternion, PI = Math.PI, TAU = PI * 2;
+const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
+const q1 = new Q(), q2 = new Q(), q3 = new Q(), e1 = new THREE.Euler();
+const lerpTab = (xs, ys, x) => { let i = 0; while (i < xs.length - 2 && x > xs[i + 1]) i++; const t = clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1), u = t * t * (3 - 2 * t); return mix(ys[i], ys[i + 1], u); };
+
+export function createMotion(ch) {
+  const { B, rest, META, bones } = ch; const L = {};
+  for (const s of ['L', 'R']) {
+    const hip = rest('upperleg01.' + s), knee = rest('lowerleg01.' + s), ank = rest('foot.' + s), ball = rest('toe2-1.' + s);
+    L[s] = { hip, knee, ank, ball: new V3(ball.x, 0, ball.z), heel: new V3(ank.x, 0, ank.z - .045), a: knee.clone().sub(hip), b: ank.clone().sub(knee), sg: s === 'L' ? 1 : -1 };
+  }
+  const rootRest = rest('root'), hipOff = { L: L.L.hip.clone().sub(rootRest), R: L.R.hip.clone().sub(rootRest) };
+  const st = { phase: 0, run: 0, move: 0, t: 0, blink: 2, look: new V3(), lookW: 0, lift: .032, breath: 0 };
+  const setE = (b, x, y, z) => { if (B[b]) B[b].quaternion.setFromEuler(e1.set(x, y, z, 'YXZ')); };
+
+  function footTarget(leg, p, run, amt, out) {
+    const st1 = mix(.61, .36, run), cyc = mix(1.30, 2.35, run) * amt, A = cyc * st1 / 2; let z, pitch, lift = 0, toe = 0;
+    if (p < st1) { const u = p / st1; z = A - 2 * A * u; pitch = u < .16 ? mix(-mix(20, 6, run), 0, ss(0, .16, u)) : u > .52 ? mix(0, mix(46, 52, run), Math.pow((u - .52) / .48, 1.5)) : 0; toe = pitch > 0 ? Math.min(pitch, 38) : 0; }
+    else { const u = (p - st1) / (1 - st1), e = u - Math.sin(TAU * u) / TAU * .85; z = mix(-A, A, e); lift = Math.sin(PI * Math.pow(u, .85)) * mix(.055, .16, run) + mix(0, .10, run) * Math.pow(Math.sin(PI * Math.min(1, u * 1.25)), 2) * (1 - u); pitch = lerpTab([0, .22, .62, .92, 1], [mix(46, 52, run), mix(58, 82, run), mix(12, 20, run), -mix(18, 6, run), -mix(20, 6, run)], u); toe = u < .25 ? mix(38, 0, u / .25) : 0; }
+    pitch *= amt; toe *= amt; lift *= amt; const r = pitch * PI / 180, pv = pitch > 0 ? leg.ball : leg.heel; const dy = leg.ank.y - pv.y, dz = leg.ank.z - pv.z, c = Math.cos(r), s = Math.sin(r);
+    out.y = dy * c - dz * s + lift; out.z = pv.z + dy * s + dz * c - leg.ank.z + z; out.pitch = r; out.toe = toe * PI / 180; return out;
+  }
+  const tgt = { L: {}, R: {} }, w = new V3(), k1 = new V3(), a1 = new V3(), pole = new V3(), bodyQ = new Q(), rp = new V3();
+  function solveLeg(s) {
+    const g = L[s], f = tgt[s]; const h = hipOff[s].clone().applyQuaternion(bodyQ).add(rp); const T = w.set(f.x, f.y, f.z).sub(h); const l1 = g.a.length(), l2 = g.b.length(); let d = T.length(); const mx = (l1 + l2) * .9985; if (d > mx) { T.multiplyScalar(mx / d); d = mx; }
+    const dir = T.clone().normalize(), ca = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1); pole.set(g.sg * .10, 0, 1); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+    k1.copy(dir).multiplyScalar(l1 * ca).addScaledVector(pole, l1 * Math.sqrt(1 - ca * ca)); a1.copy(T).sub(k1);
+    const up = frame(g.a, Z, k1, pole, new Q()), lo = frame(g.b, Z, a1, pole, new Q()); const pq = bodyQ.clone().multiply(B['pelvis.' + s].quaternion);
+    B['upperleg01.' + s].quaternion.copy(pq.clone().invert().multiply(up)); B['lowerleg01.' + s].quaternion.copy(up.clone().invert().multiply(lo)); q1.setFromAxisAngle(X, f.pitch); q2.setFromAxisAngle(Y, g.sg * .05); q3.multiplyQuaternions(q2, q1); B['foot.' + s].quaternion.copy(lo.clone().invert().multiply(q3));
+    for (let i = 1; i <= 5; i++) setE(`toe${i}-1.${s}`, -f.toe + st.toeIdle * Math.sin(st.t * .9 + i * .6) * .10, 0, 0);
+  }
+  const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4();
+  function basis(d, ref, m) { const y = d.clone().normalize().negate(), z = ref.clone().addScaledVector(y, -ref.dot(y)).normalize(), x = new V3().crossVectors(y, z); return m.makeBasis(x, y, z); }
+  function frame(d0, r0, d, r, out) { basis(d0, r0, m1); basis(d, r, m2); return out.setFromRotationMatrix(m2.multiply(m1.transpose())); }
+
+  // ---- cloth chains ----
+  const chains = META.chains.map(c => { const J = c.bones.map(i => new V3(...META.bones[i][2])).concat(new V3(...c.tip)); return { ...c, J, par: META.bones[c.bones[0]][1], seg: J.slice(1).map((p, i) => p.clone().sub(J[i])), p: J.map(j => j.clone()), v: J.map(j => j.clone()), out: new V3(J[3].x, 0, J[3].z - .035).normalize() }; });
+  const coat = chains.filter(c => c.kind === 'coat'); let clothReady = false; const wm = new THREE.Matrix4(), rq = new Q(), acc = new V3(), tmp = new V3(), tmp2 = new V3();
+  const caps = () => ['L', 'R'].flatMap(s => { const h = B['upperleg01.' + s].getWorldPosition(new V3()), k = B['lowerleg01.' + s].getWorldPosition(new V3()), a = B['foot.' + s].getWorldPosition(new V3()); return [[h, k, .120, .102], [k, a, .102, .088]]; });
+  function cloth(dt, wind) {
+    const root = ch.root; root.updateMatrixWorld(true); const C = caps(); if (dt > .05) dt = .05; const n = Math.max(1, Math.ceil(dt / .011)), h = dt / n;
+    for (const c of chains) {
+      const pb = bones[c.par], inv = new V3(...META.bones[c.par][2]); wm.copy(pb.matrixWorld); pb.matrixWorld.decompose(tmp, rq, tmp2); c.q = rq.clone(); c.anchor = c.J[0].clone().sub(inv).applyMatrix4(wm); c.rest = [c.anchor]; for (let i = 0; i < 3; i++) c.rest.push(c.rest[i].clone().add(c.seg[i].clone().applyQuaternion(rq))); c.outW = c.out.clone().applyQuaternion(rq);
+      if (!clothReady) c.p.forEach((p, i) => { p.copy(c.rest[i]); c.v[i].copy(p); }); c.a0 = c.p[0].clone();
+    }
+    clothReady = true;
+    for (let it = 1; it <= n; it++) {
+      for (const c of chains) {
+        c.p[0].lerpVectors(c.a0, c.anchor, it / n); const isC = c.kind === 'coat', damp = Math.pow(isC ? .10 : .06, h);
+        for (let i = 1; i < 4; i++) { acc.set(wind.x, -9.8, wind.z).multiplyScalar(1); const p = c.p[i], v = c.v[i]; tmp.subVectors(p, v).multiplyScalar(damp); v.copy(p); p.add(tmp).addScaledVector(acc, h * h); const kst = 1 - Math.pow(isC ? [.02, .10, .22][i - 1] : [.0008, .02, .06][i - 1], h * 3); tmp.copy(c.p[i - 1]).add(tmp2.copy(c.seg[i - 1]).applyQuaternion(c.q)); p.lerp(tmp, kst); }
+      }
+      for (let r = 0; r < 3; r++) {
+        for (const c of chains) for (let i = 1; i < 4; i++) { const p = c.p[i], q = c.p[i - 1]; tmp.subVectors(p, q); const l = tmp.length() || 1e-5; p.copy(q).addScaledVector(tmp, c.seg[i - 1].length() / l);
+          if (c.kind === 'coat') { for (const [a, b, r0, r1] of C) { tmp.subVectors(b, a); const t = clamp(tmp2.subVectors(p, a).dot(tmp) / tmp.lengthSq(), 0, 1); tmp2.copy(a).addScaledVector(tmp, t); const R = mix(r0, r1, t); tmp.subVectors(p, tmp2); const dd = tmp.length(); if (dd < R) { if (tmp.dot(c.outW) < 0) tmp.addScaledVector(c.outW, R); p.copy(tmp2).addScaledVector(tmp.normalize(), R); } } }
+          else { tmp.subVectors(p, c.rest[i]); const o = tmp.dot(c.outW); if (o < 0) p.addScaledVector(c.outW, -o); }
+          if (p.y < .03) p.y = .03; }
+        for (let k = 0; k < coat.length; k++) { const a = coat[k], b = coat[(k + 1) % coat.length]; const front = Math.abs(a.out.x + b.out.x) < .05 && a.out.z > 0; for (let i = 1; i < 4; i++) { const L0 = a.J[i].distanceTo(b.J[i]); tmp.subVectors(b.p[i], a.p[i]); const d = tmp.length(); const lo = L0 * .55, hi = front ? L0 * 2.4 : L0 * 1.12; const t = clamp(d, lo, hi); if (t !== d) { tmp.multiplyScalar((d - t) / d * .5); a.p[i].add(tmp); b.p[i].sub(tmp); } } }
+      }
+    }
+    for (const c of chains) { let pq = c.q.clone(); for (let i = 0; i < 3; i++) { tmp.copy(c.seg[i]).applyQuaternion(pq).normalize(); tmp2.subVectors(c.p[i + 1], c.p[i]).normalize(); q1.setFromUnitVectors(tmp, tmp2); const wq = q1.multiply(pq); const b = bones[c.bones[i]]; b.quaternion.copy(q2.copy(pq).invert().multiply(wq)); pq = wq.clone(); } }
+  }
+  const hairS = [0, 1].map(() => ({ x: 0, z: 0, vx: 0, vz: 0 })); const headP = new V3(), headV = new V3(), headA = new V3(), prevP = new V3(), prevV = new V3(); let hairReady = false;
+  function hair(dt) {
+    if (dt <= 0) return; B.head.getWorldPosition(headP); if (!hairReady) { prevP.copy(headP); hairReady = true; } headV.subVectors(headP, prevP).divideScalar(dt); headA.subVectors(headV, prevV).divideScalar(dt).clampLength(0, 25); prevP.copy(headP); prevV.copy(headV); B.head.getWorldQuaternion(q1).invert(); headA.applyQuaternion(q1); const g = new V3(0, -1, 0).applyQuaternion(q1);
+    META.hair.forEach((bi, k) => { const s = hairS[k], tx = clamp(-headA.z * .010 - g.z * -.9 - headV.length() * .03, -.5, .5), tz = clamp(headA.x * .010 + g.x * .9, -.4, .4); s.vx += ((tx - s.x) * 120 - s.vx * 9) * dt; s.vz += ((tz - s.z) * 120 - s.vz * 9) * dt; s.x += s.vx * dt; s.z += s.vz * dt; bones[bi].quaternion.setFromEuler(e1.set(s.x, 0, s.z)); });
+  }
+
+  return {
+    state: st,
+    /** speed in m/s; look = world point the eyes follow (or null) */
+    update(dt, speed, look, turn, wind) {
+      st.t += dt; const amt = ss(.02, .9, speed); st.move += (amt - st.move) * (1 - Math.exp(-dt * 9)); const rT = ss(1.7, 2.9, speed); st.run += (rT - st.run) * (1 - Math.exp(-dt * 6)); const m = st.move, r = st.run, cyc = mix(1.30, 2.35, r); if (m > .01) st.phase = (st.phase + speed / (cyc * Math.max(m, .35)) * dt) % 1; else st.phase = 0;
+      const p = st.phase, c = Math.cos(TAU * p), s1 = Math.sin(TAU * p), c2 = Math.cos(TAU * 2 * p), idle = 1 - m; st.toeIdle = idle; const br = Math.sin(st.t * 1.55), sway = Math.sin(st.t * .55) * idle;
+      // left foot strikes at p = 0
+      const bounce = mix(-.020 * Math.cos(TAU * 2 * p - .25), .045 * Math.cos(TAU * 2 * p - TAU * .52 ), r) * m; rp.copy(rootRest); rp.y += -.006 * idle - mix(.022, .055, r) * m + bounce; rp.x += (.018 * s1 * (1 - r * .6)) * m + sway * .016; rp.z += .01 * m;
+      const lean = mix(.03, .20, r) * m; e1.set(lean * .55, -.10 * c * m * mix(1, 1.5, r), (-.055 * s1 * (1 - r * .5)) * m + sway * .035 - turn * .06 * m, 'YXZ'); bodyQ.setFromEuler(e1); B.root.position.copy(rp); B.root.quaternion.copy(bodyQ);
+      for (const s of ['L', 'R']) { const f = footTarget(L[s], (p + (s === 'L' ? 0 : .5)) % 1, r, m, tgt[s]); f.x = L[s].ank.x * mix(1, mix(.42, .30, r), m); f.z += L[s].ank.z + idle * (s === 'L' ? .02 : -.03); solveLeg(s); }
+      // spine unwinds the hips so the head stays level
+      const tw = .10 * c * m * mix(1, 1.5, r), sl = .055 * s1 * (1 - r * .5) * m - sway * .035; const sp = (b, k, bend) => setE(b, bend, tw * 1.9 * k + turn * .10 * k, sl * 1.15 * k); sp('spine05', .12, lean * .05); sp('spine04', .2, lean * .1); sp('spine03', .24, lean * .12 - .012 * br * .4); sp('spine02', .24, .010 * br); sp('spine01', .2, -.008 * br);
+      // head: level, looks at the camera when it is in front
+      let hy = Math.sin(st.t * .31) * .16 * idle, hp = Math.sin(st.t * .43) * .03; let lw = 0; if (look) { ch.root.updateMatrixWorld(true); const l = look.clone().sub(B['neck03'].getWorldPosition(new V3()).add(new V3(0, .12, 0))); l.applyQuaternion(ch.root.getWorldQuaternion(new Q()).invert()); const ay = Math.atan2(l.x, l.z), ap = -Math.atan2(l.y, Math.hypot(l.x, l.z)); lw = ss(2.1, 1.2, Math.abs(ay)) * mix(1, .45, m); st.gy = clamp(ay, -1.25, 1.25); st.gp = clamp(ap, -.5, .5); }
+      st.lookW += (lw - st.lookW) * (1 - Math.exp(-dt * 3)); st.hy = (st.hy || 0) + (mix(hy, (st.gy || 0) * .72, st.lookW) - (st.hy || 0)) * (1 - Math.exp(-dt * 5)); st.hp = (st.hp || 0) + (mix(hp, (st.gp || 0) * .55, st.lookW) - (st.hp || 0)) * (1 - Math.exp(-dt * 5));
+      const ny = st.hy - tw * .9 - turn * .10 + turn * .18 * m, np = st.hp - lean * .75 + .010 * c2 * m; setE('neck01', np * .2, ny * .2, 0); setE('neck02', np * .25, ny * .25, 0); setE('neck03', np * .25, ny * .25, 0); setE('head', np * .3, ny * .3, sway * -.02);
+      const sac = Math.sin(st.t * 1.7) > .93 ? .06 : 0, ey = clamp((st.gy || 0) * st.lookW - st.hy * st.lookW, -.42, .42) + sac * (1 - st.lookW), ep = clamp((st.gp || 0) * st.lookW - st.hp * st.lookW, -.3, .3);
+      st.blink -= dt; if (st.blink < -.16) st.blink = 1.6 + Math.random() * 3.4; const bl = st.blink < 0 ? Math.sin(PI * clamp(-st.blink / .16, 0, 1)) : 0;
+      for (const s of ['L', 'R']) { setE('eye.' + s, ep, ey, 0); setE('orbicularis03.' + s, .04 + ep * .5 + bl * .52, 0, 0); setE('orbicularis04.' + s, -bl * .10 + ep * .2, 0, 0); }
+      // arms swing against the legs
+      for (const s of ['L', 'R']) { const sg = L[s].sg, sw = (s === 'L' ? 1 : -1) * Math.cos(TAU * p - .15); const am = mix(.30, .72, r) * m; setE('clavicle.' + s, 0, sg * sw * -.05 * m, sg * (.012 * br * idle + .03 * r * m)); setE('upperarm01.' + s, sw * am + mix(0, .16, r) * m + .02 * br * idle, 0, sg * (.02 + .015 * br * idle + .05 * r)); const flex = mix(.05 + .02 * br, mix(.20, 1.42, r) + (-sw) * mix(.20, .22, r), m); setE('lowerarm01.' + s, -Math.max(flex, .02), 0, sg * -.02); B['lowerarm01.' + s].quaternion.multiply(q1.setFromAxisAngle(Y, -sg * mix(0, .5, r * m))); setE('wrist.' + s, .05 * sw * m, 0, sg * .04 * Math.sin(st.t * .8));
+        fingers(s, sg, r * m, idle, sw * m); }
+    },
+    cloth, hair, tgt,
+  };
+  function fingers(s, sg, fist, idle, sw) {
+    const k = knuckle[s] || (knuckle[s] = rest('finger5-1.' + s).sub(rest('finger2-1.' + s)).normalize());
+    for (let i = 2; i <= 5; i++) { const rl = (.05 * Math.sin(st.t * .7 + i * .8) + .04) * idle + .20 * (1 - idle) * (1 - fist) + .06 * sw * (i - 2) * .3; for (let j = 1; j <= 3; j++) B[`finger${i}-${j}.${s}`].quaternion.setFromAxisAngle(k, sg * (rl + fist * [.75, .95, .55][j - 1])); }
+    const th = thumb[s] || (thumb[s] = (() => { const d = rest('finger1-3.' + s).sub(rest('finger1-1.' + s)), c = rest('finger3-1.' + s).sub(rest('finger1-1.' + s)); return d.cross(c).normalize(); })()); B['finger1-2.' + s].quaternion.setFromAxisAngle(th, .30 * fist + .03 * Math.sin(st.t * .6) * idle); B['finger1-3.' + s].quaternion.setFromAxisAngle(th, .5 * fist);
+  }
+}
+const knuckle = {}, thumb = {};
