@@ -519,12 +519,12 @@ class Tailor:
         B = s.B; hw = s.headw(); hf = s.bt[(s.wHead > .4)[s.bt].all(1)]; hm = trimesh.Trimesh(B.v, hf, process=False); lips = B.lips > .25; lp = B.v[lips]; half = np.abs(lp[:, 0]).max()
         # the skin folds back inside the lips; the slit lies between what stays and what drops when the mouth opens
         near = np.zeros(B.n, bool); near[np.unique(hf)] = True; near &= (np.abs(B.v[:, 0]) < .004) & (B.v[:, 1] > lp[:, 1].min() - .012) & (B.v[:, 1] < lp[:, 1].max() + .008) & (B.v[:, 2] > lp[:, 2].min() - .012)
-        ids = np.nonzero(near)[0]; drop = B.morphs[ids, 2, 1] < -.012; yc = (B.v[ids[drop], 1].max() + np.min([y for y in B.v[ids[~drop], 1] if y > B.v[ids[drop], 1].max() - .001])) / 2; zf = B.v[ids, 2].min(); low = B.morphs[ids[drop]].mean(0)
+        ids = np.nonzero(near)[0]; OP = B.morphNames.index('open'); drop = B.morphs[ids, OP, 1] < -.012; yc = (B.v[ids[drop], 1].max() + np.min([y for y in B.v[ids[~drop], 1] if y > B.v[ids[drop], 1].max() - .001])) / 2; zf = B.v[ids, 2].min(); low = B.morphs[ids[drop]].mean(0); keep = np.zeros((len(low), 3)); keep[:, 2] = np.minimum(low[:, 2], 0); keep[OP] = low[OP]; low = keep
         def behind(V, gap):  # nothing may come through the face
             o = np.c_[V[:, :2], np.full(len(V), zf - .035)]; loc, ri, _ = hm.ray.intersects_location(o, np.tile([0, 0, 1.], (len(o), 1)), multiple_hits=True); r = np.full(len(o), 9.); np.minimum.at(r, ri, loc[:, 2]); V[:, 2] = np.minimum(V[:, 2], r - gap); return V
         def put(V, F, k, move):
             p = s.add('hole', 'mouth', V, F, np.repeat(hw[None], len(V), 0)); p.nail = np.full(len(V), k); p.morph = np.repeat(np.asarray(move)[None], len(V), 0)
-        a = np.linspace(-1.25, 1.25, 33); w = half * .98; zero = np.zeros((B.morphs.shape[1], 3))
+        a = np.linspace(-1.25, 1.25, 33); w = half * .98; zero = keep * [0, 0, 1.]; zero[OP] = 0
         for top, bot, back, move in ((.0100, -.0012, .0012, zero), (-.0040, -.0130, .0030, low)):
             rows = np.linspace(top, bot, 4); V = np.concatenate([np.c_[w * np.sin(a), yc + y - .0010 * np.cos(a) * (back < .002), zf - back - .018 * (1 - np.cos(a))] for y in rows]); V = behind(V, .0010); m = len(a)
             F = np.array([t for r in range(3) for c in range(m - 1) for t in ((r * m + c, (r + 1) * m + c, r * m + c + 1), (r * m + c + 1, (r + 1) * m + c, (r + 1) * m + c + 1))]); put(V, F, 1., move)

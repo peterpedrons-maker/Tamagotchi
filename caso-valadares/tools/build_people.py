@@ -28,8 +28,11 @@ def still_chest(T, p):
     """Cloth over the breastbone follows the spine only: arms that reach forward must not pinch it."""
     w = T.pad(p.W).copy()
     if p.mat not in ('dress', 'shirt', 'sweater', 'vest', 'coat', 'satin', 'trim', 'button', 'fur') or p.name in ('sleeve', 'cuff', 'shirtcuff'): return w
-    arm = [i for i, b in enumerate(T.B.order) if b.startswith(('upperarm', 'lowerarm', 'shoulder', 'clavicle'))]; sx = T.J('upperarm01.L')[0]; y = T.J('upperarm01.L')[1]; q = outfit.sstep(.74, .50, np.abs(p.v[:, 0]) / sx) * outfit.sstep(y + .10, y + .04, p.v[:, 1]) * (p.v[:, 2] > 0)
-    m = w[:, arm].sum(1) * q; w[:, arm] *= (1 - q)[:, None]; w[:, T.B.idx['spine02']] += m; return w
+    arm = [i for i, b in enumerate(T.B.order) if b.startswith(('upperarm', 'lowerarm', 'shoulder', 'clavicle'))]; ss = outfit.sstep; sx = T.J('upperarm01.L')[0]; y = T.J('upperarm01.L')[1]; k = T.kh; a = w[:, arm].sum(1)
+    q = ss(.74, .50, np.abs(p.v[:, 0]) / sx) * ss(y + .10, y + .04, p.v[:, 1]) * (p.v[:, 2] > 0)
+    # below the armpit, and on the back between the shoulder blades, the cloth stays with the body: a raised arm pulls its sleeve, not the whole side of the coat
+    if p.mat not in ('sweater', 'shirt'): q = np.maximum(q, ss(.97, .75, a) * np.maximum(ss(y - .085 * k, y - .165 * k, p.v[:, 1]), .85 * ss(.95, .55, np.abs(p.v[:, 0]) / sx) * ss(y + .05 * k, y - .03 * k, p.v[:, 1])))
+    m = a * q; w[:, arm] *= (1 - q)[:, None]; low = ss(y - .10 * k, y - .28 * k, p.v[:, 1]); w[:, T.B.idx['spine02']] += m * (1 - low); w[:, T.B.idx['spine04']] += m * low; return w
 
 def buttoned(T, B, k, f):
     """The same clothes with the coat buttoned up: every point of T learns where it goes (p.shut) and which way it then faces (p.shutn)."""
@@ -56,7 +59,7 @@ def buttoned(T, B, k, f):
 def one(name):
     k, f = people.CAST[name]; B = body.build(k['spec']); T = Tailor(B, k['spec']); f(T); drape.drape(T, name == 'iris')
     if name == 'iris': buttoned(T, B, k, f)
-    drape.hide(T, name == 'iris'); hb = [c for ch in T.chains if ch['kind'] == 'coat' for c in ch['bones']]; P = Pack(); lo, hi = np.array([-.75, -.1, -.75]), np.array([.75, 2.1, .75]); meta = dict(mats=MATS, morphs=list(body.MORPHS), groups={}, lo=lo.tolist(), hi=hi.tolist())
+    drape.hide(T, name == 'iris'); hb = [c for ch in T.chains if ch['kind'] == 'coat' for c in ch['bones']]; P = Pack(); lo, hi = np.array([-.75, -.1, -.75]), np.array([.75, 2.1, .75]); meta = dict(mats=MATS, morphs=B.morphNames, groups={}, lo=lo.tolist(), hi=hi.tolist())
     k0 = 0; Fs = []; occ = [p for p in T.parts if p.name not in ('lash', 'brow')]
     for p in occ: Fs.append(p.f + k0); k0 += len(p.v)
     om = trimesh.Trimesh(np.concatenate([p.v for p in occ]), np.concatenate(Fs), process=False); snug = name == 'iris'
@@ -70,7 +73,9 @@ def one(name):
         V, N, F, I, W, A, E = map(np.concatenate, (V, N, F, I, W, A, E)); q = np.round((V - lo) / (hi - lo) * 65535).clip(0, 65535).astype('<u2'); big = len(V) > 65535
         d = dict(n=len(V), t=len(F), pos=P.push(q), nor=P.push(np.c_[np.round(N * 127), 0 * N[:, :1]].astype('i1')), idx=P.push(F.astype('<u4' if big else '<u2').ravel()), big=big, bi=P.push(I.astype('u1')), bw=P.push(W.astype('u1')), att=P.push(A.astype('u1')), ext=P.push(E.astype('u1')))
         if g == 'head':
-            M = np.concatenate([p.morph for p in ps]); sc = np.abs(M).max(); d['mscale'] = float(sc); d['morph'] = P.push(np.round(M.transpose(1, 0, 2) / sc * 127).astype('i1'))
+            M = np.concatenate([p.morph for p in ps]); d['morph'] = []; assert len(M) < 65536
+            for k in range(M.shape[1]):  # only the points that move
+                i = np.nonzero(np.abs(M[:, k]).max(1) > 6e-5)[0]; sc = float(np.abs(M[i, k]).max()); d['morph'].append([len(i), P.push(i.astype('<u2')), P.push(np.round(M[i, k] / sc * 127).astype('i1')), round(sc, 7)])
         if g == 'body' and name == 'iris': S = np.concatenate([p.shut for p in ps]) - V; S[np.abs(S).max(1) < 3e-4] = 0; sc = float(np.abs(S).max()); d.update(shut=P.push(np.round(S / sc * 32767).astype('<i2')), sscale=sc, shutn=P.push(np.c_[np.round(np.concatenate([p.shutn for p in ps]) * 127), np.round(np.concatenate([ao(p.shut, p.shutn, om2) for p in ps]) * 127)].astype('i1')))
         meta['groups'][g] = d
     ev = [np.unique(np.concatenate([f for f, gg in zip(B.faces, B.groups) if gg == f'helper-{s}-eye'])) for s in 'lr']; r5 = lambda a: [round(float(x), 5) for x in a]

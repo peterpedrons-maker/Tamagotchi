@@ -20,5 +20,13 @@ POSES.tuck = { at: [-.070, 1.105, .268], hand: [-.88, -.02, -.40], palm: [-.30, 
 POSES.pat = { at: [-.045, 1.120, .292], hand: [-.90, .18, -.34], palm: [-.30, .05, -.95], curl: .16, thumb: .2, pole: [.70, -.58, -.10] };
 // holding the umbrella over the right shoulder
 POSES.umbrella = { R: { at: [.165, 1.165, .235], hand: [-.42, .22, .85], palm: [-.9, .12, -.35], curl: .98, thumb: .9, lift: 1.5 }, L: { at: [.225, .90, .065], hand: [-.15, -.85, .4], palm: [-.9, .1, -.3], curl: .45 } };
-// the hand that speaks: half open, palm up
-POSES.tell = { at: [.175, 1.075, .285], hand: [-.28, .30, .90], palm: [-.42, .82, -.30], curl: .32, thumb: .15, pole: [.62, -.62, -.42] };
+// hands that speak. `beat`: how far they jump on a stressed word, `shoulders`: how much the shoulders join in
+POSES.say = {
+  tell: { at: [.175, 1.075, .285], hand: [-.28, .30, .90], palm: [-.42, .82, -.30], curl: .32, thumb: .15, pole: [.62, -.62, -.42], beat: .035 },
+  low: { at: [.215, .985, .245], hand: [.10, -.05, .98], palm: [-.35, .90, .10], curl: .36, thumb: .2, pole: [.50, -.50, -.70], beat: .025 },
+  point: { at: [.150, 1.120, .290], hand: [-.22, .62, .74], palm: [-.92, .05, -.32], curl: [.10, 1.05, 1.1, 1.1], thumb: .9, pole: [.62, -.70, -.30], beat: .045 },
+  heart: { at: [.075, 1.125, .275], hand: [-.90, .34, -.26], palm: [-.28, 0, -.96], curl: .22, thumb: .2, pole: [.74, -.60, -.10], beat: .012 },
+  shrug: { both: true, at: [.265, 1.030, .235], hand: [.52, .22, .80], palm: [.05, .97, -.20], curl: .22, thumb: .1, pole: [.40, -.62, -.62], beat: .03, shoulders: 1 },
+  wring: { both: true, over: .030, rub: .010, at: [.056, .975, .262], hand: [-.88, -.32, .22], palm: [0, -.20, -.97], curl: .52, thumb: .4, pole: [.80, -.50, -.30], beat: .008 },
+  fist: { at: [.165, 1.090, .300], hand: [-.18, .42, .88], palm: [-.90, .20, -.30], curl: 1.05, thumb: 1., pole: [.62, -.66, -.36], beat: .060 },
+};

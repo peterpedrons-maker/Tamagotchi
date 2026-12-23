@@ -1,6 +1,7 @@
 // Procedural walk/run with feet locked to the ground (two-bone IK), poses, expressions, idle life, and verlet cloth.
 import * as THREE from 'three';
 import { POSES } from './poses.js';
+import { createFace } from './face.js';
 const V3 = THREE.Vector3, Q = THREE.Quaternion, PI = Math.PI, TAU = PI * 2;
 const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
@@ -17,7 +18,7 @@ export function createMotion(ch) {
     L[s] = { hip, knee, ank, ball: new V3(ball.x, 0, ball.z), heel: new V3(ank.x, 0, ank.z - .045), a: knee.clone().sub(hip), b: ank.clone().sub(knee), sg: s === 'L' ? 1 : -1 };
   }
   const rootRest = rest('root'), hipOff = { L: L.L.hip.clone().sub(rootRest), R: L.R.hip.clone().sub(rootRest) };
-  const st = { phase: 0, run: 0, move: 0, t: 0, blink: 2, look: new V3(), lookW: 0, lift: .032, breath: 0 };
+  let shrug = 0; const st = { phase: 0, run: 0, move: 0, t: 0, blink: 2, look: new V3(), lookW: 0, lift: .032, breath: 0 };
   const setE = (b, x, y, z) => { if (B[b]) B[b].quaternion.setFromEuler(e1.set(x, y, z, 'YXZ')); };
 
   function footTarget(leg, p, run, amt, out) {
@@ -79,50 +80,67 @@ export function createMotion(ch) {
     if (o.hand) { const h = new V3(o.hand[0] * g.sg, o.hand[1], o.hand[2]), n = new V3(o.palm[0] * g.sg, o.palm[1], o.palm[2]); frame(g.h0, g.n0, h, n, hq); quatIn(wr.parent, pq0); wr.quaternion.copy(pq0.invert().multiply(hq)); }
     if (o.curl !== undefined) curl(s, g.sg, o.curl, o.thumb ?? o.curl * .5);
   }
-  function curl(s, sg, c, th) { fingers(s, sg, 0, 0, 0); for (let i = 2; i <= 5; i++) for (let j = 1; j <= 3; j++) B[`finger${i}-${j}.${s}`].quaternion.setFromAxisAngle(knuckle[s], sg * c * [.85, 1.0, .6][j - 1] * (Array.isArray(c) ? 1 : 1)); B['finger1-2.' + s].quaternion.setFromAxisAngle(thumb[s], .5 * th); B['finger1-3.' + s].quaternion.setFromAxisAngle(thumb[s], .5 * th); }
+  function curl(s, sg, c, th) { fingers(s, sg, 0, 0, 0); for (let i = 2; i <= 5; i++) for (let j = 1; j <= 3; j++) B[`finger${i}-${j}.${s}`].quaternion.setFromAxisAngle(knuckle[s], sg * (Array.isArray(c) ? c[i - 2] : c) * [.85, 1.0, .6][j - 1]); B['finger1-2.' + s].quaternion.setFromAxisAngle(thumb[s], .5 * th); B['finger1-3.' + s].quaternion.setFromAxisAngle(thumb[s], .5 * th); }
   function applyPose() {
     if (pose.seat) { const o = pose.seat; rp.set(0, o.y, o.z || 0); e1.set(o.lean, 0, 0, 'YXZ'); bodyQ.setFromEuler(e1); B.root.position.copy(rp); B.root.quaternion.copy(bodyQ); for (const s of ['L', 'R']) { const f = tgt[s], g = L[s]; f.x = g.sg * o.feet[0] * kh; f.y = g.ank.y; f.z = o.feet[1] * kh; f.pitch = 0; f.toe = 0; solveLeg(s); } const b = Math.sin(st.t * 1.1); setE('spine03', o.curl * .5, 0, 0); setE('spine02', o.curl + .025 * b, 0, 0); setE('spine01', o.curl * .6 - .015 * b, 0, 0); if (o.head) { const k = [.3, .3, .2, .3]; ['neck01', 'neck02', 'neck03', 'head'].forEach((n, i) => setE(n, o.head[0] * k[i], o.head[1] * k[i], o.head[2] * k[i])); } }
     ch.root.updateMatrixWorld(true); for (const s of ['L', 'R']) { const o = pose[s]; if (!o || o.w === 0) continue; if (o.w === undefined || o.w >= 1) { reach(s, o); continue; } const A = ARM[s], was = A.map(b => b.quaternion.clone()); reach(s, o); A.forEach((b, i) => b.quaternion.slerpQuaternions(was[i], b.quaternion.clone(), o.w)); }
   }
   // ---- expressions and speech ----
-  const EX = { neutral: {}, happy: { smile: .75, wide: .38, browUp: .25 }, nervous: { sad: .45, browIn: .75, browUp: .35, wide: .35 }, suspicious: { squint: .32, browDown: .55, purse: .4 }, surprised: { wide: .9, browUp: .95, open: .35 }, sad: { sad: .8, browIn: .8, squint: .2 }, angry: { browDown: .95, squint: .45, purse: .35 }, sleep: { blink: 1 } }, cur = {}; let heard = null, mouthO = 0, mouthR = 0, expr = 'neutral', talkT = 0, talkA = 0;
-  function face(dt) {
-    const e = EX[expr] || EX.neutral, a = 1 - Math.exp(-dt * 7); talkT = Math.max(0, talkT - dt); talkA += ((talkT > 0 ? 1 : 0) - talkA) * (1 - Math.exp(-dt * 14)); const live = talkT > 0 && heard ? heard() : null; if (live) { mouthO += (live[0] - mouthO) * (1 - Math.exp(-dt * 30)); mouthR += (live[1] - mouthR) * (1 - Math.exp(-dt * 18)); } const sy = live ? mouthO * 1.15 : Math.max(0, Math.sin(st.t * 17) * .6 + Math.sin(st.t * 11.3) * .5) * (.55 + .45 * Math.sin(st.t * 3.1));
-    for (const n of META.morphs) { cur[n] = (cur[n] || 0) + ((e[n] || 0) - (cur[n] || 0)) * a; let v = cur[n]; if (n === 'open') v = Math.min(1, v + sy * talkA * .62); if (n === 'purse') v = v * (1 - talkA) + talkA * (live ? mouthR * .6 : .35 * Math.max(0, Math.sin(st.t * 7.3))); ch.morph(n, v); } st.shut = cur.blink || 0;
+  const F = createFace(ch, ch.who); let heard = null, talkT = 0, talkA = 0;
+  function face(dt, watching) { talkT = Math.max(0, talkT - dt); talkA += ((talkT > 0 ? 1 : 0) - talkA) * (1 - Math.exp(-dt * 14)); F.update(dt, talkT > 0, talkT > 0 && heard ? heard() : null, watching); st.shut = F.shut; }
+  // ---- hands that speak: now and then one of them, or both, takes part in what is being said ----
+  const SAYS = { neutral: ['tell', 'tell', 'point', 'low'], happy: ['tell', 'shrug', 'heart', 'low'], nervous: ['wring', 'heart', 'tell'], sad: ['heart', 'low', 'wring'], suspicious: ['point', 'tell'], surprised: ['shrug', 'heart'], angry: ['fist', 'point', 'fist'] }; const G = { def: null, side: 'R', w: 0, t: 0, len: 0, rest: .25 };
+  const free = s => !pose?.live && !pose?.seat && !(ch.busy?.(s));
+  function gesture(dt, T, m) {
+    const on = talkA > .5 && m < .05; G.t += dt; if (G.def && (!on || G.t > G.len)) { G.w = Math.max(0, G.w - dt / .55); if (!G.w) { G.def = null; G.rest = (.35 + Math.random() * 1.5) / F.hands; } } else if (G.def) G.w = Math.min(1, G.w + dt / .42);
+    else if (on && (G.rest -= dt) < 0) { const L_ = SAYS[F.mood] || SAYS.neutral, n = L_[Math.floor(Math.random() * L_.length)], both = POSES.say[n].both, R = free('R'), Lf = free('L'); if (both ? R && Lf : R || Lf) { G.def = POSES.say[n]; G.side = both ? 'LR' : R && (!Lf || Math.random() < .68) ? 'R' : 'L'; G.t = 0; G.len = 1.1 + Math.random() * 1.9; } else G.rest = 1; }
+    if (!G.def || G.w < .004) return 0; const k = G.w * G.w * (3 - 2 * G.w), d = G.def, bt = F.accent * (d.beat ?? .03); ch.root.updateMatrixWorld(true);
+    for (const s of ['L', 'R']) { if (!G.side.includes(s)) continue; const A = ARM[s], was = A.map(b => b.quaternion.clone()), f = s === 'L' ? 1 : 0, wr = d.rub ? Math.sin(T * 5.2 + f * PI) * d.rub : 0; reach(s, { ...d, at: [d.at[0] + .012 * Math.sin(T * 2.1 + f) + wr * .5, d.at[1] + bt + wr + (d.both ? f * (d.over || 0) : 0), d.at[2] + .016 * Math.sin(T * 2.7 + f)] }); A.forEach((b, i) => b.quaternion.slerpQuaternions(was[i], b.quaternion.clone(), k)); }
+    return k * (d.shoulders || 0);
+  }
+  // ---- the clothes answer: folds where an arm lifts, sleeves that hang and swing late ----
+  const sl = { L: null, R: null }, el = new V3(), wr_ = new V3(), loc = new V3(), rest1 = new Q();
+  function dress(dt, tw, slump) {
+    const O = ch.own; let up = [0, 0]; for (const s of ['L', 'R']) { const b = B['upperarm01.' + s], q = b.quaternion, a = 2 * Math.acos(clamp(Math.abs(q.w), 0, 1)); up[s === 'L' ? 0 : 1] = ss(.22, 1.15, a);
+      b.getWorldPosition(tmp); B['lowerarm01.' + s].getWorldPosition(el); B['wrist.' + s].getWorldPosition(wr_); loc.copy(el).lerp(wr_, .4); const S = sl[s] ||= { p: loc.clone(), v: new V3(), o: new V3() }; const flat = 1 - Math.abs(wr_.y - el.y) / (wr_.distanceTo(el) || 1); ch.root.worldToLocal(tmp2.copy(loc)); if (!S.l) { S.l = tmp2.clone(); }
+      // the spring lives in the space of the walker, so a steady walk does not drag the cloth behind
+      const h = Math.min(dt, .033); for (let i = 0; i < 2; i++) { S.v.addScaledVector(S.o, -210 * h / 2).multiplyScalar(Math.exp(-13 * h / 2)); S.o.addScaledVector(S.v, h / 2); } S.o.sub(tmp2.sub(S.l)); S.l.add(tmp2); if (S.o.length() > .05) S.o.setLength(.05);
+      const out = O['slack' + s].value; out.copy(S.o).applyQuaternion(ch.root.quaternion).multiplyScalar(.45); out.y -= .010 * flat; if (out.length() > .020) out.setLength(.020); }
+    O.crease.value.set(up[0], up[1], clamp(Math.abs(tw) * 2.6, 0, 1), clamp(slump, 0, 1));
   }
 
   return {
     state: st,
-    setPose(p) { pose = p; clothReady = false; }, getPose: () => pose, express(e) { expr = e; }, /** Speak for some seconds; `src` tells what the mouth does, or null to mime. */ talk(sec, src = null) { talkT = sec; heard = src; }, /** Follows what the other one says, with a nod now and then. */ listen(on) { st.listen = on; }, /** The body gives when it walks into something (0 to 1). */ jolt(k) { jv = -2.1 * k; }, resetCloth() { clothReady = false; },
+    setPose(p) { pose = p; clothReady = false; }, getPose: () => pose, express(e) { F.express(e); }, face: F, /** Speak for some seconds; `src` tells what the mouth does, or null to mime. */ talk(sec, src = null) { talkT = sec; heard = src; }, /** Follows what the other one says, with a nod now and then. */ listen(on) { st.listen = on; }, /** The body gives when it walks into something (0 to 1). */ jolt(k) { jv = -2.1 * k; }, resetCloth() { clothReady = false; },
     /** speed in m/s; look = world point the eyes follow (or null) */
     update(dt, speed, look, turn, wind) {
       st.t += dt; const amt = ss(.02, .9, speed); st.move += (amt - st.move) * (1 - Math.exp(-dt * 9)); const rT = ss(1.7, 2.9, speed); st.run += (rT - st.run) * (1 - Math.exp(-dt * 6)); const m = st.move, r = st.run, cyc = mix(1.30, 2.35, r) * kh; if (m > .01) st.phase = (st.phase + speed / (cyc * Math.max(m, .35)) * dt) % 1; else st.phase = 0;
-      const p = st.phase, c = Math.cos(TAU * p), s1 = Math.sin(TAU * p), c2 = Math.cos(TAU * 2 * p), idle = 1 - m; st.toeIdle = idle; const br = Math.sin(st.t * 1.55), sway = Math.sin(st.t * .55) * idle;
+      const p = st.phase, c = Math.cos(TAU * p), s1 = Math.sin(TAU * p), c2 = Math.cos(TAU * 2 * p), idle = 1 - m; st.toeIdle = idle; const mb = F.body; st.air = (st.air || 0) + dt * 1.55 * mb[5]; const br = Math.sin(st.air), deep = mb[6]; ch.own.breath.value = br * deep; const sway = (Math.sin(st.t * .55) + .5 * Math.sin(st.t * .23 + 1.7)) * idle;
       // left foot strikes at p = 0
       const bounce = mix(-.020 * Math.cos(TAU * 2 * p - .25), .045 * Math.cos(TAU * 2 * p - TAU * .52 ), r) * m; rp.copy(rootRest); rp.y += -.006 * idle - mix(.022, .055, r) * m + bounce; rp.x += (.018 * s1 * (1 - r * .6)) * m + sway * .016; rp.z += .01 * m;
-      jv += (-jx * 190 - jv * 17) * dt; jx += jv * dt; const lean = mix(.03, .20, r) * m + jx; e1.set(lean * .55, -.10 * c * m * mix(1, 1.5, r), (-.055 * s1 * (1 - r * .5)) * m + sway * .035 - turn * .06 * m, 'YXZ'); bodyQ.setFromEuler(e1); B.root.position.copy(rp); B.root.quaternion.copy(bodyQ);
+      jv += (-jx * 190 - jv * 17) * dt; jx += jv * dt; const lean = mix(.03, .20, r) * m + jx + mb[4] * idle; e1.set(lean * .55, -.10 * c * m * mix(1, 1.5, r), (-.055 * s1 * (1 - r * .5)) * m + sway * .035 - turn * .06 * m, 'YXZ'); bodyQ.setFromEuler(e1); B.root.position.copy(rp); B.root.quaternion.copy(bodyQ);
       for (const s of ['L', 'R']) { const f = footTarget(L[s], (p + (s === 'L' ? 0 : .5)) % 1, r, m, tgt[s]); f.x = L[s].ank.x * mix(1, mix(.42, .30, r), m); f.z += L[s].ank.z + idle * (s === 'L' ? .02 : -.03); solveLeg(s); }
       // spine unwinds the hips so the head stays level
-      const tw = .10 * c * m * mix(1, 1.5, r), sl = .055 * s1 * (1 - r * .5) * m - sway * .035; const sp = (b, k, bend) => setE(b, bend, tw * 1.9 * k + turn * .10 * k, sl * 1.15 * k); sp('spine05', .12, lean * .05); sp('spine04', .2, lean * .1); sp('spine03', .24, lean * .12 - .012 * br * .4); sp('spine02', .24, .010 * br); sp('spine01', .2, -.008 * br);
+      const tw = .10 * c * m * mix(1, 1.5, r), sl = .055 * s1 * (1 - r * .5) * m - sway * .035; const sp = (b, k, bend) => setE(b, bend, tw * 1.9 * k + turn * .10 * k, sl * 1.15 * k); sp('spine05', .12, lean * .05); sp('spine04', .2, lean * .1); const sunk = mb[3] * mix(1, .5, m); sp('spine03', .24, lean * .12 - .005 * br * deep + sunk * .5); sp('spine02', .24, .010 * br * deep + sunk); sp('spine01', .2, -.008 * br * deep + sunk * .4);
       // head: level, looks at the camera when it is in front
       let hy = Math.sin(st.t * .31) * .16 * idle, hp = Math.sin(st.t * .43) * .03; let lw = 0; if (look) { ch.root.updateMatrixWorld(true); const l = look.clone().sub(B['neck03'].getWorldPosition(new V3()).add(new V3(0, .12, 0))); l.applyQuaternion(ch.root.getWorldQuaternion(new Q()).invert()); const ay = Math.atan2(l.x, l.z), ap = -Math.atan2(l.y, Math.hypot(l.x, l.z)); lw = ss(2.1, 1.2, Math.abs(ay)) * mix(1, .45, m); st.gy = clamp(ay, -1.25, 1.25); st.gp = clamp(ap, -.5, .5); }
       st.lookW += (lw - st.lookW) * (1 - Math.exp(-dt * 3)); st.hy = (st.hy || 0) + (mix(hy, (st.gy || 0) * .72, st.lookW) - (st.hy || 0)) * (1 - Math.exp(-dt * 5)); st.hp = (st.hp || 0) + (mix(hp, (st.gp || 0) * .55, st.lookW) - (st.hp || 0)) * (1 - Math.exp(-dt * 5));
       // talking moves the head: it dips on the stressed words, leans and turns a little; whoever listens nods now and then
-      const T = st.t, tk = talkA, beat = Math.max(0, Math.sin(T * 5.3) * Math.sin(T * 1.9 + 1)), nod = st.listen ? Math.pow(Math.max(0, Math.sin(T * 1.05 + 2)), 14) * Math.sin(T * 7.5) * .09 : 0; st.sp = (st.sp || 0) + ((tk * (.085 * beat + .10 * mouthO - .035) + nod) - (st.sp || 0)) * (1 - Math.exp(-dt * 11)); st.sy = tk * (.085 * Math.sin(T * 1.7) + .04 * Math.sin(T * 3.7 + 2)); st.sr = (tk * .075 + .022 * idle) * Math.sin(T * 1.15 + .6) + (st.listen ? .045 : 0) * Math.sin(T * .5);
-      const ny = st.hy + st.sy - tw * .9 - turn * .10 + turn * .18 * m, np = st.hp + st.sp - lean * .75 + .010 * c2 * m; setE('neck01', np * .2, ny * .2, 0); setE('neck02', np * .25, ny * .25, 0); setE('neck03', np * .25, ny * .25, st.sr * .3); setE('head', np * .3, ny * .3, sway * -.02 + st.sr * .7);
-      const sac = Math.sin(st.t * 1.7) > .93 ? .06 : 0, ey = clamp((st.gy || 0) * st.lookW - st.hy * st.lookW, -.42, .42) + sac * (1 - st.lookW), ep = clamp((st.gp || 0) * st.lookW - st.hp * st.lookW, -.3, .3);
-      const X_ = pose; st.blink -= dt; if (st.blink < -.16) st.blink = 1.6 + Math.random() * 3.4; const bl = Math.max(st.shut || 0, st.blink < 0 ? Math.sin(PI * clamp(-st.blink / .16, 0, 1)) : 0);
+      const T = st.t, tk = talkA, beat = F.accent, nod = st.listen ? Math.pow(Math.max(0, Math.sin(T * 1.05 + 2)), 14) * Math.sin(T * 7.5) * .09 : 0; st.sp = (st.sp || 0) + ((tk * (.085 * beat + .05 * F.open - .035) + nod) - (st.sp || 0)) * (1 - Math.exp(-dt * 11)); st.sy = tk * (.085 * Math.sin(T * 1.7) + .04 * Math.sin(T * 3.7 + 2)); st.sr = (tk * .075 + .022 * idle) * Math.sin(T * 1.15 + .6) + (st.listen ? .045 : 0) * Math.sin(T * .5);
+      const nu = F.hy + mb[0] + F.chin; st.sr += mb[1]; const ny = st.hy + F.hx * (1 - .5 * m) + st.sy - tw * .9 - turn * .10 + turn * .18 * m, np = st.hp + nu - sunk * 1.6 + st.sp - lean * .75 + .010 * c2 * m; setE('neck01', np * .2, ny * .2, 0); setE('neck02', np * .25, ny * .25, 0); setE('neck03', np * .25, ny * .25, st.sr * .3); setE('head', np * .3, ny * .3, sway * -.02 + st.sr * .7);
+      const ey = clamp((st.gy || 0) * st.lookW - (st.hy + F.hx) * st.lookW + F.gx, -.46, .46), ep = clamp((st.gp || 0) * st.lookW - (st.hp + nu) * st.lookW + F.gy, -.32, .32);
+      const bl = Math.max(st.shut || 0, F.blink);
       for (const s of ['L', 'R']) { setE('eye.' + s, ep, ey, 0); setE('orbicularis03.' + s, .04 + ep * .5 + bl * .52, 0, 0); setE('orbicularis04.' + s, -bl * .10 + ep * .2, 0, 0); }
       // arms swing against the legs
-      for (const s of ['L', 'R']) { const sg = L[s].sg, sw = (s === 'L' ? 1 : -1) * Math.cos(TAU * p - .15); const am = mix(.30, .72, r) * m; setE('clavicle.' + s, 0, sg * sw * -.05 * m, sg * (.012 * br * idle + .03 * r * m)); setE('upperarm01.' + s, sw * am + mix(0, .16, r) * m + .02 * br * idle, 0, sg * (.02 + .015 * br * idle + .05 * r)); const flex = mix(.05 + .02 * br, mix(.20, 1.42, r) + (-sw) * mix(.20, .22, r), m); setE('lowerarm01.' + s, -Math.max(flex, .02), 0, sg * -.02); B['lowerarm01.' + s].quaternion.multiply(q1.setFromAxisAngle(Y, -sg * mix(0, .5, r * m))); setE('wrist.' + s, .05 * sw * m, 0, sg * .04 * Math.sin(st.t * .8));
+      for (const s of ['L', 'R']) { const sg = L[s].sg, sw = (s === 'L' ? 1 : -1) * Math.cos(TAU * p - .15); const am = mix(.30, .72, r) * m; setE('clavicle.' + s, 0, sg * sw * -.05 * m, sg * (.014 * br * deep * idle + .03 * r * m + mb[2] * .16 + shrug * .20)); setE('upperarm01.' + s, sw * am + mix(0, .16, r) * m + .02 * br * idle, 0, sg * (.02 + .015 * br * idle + .05 * r)); const flex = mix(.05 + .02 * br, mix(.20, 1.42, r) + (-sw) * mix(.20, .22, r), m); setE('lowerarm01.' + s, -Math.max(flex, .02), 0, sg * -.02); B['lowerarm01.' + s].quaternion.multiply(q1.setFromAxisAngle(Y, -sg * mix(0, .5, r * m))); setE('wrist.' + s, .05 * sw * m, 0, sg * .04 * Math.sin(st.t * .8));
         fingers(s, sg, r * m, idle, sw * m); }
       if (pose) applyPose(dt);
-      // empty hands talk too: one comes up, opens and beats time
-      const want = talkA > .5 && m < .05 && !pose?.live && !pose?.R ? .5 + .5 * Math.sin(T * 1.25 - 1.1) : 0; st.hand = (st.hand || 0) + (ss(.25, .8, want) - (st.hand || 0)) * (1 - Math.exp(-dt * 4.2)); if (st.hand > .004) { const A = ['upperarm01.R', 'lowerarm01.R', 'wrist.R', ...FINGERS].map(b => B[b]), was = A.map(b => b.quaternion.clone()), g = POSES.tell, k = st.hand; ch.root.updateMatrixWorld(true); reach('R', { ...g, at: [g.at[0] + .02 * Math.sin(T * 2.1), g.at[1] + .030 * beat, g.at[2] + .025 * Math.sin(T * 2.7)] }); A.forEach((b, i) => { b.quaternion.slerpQuaternions(was[i], b.quaternion.clone(), k * k * (3 - 2 * k)); }); }
-      face(dt);
+      shrug = gesture(dt, T, m);
+      face(dt, st.lookW > .4); if (!st.far) ch.mask?.update();
       ch.root.updateMatrixWorld(true); const bd = (a, b) => B[a].quaternion.w < 1 ? 2 * Math.acos(clamp(Math.abs(B[a].quaternion.w), 0, 1)) : 0; ch.own.bend.value.set(ss(.35, 1.5, bd('lowerarm01.L')), ss(.35, 1.5, bd('lowerarm01.R')), ss(.3, 1.4, bd('lowerleg01.L')), ss(.3, 1.4, bd('lowerleg01.R')));
+      dress(dt, tw * 1.9 + turn * .10 + st.sy * .6, sunk * 5 + (pose?.seat ? .8 : 0) + lean * 1.2);
     },
-    cloth, tgt,
+    cloth, tgt, /** Makes one gesture now (for the workshop). */ gest(n) { G.def = POSES.say[n]; G.side = G.def.both ? 'LR' : free('R') ? 'R' : 'L'; G.t = 0; G.len = 2; },
   };
   function fingers(s, sg, fist, idle, sw) {
     const k = knuckle[s] || (knuckle[s] = rest('finger5-1.' + s).sub(rest('finger2-1.' + s)).normalize());

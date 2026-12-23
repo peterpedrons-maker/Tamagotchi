@@ -1,4 +1,5 @@
 // The sound of the house: recorded effects and loops, a live band that comes and goes, and the spoken lines (public/som).
+import { readLips } from './lips.js';
 import { FX } from '../gen/fx.js';
 import { VOX } from '../gen/vox.js';
 const URL_ = n => `${import.meta.env.BASE_URL}som/${n}.mp3`, RATE = 32000;
@@ -59,12 +60,13 @@ export function createSound() {
   function speak(who, text, at = 1) {
     shut(); const V = VOX[`${who}|${text}`]; if (!V) return 0; const [pack, a, d] = V, me = line = {}; if (!ac || !on || !vol[2]) return d;
     keep.delete(pack); keep.add(pack); if (keep.size > 2) keep.delete(keep.values().next().value); const asked = performance.now();
-    reel(pack).then(b => { if (line !== me || performance.now() - asked > 2500) return; const s = me.s = ac.createBufferSource(), g = me.g = ac.createGain(); s.buffer = b; g.gain.value = at; const w = ac.createGain(); w.gain.value = who === 'narra' ? .05 : .10; const an = me.an = ac.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = .35; s.connect(an); s.connect(g); g.connect(voice); g.connect(w).connect(verb); s.start(ac.currentTime + .04, b.lead + a, d); lean(.42, .25); s.onended = () => { if (line === me) { line = null; lean(1, 1.4); } }; }).catch(() => 0); return d;
+    reel(pack).then(b => { if (line !== me || performance.now() - asked > 2500) return; const s = me.s = ac.createBufferSource(), g = me.g = ac.createGain(); s.buffer = b; g.gain.value = at; const w = ac.createGain(); w.gain.value = who === 'narra' ? .05 : .10; const an = me.an = ac.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = .35; try { me.lips = readLips(b.getChannelData(0), b.sampleRate, b.lead + a, d, text); } catch { /* the mouth follows the loudness then */ } me.t0 = ac.currentTime + .04; s.connect(an); s.connect(g); g.connect(voice); g.connect(w).connect(verb); s.start(ac.currentTime + .04, b.lead + a, d); lean(.42, .25); s.onended = () => { if (line === me) { line = null; lean(1, 1.4); } }; }).catch(() => 0); return d;
   }
-  const bins = new Uint8Array(512), mouthful = [0, 0];
+  const bins = new Uint8Array(512), mouthful = [0, 0, 0, 0, 0, 0];
   /** What the mouth does right now: how open, how round. null when nothing can be heard, so the figure mimes instead. */
   function mouth() {
-    if (!line || !ac || ac.state !== 'running') return null; const an = line.an; mouthful[0] = mouthful[1] = 0; if (!an) return mouthful; an.getByteFrequencyData(bins);
+    if (!line || !ac || ac.state !== 'running') return null; const an = line.an; mouthful.fill(0); if (!an) return mouthful;
+    if (line.lips) { const { out, n, H } = line.lips, i = Math.floor((ac.currentTime - line.t0 + .05) * H); if (i >= 0 && i < n) for (let k = 0; k < 6; k++) mouthful[k] = out[i * 6 + k]; return mouthful; } /* a little ahead: lips move before the sound */ an.getByteFrequencyData(bins);
     const hz = ac.sampleRate / 1024, band = (a, b) => { let v = 0, n = 0; for (let i = Math.floor(a / hz); i < b / hz; i++) { v += bins[i]; n++; } return v / n / 255; }, first = band(300, 1000), low = band(120, 420), front = band(1500, 3000);
     mouthful[0] = Math.max(0, Math.min(1, (first - .47) * 2.4)); mouthful[1] = Math.max(0, Math.min(1, (low - front - .22) * 2.2)) * Math.min(1, low * 1.6); return mouthful;
   }

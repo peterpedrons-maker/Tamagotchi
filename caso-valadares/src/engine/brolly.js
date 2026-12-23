@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { POSES } from './poses.js';
 const V3 = THREE.Vector3, ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 // where the right fist is and where the umbrella points. x counts outward from her right side
-const KEY = { up: { at: [.165, 1.165, .235], u: [.13, .977, -.168], h: [-.42, .22, .85], pole: [.55, -.55, -.6] }, front: { at: [.075, 1.06, .335], u: [-.06, .50, .86], h: [-.62, .10, .5], pole: [.8, -.55, -.2] }, side: { at: [.262, .795, .075], u: [.13, -.70, .70], h: [.02, -.93, .22], pole: [.35, -.2, -.9] } };
+const KEY = { up: { at: [.165, 1.165, .235], u: [.13, .977, -.168], h: [-.42, .22, .85], pole: [.26, -.90, -.34] }, front: { at: [.075, 1.06, .335], u: [-.06, .50, .86], h: [-.62, .10, .5], pole: [.8, -.55, -.2] }, side: { at: [.262, .795, .075], u: [.13, -.70, .70], h: [.02, -.93, .22], pole: [.35, -.2, -.9] } };
 const CLOSE = 2.0, OPEN = 1.45, a = new V3(), b = new V3(), q = new THREE.Quaternion(), yaw = new THREE.Quaternion(), Y = new V3(0, 1, 0);
 export function createBrolly(node, actor, yard, fx, calm) {
   const live = POSES.umbrella = { R: { at: [0, 0, 0], hand: [0, 0, 1], palm: [-1, 0, 0], curl: .98, thumb: .9 }, L: { at: [0, 0, 0], hand: [0, 0, 1], palm: [-1, 0, 0], curl: .85, thumb: .8, w: 0 } }, fold = []; node.traverse(o => o.material?.uniforms.fold && fold.push(o.material.uniforms.fold));

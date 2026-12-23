@@ -58,15 +58,28 @@ class Body: pass
 
 # Expressions become morph targets on the head: name -> [(unit, weight)]
 U = 'expression/units/caucasian/'
+# '@' is a side of the face: such an expression becomes two, one for each half. Entries starting with '~' are soft pulls of our own, see PULL.
 MORPHS = {
-    'smile': [('mouth-corner-puller', .9), ('eye-@-slit', .25)], 'sad': [('mouth-depression', .9)], 'open': [('mouth-open', .75)], 'purse': [('mouth-pursing', .6), ('mouth-protusion', .3)],
-    'browUp': [('eyebrows-@-up', 1.)], 'browIn': [('eyebrows-@-inner-up', 1.)], 'browDown': [('eyebrows-@-down', 1.)], 'wide': [('eye-@-opened-up', .9)], 'squint': [('eye-@-slit', .8)], 'blink': [('eye-@-closure', 1.)],
+    'smile@': [('mouth-corner-puller', 1.05), ('~cheek', .45)], 'open': [('mouth-open', .75)], 'sad': [('mouth-depression', 1.1)], 'frown': [('mouth-depression', 1.5), ('neck-platysma', .35), ('mouth-compression', .25)],
+    'purse': [('mouth-pursing', .6), ('mouth-protusion', .3)], 'press': [('mouth-compression', .7), ('mouth-retraction', .5)], 'ee': [('mouth-retraction', 1.1), ('mouth-part-later', .40)], 'ooh': [('mouth-protusion', .55), ('mouth-pursing', .35)],
+    'upper': [('mouth-elevation', 1.1), ('mouth-parling', .8)], 'sneer@': [('nose-left-elevation', 1.2), ('nose-right-elevation', 1.2), ('nose-left-dilatation', 1.), ('nose-right-dilatation', 1.), ('~sneer', 1.)], 'cheek@': [('~cheek', 1.)],
+    'browUp@': [('~browUp', 1.)], 'browOut@': [('~browOut', 1.)], 'browIn@': [('~browIn', 1.)], 'browDown@': [('~browDown', 1.)], 'squeeze': [('~squeeze', 1.)],
+    'wide@': [('eye-left-opened-up', 1.2), ('eye-right-opened-up', 1.2)], 'squint@': [('eye-left-slit', 1.), ('eye-right-slit', 1.)], 'blink': [('eye-left-closure', 1.), ('eye-right-closure', 1.)],
 }
-def morph(n, parts):
-    d = np.zeros((n, 3))
-    for u, w in parts:
-        for side in (('left', 'right') if '@' in u else ('',)): target(d, U + u.replace('@', side), w)
-    return d * .1
+# where a muscle pulls, how far around it the skin follows (out, down, up) and which way it goes; measured from the eye, in half eye distances, x outwards
+PULL = {'browUp': ((.10, .70), (.75, .26, .75), (0, .25, .02)), 'browOut': ((.55, .72), (.42, .26, .65), (.03, .25, -.01)), 'browIn': ((-.50, .58), (.34, .26, .70), (-.03, .27, .03)), 'browDown': ((-.30, .60), (.52, .30, .60), (-.05, -.23, .03)),
+        'squeeze': ((-.62, .55), (.30, .34, .40), (-.11, -.03, .05)), 'cheek': ((.12, -1.05), (.55, .55, .42), (.03, .17, .10)), 'sneer': ((-.55, -1.60), (.30, .30, .60), (.02, .10, .02))}
+def morphs(v, eye, head):
+    """names, (points, shapes, 3): every expression of the face as offsets"""
+    n = len(v); q = np.c_[(np.abs(v[:, 0]) - eye[0]), v[:, 1] - eye[1], v[:, 2] - eye[2]] / eye[0]; front = np.clip((q[:, 2] + 1.6) / .9, 0, 1) * (head > .5); out = []; names = []; half = np.clip(.5 + v[:, 0] / (.30 * eye[0]), 0, 1); half = half * half * (3 - 2 * half)
+    for name, parts in MORPHS.items():
+        d = np.zeros((n, 3))
+        for u, w in parts:
+            if u[0] != '~': e = np.zeros((n, 3)); target(e, U + u, w * .1); d += e; continue
+            (cx, cy), (sx, dn, up), mv = PULL[u[1:]]; y = q[:, 1] - cy; g = np.exp(-((q[:, 0] - cx) / sx) ** 2 - (y / np.where(y > 0, up, dn)) ** 2) * front * w * eye[0]; d += np.c_[g * mv[0] * np.sign(v[:, 0]), g * mv[1], g * mv[2]]
+        if name[-1] == '@': names += [name[:-1] + 'L', name[:-1] + 'R']; out += [d * half[:, None], d * (1 - half)[:, None]]
+        else: names.append(name); out.append(d)
+    return names, np.stack(out, 1)
 
 def build(spec=None):
     SHAPE, SHAPE_LR = (spec['shape'], spec['lr']) if spec else (globals()['SHAPE'], globals()['SHAPE_LR'])
@@ -136,7 +149,7 @@ def build(spec=None):
     allb = np.unique(np.concatenate([f for f, g in zip(faces, groups) if g == 'body'])); dy = o.v[allb, 1].min(); o.v[:, 1] -= dy; o.head[:, 1] -= dy; o.tail[:, 1] -= dy
     # move so that x is centred and hips over the origin
     zc = o.head[idx['root'], 2]; o.v[:, 2] -= zc; o.head[:, 2] -= zc; o.tail[:, 2] -= zc
-    o.morphs = np.stack([morph(n, p) for p in MORPHS.values()], 1)
+    eye = o.head[idx['eye.L']]; hw = W[:, [i for i, b in enumerate(order) if b.startswith(('head', 'jaw', 'eye', 'orbic'))]].sum(1); o.morphNames, o.morphs = morphs(o.v, eye, hw)
     # drawn people have slightly bigger heads: more face to read on a phone
     hs = (spec or {}).get('headscale', 1.075); c = o.head[idx['neck03']].copy(); hb = [i for i, b in enumerate(order) if b.startswith(('head', 'jaw', 'eye', 'orbic'))]; nk = [idx['neck02'], idx['neck03']]; k = (hs - 1) * np.clip(W[:, hb].sum(1) + .35 * W[:, nk].sum(1), 0, 1); o.v += k[:, None] * (o.v - c); o.morphs *= (1 + k)[:, None, None]
     for J_ in (o.head, o.tail): J_[hb] += (hs - 1) * (J_[hb] - c)

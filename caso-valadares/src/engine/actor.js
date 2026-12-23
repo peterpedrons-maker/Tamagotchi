@@ -20,6 +20,7 @@ const HOLD = { lamp: [['R', lamp, [0, .012, .09], [.10, 0, 0]]], notes: [['L', n
 export async function createActor(who, shared) {
   const fig = await loadFigure(who, shared), locks = await growHair(who, fig, shared), air = new THREE.Vector4(), mo = createMotion(fig), wind = new V3(), a = { who, fig, mo, locks, root: fig.root, heading: 0, speed: 0, turn: 0, held: [], pose: 'stand' };
   const wq = new Q(), rq = new Q(), up = new V3(), tq = new Q(), eu = new THREE.Euler(), wp = new V3();
+  fig.busy = s => a.held.some(h => h.s === s && a.pose !== 'notes') || (a.pose === 'notes' && s === 'L');
   a.setPose = name => { a.held.forEach(h => h.obj.removeFromParent()); a.held = []; a.pose = name; mo.setPose(POSES[name] || null); for (const [s, make, off, rot] of HOLD[name] || []) { const obj = make(); obj.traverse(o => { o.frustumCulled = false; }); fig.root.add(obj); a.held.push({ s, obj, off, rot }); } };
   a.place = (x, y, z, yaw) => { a.root.position.set(x, y, z); a.heading = yaw; a.root.rotation.y = yaw; mo.resetCloth(); locks.reset(); };
   // lamps add up to one soft key light; the moon fills in
@@ -32,7 +33,7 @@ export async function createActor(who, shared) {
     const pw = shared.power.value, B = shared.beamP.value; let d = .20 + .80 * pw; if (B.w > .01) { t.set(p.x - B.x, 1.2 - B.y, p.z - B.z); const l = t.length(); d += B.w * THREE.MathUtils.smoothstep(t.divideScalar(l || 1).dot(shared.beamD.value), .78, .95) * .85 / (1 + l * l * .10) * (l > .5 ? 1 : 0); } if (shared.ghost.value) { if (a.gone !== undefined) { a.gone = Math.min(1, a.gone + dt * .85); o.dim.value = -a.gone; } else o.dim.value = .10; } else { a.gone = undefined; o.dim.value += (Math.min(1, d) - o.dim.value) * (dt ? 1 - Math.exp(-dt * 7) : 1); } HELD.value = Math.max(.25, pw);
   };
   a.update = (dt, look) => {
-    a.root.rotation.y = a.heading; wind.set(0, 0, 0); mo.update(dt, a.speed, look, a.turn, wind); mo.cloth(dt, wind); a.root.updateMatrixWorld(true); const W = shared.wind.value; locks.rest(shared.camPos.value.distanceTo(a.root.position) > 7); locks.step(dt, W); fig.capsules();
+    a.root.rotation.y = a.heading; mo.state.far = shared.camPos.value.distanceTo(a.root.position) > 9; wind.set(0, 0, 0); mo.update(dt, a.speed, look, a.turn, wind); mo.cloth(dt, wind); a.root.updateMatrixWorld(true); const W = shared.wind.value; locks.rest(shared.camPos.value.distanceTo(a.root.position) > 7); locks.step(dt, W); fig.capsules();
     if (a.held.length) { a.root.getWorldQuaternion(rq); for (const h of a.held) { const wr = fig.B['wrist.' + h.s], f = fig.B['finger3-1.' + h.s], f2 = fig.B['finger1-2.' + h.s]; wr.getWorldPosition(wp); f.getWorldPosition(up); wp.lerp(up, .82); f2.getWorldPosition(up); wp.lerp(up, .42); h.obj.position.copy(a.root.worldToLocal(wp)); h.obj.position.x += h.off[0]; h.obj.position.y += h.off[1]; h.obj.position.z += h.off[2] - .07; h.obj.quaternion.setFromEuler(eu.set(...h.rot)); } }
   };
   a.head = (out = new V3()) => { fig.B.head.getWorldPosition(out); out.y += .055 * fig.kh; return out; };
