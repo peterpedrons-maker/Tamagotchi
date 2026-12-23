@@ -3,7 +3,7 @@ import numpy as np
 from kit import *
 from props import *
 from doors import doorway, gap, leaf
-from garden import garden
+from garden import garden, bush, curb, FLOWER
 ROOMS = {}
 def room(w, d, h):
     def wrap(f):
@@ -354,6 +354,17 @@ def fachada(R):
     for x in (-3.6, 3.9): R.add('brick', box(.7, 1.7, .6, .02), .9, x=x, y=9.0, z=z0 - 1.6); R.add('stone', box(.86, .12, .76, .02), 1.2, x=x, y=10.7, z=z0 - 1.6)
     # wings
     for sg in (1, -1): R.add('plaster', box(4.6, 4.6, 4., .02), 1.05, x=sg * 8.9, z=z0 - 1.6, tess=.4); R.add('stone', box(4.8, .2, 4.2, .02), 1.2, x=sg * 8.9, y=4.6, z=z0 - 1.6, tess=.4); R.add('stone', frame(.95, 1.7, .12, .07), 1.3, x=sg * 8.6, y=2.2, z=z0 + .41); R.add('lamp' if sg < 0 else 'night', sheet(.95, 1.7, .3), .8, x=sg * 8.6, y=2.2, z=z0 + .43, cast=False)
+    for sg in (1, -1):
+        x_, z_ = sg * 8.6, z0 + .43
+        for a in (-.158, .158): R.add('darkwood', box(.040, 1.7, .04, .004), 1.5, x=x_ + a, y=1.35, z=z_ + .02)
+        for a in range(1, 4): R.add('darkwood', box(.95, .036, .035, .004), 1.5, x=x_, y=1.35 + 1.7 * a / 4, z=z_ + .02)
+        R.add('stone', box(1.25, .12, .22, .012), 1.3, x=x_, y=1.20, z=z_ + .06)
+        for e in (1, -1):
+            R.add('book', join(*[box(.045, 1.7, .04, .004).t(a, 0, 0) for a in (-.20, .20)], *[box(.36, .07, .038, .004).t(0, y_, 0) for y_ in (0, .815, 1.63)]).t(e * .22, 0, 0).t(0, 0, 0, -e * 20), 1.2, x=x_ + e * .54, y=1.35, z=z_ + .03); R.add('book', join(*[box(.35, .070, .010, .002, False).t(rx=-34).t(0, .10 + a * .088, 0) for a in range(17)]).t(e * .22, 0, 0).t(0, 0, 0, -e * 20), .95, x=x_ + e * .54, y=1.35, z=z_ + .03)
+        [R.add('stone', box(.42 if a % 2 else .30, .27, .06, .012), 1.25, x=sg * (6.62 + (.21 if a % 2 else .15)), y=.55 + a * .30, z=z0 + .43) for a in range(13)]; [R.add('stone', box(.42 if a % 2 else .30, .27, .06, .012), 1.25, x=sg * (11.18 - (.21 if a % 2 else .15)), y=.55 + a * .30, z=z0 + .43) for a in range(13)]; R.add('stone', box(4.7, .55, .08, .015), .95, x=sg * 8.9, y=0, z=z0 + .43, tess=.3)
+        R.add('metal', tube(curve([[sg * 6.36, .16, z0 + .30], [sg * 6.36, .22, z0 + .16], [sg * 6.36, 3.5, z0 + .16], [sg * 6.36, 7.4, z0 + .16]], 40), .045, 9), .55); [R.add('iron', box(.15, .035, .12, .006), 1.2, x=sg * 6.36, y=a, z=z0 + .14) for a in (.9, 2.6, 4.3, 6.0)]
+        for a in range(5): bush(R, sg * (7.2 + a * .85), z0 + .95 + .12 * (a % 2), .40 + .06 * (a % 3), 500 + a + 9 * (sg > 0), [None, FLOWER['rosa'], None, FLOWER['azul'], None][a])
+
     # trees, shrubs, lamps
     def bigpalm(x, z, h, k, seed):
         s_ = np.linspace(0, 1, 26); c = np.c_[x + .5 * s_ ** 2 * (1 if x > 0 else -1), h * s_, z + 0 * s_]; R.add('wood', tube(c, (.17 - .06 * s_) * (1 + .06 * np.sin(s_ * 120)), 11), .7); r = np.random.default_rng(seed); Ls, Ts = [], []
@@ -364,10 +375,12 @@ def fachada(R):
                 for sg in (1, -1): Ls.append(blade(sz, sz * .06, .9, .15, 4).t(ry=sg * (66 - 30 * t[j])).t(*cc[j]).t(*c[-1], a)); Ts.append(.7 + .5 * t[j])
         R.many('leaf', Ls, Ts, two=True)
     for i, (x, z, h, k) in enumerate(((-6.2, 1.2, 6.6, 1.25), (6.6, .3, 7.4, 1.3), (-9.6, -1.2, 8.2, 1.3), (9.9, 3.2, 6., 1.2))): bigpalm(x, z, h, k, i)
-    for i in range(26):
-        sg = 1 if i % 2 else -1; z = -1.9 + (i // 2) * .95; r_ = g.uniform(.36, .50)
-        if 2.9 < z < 5.2 or z > 7.6: continue
-        b = ball(1., 3); n_ = b.v * (1 + .10 * np.sin(b.v[:, :1] * 11 + i) * np.sin(b.v[:, 1:2] * 13) * np.cos(b.v[:, 2:] * 12)); R.add('leaf', M(n_ * [r_, r_ * .9, r_], b.f), g.uniform(.7, 1.0), x=sg * 1.85, y=.26, z=z); R.add('stone', box(.40, .36, .40, .001, s=9), .3, x=sg * 1.85, z=z)
+    for sg in (1, -1):  # shrubs and hydrangeas along the path
+        z = -1.75; i = 0
+        while z < 7.7:
+            r_ = g.uniform(.34, .52); z += r_ * .75
+            if not 2.75 < z < 5.35 and z < 7.55: bush(R, sg * (1.95 + g.uniform(-.06, .16)), z, r_, 100 + i + 50 * (sg > 0), [None, FLOWER['azul'], None, FLOWER['rosa'], None, FLOWER['roxo']][(i + (sg > 0) * 2) % 6], g.uniform(.9, 1.15))
+            z += r_ * .75; i += 1
     for i, (sg, z) in enumerate(((1, 1.5), (-1, 1.5), (1, 6.), (-1, 6.))): x = sg * 2.5; R.add('iron', lathe([(.13, 0), (.12, .08), (.05, .16), (.035, .5), (.03, 2.3), (.05, 2.36), (.02, 2.45)], 12), 1.2, x=x, z=z); R.add('iron', lathe([(.13, .34), (.03, .46), (0, .50)], 6), 1.2, x=x, y=2.42, z=z); R.add('lamp', lathe([(.07, 0), (.12, .33)], 6), .95, x=x, y=2.44, z=z, cast=False); R.light(x, 2.6, z, 2.6, .12, key=i == 0)
     for i in range(16): x = g.uniform(3.2, 10.6) * g.choice([-1, 1]); plant(R, x, g.uniform(-3.3, .4), 0, 'broad' if i % 2 else 'fern', g.uniform(1.2, 1.9), False, seed=60 + i)
     # Íris's umbrella: the game puts it in her hand (pivot = the hand)

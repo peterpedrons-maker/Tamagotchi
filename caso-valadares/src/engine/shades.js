@@ -8,5 +8,3 @@ export function createShades(room, calm) {
   let turn = 4; const place = s => { const [x, y] = LIT[s.win]; s.m.position.x = x + s.dir * (-.34 + .055 * Math.max(0, s.t)); s.m.position.y = y + H / 2 - .22; };
   return { tick(dt) { for (const s of list) { s.t += dt; if (s.t > 10) { s.t = -.6; for (let k = 0; k < 5; k++) { const w = (turn++) % LIT.length; if (!list.some(o => o !== s && o.win === w)) { s.win = w; break; } } s.dir *= -1; } place(s); s.m.material.uniforms.on.value = calm ? (s.t > -9 ? 1 : 1) : THREE.MathUtils.smoothstep(s.t, 0, 1.1) * (1 - THREE.MathUtils.smoothstep(s.t, 8.6, 9.8)); } }, show(v) { for (const s of list) s.m.visible = v; } };
 }
-/** keeps the umbrella in her right fist, leaning back over the shoulder */
-export function holdUmbrella(node, actor, time) { const B = actor.fig.B, a = new THREE.Vector3(), b = new THREE.Vector3(); actor.root.updateMatrixWorld(true); B['finger3-1.R'].getWorldPosition(a); B['finger3-3.R'].getWorldPosition(b); node.position.copy(a.add(b).multiplyScalar(.5)); node.rotation.set(-.17 + .012 * Math.sin(time * 1.3), actor.heading, .13 + .015 * Math.sin(time * .9), 'YXZ'); }

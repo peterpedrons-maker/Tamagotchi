@@ -9,6 +9,27 @@ def disc(r0, r1, y, n=60, k=10):
 def rumpled(w, h, d, seed, s=.22):
     """A clipped hedge: a box whose surface is broken up like dense foliage."""
     m = box(w, h, d, .06, s=s); v = m.v; k = np.sin(v[:, 0] * 9 + seed) * np.sin(v[:, 1] * 11 + seed * 2) * np.cos(v[:, 2] * 10); m.v = v + np.c_[np.sign(v[:, 0]) * k, k * (v[:, 1] > .2), np.sign(v[:, 2]) * k] * .07; m.uv = None; return m
+def lump(r, seed, k=.13, n=3):
+    """A rounded mass of foliage, never quite a ball. The game covers it with leaves."""
+    b = ball(1., n); v = b.v; g = np.random.default_rng(seed); a = g.uniform(0, 6.28, 3); return M(v * (1 + k * np.sin(v[:, :1] * 5 + a[0]) * np.sin(v[:, 1:2] * 6 + a[1]) * np.cos(v[:, 2:] * 5 + a[2]) + k * .4 * np.sin(v[:, :1] * 13 + a[1]) * np.cos(v[:, 2:] * 12 + a[0])) * r, b.f)
+FLOWER = dict(azul=1.5, rosa=2.5, roxo=3.5)
+def bush(R, x, z, r, seed, bloom=None, flat=1.):
+    """A garden shrub: a few masses grown together; hydrangeas carry their heads of flowers on top."""
+    g = np.random.default_rng(seed); L = [(0, r * .55 * flat, 0, r * .92)] + [(np.sin(a) * r * .52, r * g.uniform(.38, .62) * flat, np.cos(a) * r * .52, r * g.uniform(.50, .66)) for a in np.arange(5) * 1.257 + g.uniform(0, 1.2)]; R.many('bush', [lump(q, seed * 7 + i, .10, 2).t(x + a, y, z + b) for i, (a, y, b, q) in enumerate(L)], list(g.uniform(.80, 1.02, len(L))))
+    R.add('stone', box(r * .95, r * .8, r * .95, .001, s=9), .3, x=x, z=z)
+    if bloom is None: return
+    H, T_, C = [], [], []
+    for i in range(60):
+        if len(C) >= int(11 * (r / .45) ** 1.6): break
+        a, e = g.uniform(0, 6.28), np.arcsin(g.uniform(.12, .98)); d = np.array([np.sin(a) * np.cos(e), np.sin(e), np.cos(a) * np.cos(e)]); q = max((np.dot(np.array([p[0], p[1], p[2]]), d) + np.sqrt(max(np.dot(np.array(p[:3]), d) ** 2 - np.dot(p[:3], p[:3]) + p[3] ** 2, 0)) for p in L)); p = d * q * 1.01
+        if any(np.linalg.norm(p - o) < .15 for o in C): continue
+        C.append(p); s = g.uniform(.070, .100); H.append(M(ball(1., 1).v * [s, s * .80, s], ball(1., 1).f).t(x + p[0], p[1], z + p[2])); T_.append(bloom + g.uniform(-.05, .06))
+    R.many('bloom', H, T_, cast=False)
+def curb(R, pts, w=.13, h=.10):
+    """Low edging stones laid along a line, each a little different."""
+    P = np.asarray(pts, float); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; g = np.random.default_rng(len(P) + int(d[-1] * 100)); s = 0
+    while s < d[-1] - .1:
+        l = min(g.uniform(.26, .40), d[-1] - s); q = s + l / 2; x, z = np.interp(q, d, P[:, 0]), np.interp(q, d, P[:, 1]); x2, z2 = np.interp(q + .02, d, P[:, 0]), np.interp(q + .02, d, P[:, 1]); R.add('stone', box(l - .018, h * g.uniform(.85, 1.15), w * g.uniform(.9, 1.1), .014), g.uniform(.95, 1.25), x=x, z=z, ry=float(np.degrees(np.arctan2(-(z2 - z), x2 - x))) + g.uniform(-2, 2), walk=False); s += l
 def bench(R, x, z, ry):
     P = at(x, 0, z, ry); [R.add('wood', P(box(1.5, .035, .085, .006), 0, .44, -.17 + i * .105), 1.15) for i in range(4)]; [R.add('wood', P(box(1.5, .085, .030, .006), 0, .56 + i * .12, -.235 - i * .02), 1.2) for i in range(3)]
     for sg in (1, -1): R.add('iron', P(tube(curve([[sg * .66, 0, .20], [sg * .66, .22, .14], [sg * .66, .43, .19], [sg * .66, .43, -.19], [sg * .66, .60, -.24], [sg * .66, .88, -.30]], 18), .017, 6)), 1.2); R.add('iron', P(tube(curve([[sg * .66, .43, -.16], [sg * .66, .20, -.12], [sg * .66, 0, -.24]], 8), .017, 6)), 1.2); R.add('iron', P(tube(curve([[sg * .66, .43, .19], [sg * .66, .64, .20], [sg * .66, .66, .08], [sg * .66, .64, -.24]], 12), .014, 6)), 1.2)
@@ -22,6 +43,10 @@ def garden(R):
     g = np.random.default_rng(31)
     # paths to both sides, each ending in a round court; the drive where the guests stopped
     for sg in (1, -1): p = plane(3.4, 1.5, .14); p.uv = None; R.add('cobble', p, 1.05, x=sg * 2.95, y=.022, z=4.05); R.add('cobble', disc(.02, 3.0, .030, 64, 18), 1.05, x=sg * 7.2, z=4.8); R.add('stone', join(disc(2.98, 3.14, .055, 64, 2)), 1.2, x=sg * 7.2, z=4.8, walk=False)
+    for sg in (1, -1):
+        for a, b in ((-1.75, 3.24), (4.86, 8.62)): curb(R, [[sg * 1.37, a], [sg * 1.37, b]])
+        for zz in (3.24, 4.86): curb(R, [[sg * 1.5, zz], [sg * 4.42, zz]])
+        curb(R, [[sg * 1.5, 8.62], [sg * 8.5, 8.62]])
     p = plane(17, 2.1, .16); p.uv = None; R.add('cobble', p, .9, y=.018, z=9.75)
     # ---- fountain
     x, z = 7.2, 4.8; T = lambda m, y=0: m.t(x, y, z); R.add('stone', T(lathe([(1.42, 0), (1.42, .10), (1.30, .14), (1.27, .40), (1.40, .46), (1.42, .54), (1.22, .54), (1.18, .20), (0, .18)], 56)), 1.25); R.add('water', T(disc(.02, 1.20, .44, 56, 12)), 1., cast=False, walk=False)
@@ -70,22 +95,20 @@ def garden(R):
     p = plane(9, 5, .3); p.uv = None; R.add('cobble', p, .75, y=.0, z=13.9, walk=False)
     # clipped hedges down both sides, dark trees behind them
     for sg in (1, -1):
-        R.add('leaf', rumpled(1.1, 2.3, 15.0, 1 + sg, .24), .78, x=sg * 11.7, z=3.6); R.add('stone', box(.6, 1.9, 15.2, .001, s=9), .3, x=sg * 11.7, z=3.6)   # the hedge's heart: leaves alone do not stop anyone
-        for i in range(7): b = ball(1., 3); n_ = b.v * (1 + .13 * np.sin(b.v[:, :1] * 9 + i) * np.sin(b.v[:, 1:2] * 11) * np.cos(b.v[:, 2:] * 10)); r_ = g.uniform(1.3, 2.0); R.add('leaf', M(n_ * [r_, r_ * 1.15, r_], b.f), g.uniform(.45, .7), x=sg * g.uniform(12.8, 13.8), y=g.uniform(2.6, 3.6), z=-3 + i * 2.3, walk=False)
-        urn(R, sg * 1.95, 8.35, .62, 1., [2.6, 5.8][sg > 0], 7 + sg); urn(R, sg * 4.6, 2.75, .45, .85, [1.7, 4.7][sg > 0], 17 + sg)
+        R.add('bush', rumpled(1.1, 2.3, 15.0, 1 + sg, .24), .78, x=sg * 11.7, z=3.6); R.add('stone', box(.6, 1.9, 15.2, .001, s=9), .3, x=sg * 11.7, z=3.6)   # the hedge's heart: leaves alone do not stop anyone
+        for i in range(7): r_ = g.uniform(1.3, 1.9); X_, Y_, Z_ = sg * g.uniform(12.8, 13.8), g.uniform(2.9, 3.9), -3 + i * 2.3; R.many('bush', [lump(r_ * q, 40 + i * 5 + int(q * 10), .14).t(X_ + a * r_, Y_ + b_ * r_, Z_ + c * r_) for a, b_, c, q in ((0, 0, 0, 1.), (.1, .75, .5, .68), (-.15, .55, -.62, .62), (-sg * .55, .1, .1, .62))], list(g.uniform(.45, .7, 4)), walk=False); R.add('wood', tube([[X_, 0, Z_], [X_ + .1, Y_, Z_]], .16, 8), .6, walk=False)
+        urn(R, sg * 1.95, 8.35, .62, 1., [2.6, 4.6][sg > 0], 7 + sg); urn(R, sg * 4.6, 2.75, .45, .85, [1.7, 4.7][sg > 0], 17 + sg)
         # low box edging round the courts
-        E, k_ = [], 0
         for i in range(24):
-            a = np.radians(i * 15); X, Z = sg * 7.2 + np.sin(a) * 3.55, 4.8 + np.cos(a) * 3.55
-            if abs(X) < 4.6 and abs(Z - 4.05) < 1.25 or Z > 8.0 and abs(X) < 6.4: continue
-            b = ball(1., 2); E.append(M(b.v * (1 + .10 * np.sin(b.v[:, :1] * 11 + i) * np.sin(b.v[:, 1:2] * 13)) * [.40, .34, .40], b.f).t(X, .22, Z)); R.add('stone', box(.34, .32, .34, .001, s=9), .3, x=X, z=Z)
-        R.many('leaf', E, list(g.uniform(.75, 1.0, len(E)))); F, T_ = [], []
+            a = np.radians(i * 15 + g.uniform(-4, 4)); q_ = g.uniform(3.50, 3.72); X, Z = sg * 7.2 + np.sin(a) * q_, 4.8 + np.cos(a) * q_
+            if abs(X) < 4.7 and abs(Z - 4.05) < 1.35 or Z > 7.9 and abs(X) < 6.4: continue
+            bush(R, X, Z, g.uniform(.32, .46), 300 + i + 40 * (sg > 0), [None, FLOWER['azul'], None, FLOWER['rosa']][i % 4] if sg > 0 else [None, FLOWER['roxo'], None][i % 3], g.uniform(.85, 1.1))
+        F, T_ = [], []
         for i in range(150):
             a, q_ = g.uniform(0, 6.28), g.uniform(3.95, 4.7); X, Z = sg * 7.2 + np.sin(a) * q_, 4.8 + np.cos(a) * q_
             if abs(X) < 4.2 or abs(X) > 11 or Z > 8.6: continue
-            hh = g.uniform(.14, .32); t_ = [2.72, 5.9, 1.7, 4.75][int(a * 2) % 4]; [F.append(blade(.075, .030, .25, .45, 3, .3).t(ry=e * 60).t(X, hh, Z)) for e in range(6)]; T_ += [t_] * 6
+            hh = g.uniform(.14, .32); t_ = [2.72, 2.45, 1.7, 4.75][int(a * 2) % 4]; [F.append(blade(.075, .030, .25, .45, 3, .3).t(ry=e * 60).t(X, hh, Z)) for e in range(6)]; T_ += [t_] * 6
         R.many('dye', F, T_, two=True, cast=False)
-    # puddles on the stones
-    for i in range(16):
-        X, Z = (g.uniform(-1.0, 1.0), g.uniform(-1, 9)) if i < 10 else (g.choice([-1, 1]) * g.uniform(5, 9), g.uniform(6.6, 7.4) if i % 2 else 9.7); a = np.linspace(0, 6.284, 30, endpoint=False); rr = g.uniform(.12, .34) * (1 + .22 * np.sin(a * 2 + i) + .12 * np.sin(a * 3 + 2 * i)); V = np.r_[[[X, .036, Z]], np.c_[X + np.sin(a) * rr * 1.4, np.full(30, .036), Z + np.cos(a) * rr]]; R.add('water', M(V, orient(V, [[0, j + 1, (j + 1) % 30 + 1] for j in range(30)], np.tile([0, 1., 0], (31, 1)))), 1.05, cast=False, walk=False)
+    # where grass may grow and what keeps the rain off; the game reads this (engine/yard.js)
+    R.yard = dict(rects=[[-1.45, 1.45, -5, 11], [-9.2, 9.2, 8.55, 11], [-4.7, -1.2, 3.17, 4.93], [1.2, 4.7, 3.17, 4.93], [-2.0, 2.0, -5, -1.7], [-15, 15, -12, -4.0], [-15, 15, 10.6, 20]], discs=[[7.2, 4.8, 3.2], [-7.2, 4.8, 3.2]], roofs=[dict(x=-7.2, z=4.8, r=2.60, y=2.40, top=3.75), dict(x=0, z=-3.2, hx=1.80, hz=1.10, y=4.15, top=4.6)])
     R.door('hall', 0, -1.62, 0); R.solid(-14, 14, 12, -12, -3.7); R.solid(-1.9, 1.9, 4.2, -4.6, -2.0); R.solid(3.2, 7.7, 1.5, 8.9, 10.7)

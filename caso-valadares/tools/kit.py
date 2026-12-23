@@ -2,9 +2,9 @@
 import numpy as np, trimesh
 from scipy.ndimage import binary_dilation, gaussian_filter, gaussian_filter1d
 from outfit import grid_f, vnormals, orient, norm, sstep
-MATS = ['plaster', 'paper', 'wood', 'darkwood', 'parquet', 'checker', 'stone', 'tile', 'rug', 'leather', 'velvet', 'cloth', 'metal', 'gold', 'iron', 'glass', 'book', 'tex', 'leaf', 'petal', 'soil', 'china', 'night', 'lamp', 'flame', 'water', 'lace', 'rubber', 'cat', 'eye', 'brick', 'roof', 'grass', 'cake', 'bottle', 'mirror', 'copper', 'ivory', 'ink', 'cobble', 'gem', 'runner', 'floral', 'balloon', 'damask', 'gilt', 'boiserie', 'planks', 'terracotta', 'azulejo', 'dye', 'straw', 'beam', 'ivy']
+MATS = ['plaster', 'paper', 'wood', 'darkwood', 'parquet', 'checker', 'stone', 'tile', 'rug', 'leather', 'velvet', 'cloth', 'metal', 'gold', 'iron', 'glass', 'book', 'tex', 'leaf', 'petal', 'soil', 'china', 'night', 'lamp', 'flame', 'water', 'lace', 'rubber', 'cat', 'eye', 'brick', 'roof', 'grass', 'cake', 'bottle', 'mirror', 'copper', 'ivory', 'ink', 'cobble', 'gem', 'runner', 'floral', 'balloon', 'damask', 'gilt', 'boiserie', 'planks', 'terracotta', 'azulejo', 'dye', 'straw', 'beam', 'ivy', 'bush', 'bloom']
 rng = np.random.default_rng(11)
-SOFT = {'leaf', 'petal', 'ivy', 'lace', 'balloon'}    # she brushes past these
+SOFT = {'leaf', 'bush', 'bloom', 'petal', 'ivy', 'lace', 'balloon'}    # she brushes past these
 FEEL = {**{m: 2 for m in ('leather', 'velvet', 'cloth', 'rug')}, **{m: 3 for m in ('iron', 'metal', 'copper', 'gold')}, **{m: 4 for m in ('stone', 'brick', 'plaster', 'terracotta', 'china', 'azulejo', 'tile', 'soil')}}    # bump sound: 1 wood, 2 cloth, 3 metal, 4 stone
 
 def Rm(rx=0, ry=0, rz=0):

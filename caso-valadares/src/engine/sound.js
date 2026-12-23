@@ -7,7 +7,7 @@ const RECORDS = { titulo: ['malandros', 'cafe'], casa: ['azedo', 'saul', 'maland
 const LOOP = { chuva: 9.6, calha: 18, fogo: 12, fonte: 7.2, ronrom: 4.4 };
 // each place: its music, how loud and how open the rain is, and what else can be heard
 const PLACE = {
-  fachada: { tune: 'titulo', rain: .40, open: 12000, calha: .70, floor: 'pedra' }, hall: { tune: 'casa', rain: .22, open: 1500 }, salao: { tune: 'casa', rain: .19, open: 1300 }, jantar: { tune: 'casa', rain: .24, open: 1700 }, lavabo: { tune: 'casa', rain: .10, open: 900, floor: 'pedra' }, corredor: { tune: 'misterio', rain: .30, open: 2400 }, banheiro: { tune: 'misterio', rain: .30, open: 2600, floor: 'pedra' }, adega: { tune: 'misterio', rain: .08, open: 500, floor: 'pedra' }, cozinha: { tune: 'casa', rain: .20, open: 1700, calha: .12, floor: 'pedra', fogo: .35 },
+  fachada: { tune: 'titulo', rain: .17, open: 6500, calha: .13, floor: 'pedra' }, hall: { tune: 'casa', rain: .22, open: 1500 }, salao: { tune: 'casa', rain: .19, open: 1300 }, jantar: { tune: 'casa', rain: .24, open: 1700 }, lavabo: { tune: 'casa', rain: .10, open: 900, floor: 'pedra' }, corredor: { tune: 'misterio', rain: .30, open: 2400 }, banheiro: { tune: 'misterio', rain: .30, open: 2600, floor: 'pedra' }, adega: { tune: 'misterio', rain: .08, open: 500, floor: 'pedra' }, cozinha: { tune: 'casa', rain: .20, open: 1700, calha: .12, floor: 'pedra', fogo: .35 },
   biblioteca: { tune: 'misterio', rain: .34, open: 3200, fogo: .60 }, quarto: { tune: 'misterio', rain: .36, open: 3600 }, jardim: { tune: 'jardim', rain: .46, open: 7000, calha: .30, floor: 'pedra', fonte: .55 },
 };
 // what a thing sounds like when it is picked up
@@ -70,9 +70,13 @@ export function createSound() {
   }
   function shut() { const l = line; line = null; if (!l) return; if (l.s) { ramp(l.g.gain, 0, .06); try { l.s.stop(ac.currentTime + .08); } catch { /* already over */ } } lean(1, 1.4); }
 
-  function room(name, now) { place = name; const P = PLACE[name] || PLACE.hall; if (!ac) return; const t = now ? .8 : 1.6; music(P.tune, t); loop('chuva', P.rain * 1.4, t); ramp(rainF.frequency, P.open, t); for (const k of ['calha', 'fogo', 'fonte']) loop(k, P[k] || 0, t); loop('ronrom', 0, .4); }
+  // the menu keeps the storm far behind the music; a roof overhead takes the edge off it
+  const SKY = { menu: [.12, 3400, .06], fora: [.22, 6500, .15], coreto: [.16, 1900, .24] }; let sky = 'fora';
+  function weather(w, t = .9) { if (w === sky) return; sky = w; if (!ac || place !== 'fachada') return; const [r, o, c] = SKY[w]; loop('chuva', r * 1.4, t); ramp(rainF.frequency, o, t); loop('calha', c, t); }
+  function room(name, now) { place = name; const P = PLACE[name] || PLACE.hall; if (!ac) return; const t = now ? .8 : 1.6, H = name === 'fachada' ? SKY[sky] : [P.rain, P.open, P.calha || 0]; music(P.tune, t); loop('chuva', H[0] * 1.4, t); ramp(rainF.frequency, H[1], t); loop('calha', H[2], t); for (const k of ['fogo', 'fonte']) loop(k, P[k] || 0, t); loop('ronrom', 0, .4); }
   const levels = t => { if (ac) { ramp(out.gain, on ? vol[1] : 0, t); ramp(song.gain, level(), t); ramp(voice.gain, on ? vol[2] : 0, t); } };
   const S = {
+    /** where she stands in the storm: 'menu', 'fora' or 'coreto' */ weather,
     /** the lights are out: no gramophone, only the rain */ still: false,
     start, fx, music, tick, loop, duck, speak, shut, mouth,
     /** get these voices ready */

@@ -68,3 +68,9 @@ Gravações, todas CC0, do OpenGameArt: 50 RPG sound effects, 54 casino sound ef
 
 ## Origem
 Corpos de base: MakeHuman (dados CC0). Roupas, cabelos, animação, cenários e texto são deste projeto.
+
+## O jardim na chuva
+
+- `src/engine/yard.js` espalha grama, folhas e pétalas sobre a malha assada e faz a chuva cair no próprio mundo: telhados e guarda-chuva seguram a água. As áreas pavimentadas e os telhados vêm de `R.yard`, em `tools/garden.py`.
+- `src/engine/brolly.js` cuida do guarda-chuva: fecha, sacode e leva ao lado do corpo no coreto; abre de novo ao sair.
+- `tools/build_people.py` costura o casaco da Íris duas vezes, aberto e abotoado (`buttoned`); o jogo passa de um para o outro (`shut`).

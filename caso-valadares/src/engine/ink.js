@@ -68,6 +68,8 @@ export function createInk(renderer) {
           if (isChar) {
             if (a2 < .75) { if (dz > -.05) edge = 1.; }
             else { bool k1 = abs(g.w - .154) < .004 || abs(g.w - .5) < .003, k2 = abs(g2.w - .154) < .004 || abs(g2.w - .5) < .003, sk = g.w < .004 && g2.w < .004; float th = (k1 && k2 ? .038 : .010) + g.z * .006; float same = step(abs(g2.w - g.w), .005) * step(nd, .45); bool hr = abs(g.w - .0385) < .004 && abs(g2.w - .0385) < .004; if (dz > th * (1. + 2.2 * same + (hr ? 3. : 0.))) edge = max(edge, hr ? .55 : 1.); if (abs(g2.w - g.w) > .01 && dz > -.002) edge = max(edge, .80); bool a5 = abs(g.w - .5) < .003, b5 = abs(g2.w - .5) < .003; if ((a5 && (g2.w > .44 && g2.w < .66 || abs(g2.w - .154) < .004) || b5 && (g.w > .44 && g.w < .66 || abs(g.w - .154) < .004)) && dz < .16) edge = 0.; else if (!hr) crease = max(crease, smoothstep(sk ? .75 : .45, sk ? 1.2 : .85, nd) * step(-.001, dz)); }
+          } else if (g.w > .9945) { if (g.w > .998 && g2.w < .9945 && a2 < .75 && (a2 < .25 || dz > .30 + g.z * .03)) hit[i] = .8; // leaves and blades: only the outline of the whole mass
+          } else if (a2 < .75 && !isSky && g2.w > .9945) { if (dz > .35 + g.z * .04) hit[i] = 1.;
           } else if (a2 < .75 && !isSky) { float far = smoothstep(11., 3., g.z); float e = 0.; if (dz > .035 + g.z * .022 || a2 < .25) e = 1.; if (nd > .22) e = max(e, .30 + .55 * far); if (abs(g2.w - g.w) > .002 && dz > -.004) e = max(e, .75 * far); hit[i] = e; }
         }
         /* things thinner than their own outline keep their colour instead of turning into a black tangle */
@@ -75,7 +77,8 @@ export function createInk(renderer) {
         if (lock) { float thin = max(min(hit.x, hit.y), min(hit.z, hit.w)); edge *= .62 * (1. - .85 * thin); } // a hair is its own line
         if (isChar) { float e = max(edge * .92, crease * .40); col = mix(col, mix(INK, col * .22, .45), e); }
         else if (!isSky) { float t = luma(col), lit = smoothstep(.10, .24, t); col = mix(col, mix(col * 1.25 + vec3(.030, .032, .062), col * .22, lit), edge * (.85 - .25 * step(12., g.z))); }
-        if (rainy > .5) { float v = 0.; for (int i = 0; i < 3; i++) { float k = 26. + float(i) * 22.; vec2 r = vec2(vUv.x * asp + vUv.y * .06, vUv.y) * vec2(k, k * .13); float cx = floor(r.x); r.y += time * (5. - float(i)) + h21(vec2(cx, float(i))) * 17.; v += step(.80, h21(vec2(cx, floor(r.y)))) * smoothstep(.07, .02, abs(fract(r.x) - .5)) * smoothstep(0., .5, fract(r.y)) * step(fract(r.y), .8) * (.30 - float(i) * .07); } col += vec3(.62, .70, .95) * v * (isChar ? .5 : 1.); }
+        if (rainy > .5 && studio < .5 && !isChar) { float deep = isSky ? 1. : smoothstep(6., 15., g.z); // up close the rain is really there (yard.js); this is the grey of the distance
+           float v = 0.; for (int i = 0; i < 3; i++) { float k = 26. + float(i) * 22.; vec2 r = vec2(vUv.x * asp + vUv.y * .06, vUv.y) * vec2(k, k * .13); float cx = floor(r.x); r.y += time * (5. - float(i)) + h21(vec2(cx, float(i))) * 17.; v += step(.80, h21(vec2(cx, floor(r.y)))) * smoothstep(.07, .02, abs(fract(r.x) - .5)) * smoothstep(0., .5, fract(r.y)) * step(fract(r.y), .8) * (.30 - float(i) * .07); } col = mix(col, vec3(.17, .20, .36), deep * .16) + vec3(.62, .70, .95) * v * deep * .62; }
         vec2 q = vUv - .5; float vg = vign * smoothstep(.30, .85, length(q * vec2(.9, 1.))); col = mix(col, col * vec3(.40, .36, .52), vg * .85);
         if (sepia > .5) col = rampAt(6., luma(col)); if (plain > .5) col = vec3(luma(col));
         // between rooms the picture closes to a keyhole, and opens from one

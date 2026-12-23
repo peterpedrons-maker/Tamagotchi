@@ -14,7 +14,8 @@ import { createMenus } from './ui/menus.js';
 import { createPlan } from './ui/plan.js';
 import { createPrizes } from './ui/prizes.js';
 import { createStory } from './story.js';
-import { createShades, holdUmbrella } from './engine/shades.js';
+import { createShades } from './engine/shades.js';
+import { createBrolly } from './engine/brolly.js';
 
 const V3 = THREE.Vector3, params = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = params.has('still');
 const S = createSound(); let W, prizes; onClick(() => S.click());
@@ -92,7 +93,7 @@ let pre = false; async function preload() { if (pre || still) return; pre = true
 const late = id => ['vaso', 'gaveta'].includes(id), canTake = id => W.takeable(id) && (!late(id) || G.done[id]);
 let tipT; function tip(t) { $('tip').textContent = t; $('tip').hidden = false; clearTimeout(tipT); tipT = setTimeout(() => { $('tip').hidden = true; }, 7500); }
 function look(id) {
-  const s = W.room.META.spots[id], c = C.clues[id], l = C.looks[id]; state = 'look'; HUD(false); W.mode = 'close'; W.player.root.visible = false; hands.start(id, s); if (outside()) { umbrella = false; W.room.nodes.guarda_chuva.visible = false; }
+  const s = W.room.META.spots[id], c = C.clues[id], l = C.looks[id]; state = 'look'; HUD(false); W.mode = 'close'; W.player.root.visible = false; hands.start(id, s); if (outside()) { umbrella = false; brolly?.show(false); }
   if (!c) { if (!G.looked.includes(id)) { G.looked.push(id); save(); } S.tap(); panel(l[0], '', id === 'chave' ? G.dark === 1 ? l[3] : l[1] : G.done[id] && l[2] || l[1], [btn('Voltar', leave, 'half')]); }
   else { const fresh = !G.clues.includes(id); if (gain('clues', id, true)) S.found(true); else S.grab(id); cluePanel(id, fresh); }
   if (!G.tip && !still) { G.tip = 1; save(); tip(W.coarse ? 'Use os dedos: arraste para espiar de lado, e mexa no que parecer solto.' : 'Use o mouse: arraste para espiar de lado, e mexa no que parecer solto.'); }
@@ -246,11 +247,13 @@ function upright() { const ask = TALL.matches && !stay && !splash && !still, T =
 TALL.addEventListener?.('change', upright);
 
 // ---------- title and opening ----------
-let umbrella = false, shades = null, splash = !still; const rain = (on, us = true) => { umbrella = on; if (W.rooms.fachada && shades) shades.show(on); if (on) { W.room.nodes.guarda_chuva.visible = true; W.player.setPose('umbrella'); W.glance = us ? W.camera.position : null; } else W.glance = null; };
+let umbrella = false, shades = null, splash = !still; let brolly = null; const roofed = () => { const p = W.player.root.position; return W.room.yard.roofed(p.x, p.z, brolly && !brolly.open ? .22 : 0); };
+const swish = c => { const F = { pano: [['pano', { v: .5 }]], abre: [['bate', { v: .55, rate: .72 }], ['abrecasaco', { v: .8, rate: 1.35 }]], fecha: [['fechacasaco', { v: .6, rate: 1.3 }], ['trinco', { v: .5, late: .34 }]], gotas: [['pano', { v: .6, rate: 1.5 }], ['pano', { v: .5, rate: 1.7, late: .16 }]] }[c]; for (const [n, o] of F || []) S.fx(n, o); };
+const rain = (on, us = true) => { umbrella = on; if (W.rooms.fachada && shades) shades.show(on); if (on) { brolly ||= createBrolly(W.room.nodes.guarda_chuva, W.player, W.room.yard, swish, calm); brolly.show(true, roofed()); W.glance = us ? W.camera.position : null; } else { brolly?.show(false); W.glance = null; } };
 /** out in the garden the umbrella is up, except while both her hands are needed */
-const outside = () => W.room?.name === 'fachada', shelter = on => { if (!outside()) { if (W.dark) W.player.setPose(on ? 'lamp' : 'stand'); return; } umbrella = on; W.room.nodes.guarda_chuva.visible = on; if (on) W.player.setPose('umbrella'); };
+const outside = () => W.room?.name === 'fachada', shelter = on => { if (!outside()) { if (W.dark) W.player.setPose(on ? 'lamp' : 'stand'); return; } if (!on) { umbrella = false; brolly?.show(false); return; } if (!brolly) return rain(true, false); if (umbrella && brolly.on && W.player.pose === 'umbrella') return; umbrella = true; brolly.show(true, roofed()); };
 async function title() {
-  busy = true; HUD(false); closePanel(); cine(false); await dark(true); W.dark = S.still = false; await W.enter('fachada', { at: [.95, 4.9, .10] }); shades ||= createShades(W.room, calm); rain(true); S.room('fachada'); state = 'title'; W.mode = 'close'; orbit = 0; const T = $('title'); T.hidden = false; T.classList.toggle('wait', splash); menus.title(); $('load').hidden = true; busy = false; titleCam(0); W.cam.snap(); dark(false); W.getRoom('hall').catch(() => 0);
+  busy = true; HUD(false); closePanel(); cine(false); await dark(true); W.dark = S.still = false; await W.enter('fachada', { at: [.95, 4.9, .10] }); shades ||= createShades(W.room, calm); rain(true); S.weather('menu'); S.room('fachada'); state = 'title'; W.mode = 'close'; orbit = 0; const T = $('title'); T.hidden = false; T.classList.toggle('wait', splash); menus.title(); $('load').hidden = true; busy = false; titleCam(0); W.cam.snap(); dark(false); W.getRoom('hall').catch(() => 0);
   if (splash) { const go = e => { if (e.type === 'keydown' && !['Enter', 'Space'].includes(e.code)) return; e.preventDefault(); removeEventListener('keydown', go); T.removeEventListener('click', go); splash = false; T.classList.remove('wait'); S.start(); wide.enter(); S.fx('novocaso', { v: .7, jitter: 0 }); W.flash(1); S.thunder(.7); setTimeout(() => $('titleMenu').querySelector('button')?.focus({ preventScroll: true }), 60); }; T.addEventListener('click', go); addEventListener('keydown', go); }
 }
 // she stands under her umbrella, the house behind her; a wide screen leaves the left for the menu
@@ -292,7 +295,7 @@ let lastNear = null; function drawMarks() { if (!thumb) { const k = $('stick').g
 const hidden = () => !peek && ['bag', 'map', 'pause', 'news'].includes(state); // nothing moves behind a full screen
 function frame(dt) {
   fade += Math.sign(fadeTo - fade) * Math.min(Math.abs(fadeTo - fade), dt * 2.5); W.ink.mat.uniforms.fade.value = fade; S.tick(); motes.tick(dt); hands.tick(dt); if (state === 'exam') return bag.tick(dt); if (!W.room || hidden()) return; if (state === 'walk') G.time += dt; const k = c => keys.has(c) ? 1 : 0, on = state === 'walk' && !busy; W.input.x = on ? stick.x + k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') : 0; W.input.y = on ? stick.y + k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') : 0; W.input.run = keys.has('ShiftLeft') || keys.has('ShiftRight'); if (state !== 'walk') keys.clear();
-  if (umbrella && W.room.nodes.guarda_chuva) { shades.tick(dt); holdUmbrella(W.room.nodes.guarda_chuva, W.player, W.time()); } if (state === 'title') titleCam(dt); if (turnTo !== null && W.player) { const a = W.player, d = Math.atan2(Math.sin(turnTo - a.heading), Math.cos(turnTo - a.heading)); a.heading += d * (1 - Math.exp(-dt * 11)); moveCoat(dt); } W.tick(dt); story.tick(dt); chatter(dt); if (state === 'walk') { drawMarks(); if (!busy) thread(); }
+  if (outside()) { const dry = state !== 'title' && roofed(); if (umbrella && brolly) { shades?.tick(dt); brolly.tick(dt, W.time(), dry); } if (!busy || state === 'title') S.weather(state === 'title' || state === 'intro' ? 'menu' : dry ? 'coreto' : 'fora'); } if (state === 'title') titleCam(dt); if (turnTo !== null && W.player) { const a = W.player, d = Math.atan2(Math.sin(turnTo - a.heading), Math.cos(turnTo - a.heading)); a.heading += d * (1 - Math.exp(-dt * 11)); moveCoat(dt); } W.tick(dt); if (umbrella) brolly?.hold(); story.tick(dt); chatter(dt); if (state === 'walk') { drawMarks(); if (!busy) thread(); }
 }
 // what the story needs from the stage
 Object.assign(X, { tray: (a, b, c, list, f, back) => tray(a, b, c, [], f, back, list), converse, speak, leave, gain, marks, sayDark, banner, pic, nick: who => { expr(who, 'surprised'); S.duck(.3, 1.2); }, arms: () => { if (!outside()) W.player.setPose(W.dark ? 'lamp' : 'stand'); },
