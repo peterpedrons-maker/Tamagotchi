@@ -33,7 +33,7 @@ export function createWorld(canvas, calm) {
     quadro: [['quadro', 'rotation', 'y', -2.0, 0, 1.5], ['cofre_porta', 'rotation', 'y', -1.35, .9, 1.4]], relogio: [['relogio_porta', 'rotation', 'y', -1.75, 0, 1.4]],
     vaso: [['terra', 'position', 'y', -.055, 0, 1.0], ['joia', 'position', 'y', .115, .6, 1.6], ['joia', 'rotation', 'y', 5.2, .6, 2.4]], joias: [['caixa_tampa', 'rotation', 'z', -1.75, 0, 1.2]],
     gaveta: [['gaveta', 'position', 'z', -.30, 0, 1.2]], sonifero: [['tampa', 'position', 'y', .075, 0, .8], ['tampa', 'position', 'x', -.085, .5, .8], ['tampa', 'rotation', 'z', .55, .5, .8]],
-    retrato_familia: [['familia', 'rotation', 'y', -1.35, 0, 1.4]], casamento: [['casamento', 'rotation', 'y', -1.35, 0, 1.4]], cama: [['travesseiro', 'position', 'y', .30, 0, 1.0], ['travesseiro', 'rotation', 'x', -.5, 0, 1.0]], globo: [['globo', 'rotation', 'y', 0, 0, 1]], gramofone: [['disco', 'rotation', 'y', 0, 0, 1]],
+    retrato_familia: [['familia', 'rotation', 'y', -1.35, 0, 1.4]], casamento: [['casamento', 'rotation', 'y', -1.35, 0, 1.4]], cama: [['travesseiro', 'position', 'y', .30, 0, 1.0], ['travesseiro', 'rotation', 'x', -.5, 0, 1.0]], globo: [['globo', 'rotation', 'y', 0, 0, 1]], gramofone: [['disco', 'rotation', 'y', 0, 0, 1]], mala: [['mala_tampa', 'rotation', 'x', -1.7, 0, 1.2]],
   }; const HAND = { sonifero: 3 }; // how many of the moves above the hand itself makes
   const tweens = [], byHand = id => PARTS[id].filter((q, i) => i < (HAND[id] || 1) || !q[4]);
   const base = (o, k, x) => (o.userData.base ||= { position: o.position.clone(), rotation: o.rotation.clone() })[k][x], piece = id => PARTS[id] && W.room.nodes[PARTS[id][0][0]];
@@ -50,7 +50,7 @@ export function createWorld(canvas, calm) {
   W.partWay = id => { const a = W.partBox(id); if (!a) return [0, -1]; W.setPart(id, .55); const b = W.partBox(id); W.setPart(id, 0); const x = b.x - a.x, y = b.y - a.y, l = Math.hypot(x, y); return l < 4 ? [0, 1] : [x / l, y / l]; };
   W.resetParts = () => { tweens.length = 0; for (const r of Object.values(W.loaded)) for (const o of Object.values(r.nodes)) { const b = o.userData.base; if (b) { o.position.copy(b.position); o.rotation.copy(b.rotation); } } }; W.loaded = {};
   // evidence already in the bag is gone from the room
-  const TAKE = { xicara: ['item_xicara'], carta: ['tex_carta'], brinco: ['item_brinco'], foto: ['tex_foto'], vale: ['tex_vale'], bloco: ['item_bloco', 'tex_bloco'], nota: ['tex_nota'], luvas: ['item_luvas'], joias: ['item_joias', 'caixa_tampa'], sonifero: ['item_sonifero', 'tampa'], vaso: ['joia'], gaveta: ['tex_recibo@gaveta'] };
+  const TAKE = { xicara: ['item_xicara'], carta: ['tex_carta'], brinco: ['item_brinco'], foto: ['tex_foto'], vale: ['tex_vale'], bloco: ['item_bloco', 'tex_bloco'], nota: ['tex_nota'], luvas: ['item_luvas'], joias: ['item_joias', 'caixa_tampa'], sonifero: ['item_sonifero', 'tampa'], vaso: ['joia'], gaveta: ['tex_recibo@gaveta'], mata: ['item_mata'], gravata: ['item_gravata'] };
   W.takeable = id => !!TAKE[id]; W.taken = ids => { for (const [id, L] of Object.entries(TAKE)) for (const n of L) { const o = W.room?.nodes[n]; if (o) o.visible = !ids.includes(id); } };
 
   // ---------- entering a room ----------

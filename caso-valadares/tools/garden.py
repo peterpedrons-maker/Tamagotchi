@@ -29,7 +29,7 @@ def garden(R):
     W = []
     for i in range(12): a = i * np.pi / 6; s = np.linspace(0, 1, 9); W.append(T(tube(np.c_[np.sin(a) * (.66 + .30 * s), 1.29 + .07 * s - .92 * s * s, np.cos(a) * (.66 + .30 * s)], .012 - .004 * s, 5)))
     for i in range(6): a = i * np.pi / 3 + .3; s = np.linspace(0, 1, 7); W.append(T(tube(np.c_[np.sin(a) * (.28 + .20 * s), 1.84 + .05 * s - .60 * s * s, np.cos(a) * (.28 + .20 * s)], .010 - .003 * s, 5)))
-    R.many('glass', W, [1.35] * len(W), cast=False, walk=False); R.many('gold', [T(lathe([(0, 0), (.016, 0), (.016, .003), (0, .003)], 10).t(np.sin(a) * q, .19, np.cos(a) * q)) for a, q in zip(g.uniform(0, 6.28, 26), g.uniform(.45, 1.1, 26))], cast=False, walk=False); R.spot('fonte', [x, .9, z], [x - 1.9, 1.75, z + .9], [x, .75, z], 44); R.light(x, 1.0, z + 1.5, 1.1, .3)
+    R.many('glass', W, [1.35] * len(W), cast=False, walk=False); R.many('gold', [T(lathe([(0, 0), (.016, 0), (.016, .003), (0, .003)], 10).t(np.sin(a) * q, .19, np.cos(a) * q)) for a, q in zip(g.uniform(0, 6.28, 26), g.uniform(.45, 1.1, 26))], cast=False, walk=False); R.spot('chafariz', [x, .9, z], [x - 1.9, 1.75, z + .9], [x, .75, z], 44); R.light(x, 1.0, z + 1.5, 1.1, .3)
     bench(R, 9.55, 4.8, -90); bench(R, 7.2, 7.12, 180)
     # ---- bandstand
     x, z, r, n = -7.2, 4.8, 2.15, 8; T = lambda m, y=0: m.t(x, y, z); R.add('planks', T(disc(.02, r + .12, .045, 48, 14)), 1.1); R.add('stone', T(lathe([(r + .12, 0), (r + .14, .05), (r + .10, .052)], 48)), 1.2, walk=False); A = np.radians(22.5 + np.arange(n) * 45); C = np.c_[np.sin(A) * r, np.cos(A) * r]

@@ -13,6 +13,10 @@ POSES.awake = { ...POSES.sleep, seat: { ...POSES.sleep.seat, lean: -.20, head: [
 POSES.hang = { at: [.215, .84, .07], hand: [.05, -1, .15], palm: [-.9, 0, -.2], curl: .4, thumb: .2 };
 POSES.edge = { at: [.085, 1.02, .205], hand: [-.92, .22, .10], palm: [-.10, .05, -1], curl: .92, thumb: .8 }; // `at` is the edge itself; the wrist rides outside the cloth
 POSES.hip = { at: [.235, .985, .045], hand: [-.42, -.48, .77], palm: [-.88, .12, -.42], curl: .42, thumb: .2, pole: [.96, .02, -.28] };
+// putting a find away: held up to look at, slipped inside the coat, and a pat on the cloth outside
+POSES.show = { at: [.055, 1.165, .275], hand: [-.55, .52, .55], palm: [-.45, .45, -.78], curl: .52, thumb: .7, pole: [.70, -.62, -.36] };
+POSES.tuck = { at: [-.070, 1.105, .268], hand: [-.88, -.02, -.40], palm: [-.30, .20, -.93], curl: .30, thumb: .4, pole: [.66, -.60, -.10] };
+POSES.pat = { at: [-.045, 1.120, .292], hand: [-.90, .18, -.34], palm: [-.30, .05, -.95], curl: .16, thumb: .2, pole: [.70, -.58, -.10] };
 // holding the umbrella over the right shoulder
 POSES.umbrella = { R: { at: [.165, 1.165, .235], hand: [-.42, .22, .85], palm: [-.9, .12, -.35], curl: .98, thumb: .9, lift: 1.5 }, L: { at: [.225, .90, .065], hand: [-.15, -.85, .4], palm: [-.9, .1, -.3], curl: .45 } };
 // the hand that speaks: half open, palm up

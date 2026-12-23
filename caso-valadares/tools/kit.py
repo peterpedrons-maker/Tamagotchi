@@ -209,5 +209,7 @@ class Room:
         for k in (0, 1): g[k, 0] = g[k, -1] = True; g[k, :, 0] = g[k, :, -1] = True
         d = np.minimum(edt(~g[0]) * cell, edt(~g[1]) * cell + .10) - cell / 2
         # only the part of the floor she can get to stays open: hollow furniture and shut nooks become solid
-        lab, n = label(d >= rad); mid = np.zeros_like(g[0]); e = int(out / cell) + 4; mid[e:-e, e:-e] = True; best = 1 + np.argmax([((lab == i) & mid).sum() for i in range(1, n + 1)]); room = edt(lab != best) * cell < rad; sd = edt(room) * cell - edt(~room) * cell
+        lab, n = label(d >= rad); mid = np.zeros_like(g[0]); e = int(out / cell) + 4; mid[e:-e, e:-e] = True; best = 1 + np.argmax([((lab == i) & mid).sum() for i in range(1, n + 1)])
+        if getattr(s, 'inside', None): best = lab[int((s.inside[1] + s.d / 2 + out) / cell), int((s.inside[0] + s.w / 2 + out) / cell)] or best # out of doors the street is larger than the garden
+        room = edt(lab != best) * cell < rad; sd = edt(room) * cell - edt(~room) * cell
         near = edt(~(g[0] | g[1]), return_distances=False, return_indices=True); return dict(cell=cell, w=nx, h=nz, x=-s.w / 2 - out, z=-s.d / 2 - out), np.clip(np.round(sd * 100), -127, 127).astype('i1'), (of[near[0], near[1]] | g[2] * 128).astype('u1')

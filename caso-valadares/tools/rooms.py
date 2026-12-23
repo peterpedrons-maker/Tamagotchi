@@ -374,4 +374,4 @@ def fachada(R):
     V = np.concatenate(V); f = grid_f(nu, nv); R.add('velvet', M(V, orient(V, f, V - [0, .1, 0])), 1.25, two=True, cast=False, walk=False)
     for i in range(8): t_ = np.linspace(0, 1, 12); a_ = i * np.pi / 4; rad = .60 * np.sin(t_ * 1.18) / np.sin(1.18); R.add('iron', tube(np.c_[np.cos(a_) * rad, .612 + .30 * np.cos(t_ * 1.32), np.sin(a_) * rad], .0045, 5), 1.2, cast=False, walk=False); R.add('gold', ball(.011, 1), 1.2, x=float(np.cos(a_) * .605), y=.690, z=float(np.sin(a_) * .605), cast=False, walk=False)
     R.add('iron', tube(np.array([[0, -.10, 0], [0, .95, 0]]), .0075, 8), 1.1, cast=False, walk=False); R.add('gold', lathe([(.012, .92), (.010, .95), (0, 1.0)], 10), 1.2, cast=False, walk=False); t_ = np.linspace(0, np.pi, 14); R.add('wood', tube(np.r_[[[0, .06, 0], [0, -.10, 0]], np.c_[.045 - .045 * np.cos(t_), -.12 - .045 * np.sin(t_), 0 * t_]], .0135, 9), 1.3, cast=False, walk=False); R.end()
-    garden(R); R.moon((.45, -.8, -.55), .75); R.person('iris', .35, 4.1, 172, 'stand')
+    R.inside = (0, 6); garden(R); R.moon((.45, -.8, -.55), .75); R.person('iris', .35, 4.1, 172, 'stand')

@@ -37,7 +37,7 @@ export function createCoat(X) {
   }
 
   // ---------- the lining ----------
-  const PAPER = ['carta', 'metade', 'bloco', 'nota', 'vale', 'foto', 'gaveta'], THING = ['xicara', 'brinco', 'luvas', 'joias', 'sonifero', 'vaso'];
+  const PAPER = ['carta', 'metade', 'bloco', 'nota', 'vale', 'foto', 'mata', 'gaveta'], THING = ['xicara', 'gravata', 'brinco', 'luvas', 'joias', 'sonifero', 'vaso'];
   const where = id => PLACE.includes(id) || ['vaso', 'gaveta'].includes(id) && !G().done[id] ? 'fotos' : PAPER.includes(id) ? 'papeis' : 'objetos';
   function pocket(id, kind) {
     const isNote = !!C.notes[id], n = isNote ? 0 : details(id).length, f = isNote ? 0 : found(id), b = el('button', `pk ${kind}`, el('span', 'it', thumb(id)), el('span', 'cloth', el('span', 'nm', X.name(id)), n ? el('span', 'dots', ...details(id).map((_, i) => el('i', i < f ? 'on' : ''))) : null)); b.type = 'button'; b.dataset.id = id; if (isNew(id)) b.append(el('b', 'new', 'Novo'));
@@ -154,7 +154,7 @@ export function createCoat(X) {
     /** keyboard: Enter looks at the middle, O works the lid, F turns it round, P takes the brush */
     key(code) { const r = T().s.rect, x = r[0] + r[2] / 2, y = r[1] + r[3] / 2; if (code === 'KeyF') T().flip(); else if (code === 'KeyP') $('brush').click(); else if (code === 'KeyO' && T().lid) { const on = T().s.to < .5; T().open(on ? 1 : 0); S.fx(cur === 'joias' ? 'caixa' : 'lata'); if (on) unlid(); } else if (code === 'Enter') { if (brush) for (let i = 0; i < 9; i++) for (let a = 0; a < 6.2; a += .8) T().brush(x + Math.cos(a) * r[2] * .15, y + Math.sin(a) * r[3] * .15); hand.down(x, y); hand.up(x, y, true); } else return false; return true; },
   };
-  return {
+  return { form,
     show, hide, exam, thumb, text, fresh, total, layout, key, leave, go, hand, join, book, get sewing() { return sewing; }, get busy() { return opening; },
     esc() { if (opening) return; if (!$('reveal').hidden) $('reveal').querySelector('.btn').click(); else if (!$('slip').hidden) $('slip').querySelector('.go').click(); else if (X.state === 'exam') { if (note) { note = null; T().reset(); sheet(); } else leave(); } else if (!$('book').hidden) shut(); else if (sewing) $('sew').click(); else hide(); },
     tick(dt) { const Z = T(); Z.tick(dt, X.calm); if (!Z.item) return; glintT -= dt; const glint = options.glint && glintT < 0 && !note; if (glint) glintT = 3.2; for (const { m, b } of spots) { const p = Z.seen(m), known = G().found.includes(key(cur, m)); b.hidden = note || !p.ok || !known; if (!b.hidden) b.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; if (glint && p.ok && !known) X.motes.glint(p.x, p.y); } },
