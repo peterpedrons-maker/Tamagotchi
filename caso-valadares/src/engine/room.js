@@ -6,6 +6,7 @@ import { loadNav } from './nav.js';
 import { paperTexture } from './papers.js';
 import { REFLECT, findMirrors } from './reflect.js';
 import { createYard } from './yard.js';
+import { readGround } from './ground.js';
 const ROOMS = import.meta.glob('../gen/room_*.js');
 
 // how much each floor shines (engine/reflect.js draws what it shows)
@@ -27,7 +28,7 @@ export async function loadRoom(name, shared) {
   }
   for (const [k, n] of Object.entries(nodes)) { const up = n.parent && Object.keys(nodes).find(q => q.split('@')[0] === n.parent); if (up) { const a = META.groups[k].pivot, b = META.groups[up].pivot; n.obj.position.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]); nodes[up].obj.add(n.obj); } else group.add(n.obj); }
   const yard = META.yard ? createYard({ META, group }, shared) : null;
-  return { yard, name, group, nodes: Object.fromEntries(Object.entries(nodes).map(([k, n]) => [k, n.obj])), META, nav, mirrors, gloss: GLOSS[name] || 0, mats, uniforms, dispose() { group.removeFromParent(); group.traverse(o => o.geometry?.dispose()); mats.forEach(m => m.dispose()); } };
+  return { yard, name, ground: nav && readGround(group, META.mats, nav.box), group, nodes: Object.fromEntries(Object.entries(nodes).map(([k, n]) => [k, n.obj])), META, nav, mirrors, gloss: GLOSS[name] || 0, mats, uniforms, dispose() { group.removeFromParent(); group.traverse(o => o.geometry?.dispose()); mats.forEach(m => m.dispose()); } };
 }
 
 // glass and lace are drawn after everything else, blended

@@ -75,7 +75,7 @@ def smile(v, front):
     e = np.zeros_like(v); target(e, U + 'mouth-corner-puller'); c = int(np.argmax(np.linalg.norm(e, axis=1) * (v[:, 0] > 0) * (front > .5))); h = v[c, 0]; o = np.zeros_like(v); target(o, U + 'mouth-open')
     x = np.abs(v[:, 0]) / h; y = (v[:, 1] - v[c, 1]) / h - .10 * (1 - np.clip(x, 0, 1) ** 2); out = np.exp(-(np.maximum(0, x - 1) / .62) ** 2); up = np.exp(-(y / np.where(y > 0, .95, .62)) ** 2) * front * (v[:, 2] > v[c, 2] - 1.3 * h)
     lip = np.exp(-(y / .42) ** 4) * out; d = np.zeros_like(v); m = np.clip(x, 0, 1)
-    d[:, 0] = np.sign(v[:, 0]) * .36 * m ** 1.1 * out * up; d[:, 1] = (.50 * m ** 2.2 - .05) * out * up - .46 * y * lip * front; d[:, 2] = -(.05 + .15 * m ** 2) * out * up; return d * h
+    d[:, 0] = np.sign(v[:, 0]) * .17 * m ** 1.1 * out * up; d[:, 1] = (.36 * m ** 2.0 - .035) * out * up - .26 * y * lip * front; d[:, 2] = -(.03 + .10 * m ** 2) * out * up; return d * h
 
 def morphs(v, eye, head):
     """names, (points, shapes, 3): every expression of the face as offsets"""

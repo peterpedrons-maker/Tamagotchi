@@ -51,7 +51,7 @@ export function createFace(fig, who) {
     const q = 1 - Math.exp(-dt * 38), q2 = 1 - Math.exp(-dt * 4); if (asleep) lx = ly = 0; o.gx += (lx - o.gx) * q; o.gy += (ly - o.gy) * q; o.hx += (lx * (away ? .55 : .25) - o.hx) * q2; o.hy += (ly * (away ? .6 : .25) - o.hy) * q2;
     const B = BODY[o.mood], kb = 1 - Math.exp(-dt * (since < .6 && o.mood === 'surprised' ? 14 : 3.6)); for (let i = 0; i < 7; i++) { const z = i > 4 ? 1 : 0, g = z + (B[i] - z) * (i < 5 ? amp : 1); o.body[i] += (g * (i === 1 ? me.side : 1) - o.body[i]) * kb; }
     // the lines of the face
-    const x = n => idx[n]?.x || 0, a = fig.own.wrA.value, b = fig.own.wrB.value; a.set(x('browUpL') + .4 * x('browOutL'), x('browUpR') + .4 * x('browOutR'), Math.max(x('squeeze') * .8, Math.min(1, (x('browDownL') + x('browDownR')) * .5)), (x('browInL') + x('browInR')) * .5); b.set(x('smileL') + .45 * x('sneerL') + .3 * x('ee'), x('smileR') + .45 * x('sneerR') + .3 * x('ee'), Math.max(x('cheekL') + x('squintL') + .5 * x('lidL'), x('cheekR') + x('squintR') + .5 * x('lidR')) * .42, x('frown'));
+    const x = n => idx[n]?.x || 0; fig.own.agape.value = clamp(.10 + (x('open') + .6 * x('upper') + .5 * x('ee')) * 9, 0, 1); /* teeth hide in the dark of a closed smile */ const a = fig.own.wrA.value, b = fig.own.wrB.value; a.set(x('browUpL') + .4 * x('browOutL'), x('browUpR') + .4 * x('browOutR'), Math.max(x('squeeze') * .8, Math.min(1, (x('browDownL') + x('browDownR')) * .5)), (x('browInL') + x('browInR')) * .5); b.set(x('smileL') + .45 * x('sneerL') + .3 * x('ee'), x('smileR') + .45 * x('sneerR') + .3 * x('ee'), Math.max(x('cheekL') + x('squintL') + .5 * x('lidL'), x('cheekR') + x('squintR') + .5 * x('lidR')) * .42, x('frown'));
   };
   return o;
 }

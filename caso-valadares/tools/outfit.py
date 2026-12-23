@@ -330,6 +330,8 @@ class Tailor:
             r *= np.sqrt(np.clip(u / .11 + .05, 0, 1))[:, None]; V = ax[:, None] + D * r[..., None]; W = s.pad(s.weights(V.reshape(-1, 3), m & (s.wHand < .5), 10)); W3 = W.reshape(ns, nu, -1)
             for k in range(W3.shape[2]):
                 if W3[..., k].any(): W3[..., k] = gaussian_filter(W3[..., k], (1.5, 2), mode=('nearest', 'wrap'))
+            arm = [i for i, b in enumerate(s.B.order) if b.startswith(('upperarm', 'lowerarm', 'wrist', 'metacarpal', 'finger')) and b.endswith(side)]; own = np.zeros(W3.shape[2], bool); own[arm] = True; free = sstep(.06, .24, u)[:, None]  # past the shoulder seam a sleeve is all arm
+            lost = (W3 * ~own).sum(2) * free; W3 = np.where(own, W3, W3 * (1 - free[..., None])); W3[..., s.B.idx[f'upperarm01.{side}']] += lost
             W3 /= W3.sum(2, keepdims=True); s.add('sleeve', mat, V.reshape(-1, 3), orient(V.reshape(-1, 3), grid_f(nu, ns, True), D.reshape(-1, 3)), W3.reshape(ns * nu, -1), group='coat')
             if cuff == 'shirt':
                 Vc = np.concatenate([ax[-1] + T[-1] * q + D[-1] * (r[-1] - e2)[:, None] for q, e2 in ((-.01, .006), (.016, .008), (.016, .013), (-.01, .016))]); s.add('shirtcuff', 'shirt', Vc, orient(Vc, grid_f(nu, 4, True), np.tile(D[-1], (4, 1)) * np.repeat([1, 1, 0, 0], nu)[:, None]), np.concatenate([W3[-1]] * 4)); continue
@@ -530,8 +532,14 @@ class Tailor:
             o = np.c_[V[:, :2], np.full(len(V), zf - .035)]; loc, ri, _ = hm.ray.intersects_location(o, np.tile([0, 0, 1.], (len(o), 1)), multiple_hits=True); r = np.full(len(o), 9.); np.minimum.at(r, ri, loc[:, 2]); V[:, 2] = np.minimum(V[:, 2], r - gap); return V
         def widen(p, teeth):  # the hollow and the teeth grow as wide as the smile that shows them, each side with its own corner
             p.morph = p.morph.copy(); x = p.v[:, 0] / half
-            for q, side in (('smileL', 1), ('smileR', -1)):
-                i = B.morphNames.index(q); m = np.clip(x * side, 0, 1.2); p.morph[:, i, 0] += side * m * half * (.42 if teeth else .45); p.morph[:, i, 2] += .0036 * (1 - .5 * m) if teeth else .0036 - .0070 * m; p.morph[:, i, 1] += (.0035 if teeth else .004) * m ** 2
+            for side in (1, -1):
+                c = np.argmax(np.where(lips, B.v[:, 0] * side, -1)); m = np.clip(x * side, 0, 1.2)
+                for i, q in enumerate(B.morphNames):  # whatever pulls the corner of the lips takes them along: a smile, an "ee", a sneer
+                    d = B.morphs[c, i]; out = max(0, d[0] * side)
+                    if q == 'open' or np.abs(d).max() < 2e-4: continue
+                    p.morph[:, i, 0] += side * m * out * ((1.25 if teeth else 1.45) if q[:5] == 'smile' else (1.9 if teeth else 2.3)); p.morph[:, i, 1] += d[1] * m ** 2 * (.5 if teeth else .8)
+                    if q in ('smileL', 'smileR') and q[-1] == 'LR'[side < 0]: p.morph[:, i, 2] += .0034 * (1 - .5 * m) if teeth else .0034 - .0062 * m
+                    elif not teeth: p.morph[:, i, 2] -= .25 * out * m
         def put(V, F, k, move):
             p = s.add('hole', 'mouth', V, F, np.repeat(hw[None], len(V), 0)); p.nail = np.full(len(V), k); p.morph = np.repeat(np.asarray(move)[None], len(V), 0)
             widen(p, k == 1)

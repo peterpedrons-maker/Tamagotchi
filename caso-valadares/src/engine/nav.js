@@ -11,6 +11,7 @@ export async function loadNav(name) {
   const under = (x, z) => { const i = Math.floor((x - M.x) / c), j = Math.floor((z - M.z) / c); return i < 0 || j < 0 || i >= M.w || j >= M.h ? 0 : K[j * M.w + i]; };
   const S = 2, w = Math.ceil(M.w / S), h = Math.ceil(M.h / S), C = c * S; const xz = (i, j) => [M.x + (i + .5) * C, M.z + (j + .5) * C];
   const nav = {
+    /** x, z, width, depth */ box: [M.x, M.z, M.w * c, M.h * c],
     /** people standing about: [x, z, radius] */ bodies: [], w, h, cell: C, xz, ij: (x, z) => [Math.floor((x - M.x) / C), Math.floor((z - M.z) / C)],
     /** the same without the people */ room2: wall,
     /** metres to the nearest thing, people included */

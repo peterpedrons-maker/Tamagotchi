@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { POSES } from './poses.js';
 import { createFace } from './face.js';
+import { soles } from './ground.js';
 const V3 = THREE.Vector3, Q = THREE.Quaternion, PI = Math.PI, TAU = PI * 2;
 const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const X = new V3(1, 0, 0), Y = new V3(0, 1, 0), Z = new V3(0, 0, 1);
@@ -26,9 +27,16 @@ export function createMotion(ch) {
     if (p < st1) { const u = p / st1; z = A - 2 * A * u; pitch = u < .16 ? mix(-mix(20, 6, run), 0, ss(0, .16, u)) : u > .52 ? mix(0, mix(46, 52, run), Math.pow((u - .52) / .48, 1.5)) : 0; toe = pitch > 0 ? Math.min(pitch, 38) : 0; }
     else { const u = (p - st1) / (1 - st1), e = u - Math.sin(TAU * u) / TAU * .85; z = mix(-A, A, e); lift = Math.sin(PI * Math.pow(u, .85)) * mix(.055, .16, run) + mix(0, .10, run) * Math.pow(Math.sin(PI * Math.min(1, u * 1.25)), 2) * (1 - u); pitch = lerpTab([0, .22, .62, .92, 1], [mix(46, 52, run), mix(58, 82, run), mix(12, 20, run), -mix(18, 6, run), -mix(20, 6, run)], u); toe = u < .25 ? mix(38, 0, u / .25) : 0; }
     pitch *= amt; toe *= amt; lift *= amt; const r = pitch * PI / 180, pv = pitch > 0 ? leg.ball : leg.heel; const dy = leg.ank.y - pv.y, dz = leg.ank.z - pv.z, c = Math.cos(r), s = Math.sin(r);
-    out.y = dy * c - dz * s + lift; out.z = pv.z + dy * s + dz * c - leg.ank.z + z; out.pitch = r; out.toe = toe * PI / 180; return out;
+    out.y = dy * c - dz * s + lift; out.z = pv.z + dy * s + dz * c - leg.ank.z + z; out.pitch = r; out.lift = lift; out.toe = toe * PI / 180; return out;
   }
   const tgt = { L: {}, R: {} }, w = new V3(), k1 = new V3(), a1 = new V3(), pole = new V3(), bodyQ = new Q(), rp = new V3();
+  // whatever the step does, the sole ends up on the floor: lifted out of rugs, boards and kerbs, or lowered onto them while it carries weight
+  const SOLE = soles(ch), fq = new Q(), tq = new Q(), P0 = new V3(), P1 = new V3();
+  function plant(s, weight) {
+    const g = L[s], f = tgt[s], F = ch.floor, y = ch.root.position.y, yaw = ch.root.rotation.y, cs = Math.cos(yaw), sn = Math.sin(yaw); fq.setFromAxisAngle(Y, g.sg * .05).multiply(q1.setFromAxisAngle(X, f.pitch)); tq.setFromAxisAngle(X, -f.toe); let gap = 9;
+    for (const o of SOLE[s]) { P0.copy(o.p); if (o.toe > .02) { P1.copy(o.p).sub(o.at).applyQuaternion(tq).add(o.at); P0.lerp(P1, o.toe); } P0.sub(g.ank).applyQuaternion(fq); const lx = P0.x + f.x, lz = P0.z + f.z, h = F ? F(ch.root.position.x + lx * cs + lz * sn, ch.root.position.z - lx * sn + lz * cs) : 0; gap = Math.min(gap, y + P0.y + f.y - h); }
+    if (gap < 9) f.y += gap < 0 ? -gap : -Math.min(gap, .06) * weight; f.y += .0012;
+  }
   function solveLeg(s) {
     const g = L[s], f = tgt[s]; const h = hipOff[s].clone().applyQuaternion(bodyQ).add(rp); const T = w.set(f.x, f.y, f.z).sub(h); const l1 = g.a.length(), l2 = g.b.length(); let d = T.length(); const mx = (l1 + l2) * .9985; if (d > mx) { T.multiplyScalar(mx / d); d = mx; }
     const dir = T.clone().normalize(), ca = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1); pole.set(g.sg * .10, 0, 1); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
@@ -44,7 +52,7 @@ export function createMotion(ch) {
   // ---- cloth chains ----
   const chains = META.chains.map(c => { const J = c.bones.map(i => new V3(...META.bones[i][2])).concat(new V3(...c.tip)); return { ...c, J, par: META.bones[c.bones[0]][1], seg: J.slice(1).map((p, i) => p.clone().sub(J[i])), p: J.map(j => j.clone()), v: J.map(j => j.clone()), out: new V3(J[3].x, 0, J[3].z - .035).normalize() }; });
   const coat = chains.filter(c => c.kind === 'coat'); let clothReady = false; const wm = new THREE.Matrix4(), rq = new Q(), acc = new V3(), tmp = new V3(), tmp2 = new V3();
-  const caps = () => ['L', 'R'].flatMap(s => { const h = B['upperleg01.' + s].getWorldPosition(new V3()), k = B['lowerleg01.' + s].getWorldPosition(new V3()), a = B['foot.' + s].getWorldPosition(new V3()); const e = B['lowerarm01.' + s].getWorldPosition(new V3()), w = B['wrist.' + s].getWorldPosition(new V3()); return [[h, k, .120 * kh, .102 * kh], [k, a, .102 * kh, .088 * kh], [e, w, .050 * kh, .045 * kh]]; });
+  const caps = () => ['L', 'R'].flatMap(s => { const h = B['upperleg01.' + s].getWorldPosition(new V3()), k = B['lowerleg01.' + s].getWorldPosition(new V3()), a = B['foot.' + s].getWorldPosition(new V3()); const e = B['lowerarm01.' + s].getWorldPosition(new V3()), w = B['wrist.' + s].getWorldPosition(new V3()); return [[h, k, .112 * kh, .090 * kh], [k, a, .090 * kh, .078 * kh], [e, w, .050 * kh, .045 * kh]]; });
   function cloth(dt, wind) {
     const root = ch.root; root.updateMatrixWorld(true); const C = caps(); if (dt > .05) dt = .05; const n = Math.max(1, Math.ceil(dt / .011)), h = dt / n;
     for (const c of chains) {
@@ -82,7 +90,7 @@ export function createMotion(ch) {
   }
   function curl(s, sg, c, th) { fingers(s, sg, 0, 0, 0); for (let i = 2; i <= 5; i++) for (let j = 1; j <= 3; j++) B[`finger${i}-${j}.${s}`].quaternion.setFromAxisAngle(knuckle[s], sg * (Array.isArray(c) ? c[i - 2] : c) * [.85, 1.0, .6][j - 1]); B['finger1-2.' + s].quaternion.setFromAxisAngle(thumb[s], .5 * th); B['finger1-3.' + s].quaternion.setFromAxisAngle(thumb[s], .5 * th); }
   function applyPose() {
-    if (pose.seat) { const o = pose.seat; rp.set(0, o.y, o.z || 0); e1.set(o.lean, 0, 0, 'YXZ'); bodyQ.setFromEuler(e1); B.root.position.copy(rp); B.root.quaternion.copy(bodyQ); for (const s of ['L', 'R']) { const f = tgt[s], g = L[s]; f.x = g.sg * o.feet[0] * kh; f.y = g.ank.y; f.z = o.feet[1] * kh; f.pitch = 0; f.toe = 0; solveLeg(s); } const b = Math.sin(st.t * 1.1); setE('spine03', o.curl * .5, 0, 0); setE('spine02', o.curl + .025 * b, 0, 0); setE('spine01', o.curl * .6 - .015 * b, 0, 0); if (o.head) { const k = [.3, .3, .2, .3]; ['neck01', 'neck02', 'neck03', 'head'].forEach((n, i) => setE(n, o.head[0] * k[i], o.head[1] * k[i], o.head[2] * k[i])); } }
+    if (pose.seat) { const o = pose.seat; rp.set(0, o.y, o.z || 0); e1.set(o.lean, 0, 0, 'YXZ'); bodyQ.setFromEuler(e1); B.root.position.copy(rp); B.root.quaternion.copy(bodyQ); for (const s of ['L', 'R']) { const f = tgt[s], g = L[s]; f.x = g.sg * o.feet[0] * kh; f.y = g.ank.y; f.z = o.feet[1] * kh; f.pitch = 0; f.toe = 0; plant(s, 1); solveLeg(s); } const b = Math.sin(st.t * 1.1); setE('spine03', o.curl * .5, 0, 0); setE('spine02', o.curl + .025 * b, 0, 0); setE('spine01', o.curl * .6 - .015 * b, 0, 0); if (o.head) { const k = [.3, .3, .2, .3]; ['neck01', 'neck02', 'neck03', 'head'].forEach((n, i) => setE(n, o.head[0] * k[i], o.head[1] * k[i], o.head[2] * k[i])); } }
     ch.root.updateMatrixWorld(true); for (const s of ['L', 'R']) { const o = pose[s]; if (!o || o.w === 0) continue; if (o.w === undefined || o.w >= 1) { reach(s, o); continue; } const A = ARM[s], was = A.map(b => b.quaternion.clone()); reach(s, o); A.forEach((b, i) => b.quaternion.slerpQuaternions(was[i], b.quaternion.clone(), o.w)); }
   }
   // ---- expressions and speech ----
@@ -119,7 +127,7 @@ export function createMotion(ch) {
       // left foot strikes at p = 0
       const bounce = mix(-.020 * Math.cos(TAU * 2 * p - .25), .045 * Math.cos(TAU * 2 * p - TAU * .52 ), r) * m; rp.copy(rootRest); rp.y += -.006 * idle - mix(.022, .055, r) * m + bounce; rp.x += (.018 * s1 * (1 - r * .6)) * m + sway * .016; rp.z += .01 * m;
       jv += (-jx * 190 - jv * 17) * dt; jx += jv * dt; const lean = mix(.03, .20, r) * m + jx + mb[4] * idle; e1.set(lean * .55, -.10 * c * m * mix(1, 1.5, r), (-.055 * s1 * (1 - r * .5)) * m + sway * .035 - turn * .06 * m, 'YXZ'); bodyQ.setFromEuler(e1); B.root.position.copy(rp); B.root.quaternion.copy(bodyQ);
-      for (const s of ['L', 'R']) { const f = footTarget(L[s], (p + (s === 'L' ? 0 : .5)) % 1, r, m, tgt[s]); f.x = L[s].ank.x * mix(1, mix(.42, .30, r), m); f.z += L[s].ank.z + idle * (s === 'L' ? .02 : -.03); solveLeg(s); }
+      for (const s of ['L', 'R']) { const f = footTarget(L[s], (p + (s === 'L' ? 0 : .5)) % 1, r, m, tgt[s]); f.x = L[s].ank.x * mix(1, mix(.42, .30, r), m); f.z += L[s].ank.z + idle * (s === 'L' ? .02 : -.03); plant(s, 1 - m * ss(.0, .012, f.lift)); solveLeg(s); }
       // spine unwinds the hips so the head stays level
       const tw = .10 * c * m * mix(1, 1.5, r), sl = .055 * s1 * (1 - r * .5) * m - sway * .035; const sp = (b, k, bend) => setE(b, bend, tw * 1.9 * k + turn * .10 * k, sl * 1.15 * k); sp('spine05', .12, lean * .05); sp('spine04', .2, lean * .1); const sunk = mb[3] * mix(1, .5, m); sp('spine03', .24, lean * .12 - .005 * br * deep + sunk * .5); sp('spine02', .24, .010 * br * deep + sunk); sp('spine01', .2, -.008 * br * deep + sunk * .4);
       // head: level, looks at the camera when it is in front

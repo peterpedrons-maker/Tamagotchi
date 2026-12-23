@@ -12,7 +12,7 @@ export async function loadFigure(who, shared) {
   META.bones.forEach(([, p, h], i) => { const o = p < 0 ? [0, 0, 0] : META.bones[p][2]; bones[i].position.set(h[0] - o[0], h[1] - o[1], h[2] - o[2]); if (p >= 0) bones[p].add(bones[i]); });
   const root = new THREE.Group(); root.add(bones[0]); root.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(bones);
   const id = n => META.bones.findIndex(b => b[0] === n), rest = n => new THREE.Vector3(...META.bones[id(n)][2]);
-  const own = { dim: { value: 1 }, warmth: { value: .5 }, keyDir: { value: new THREE.Vector3(.4, .8, .5).normalize() }, fillUp: { value: 1 }, caps: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, .01)) }, bend: { value: new THREE.Vector4() }, flap: { value: 0 }, shut: { value: 0 }, flow: { value: new THREE.Vector4() }, wrA: { value: new THREE.Vector4() }, wrB: { value: new THREE.Vector4() }, crease: { value: new THREE.Vector4() }, breath: { value: 0 }, slackL: { value: new THREE.Vector3() }, slackR: { value: new THREE.Vector3() }, hinge: { value: new THREE.Vector4(rest('upperarm01.L').x * .93, 0, rest('upperarm01.L').y, META.kh) } };
+  const own = { dim: { value: 1 }, warmth: { value: .5 }, keyDir: { value: new THREE.Vector3(.4, .8, .5).normalize() }, fillUp: { value: 1 }, caps: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, .01)) }, bend: { value: new THREE.Vector4() }, flap: { value: 0 }, shut: { value: 0 }, flow: { value: new THREE.Vector4() }, wrA: { value: new THREE.Vector4() }, wrB: { value: new THREE.Vector4() }, agape: { value: 1 }, crease: { value: new THREE.Vector4() }, breath: { value: 0 }, slackL: { value: new THREE.Vector3() }, slackR: { value: new THREE.Vector3() }, hinge: { value: new THREE.Vector4(rest('upperarm01.L').x * .93, 0, rest('upperarm01.L').y, META.kh) } };
   const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...own, ...PAINT, camPosW: shared.camPos, time: shared.time, flash: shared.flash,
     look: { value: META.mats.map(m => { const l = lookOf(who, m); return new THREE.Vector4(...l); }) }, face: { value: new THREE.Vector4(...(LOOKS[who]?.face || [.5, 0, 0, 0])) }, lip: { value: new THREE.Vector4(...(LOOKS[who]?.lip || [.70, .30, .28, .5])) },
     armA: { value: rest('upperarm01.L') }, armE: { value: rest('lowerarm01.L') }, armB: { value: rest('wrist.L') }, neckY: { value: rest('neck01').y }, eyeP: { value: rest('eye.L') }, hipY: { value: rest('root').y }, kneeP: { value: rest('lowerleg01.L') } };
@@ -90,7 +90,7 @@ function clothMaterial(META, uniforms, snug = false, face = false) {
       #include <shadowmap_pars_fragment>
       #include <shadowmask_pars_fragment>
       ${OUT}
-      uniform vec4 look[${META.mats.length}]; uniform vec3 keyDir, camPosW, armA, armE, armB, eyeP, kneeP; uniform vec4 bend, crease, wrA, wrB; uniform vec4 face, lip; uniform float time, neckY, hipY, warmth, flash, fillUp, dim;
+      uniform vec4 look[${META.mats.length}]; uniform vec3 keyDir, camPosW, armA, armE, armB, eyeP, kneeP; uniform float agape; uniform vec4 bend, crease, wrA, wrB; uniform vec4 face, lip; uniform float time, neckY, hipY, warmth, flash, fillUp, dim;
       varying float vLeaf; uniform float flap; varying vec3 vRest, vN, vW, vRN; varying float vTone, vAO, vZ, vNail, vCover; flat varying float vMat; varying vec2 vPart;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
@@ -149,9 +149,9 @@ function clothMaterial(META, uniforms, snug = false, face = false) {
             vec2 g = f / eyeP.x; float age = face.w, X = vRest.x / eyeP.x, sL = smoothstep(-.35, .35, X), bu = mix(wrA.y, wrA.x, sL), sm = mix(wrB.y, wrB.x, sL), wr = 0., wa = .5 + .5 * age;
             float y1 = g.y + .05 * sin(X * 2.1 + 1.) + .09 * X * X * .5, fh = smoothstep(1.75, .9, abs(X)) * clamp(bu * 1.1 + age * .22, 0., 1.) + smoothstep(.95, .2, abs(X)) * wrA.w * .8; wr = max(wr, fh * wa * max(max(line(y1 - 1.42, .035), line(y1 - 1.80, .030) * .85), line(y1 - 2.16, .025) * .55));
             float ax = abs(X); wr = max(wr, clamp(wrA.z + age * .15, 0., 1.) * smoothstep(.38, .55, g.y) * smoothstep(1.25, .95, g.y) * line(ax - .17 - .07 * (g.y - .5), .034)); wr = max(wr, wrA.z * .6 * line(g.y - .16, .03) * smoothstep(.30, .12, ax));
-            float t = (-1.38 - g.y) / .98, nx = mix(-.50, -.02, t) + .13 * sin(3.14 * clamp(t, 0., 1.)); wr = max(wr, clamp(sm * .30 + age * .42, 0., 1.) * smoothstep(-.02, .22, t) * smoothstep(1.08, .72, t) * line(g.x - nx, .034 + .02 * sm) * front);
-            vec2 c = g - vec2(.66, .02); float ca = atan(c.y, c.x), cr = length(c); wr = max(wr, clamp(wrB.z * .8 + age * .30, 0., 1.) * wa * smoothstep(.05, .14, cr) * smoothstep(.46, .22, cr) * step(0., c.x) * line((fract(ca / .42 + .5) - .5) * .42 * cr, .022) * smoothstep(.75, .55, abs(ca)));
-            wr = max(wr, clamp(age * .55 + wrB.z * .20, 0., 1.) * smoothstep(.62, .25, abs(g.x + .06)) * line(g.y + .56 - .22 * g.x * g.x, .028) * front * .7);
+            float t = (-1.38 - g.y) / .98, nx = mix(-.50, -.02, t) + .13 * sin(3.14 * clamp(t, 0., 1.)); wr = max(wr, clamp(age * .42, 0., 1.) * smoothstep(-.02, .22, t) * smoothstep(1.08, .72, t) * line(g.x - nx, .034 + .02 * sm) * front);
+            vec2 c = g - vec2(.66, .02); float ca = atan(c.y, c.x), cr = length(c); wr = max(wr, clamp(wrB.z * (.12 + .6 * age) + age * .30, 0., 1.) * wa * smoothstep(.05, .14, cr) * smoothstep(.46, .22, cr) * step(0., c.x) * line((fract(ca / .42 + .5) - .5) * .42 * cr, .022) * smoothstep(.75, .55, abs(ca)));
+            wr = max(wr, clamp(age * .55, 0., 1.) * smoothstep(.62, .25, abs(g.x + .06)) * line(g.y + .56 - .22 * g.x * g.x, .028) * front * .7);
             tint *= mix(vec3(1.), vec3(.60, .40, .40), wr * .78 * smoothstep(3.4, 1.4, vZ)); }
           albedo *= .95; float gl = pow(nh, 14.); L = L * .86 + .10; float wet = smoothstep(.3, .8, vNail); spec = gl * mix(.08, .30 * lip.w, wet); over = vec4(lip.rgb, lip.w * .8 * smoothstep(.15, .85, vNail));
         }
@@ -189,7 +189,7 @@ function clothMaterial(META, uniforms, snug = false, face = false) {
           }
         }
         float tone = pow(clamp(L * albedo * 1.14 + spec + rim * .10 * up, 0., 1.), .90); float id = (m == M_INK || m == M_LASH || m == M_BROW) ? 0. : m == M_BUTTON ? .30 : float(m) / 26.; if (inside && m == M_COAT) id = vLeaf > .01 ? .93 : .97; else if (m == M_COAT && distance(vec3(abs(vRest.x), vRest.yz), armA) < .17) id = .50;
-        float w = warmth * mix(.55, 1.25, k); vec3 col = paint(tone, ramp, w) * tint; if (m == M_MOUTH) { float f = .42 + .58 * smoothstep(.2, .9, fill); col = vNail > .75 ? mix(vec3(.93, .89, .82) * f, vec3(.20, .06, .075), smoothstep(.34, .60, abs(vRest.x) / eyeP.x) * .85) : vNail > .25 ? vec3(.62, .24, .24) * f : vec3(.17, .045, .065); } col = mix(col, over.rgb * (.30 + .85 * tone) + spec * .5, over.a); emitC(col, ink, 1., (viewMatrix * vec4(n, 0.)).xyz, vZ, id);
+        float w = warmth * mix(.55, 1.25, k); vec3 col = paint(tone, ramp, w) * tint; if (m == M_MOUTH) { float f = .42 + .58 * smoothstep(.2, .9, fill); col = vNail > .75 ? mix(vec3(.93, .89, .82) * f, vec3(.20, .06, .075), smoothstep(.34, .60, abs(vRest.x) / eyeP.x) * .85) * agape : vNail > .25 ? vec3(.62, .24, .24) * f : vec3(.17, .045, .065); } col = mix(col, over.rgb * (.30 + .85 * tone) + spec * .5, over.a); emitC(col, ink, 1., (viewMatrix * vec4(n, 0.)).xyz, vZ, id);
       }`,
   });
 }

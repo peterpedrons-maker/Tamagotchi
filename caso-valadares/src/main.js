@@ -161,7 +161,7 @@ let noteT; function notice(id, kept) {
   noteT = setTimeout(() => { const to = $('bBag').getBoundingClientRect(), r = N.getBoundingClientRect(), end = () => { N.hidden = true; if (to.width && kept) { $('bBag').animate([{ transform: 'none' }, { transform: 'scale(1.14) rotate(-3deg)' }, { transform: 'none' }], { duration: 340 }); S.fx('bolso', { v: .35 }); } }; if (calm || still || !to.width || !kept) return end(); N.animate([{ transform: 'translate(-50%,0) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${to.left + to.width / 2 - r.left - r.width / 2}px),${to.top + to.height / 2 - r.top - r.height / 2}px) scale(.12)`, opacity: .2 }], { duration: 420, easing: 'cubic-bezier(.6,0,.8,.4)', fill: 'forwards' }).finished.then(end, end); }, kept ? 3000 : 3400);
 }
 /** a point beside Íris: to her left, up, forward (from where she was turned when she began) */
-const beside = (s, h, d) => { const p = W.player.root.position, y = facing; return new V3(p.x + Math.cos(y) * s + Math.sin(y) * d, h, p.z - Math.sin(y) * s + Math.cos(y) * d); };
+const beside = (s, h, d) => { const p = W.player.root.position, y = facing; return new V3(p.x + Math.cos(y) * s + Math.sin(y) * d, p.y + h, p.z - Math.sin(y) * s + Math.cos(y) * d); };
 const gaze = at => { W.glance = at === 'us' ? W.camera.position : at === 'find' ? beside(.0, 1.18, .42) : at === 'edge' ? beside(.16, .92, .55) : beside(.50, .90, .42); };
 function coatCam(shot, k) { if (shot === 'stow') W.cam.shot(beside(-.16, 1.36, 1.52), beside(.03, 1.25, 0), 35, SHORT.matches ? .06 : .10, k); else if (shot === 'lining') W.cam.shot(beside(.30, 1.00, .66), beside(.31, .93, 0), 34, 0, 5.2); else W.cam.shot(beside(.02, 1.30, 1.62), beside(.12, 1.12, 0), 40, 0, k || 4.6); }
 const play = (kind, rate = 1) => new Promise(done => { coat = { ...COAT[kind], cues: [...COAT[kind].cues], t: 0, rate, done }; });
@@ -174,7 +174,7 @@ async function wear(on) {
 }
 addEventListener('pointerdown', () => { if (coat) coat.rate = 2.6; }, { capture: true }); // in a hurry: a tap speeds the gesture up
 /** the open lining as it is on the screen now: top left, top right, bottom right, bottom left */
-X.lining = () => { const a = W.player, o = a.fig.own, k = a.fig.kh, y = a.heading, p = a.root.position; return [[.12, 1.24], [1, 1.17], [1, .52], [.12, .50]].map(([r, h]) => { const [s, d] = spun(o, k, r); const q = W.project([p.x + (Math.cos(y) * s + Math.sin(y) * d) * k, h * k, p.z + (Math.cos(y) * d - Math.sin(y) * s) * k]); return [q.x, q.y]; }); };
+X.lining = () => { const a = W.player, o = a.fig.own, k = a.fig.kh, y = a.heading, p = a.root.position; return [[.12, 1.24], [1, 1.17], [1, .52], [.12, .50]].map(([r, h]) => { const [s, d] = spun(o, k, r); const q = W.project([p.x + (Math.cos(y) * s + Math.sin(y) * d) * k, p.y + h * k, p.z + (Math.cos(y) * d - Math.sin(y) * s) * k]); return [q.x, q.y]; }); };
 X.peek = on => { peek = on; }; Object.defineProperty(X, 'worn', { get: () => !!W.player?.mo.getPose()?.live });
 
 // ---------- conversations ----------
