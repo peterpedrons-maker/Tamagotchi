@@ -11,6 +11,7 @@ npm run dev
 - `src/data/case1.js`: **toda a história** (pistas, detalhes dos itens, falas, reações, deduções, culpado e final). Dá para mudar sem tocar no motor. Uma fala pode ser uma conversa de ida e volta com a Íris; perguntas com `need` só surgem depois de uma descoberta; `chatter` é a conversa solta que se ouve ao passar.
   - `life` e `steps`: a casa viva, isto é, para onde cada pessoa vai conforme Íris junta provas, e os passos que dá pelo cômodo. `ears`: conversas atrás das portas. `lie`, dentro de uma pergunta: o que desmente a resposta. `dark`: o que dizem no apagão. `night`: as seis horas da reconstituição.
 - `src/story.js`: as regras de tudo isso (quem está onde, escutar, mentira, apagão, reconstituição).
+- `src/office.js` e `src/data/office.js`: o escritório da Íris (telefonemas, mapa de Minas, culpados, pontas soltas, estante e guarda-roupa) e **os textos dele**. Os casos do mapa ficam em `cases`, as pistas secretas em `secrets`, as ligações entre elas em `links` e as roupas em `clothes`. O contorno de Minas está em `src/data/minas.js` (IBGE, via click_that_hood). A sala é feita por `tools/office.py`.
 - `src/engine/looks.js`: tecidos e cores de cada pessoa.
 - `src/engine/papers.js`: cartas, fotos e bilhetes.
 - `src/engine/`: motor (`ink` traço, paletas e cor, `figure` corpo e tecidos, `motion` andar, poses e expressões, `room` cenários, `world` palco, `camera`, `nav`, `sound`).

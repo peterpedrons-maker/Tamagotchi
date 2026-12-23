@@ -85,7 +85,7 @@ async function travel(to, opt = {}) {
 /** To the office, from a case, the title or the morning paper. */
 async function desk() {
   if (busy) return; S.start(); wide.enter(); if (!hub && G.began && !G.solved) save(); busy = true; HUD(false); if (umbrella) rain(false); closePanel(); hands.left(); S.fx('porta', { v: .8 }); await dark(true); $('title').hidden = true; const slow = setTimeout(() => loading('escritorio'), 450);
-  try { G.dark = G.dark === 1 && !hub ? 1 : G.dark; W.dark = S.still = false; await W.enter('escritorio', { from: 'rua', cast: [] }); hub = true; } catch (e) { console.error(e); clearTimeout(slow); busy = false; return title(); }
+  try { W.dark = S.still = false; await W.enter('escritorio', { from: 'rua', cast: [] }); hub = true; } catch (e) { console.error(e); clearTimeout(slow); busy = false; return title(); }
   clearTimeout(slow); $('load').hidden = true; W.going = null; S.room('escritorio'); office.enter(); busy = false; dark(false); walkMode(); banner(office.name); W.getRoom('fachada').then(() => W.getRoom('hall')).catch(() => 0);
 }
 /** From the map: go to a room, then walk to a point of it or up to someone. */
@@ -101,7 +101,7 @@ let pre = false; async function preload() { if (pre || still || hub) return; pre
 // ---------- close-ups ----------
 const late = id => ['vaso', 'gaveta'].includes(id), canTake = id => W.takeable(id) && (!late(id) || G.done[id]);
 let tipT; function tip(t) { $('tip').textContent = t; $('tip').hidden = false; clearTimeout(tipT); tipT = setTimeout(() => { $('tip').hidden = true; }, 7500); }
-function look(id) {
+function look(id) { $('notice').hidden = true;
   const s = W.room.META.spots[id], c = C.clues[id], l = C.looks[id]; state = 'look'; HUD(false); W.mode = 'close'; W.player.root.visible = false; hands.start(id, s); if (outside()) { umbrella = false; brolly?.show(false); }
   if (office.secrets[id]) { const s = office.secrets[id]; S.grab(id); panel(s.title, '', s.text, [btn('Guardar no bolso', () => { office.keep(id); pending = id; leave(); }, 'go', 'bag'), btn('Deixar aí', leave, 'half')]); }
   else if (!c) { if (!G.looked.includes(id)) { G.looked.push(id); save(); } S.tap(); panel(l[0], '', id === 'chave' ? G.dark === 1 ? l[3] : l[1] : G.done[id] && l[2] || l[1], [btn('Voltar', leave, 'half')]); }

@@ -32,7 +32,7 @@ def bell():
     """A 1950s telephone: one clapper between two brass gongs, 21 strokes a second, inside a hollow case."""
     g = np.random.default_rng(8); n = int(2.6 * SR); t = np.arange(n) / SR; y = np.zeros(n + SR)
     for k in range(int(1.45 * 42)):
-        i = int((k / 42 + g.normal(0, .0009)) * SR); f0 = (1130, 1405)[k % 2]; u = np.arange(int(.9 * SR)) / SR; a = 1 + g.normal(0, .10)
+        i = max(0, int((k / 42 + g.normal(0, .0009)) * SR)); f0 = (1130, 1405)[k % 2]; u = np.arange(int(.9 * SR)) / SR; a = 1 + g.normal(0, .10)
         s = sum(h * np.sin(2 * np.pi * f0 * r * u + g.uniform(0, 6)) * np.exp(-u * d) for r, h, d in ((1, .55, 5.5), (2.02, .42, 8), (2.71, .50, 11), (3.94, .30, 16), (5.33, .22, 26), (6.8, .12, 40))); c_ = g.normal(0, 1, 160) * np.linspace(1, 0, 160) * .5; s[:160] += c_; y[i:i + len(u)] += s * a
     y = y[:n]; b = filt(y, 500, 7500) + .5 * filt(y, 280, 900); b[-int(.5 * SR):] *= np.linspace(1, 0, int(.5 * SR)) ** 2; return cut(b, a=0, b=2.55, lo=260, hi=8500, level=-23, fade=.3)
 def main():
