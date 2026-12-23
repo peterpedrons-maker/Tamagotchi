@@ -1,14 +1,15 @@
-"""pack.py ROOT rated.json [more.json ...] : chooses the best take of every line, keeps Íris and the narrator exactly as they already sound, writes public/som/voz_*.mp3 and src/gen/vox.js
+"""pack.py ROOT rated.json [more.json ...] : chooses the best take of every line, keeps Íris exactly as she already sounds, writes public/som/voz_*.mp3 and src/gen/vox.js
 --weak FILE only lists the lines that deserve another take."""
 import sys, os, re, json, subprocess, collections, numpy as np, soundfile as sf
 from multiprocessing import Pool
 A = [a for a in sys.argv[1:] if not a.startswith('--')]; WEAK = '--weak' in sys.argv; weakf = A.pop() if WEAK else None; ROOT = A[0]; G = os.path.normpath(os.path.dirname(os.path.abspath(__file__)) + '/../..'); OUT = 32000
-KEEP = ('iris', 'narra'); T = collections.defaultdict(list)
+KEEP = ('iris',); T = collections.defaultdict(list)
 for f in A[1:]:
     for r in json.load(open(f)): T[r['who'] + '|' + r['raw']].append(r)
 def score(r):
     n = len(r['plain']); s = r['mos'] + 6 * min(0, r['heard'] - (.95 if n > 24 else .8)) + 25 * min(0, r['sim'] - .965) + .10 * min(0, r['cps'] - 10.5) * (n > 14) - .10 * max(0, r['cps'] - 18.5) + .02 * min(r['span'], 12)
-    return s + (.15 if '_g' in r['out'] and r['mood'] != 'neutral' else 0) - 3 * (r['sec'] > n / 5 + 2.5)
+    s -= .50 * min(1, r['sh']) + .05 * max(0, r['pt'] - 2.5) + (.25 * (1 - min(1, r['br'])) if r['want'] else 0)  # no Portugal in the voice
+    return s - 3 * (r['sec'] > n / 5 + 2.5)
 best = {k: max(v, key=score) for k, v in T.items()}
 def finish(r):
     a, sr = sf.read(r['out']); h = int(.02 * sr); e = np.array([np.sqrt((a[i:i + h] ** 2).mean()) for i in range(0, len(a) - h, h)]); on = np.where(e > max(.004, e.max() * .018))[0]; lo, hi = max(0, on[0] - 3), min(len(e), on[-1] + 7); q = np.zeros(len(e), bool); q[on] = True; keep = []; run = 0
@@ -32,5 +33,5 @@ def main():
     new = {}
     for p, y in packs.items(): y = np.concatenate(y); f = f'{ROOT}/pack.wav'; sf.write(f, y, OUT); o = f'{ROOT}/voz_{p}.mp3'; subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', f, '-ac', '1', '-b:a', '72k', '-map_metadata', '-1', o], check=True); print(p, round(len(y) / OUT), 's', os.path.getsize(o) // 1024, 'KB'); new[o] = f'{G}/public/som/voz_{p}.mp3'
     for a, b in new.items(): os.replace(a, b)
-    open(G + '/src/gen/vox.js', 'w').write('// made by tools/voz/pack.py: "who|line" -> [pack, start, length] in seconds after the opening click\nexport const VOX = ' + json.dumps(idx, ensure_ascii=False, separators=(',', ':')) + ';\n'); b = [best[k] for k in todo]; print('mos', np.mean([r['mos'] for r in b]), 'heard', np.mean([r['heard'] for r in b]), 'acted takes', sum('_g' in r['out'] for r in b))
+    open(G + '/src/gen/vox.js', 'w').write('// made by tools/voz/pack.py: "who|line" -> [pack, start, length] in seconds after the opening click\nexport const VOX = ' + json.dumps(idx, ensure_ascii=False, separators=(',', ':')) + ';\n'); b = [best[k] for k in todo]; print('mos', np.mean([r['mos'] for r in b]), 'heard', np.mean([r['heard'] for r in b]), 'sh', np.mean([r['sh'] for r in b]), 'swallowed', np.mean([r['pt'] for r in b]))
 if __name__ == '__main__': main()
