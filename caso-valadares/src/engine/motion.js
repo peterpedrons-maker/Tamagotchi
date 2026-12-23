@@ -22,11 +22,12 @@ export function createMotion(ch) {
   let shrug = 0; const st = { phase: 0, run: 0, move: 0, t: 0, blink: 2, look: new V3(), lookW: 0, lift: .032, breath: 0 };
   const setE = (b, x, y, z) => { if (B[b]) B[b].quaternion.setFromEuler(e1.set(x, y, z, 'YXZ')); };
 
+  let narrow = 0; // a long skirt or a buttoned coat: shorter steps, and more of them
   function footTarget(leg, p, run, amt, out) {
-    const st1 = mix(.61, .36, run), cyc = mix(1.30, 2.35, run) * kh * amt, A = cyc * st1 / 2; let z, pitch, lift = 0, toe = 0;
+    const st1 = mix(.61, .36, run), cyc = mix(1.30, 2.35, run) * kh * amt * (1 - .40 * narrow * mix(.45, 1, run)), A = cyc * st1 / 2; let z, pitch, lift = 0, toe = 0;
     if (p < st1) { const u = p / st1; z = A - 2 * A * u; pitch = u < .16 ? mix(-mix(20, 6, run), 0, ss(0, .16, u)) : u > .52 ? mix(0, mix(46, 52, run), Math.pow((u - .52) / .48, 1.5)) : 0; toe = pitch > 0 ? Math.min(pitch, 38) : 0; }
     else { const u = (p - st1) / (1 - st1), e = u - Math.sin(TAU * u) / TAU * .85; z = mix(-A, A, e); lift = Math.sin(PI * Math.pow(u, .85)) * mix(.055, .16, run) + mix(0, .10, run) * Math.pow(Math.sin(PI * Math.min(1, u * 1.25)), 2) * (1 - u); pitch = lerpTab([0, .22, .62, .92, 1], [mix(46, 52, run), mix(58, 82, run), mix(12, 20, run), -mix(18, 6, run), -mix(20, 6, run)], u); toe = u < .25 ? mix(38, 0, u / .25) : 0; }
-    pitch *= amt; toe *= amt; lift *= amt; const r = pitch * PI / 180, pv = pitch > 0 ? leg.ball : leg.heel; const dy = leg.ank.y - pv.y, dz = leg.ank.z - pv.z, c = Math.cos(r), s = Math.sin(r);
+    pitch *= amt * (1 - .30 * narrow * run); toe *= amt; lift *= amt * (1 - .50 * narrow * run); const r = pitch * PI / 180, pv = pitch > 0 ? leg.ball : leg.heel; const dy = leg.ank.y - pv.y, dz = leg.ank.z - pv.z, c = Math.cos(r), s = Math.sin(r);
     out.y = dy * c - dz * s + lift; out.z = pv.z + dy * s + dz * c - leg.ank.z + z; out.pitch = r; out.lift = lift; out.toe = toe * PI / 180; return out;
   }
   const tgt = { L: {}, R: {} }, w = new V3(), k1 = new V3(), a1 = new V3(), pole = new V3(), bodyQ = new Q(), rp = new V3();
@@ -127,7 +128,7 @@ export function createMotion(ch) {
     setPose(p) { pose = p; clothReady = false; }, getPose: () => pose, express(e) { F.express(e); }, face: F, /** Speak for some seconds; `src` tells what the mouth does, or null to mime. */ talk(sec, src = null) { talkT = sec; heard = src; }, /** Follows what the other one says, with a nod now and then. */ listen(on) { st.listen = on; }, /** The body gives when it walks into something (0 to 1). */ jolt(k) { jv = -2.1 * k; }, resetCloth() { clothReady = false; },
     /** speed in m/s; look = world point the eyes follow (or null) */
     update(dt, speed, look, turn, wind) {
-      st.t += dt; const amt = ss(.02, .9, speed); st.move += (amt - st.move) * (1 - Math.exp(-dt * 9)); const rT = ss(1.7, 2.9, speed); st.run += (rT - st.run) * (1 - Math.exp(-dt * 6)); const m = st.move, r = st.run, cyc = mix(1.30, 2.35, r) * kh; if (m > .01) st.phase = (st.phase + speed / (cyc * Math.max(m, .35)) * dt) % 1; else st.phase = 0;
+      st.t += dt; const amt = ss(.02, .9, speed); st.move += (amt - st.move) * (1 - Math.exp(-dt * 9)); const rT = ss(1.7, 2.9, speed); st.run += (rT - st.run) * (1 - Math.exp(-dt * 6)); const m = st.move, r = st.run; narrow = ch.tight || 0; const cyc = mix(1.30, 2.35, r) * kh * (1 - .40 * narrow * mix(.45, 1, r)); if (m > .01) st.phase = (st.phase + speed / (cyc * Math.max(m, .35)) * dt) % 1; else st.phase = 0;
       const p = st.phase, c = Math.cos(TAU * p), s1 = Math.sin(TAU * p), c2 = Math.cos(TAU * 2 * p), idle = 1 - m; st.toeIdle = idle; const mb = F.body; st.air = (st.air || 0) + dt * 1.55 * mb[5]; const br = Math.sin(st.air), deep = mb[6]; ch.own.breath.value = br * deep; const sway = (Math.sin(st.t * .55) + .5 * Math.sin(st.t * .23 + 1.7)) * idle;
       // left foot strikes at p = 0
       const bounce = mix(-.020 * Math.cos(TAU * 2 * p - .25), .045 * Math.cos(TAU * 2 * p - TAU * .52 ), r) * m; rp.copy(rootRest); rp.y += -.006 * idle - mix(.022, .055, r) * m + bounce; rp.x += (.018 * s1 * (1 - r * .6)) * m + sway * .016; rp.z += .01 * m;

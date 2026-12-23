@@ -36,11 +36,11 @@ def iris_japona(T):
 
 @person('iris_gala', spec=dict(legmat='skin'))  # velvet dress, evening coat with satin lapels, pearls
 def iris_gala(T):
-    T.neat = True; T.skin(legs=.12, neck=T.J('neck01')[1] - .075); T.sweater('dress', False, .06, .010, 40, False, T.J('neck01')[1] - .030); T.rollneck(); T.coat(hem=.34, trim='satin', belt=False, pockets=False, flare=.060, straight=.92, lapel=(.004, .040, .080, .092, .092, .070), buttons=((.99, .14),), collar=.7); T.underskirt(T.Y(.16), T.Y(1.02), 'dress', .035, 1.8, .010, .004); T.under(lambda: T.sash(T.Y(1.015))); T.shoes('pump'); T.necklace(); head(T)
+    T.neat = True; T.shins = T.Y(.46); T.skin(legs=T.Y(.50), neck=T.J('neck01')[1] - .075); T.sweater('dress', False, .06, .010, 40, False, T.J('neck01')[1] - .030); T.rollneck(); T.coat(hem=.34, trim='satin', belt=False, pockets=False, flare=.060, straight=.92, lapel=(.004, .040, .080, .092, .092, .070), buttons=((.99, .14),), collar=.7); T.underskirt(T.Y(.16), T.Y(1.02), 'dress', .035, 1.8, .010, .004); T.under(lambda: T.sash(T.Y(1.015))); T.shoes('pump'); T.necklace(); head(T)
 
 @person('iris_colete', spec=None)  # three pieces and a bow tie
 def iris_colete(T):
-    T.neat = True; T.skin(); T.shirt(); T.bowtie(); T.trousers(long=True, belt=False); T.coat(hem=.60, belt=False, pockets=.86, flare=.030, straight=.88, trim='satin', lapel=(.004, .034, .070, .078, .066, .046), buttons=((.99, .14),), collar=.55)
+    T.neat = True; T.skin(); T.shirt(); T.bowtie(); T.trousers(long=True); T.coat(hem=.60, belt=False, pockets=.86, flare=.030, straight=.88, trim='satin', lapel=(.004, .034, .070, .078, .066, .046), buttons=((.99, .14),), collar=.55)
     T.under(lambda: T.coat(hem=.86, gap=(.045, .012, .005, .005, .035, .050), mat='vest', trim='vest', name='vest', ease=.012, chains=False, lapel=None, buttons=((1.10, .06), (1.05, .06), (1.0, .06), (.95, .06)), pockets=False, belt=False, collar=False, sleeves=False, both=False, slim=.90)); T.shoes(); head(T)
 
 @person('lia', spec=dict(lowres=True, legmat='skin', **shape('female', dict(caucasian=.35, african=.45, asian=.2), 0, extra=[('minheight', .25), ('head/head-round', .35), ('nose/nose-scale-horiz-decr', .2), ('nose/nose-point-up', .35), ('nose/nose-scale-depth-decr', .2), ('mouth/mouth-upperlip-volume-incr', .3), ('mouth/mouth-lowerlip-volume-incr', .3), ('mouth/mouth-angles-up', .3), ('breast/female-young-averagemuscle-averageweight-mincup-averagefirmness', .4)], lr=[('eyes/@-eye-scale-incr', .8), ('eyes/@-eye-height2-incr', .3), ('cheek/@-cheek-volume-incr', .3)])))

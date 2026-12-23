@@ -594,7 +594,7 @@ class Tailor:
         r0 = np.random.default_rng(21); part = np.array([.030, 0, 0]); s.guides = []; s.skull = dict(c=c, el=[-1.15, np.pi / 2], r=M)
         def guide(P, width, free, kind, layer): # one lock: a curve, how wide it is, and how freely each point of it moves (0 = lies on the scalp, 1 = hangs)
             P = np.asarray(P); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; u = np.linspace(0, d[-1], dict(wavy=14, rabo=14, tranca=30).get(style, NODES)); f = np.broadcast_to(np.asarray(free, float), len(P)); s.guides.append(dict(p=np.stack([np.interp(u, d, P[:, k]) for k in range(3)], 1), free=np.interp(u, d, f).clip(0, 1), width=width, layer=layer, tone=r0.uniform(.88, 1.12) * (.86 + 12 * min(layer, .018)), kind=kind))
-        hem = lambda q: eyeY - .172 - .10 * max(0, q[2] - c[2]) + .052 * sstep(c[2] - .005, c[2] - .075, q[2]) + r0.uniform(-.0035, .0035)  # a bob is cut in one line, short at the nape and longer towards the face
+        hem = lambda q: eyeY - .134 - .10 * max(0, q[2] - c[2]) + .052 * sstep(c[2] - .005, c[2] - .075, q[2]) + r0.uniform(-.0035, .0035)  # a bob is cut in one line, short at the nape and longer towards the face
         brow = lambda x: eyeY + np.interp(abs(x + .004), [0, .030, .050, .064, .074], [.036, .032, .023, .008, -.020]) + r0.uniform(-.006, .005)  # and so is the fringe, just above the eyebrows
         def clump(az, el, length, width, layer, kind):
             D = dirs(np.array([az]), np.array([el])); p = c + D[0] * (R(D)[0] + .004); px = p[0] - part[0]; n = D[0]; 
@@ -661,7 +661,7 @@ class Tailor:
                 for ly, sh, n in ((.005, .0, 64), (.010, .10, 64), (.015, .22, 60), (.018, .42, 44)):
                     for az in np.linspace(-np.pi, np.pi, n, endpoint=False): comb(az + j(.04), hl(az) + (.0 if ly < .007 else .03) + sh * 2.2, want, .34, .0085, ly * (1 + .25 * np.cos(az)), tie)
             else:
-                nape = lambda az: eyeY - .030 - .058 * sstep(1.7, 2.5, abs(az)) + j(.008)
+                nape = lambda az: eyeY + .050 - .080 * sstep(.80, 1.32, abs(az)) - .058 * sstep(1.7, 2.5, abs(az)) + j(.008)  # off the face, over the ear, long at the nape
                 for e0, n, ln, wd, ly in ((-.45, 40, .055, .0080, .003), (-.20, 44, .075, .0080, .005), (.10, 46, .100, .0080, .0075), (.40, 48, .130, .0078, .0105), (.72, 48, .165, .0078, .0135), (1.02, 40, .190, .0078, .0165), (1.28, 26, .200, .0078, .0185)):
                     for k in range(n):
                         az = -np.pi + 2 * np.pi * (k + j(.35)) / n; el = max(e0 + j(.07), hl(az) + .02)

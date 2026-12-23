@@ -9,6 +9,7 @@ const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), KIND
 // [hairs per lock, segments, half width of a hair in mm, thickness of a lock in mm, waviness in mm, how wide a lock still is at its tip]
 const CUT = { wavy: [14, 22, .90, 6, 1.7, .52], bob: [13, 13, .92, 5, 1.0], tail: [11, 13, .85, 4, 2.0], rabo: [14, 20, .90, 6, 1.7, .50], coque: [13, 14, .85, 3.2, 1.0, .60], tranca: [13, 34, .80, 2.6, .5, .80], curto: [13, 13, .88, 5, 1.5, .45], bun: [9, 11, .80, 3, .8], slick: [11, 11, .85, 3.5, .8], sides: [6, 5, .85, 3, 1.4], crop: [5, 5, .90, 3.5, 1.2] };
 // How heavy hair is: how firmly it goes back to its shape, how soon it stops, and how much of the movement of the head it follows at once.
+const FIRM = { bob: 1.7, curto: 1.5, coque: 1.4 }; // short hair keeps its shape better
 const HOLD = 12.5, SETTLE = 17, DRAG = .80, AIR = .45;
 let file = null; const HERS = import.meta.glob('../gen/hair_*.js');
 
@@ -96,6 +97,7 @@ export async function growHair(who, fig, shared, dressed = who, style = 'wavy') 
     const a = (D[o] * (1 - w) + D[o + 1] * w) * (1 - v) + (D[o + fz] * (1 - w) + D[o + fz + 1] * w) * v, b = (D[o + X] * (1 - w) + D[o + X + 1] * w) * (1 - v) + (D[o + X + fz] * (1 - w) + D[o + X + fz + 1] * w) * v; way[0] = b - a; way[1] = (D[o + fz] + D[o + X + fz] + D[o + fz + 1] + D[o + X + fz + 1] - D[o] - D[o + X] - D[o + 1] - D[o + X + 1]) / 4; way[2] = (D[o + 1] + D[o + X + 1] + D[o + fz + 1] + D[o + X + fz + 1] - D[o] - D[o + X] - D[o + fz] - D[o + X + fz]) / 4; return (a * (1 - u) + b * u) * C0.unit; };
   for (let i = 0; i < n * K; i++) room[i] = Math.min(.0085, Math.max(-.02, dist(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]) - .0005));
   for (let i = 0; i < n * K; i++) still[i] = dist(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]); calm();
+  const rests = !['bob', 'curto'].includes(META.style); // these end above the collar
   const off = new Float32Array(n * K * 3), near4 = new Float32Array(n * K).fill(1); let ready = false, t = 0, idle = false;
   const place = out => { const e = M.elements; for (let i = 0; i < n * K; i++) { const o = i * 3, x = rest[o], y = rest[o + 1], z = rest[o + 2]; out[o] = e[0] * x + e[4] * y + e[8] * z + e[12]; out[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; out[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } };
   function step(dt, wind) {
@@ -104,7 +106,7 @@ export async function growHair(who, fig, shared, dressed = who, style = 'wavy') 
     if (idle) { if (ready) { calm(); ready = false; } return; }
     if (!ready || dt <= 0) { if (!ready) { place(g1); g0.set(g1); p.set(g1); q.set(g1); off.fill(0); ready = true; } return; }
     dt = Math.min(dt, .05); t += dt; g0.set(g1); place(g1); const e = M.elements, S = Math.max(1, Math.ceil(dt / .0175)), h = dt / S, gx = 9.8 * e[4], gy = 9.8 * e[5] - 9.8, gz = 9.8 * e[6];
-    for (let f = 0; f < 256; f++) { const u = f / 255, w = HOLD + 66 * (1 - u) * (1 - u); PULL[f] = Math.min(1, w * w * h * h); DAMP[f] = Math.exp(-(SETTLE + 30 * (1 - u) * (1 - u)) * h); }
+    for (let f = 0; f < 256; f++) { const u = f / 255, w = (HOLD + 66 * (1 - u) * (1 - u)) * (FIRM[META.style] || 1); PULL[f] = Math.min(1, w * w * h * h); DAMP[f] = Math.exp(-(SETTLE + 30 * (1 - u) * (1 - u)) * h); }
     const m = Fs[0].elements, m1 = Fs[1].elements;
     for (const c of caps) { c.a.getWorldPosition(A); c.b.getWorldPosition(C).sub(A); c.v.set([A.x, A.y, A.z, C.x, C.y, C.z, 1 / Math.max(1e-6, C.lengthSq())]); }
     const cX = e[0] * cx + e[4] * cy + e[8] * cz + e[12], cY = e[1] * cx + e[5] * cy + e[9] * cz + e[13], cZ = e[2] * cx + e[6] * cy + e[10] * cz + e[14];
@@ -124,7 +126,7 @@ export async function growHair(who, fig, shared, dressed = who, style = 'wavy') 
           dx = x - cX; dy = y - cY; dz = z - cZ; const r = Math.hypot(dx, dy, dz); if (r < reach) { const R = scalp(e[0] * dx + e[1] * dy + e[2] * dz, e[4] * dx + e[5] * dy + e[6] * dz, e[8] * dx + e[9] * dy + e[10] * dz, r) + lay[c]; if (r < R) { l = R / r; x = cX + dx * l; y = cY + dy * l; z = cZ + dz * l; } }
           for (const cp of caps) { const v = cp.v, u = clamp(((x - v[0]) * v[3] + (y - v[1]) * v[4] + (z - v[2]) * v[5]) * v[6], 0, 1); dx = x - v[0] - v[3] * u; dy = y - v[1] - v[4] * u; dz = z - v[2] - v[5] * u; const d = Math.hypot(dx, dy, dz) || 1e-6; let L = cp.lim[c]; if (L < 0) L = cp.lim[c] = Math.min(cp.r, d - .002); if (d < L) { l = L / d - 1; x += dx * l; y += dy * l; z += dz * l; } }
           let ux = x, uy = y, uz = z;
-          { // on top of the clothes, never through them, and the cloth holds it back a little
+          if (rests) { // on top of the clothes, never through them, and the cloth holds it back a little
             const s = worldDist(m, m1, x, y, z); near4[c] = Math.max(s, room[c]); if (s < room[c]) { const g = Math.min(.03, room[c] - s) / (Math.hypot(way[0], way[1], way[2]) || 1), X = way[0] * g, Y = way[1] * g, Z = way[2] * g; x += m[0] * X + m[4] * Y + m[8] * Z; y += m[1] * X + m[5] * Y + m[9] * Z; z += m[2] * X + m[6] * Y + m[10] * Z; q[o] += (x - rx - q[o]) * .5; q[o + 1] += (y - ry - q[o + 1]) * .5; q[o + 2] += (z - rz - q[o + 2]) * .5; } }
           p[o] = x; p[o + 1] = y; p[o + 2] = z; ux += (x - ux) * .3; uy += (y - uy) * .3; uz += (z - uz) * .3; off[o] = ux - tx; off[o + 1] = uy - ty; off[o + 2] = uz - tz; } } } // the cloth lifts a point, but the rest of the lock still wants to hang
     for (let i = 0; i < n * K; i++) { const o = i * 3, x = p[o] - e[12], y = p[o + 1] - e[13], z = p[o + 2] - e[14]; tex[i * 4] = e[0] * x + e[1] * y + e[2] * z; tex[i * 4 + 1] = e[4] * x + e[5] * y + e[6] * z; tex[i * 4 + 2] = e[8] * x + e[9] * y + e[10] * z; tex[i * 4 + 3] = near4[i]; } map.needsUpdate = true;
