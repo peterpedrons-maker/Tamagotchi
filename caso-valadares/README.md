@@ -45,7 +45,12 @@ Os arquivos de `src/gen/` são gerados por `tools/` (Python: numpy, scipy, sciki
 O jogo foi pensado para o celular deitado. O primeiro toque pede tela cheia e trava a posição horizontal onde o navegador deixa (`wide`, em `src/main.js`); com o celular em pé, aparece o aviso para virar. No iPhone, a tela cheia vem de instalar na tela inicial.
 
 ## Como o som é gerado
-- `voices.py <pasta do Supertonic> <cache> <pasta do Whisper> [--again]`: dubla todas as falas do caso (`lines.mjs` as lista). Usa o [Supertonic 3](https://github.com/supertone-inc/supertonic) (código MIT, modelo OpenRAIL-M) pelo `sherpa-onnx`, com uma voz para cada personagem. Cada fala é lida três vezes; fica a tomada de melodia mais viva que o Whisper ainda entende. A tabela `ACT` guarda as marcações de cena: onde a voz faz pausa. Gera `public/som/voz_*.mp3` e `src/gen/vox.js`. A boca dos personagens segue o som (`mouth`, em `sound.js`). **Mudou uma fala no `case1.js`? Rode de novo**, senão ela aparece só como texto.
+- `voz/`: dubla a família e o inspetor com o [Qwen3-TTS 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) (Apache-2.0), que roda no processador. As vozes são inventadas a partir de uma descrição (`cast.py`), não copiam ninguém. Ordem, com os modelos `VoiceDesign/` e `Base/` em `PASTA`:
+  1. `gen.py` cria candidatas a voz de cada personagem; as escolhidas ficam em `PASTA/refs.json`.
+  2. `lines.py PASTA` lista as falas. `say.py` escreve "ti", "di", "te" e "de" como se fala no Brasil ("detetchivi"), porque sem isso o modelo sai com sotaque estrangeiro.
+  3. `dub.py PASTA clone PASTA/full/c.json 4 16` e `dub.py PASTA guide PASTA/full/g.json 4 16` gravam as falas; o segundo também segue a emoção de cada uma. `fast.py` é um laço enxuto que dá o mesmo resultado do original em um terço do tempo.
+  4. `rate.py` dá nota a cada tomada (naturalidade pelo UTMOS, palavras entendidas pelo Whisper, semelhança com a voz de referência) e `pack.py` fica com a melhor de cada fala e gera `public/som/voz_*.mp3` e `src/gen/vox.js`.
+- `voices.py <pasta do Supertonic> <cache> <pasta do Whisper> [--again]`: a dublagem anterior, com o [Supertonic 3](https://github.com/supertone-inc/supertonic) (código MIT, modelo OpenRAIL-M). A Íris e o narrador ainda usam as vozes dela, e a tabela `ACT` com as marcações de pausa vale para as duas. **Mudou uma fala no `case1.js`? Grave de novo**, senão ela aparece só como texto. A boca dos personagens segue o som (`lips.js` e `mouth`, em `sound.js`).
 - `music.py <pasta>`: corta, nivela e empacota as músicas (`public/som/m_*.mp3`).
 - `sounds.py <pastas>`: recorta as gravações e gera `efeitos.mp3`, os sons ambientes e `src/gen/fx.js`. Usa `score.py` só para as notas de piano e harpa da casa (MuseScore General, MIT).
 

@@ -1,0 +1,24 @@
+# rate.py ROOT list.json out.json threads : naturalness, voice likeness to the reference, words understood, affricates, pace, melody
+import sys,json,re,os,unicodedata,difflib,torch,numpy as np,soundfile as sf,librosa,sherpa_onnx as so
+S=sys.argv[1]; TH=int(sys.argv[4]); torch.set_num_threads(TH); sys.path.insert(0,S+'/mos/SpeechMOS-1.2.0'); from tune import tune
+from speechmos.utmos22.strong.model import UTMOS22Strong
+U=UTMOS22Strong(); U.load_state_dict(torch.load(S+'/mos/utmos.pt',map_location='cpu',weights_only=True)); U.eval()
+from qwen_tts import Qwen3TTSModel
+E=Qwen3TTSModel.from_pretrained(S+'/Base',device_map='cpu',dtype=torch.bfloat16,attn_implementation='sdpa').model
+src=open(os.path.dirname(os.path.abspath(__file__))+'/../voices.py').read(); ns=dict(re=re,unicodedata=unicodedata); exec(src[src.index("U = 'zero"):src.index('def init()')],ns); norm=ns['norm']
+w=S+'/../asr/sherpa-onnx-whisper-small/small-'; R=so.OfflineRecognizer.from_whisper(encoder=w+'encoder.int8.onnx',decoder=w+'decoder.int8.onnx',tokens=w+'tokens.txt',language='pt',task='transcribe',num_threads=TH)
+def emb(f):
+    a,sr=sf.read(f,dtype='float32'); 
+    with torch.inference_mode(): v=E.extract_speaker_embedding(audio=a,sr=sr).float().numpy().ravel()
+    return v/np.linalg.norm(v)
+refs={}; out=[]
+for j in json.load(open(sys.argv[2])):
+    if not os.path.exists(j['out']): continue
+    a,sr=sf.read(j['out'],dtype='float32'); on=np.where(np.abs(a)>.008)[0]
+    if len(on)<sr*.15: out.append({**j,'mos':0,'sim':0,'heard':0,'txt':'','sec':len(a)/sr,'cps':0,'span':0,'hz':0}); continue
+    a=a[on[0]:on[-1]]; x=librosa.resample(a,orig_sr=sr,target_sr=16000)
+    with torch.inference_mode(): u=float(U(torch.tensor(np.pad(x,(0,max(0,16000-len(x)))))[None],16000))
+    s=R.create_stream(); s.set_option('max_tokens_per_second','14') if hasattr(s,'set_option') else 0; s.accept_waveform(16000,np.r_[np.zeros(3300,'f4'),x,np.zeros(3300,'f4')]); R.decode_stream(s); h=s.result.text
+    if j['ref'] not in refs: refs[j['ref']]=emb(j['ref'])
+    t=tune(a.astype(float),sr); out.append({**j,'mos':round(u,2),'sim':round(float(emb(j['out'])@refs[j['ref']]),3),'heard':round(difflib.SequenceMatcher(None,norm(j['plain']),norm(h),False).ratio(),3),'txt':h,'sec':round(len(a)/sr,2),'cps':round(len(j['plain'])/(len(a)/sr),1),'span':round(float(np.percentile(t,92)-np.percentile(t,8)),1) if len(t)>5 else 0,'hz':round(float(100*2**(np.median(t)/12))) if len(t) else 0})
+json.dump(out,open(sys.argv[3],'w'),ensure_ascii=False)
