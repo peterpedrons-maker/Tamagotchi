@@ -29,12 +29,12 @@ export function createDoors(W, prepare) {
     get busy() { return !!J; },
     /** the door in front of her, if it is one she can open by hand */ find: to => W.room.META.doors.find(d => d.to === to && d.leaves.length && d.sill),
     /** She opens the door and steps through. Resolves when it is time for the picture to go dark. `on` is told when the latch goes. */
-    open(D, on) {
+    open(D, on, full) { // full: the pose of a right hand that is already carrying something
       const a = W.player, M = measure(D, W.room.nodes), p = a.root.position, far = M.S.distanceTo(tmp.set(p.x, M.S.y, p.z)), k = M.leaves[0].knob, x = M.one ? k - Math.sign(k) * .17 : 0; W.stop(); a.held?.length && a.setPose('stand');
       const pose = { live: true, busy: 'R' }; for (const s of M.one ? [k > 0 ? 'R' : 'L'] : ['R', 'L']) pose[s] = { at: [.2, 1, .3], hand: [0, 0, 1], palm: [-1, 0, 0], curl: M.one ? .80 : .12, thumb: M.one ? .7 : .1, w: 0, pole: [.62, -.76, -.2] };
-      a.mo.setPose(pose, true); let next = null; const out = open(D.to); if (!out) W.getRoom(D.to).then(R => prepare([R.group]).then(() => { next = R; })).catch(() => 0); // the street is not drawn behind the door: only its sky
+      if (full) { pose.R = full; pose.busy = 'L'; } a.mo.setPose(pose, true); let next = null; const out = open(D.to); if (!out) W.getRoom(D.to).then(R => prepare([R.group]).then(() => { next = R; })).catch(() => 0); // the street is not drawn behind the door: only its sky
      
-      return new Promise(done => { J = { M, a, pose, x, on, done, t: 0, phase: 'walk', wait: 0, spin: 0, from: far, next: () => next, out, climb: M.S.y > .1 }; if (J.climb) { const f = a.fig.floor, up = z => { const d = (z - M.S.z) * M.n.z; return clamp(Math.ceil((2.30 - d) / .16), 0, 3) * .17; }, g = (x, z) => up(z), b = (x, z) => .51 * ss(2.42, 1.88, (z - M.S.z) * M.n.z); g.body = b; g.top = .6; J.floor = f; a.fig.floor = g; } });
+      return new Promise(done => { J = { M, a, pose, x, on, done, full, t: 0, phase: 'walk', wait: 0, spin: 0, from: far, next: () => next, out, climb: M.S.y > .1 }; if (J.climb) { const f = a.fig.floor, up = z => { const d = (z - M.S.z) * M.n.z; return clamp(Math.ceil((2.30 - d) / .16), 0, 3) * .17; }, g = (x, z) => up(z), b = (x, z) => .51 * ss(2.42, 1.88, (z - M.S.z) * M.n.z); g.body = b; g.top = .6; J.floor = f; a.fig.floor = g; } });
     },
     /** every tick while she is at it; true when the usual walking has to stand aside */
     step(dt) {
@@ -48,7 +48,7 @@ export function createDoors(W, prepare) {
       const swing = J.phase === 'open' ? ss(0, .95, J.t) : 0; for (const l of M.leaves) l.o.rotation.y = l.deg * D2R * swing;
       // the hands: on the knob, or flat on both leaves
       const w = J.phase === 'walk' ? ss(.55, .05, Math.hypot(J.x - side, STAND - depth)) * .35 : J.phase === 'hand' ? Math.max(.35, ss(0, .34, J.t)) : 1 - ss(.26, .60, J.t); J.w = (J.w || 0) + (w - (J.w || 0)) * (1 - Math.exp(-dt * 16));
-      a.root.updateMatrixWorld(true); for (const s of ['R', 'L']) { const o = pose[s]; if (!o) continue; const l = M.one ? M.leaves[0] : M.leaves.find(l => (l.knob > 0) === (s === 'R')) || M.leaves[0], r = M.one ? M.len - .055 : M.len - .17;
+      a.root.updateMatrixWorld(true); for (const s of ['R', 'L']) { const o = pose[s]; if (!o || o === J.full) continue; const l = M.one ? M.leaves[0] : M.leaves.find(l => (l.knob > 0) === (s === 'R')) || M.leaves[0], r = M.one ? M.len - .055 : M.len - .17;
         tmp.copy(M.e).multiplyScalar(l.dir * r).addScaledVector(M.n, M.one ? KNOB : .035).applyAxisAngle(Y, l.o.rotation.y).add(l.hinge); tmp.y = M.S.y + (M.one ? 1.022 : 1.20); a.root.worldToLocal(tmp).multiplyScalar(1 / a.fig.kh); const sg = s === 'R' ? -1 : 1;
         o.hand = M.one ? [-.20, .10, .97] : [-.10, .80, .58]; o.palm = M.one ? [-.35, -.90, .02] : [-.05, -.58, .80]; const reach = M.one ? .092 : .085, H = Math.hypot(...o.hand), P = Math.hypot(...o.palm); [tmp.x * sg, tmp.y, tmp.z].forEach((v, i) => { o.at[i] = v - o.hand[i] / H * reach - o.palm[i] / P * .026; }); o.w = J.w; }
       return true;

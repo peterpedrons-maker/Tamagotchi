@@ -105,7 +105,7 @@ export function createYard(R, shared) {
 
   let k = 1; const self = { group: G, umbrella: uC.value, burst(p) { burst.value.set(p.x, p.y, p.z, shared.time.value); },
     /** how much of it all to draw: 1 everything, .4 for slow phones */ set(v) { k = v; for (const o of [falling, rings, crowns]) o.m.geometry.instanceCount = Math.round(o.n * v); }, get density() { return k; }, get count() { return [lawn.length, green.length, blooms.length, green3.length]; },
-    /** is this spot under the bandstand's roof? */ roofed: (x, z, e = 0) => roofs.some(q => q.r && Math.hypot(x - q.x, z - q.z) < q.r - .22 + e),
+    /** is this spot under the bandstand's roof, or on the porch? */ roofed: (x, z, e = 0) => roofs.some(q => q.r ? Math.hypot(x - q.x, z - q.z) < q.r - .22 + e : Math.abs(x - q.x) < q.hx - .15 + e && Math.abs(z - q.z) < q.hz - .10 + e),
     tick() { const c = shared.camPos.value; for (const p of green3) { const d = Math.max(0, Math.hypot(p.c.x - c.x, p.c.z - c.z) - 2.5); p.m.geometry.instanceCount = Math.ceil(p.n * k * clamp(1.15 - d / 16, .28, 1)); } } };
   return self;
 }
