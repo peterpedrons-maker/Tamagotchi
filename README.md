@@ -5,7 +5,7 @@ Jogos feitos no navegador, sem instalação. Cada pasta é um jogo independente.
 | Jogo | Pasta | O que é |
 |---|---|---|
 | **Fim da Linha** | [`fimdalinha/`](fimdalinha/) | Tower defense em 3D isométrico (Three.js): o carrinho de ouro anda sozinho no trilho, você monta torres e se reforça nas estações. |
-| **Alta Negada** (título provisório) | [`novo-jogo/`](novo-jogo/) | Terror de perseguição em 3D com visual de PS1 (Three.js): sem armas, você foge, se esconde e resolve puzzles num sanatório. Código em `novo-jogo/src`, gerado com `novo-jogo/build.sh`. |
+| **Alta Negada** (título provisório) | [`novo-jogo/`](novo-jogo/) | Terror de perseguição em 3D com visual de PS1 (Three.js): sem armas, você foge, se esconde e resolve puzzles num sanatório construído sobre um castelo. Dois capítulos, cada um com o seu perseguidor. Código em `novo-jogo/src`, gerado com `novo-jogo/build.sh`. |
 | **Pocketful of Lies** | [`pocketful-of-lies/`](pocketful-of-lies/) | Jogo de investigação em 3D ilustrado (Three.js), dublado em português: ande pelo casarão, interrogue a família, guarde as provas no casaco e acuse o culpado. Código-fonte e créditos das músicas na pasta `caso-valadares/` do branch `ccr-bd622982-lr3dvy`. |
 | **Dekotora** | [`dekotora/`](dekotora/) | Viagem tranquila de caminhão dekotora em 3D low-poly (Three.js), com sombras, texturas em pixel art e rádio de músicas japonesas: troque de faixa e entregue a carga de Tóquio a Osaka. Código-fonte no branch `claude/novo-jogo-4bsdmr`. |
 | **Lanterna** | [`lanterna/`](lanterna/) | RPG de ação em pixel art com esqueleto animado, combos, habilidades e chefe final. |

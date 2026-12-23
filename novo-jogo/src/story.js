@@ -2,7 +2,7 @@
 import {rnd,pick,THREE,clamp,lerp} from './gfx.js';import {A} from './audio.js';import {ROOMS} from './world.js';import {mkWoman,mkPatient} from './actors.js';
 const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 export const NOTAS=['Dó','Ré','Mi','Fá','Sol','Lá','Si','Dó²'];
-export const ITEMS={lanterna:['Lanterna','Pilhas novas. Ele enxerga a luz de longe.'],mapa:['Planta da ala','Mostra onde você está e as portas trancadas.'],chave_cir:['Chave da Cirurgia','Fria e pegajosa.'],alavanca:['Alavanca de registro','Encaixa em alguma válvula grande.'],chave_13:['Chave nº 13','Estava na mão dela.'],fusivel:['Fusível de cerâmica','30 ampères. Alguém o escondeu de propósito.'],chave_mc:['Chave do monta-cargas','Etiqueta: “SÓ DESCE”.'],atadura:['Atadura','Estanca um ferimento.'],calmante:['Calmante','Gotas amargas. Derruba o pânico.']};
+export const ITEMS={lanterna:['Lanterna','Pilhas novas. Ele enxerga a luz de longe.'],mapa:['Planta da ala','Mostra onde você está e as portas trancadas.'],chave_cir:['Chave da Cirurgia','Fria e pegajosa.'],alavanca:['Alavanca de registro','Encaixa em alguma válvula grande.'],chave_13:['Chave nº 13','Estava na mão dela.'],fusivel:['Fusível de cerâmica','30 ampères. Alguém o escondeu de propósito.'],chave_mc:['Chave do monta-cargas','Etiqueta: “SÓ DESCE”.'],atadura:['Atadura','Estanca um ferimento.'],calmante:['Calmante','Gotas amargas. Derruba o pânico.'],chave_atelie:['Chave do ateliê','Tem cera seca nos dentes.'],chave_cripta:['Chave da cripta','Estava dentro da boneca.'],chave_torre:['Chave da torre','Pesa como um osso.']};
 export function sortear(){const N=shuf(['Alzira M.','Benedito R.','Celina P.','Dirce S.','Eurico F.','Firmino A.','Graça L.']),L=shuf([1,2,3,4,5,6,7,8,9,10,11,12]).slice(0,7),D=shuf([1,2,3,4,5,6,7,8,9]).slice(0,7);const P=N.map((n,i)=>({n,l:L[i],d:D[i]}));
  const mes=pick([['março','abril'],['junho','julho'],['agosto','setembro']]),dias=shuf([3,5,9,12,14,17,21,26,28]).slice(0,4);const M=P.slice(0,4).map((p,i)=>({n:p.n,dia:dias[i],m:i<2?0:1}));const mm=shuf(M),ord=[...M].sort((a,b)=>a.m-b.m||a.dia-b.dia);const code=ord.map(o=>P.find(p=>p.n===o.n).d).join('');
  const T=pick([[8,5,3,4],[10,7,3,5],[12,7,5,6]]);const nums=[];while(nums.length<5){const n=rnd(12,390)|0;if(!nums.includes(n))nums.push(n)}const hs=nums.map(()=>{let h;do{h=Array.from({length:6},()=>rnd(8)|0)}while(h.some((x,i)=>i&&x===h[i-1])||h.join()===[...h].reverse().join());return h});const qual=1+(rnd(4)|0);
@@ -55,8 +55,8 @@ export const ACT={
  cabine:G=>{if(!G.F.lift)return G.say('Um poço sem fundo. Sobe um cheiro de carne.');if(!G.F.liftOk)return G.say('Ainda está subindo!');G.end()}};
 
 /* ---------- cenas ---------- */
-export function installStory(G){const W=G.W,D=W.dyn;const sc=G.scene;
- const wm=mkWoman();wm.g.visible=false;sc.add(wm.g);D.woman=wm;const co=G.corpse=mkPatient();sc.add(co.g);const bd=G.bedman=mkPatient();sc.add(bd.g);const cr=G.crawler=mkPatient();sc.add(cr.g);cr.g.visible=false;
+export function installStory(G){const W=G.W,D=W.dyn;
+ const wm=mkWoman();wm.g.visible=false;const sc=G.root;sc.add(wm.g);D.woman=wm;const co=G.corpse=mkPatient();sc.add(co.g);const bd=G.bedman=mkPatient();sc.add(bd.g);const cr=G.crawler=mkPatient();sc.add(cr.g);cr.g.visible=false;
  G.actors=[wm,co,bd,cr];
  G.layBodies=()=>{for(const a of[co,bd]){a.anim('Idle',0,.0001);a.g.rotation.set(-Math.PI/2,0,0)}co.g.position.set(23.6,1.02,16.5);co.room='cir';co.g.visible=!G.F.alav;bd.g.position.set(24.1,.76,2.2);bd.room='dorm';bd.g.visible=!G.F.levanta;cr.g.visible=false;cr.room='rou';wm.g.visible=false;wm.room=null;wm.g.rotation.set(0,0,0);wm.hx=wm.hz=0;
   D.bath.visible=true;D.bath.position.y=G.F.ralo?.14:.62;if(G.F.ralo&&!G.F.ch13)putTub();D.gate.position.set(27.4,.08,30.72);};
@@ -68,8 +68,7 @@ export function installStory(G){const W=G.W,D=W.dyn;const sc=G.scene;
  G.writeWall=()=>{if(D.wall)return;const c=document.createElement('canvas');c.width=512;c.height=192;const g=c.getContext('2d');g.font='bold 150px Georgia';g.textAlign='center';for(let k=0;k<4;k++){g.fillStyle=`rgba(${90+k*14},4,6,.55)`;g.fillText('FILHA',256+rnd(-5,5),128+rnd(-5,5))}for(let k=0;k<26;k++){g.fillStyle='rgba(100,4,6,.85)';g.fillRect(rnd(40,470),rnd(70,130),rnd(2,6),rnd(20,70))}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;const m=D.wall=new THREE.Mesh(new THREE.PlaneGeometry(3.4,1.3),new THREE.MeshLambertMaterial({map:t,transparent:true,depthWrite:false}));m.position.set(16.11,2.05,26.4);m.rotation.y=Math.PI/2;W.groups.q13.add(m)};
  G.altar=()=>{G.freeze(5);G.save();G.after(.9,()=>{G.dark(2.6);A.play('gong',{v:.9})});G.after(2,()=>{wm.g.position.set(5,.18,31);wm.g.rotation.set(0,0,0);wm.anim('Idle_Neutral',0,.3);wm.g.visible=true;wm.room='cap';A.play('ghost',{v:1})});G.after(3.6,()=>{A.play('hit4',{v:1})});G.after(4.3,()=>{wm.g.rotation.y=Math.PI;A.play('scream3',{v:.9,dur:2.6});G.face('mul',.8,'jump');wm.g.visible=false;G.pl.addPanic(.3);G.say('O altar se abriu.');G.noise(20)})};
  G.rasteja=()=>{cr.g.visible=true;cr.room='rou';cr.g.rotation.set(0,Math.PI*1.2,0);cr.g.position.set(14.2,.17,27.9);cr.anim('Run',0,.55);cr.g.rotation.order='YXZ';A.play('growl1',{v:1,rate:.8});A.play('hit6',{v:.8});G.pl.addPanic(.2);G.W.bleed('rou',[['smear',13.6,0,28.9,2,'f',{r:.2}]]);G.anim(4.5,()=>{const p=G.pl.p,g=cr.g,dx=p.x-g.position.x,dz=p.z-g.position.z,d=Math.hypot(dx,dz);const pu=1.1+Math.sin(G.time*7);g.rotation.y=Math.atan2(dx,dz);g.rotation.x=1.42+Math.sin(G.time*7)*.07;g.position.y=.17;if(d>2.3){g.position.x+=dx/d*G.dt*pu*.75;g.position.z+=dz/d*G.dt*pu*.75}},()=>{cr.anim('Idle_Neutral',.3,.01);cr.g.rotation.x=1.57;A.play('gore2',{v:.9});G.say('— ...ele... faz... a ronda...',2.6);G.after(5,()=>{G.dark(.8);cr.g.visible=false})})};
- /* brilho discreto no que dá para examinar */{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');const r=g.createRadialGradient(16,16,0,16,16,9);r.addColorStop(0,'#fff');r.addColorStop(1,'transparent');g.fillStyle=r;g.fillRect(0,0,32,32);g.fillStyle='#fff';g.fillRect(15,1,2,30);g.fillRect(1,15,30,2);const t=new THREE.CanvasTexture(c);for(const o of W.inter)if(o.glint){const s=o.spr=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));s.position.set(o.x,o.y+.12,o.z);W.groups[W.roomAt(o.x,o.z)].add(s)}}
- G.glints=()=>{for(const o of W.inter)if(o.spr){const k=Math.max(0,Math.sin(G.time*2.4+o.x*3));const s=o.done?0:.05+.13*k*k*k;o.spr.scale.setScalar(s+.001);o.spr.material.opacity=o.done?0:.35+.65*k}};
+ glints(G);
  /* chama ao trocar de sala e a cada quadro */
  G.triggers=(dt)=>{const F=G.F,P=G.pl.p,r=G.room;if(G.pl.state==='cena')return;
   if(!F.ring&&!F.tel&&G.time0>13&&r==='recep'&&!G.ui.open){F.ring=1;const o={x:3.6,z:5.1,r:18,v:1};A.ring(o);G.ringI=setInterval(()=>{if(G.playing&&!G.paused&&F.ring&&!F.tel)A.ring({...o,occ:G.room==='recep'?0:800})},3400)}
@@ -81,7 +80,15 @@ export function installStory(G){const W=G.W,D=W.dyn;const sc=G.scene;
   if(!F.cap&&r==='cap'){F.cap=1;A.play('gong',{v:.5});G.after(2,()=>A.play('ghost',{v:.7,pan:.6}))}
   if(!G.active&&G.time0>210&&F.registro){G.active=true;G.nurse.t=6}
   /* sustos soltos */G.st=(G.st??45)-dt*(1+G.heat*.12);if(G.st<0&&!G.ui.open&&G.nurse.state!=='caca'&&G.pl.state!=='agarrada'){G.st=rnd(26,52);solto(G)}};
- const solto=G=>{const o=rnd()<.5?-.8:.8,near=()=>{const R=ROOMS[G.room].r;return[clamp(G.pl.p.x+rnd(-5,5),R[0]+1,R[2]-1),clamp(G.pl.p.z+rnd(-5,5),R[1]+1,R[3]-1)]};const L=[
+ G.lift=()=>{G.F.lift=1;G.save();A.play('key2',{v:1});A.play('switch',{v:1});G.say('Está subindo. Aguente até ele chegar.',3.5);G.liftT=38;const N=G.nurse;if(!N.on)N.spawn(12);G.active=true;N.state='ronda';A.play('mach',{v:.9})};
+ G.liftTick=dt=>{if(!G.F.lift||G.F.liftOk)return;const a=G.liftT;G.liftT-=dt;if(Math.floor(a/2.6)!==Math.floor(G.liftT/2.6))A.play('mach',{x:27.4,z:30,r:30,v:1.1,rate:.7});if(Math.floor(a/9)!==Math.floor(G.liftT/9)){if(!G.nurse.on)G.nurse.spawn(8);G.nurse.hear(26.6,28.4,90);for(const l of W.lights)if(l.room==='esc')l.fl=.95}
+  if(G.liftT<=0){G.F.liftOk=1;A.play('bell',{v:1});A.play('metal2',{v:1});G.say('CHEGOU! Entre no monta-cargas!',4);G.anim(1.4,k=>{D.gate.position.y=.08+k*2.1})}};
+}
+
+export function glints(G){const W=G.W;{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');const r=g.createRadialGradient(16,16,0,16,16,9);r.addColorStop(0,'#fff');r.addColorStop(1,'transparent');g.fillStyle=r;g.fillRect(0,0,32,32);g.fillStyle='#fff';g.fillRect(15,1,2,30);g.fillRect(1,15,30,2);const t=new THREE.CanvasTexture(c);for(const o of W.inter)if(o.glint){const s=o.spr=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));s.position.set(o.x,o.y+.12,o.z);W.groups[W.roomAt(o.x,o.z)].add(s)}}
+ G.glints=()=>{for(const o of W.inter)if(o.spr){const k=Math.max(0,Math.sin(G.time*2.4+o.x*3));const s=o.done?0:.05+.13*k*k*k;o.spr.scale.setScalar(s+.001);o.spr.material.opacity=o.done?0:.35+.65*k}}}
+
+export const solto=G=>{const W=G.W,wm=W.dyn.woman;const o=rnd()<.5?-.8:.8,near=()=>{const R=ROOMS[G.room].r;return[clamp(G.pl.p.x+rnd(-5,5),R[0]+1,R[2]-1),clamp(G.pl.p.z+rnd(-5,5),R[1]+1,R[3]-1)]};const L=[
    ()=>{A.play('slam1',{v:.8,pan:o});G.after(.5,()=>A.play('slam1',{v:.6,pan:o}));G.after(.9,()=>A.play('slam2',{v:1,pan:o}));G.pl.addPanic(.05)},
    ()=>{A.play('ghost',{v:1,pan:o});G.after(1.2,()=>G.say('“...filha...”',1.6))},
    ()=>{for(let k=0;k<6;k++)G.after(k*.42,()=>A.play('hstep'+(5+k%3),{v:.55,rate:.6,pan:o*(1-k*.3)}))},
@@ -91,7 +98,3 @@ export function installStory(G){const W=G.W,D=W.dyn;const sc=G.scene;
    ()=>{A.play('metal1',{v:.8,pan:o,rate:.7});G.pl.addPanic(.04)},
    ()=>{const p=G.pl.p;W.bleed(G.room,[['drops',p.x+rnd(-.6,.6),0,p.z+rnd(-.6,.6),.8,'f']]);A.play('gore3',{v:.35,rate:1.4});G.say('Está pingando do teto.',1.8)}];
   let i;do{i=rnd(L.length)|0}while(i===G.ls);G.ls=i;L[i]()};
- G.lift=()=>{G.F.lift=1;G.save();A.play('key2',{v:1});A.play('switch',{v:1});G.say('Está subindo. Aguente até ele chegar.',3.5);G.liftT=38;const N=G.nurse;if(!N.on)N.spawn(12);G.active=true;N.state='ronda';A.play('mach',{v:.9})};
- G.liftTick=dt=>{if(!G.F.lift||G.F.liftOk)return;const a=G.liftT;G.liftT-=dt;if(Math.floor(a/2.6)!==Math.floor(G.liftT/2.6))A.play('mach',{x:27.4,z:30,r:30,v:1.1,rate:.7});if(Math.floor(a/9)!==Math.floor(G.liftT/9)){if(!G.nurse.on)G.nurse.spawn(8);G.nurse.hear(26.6,28.4,90);for(const l of W.lights)if(l.room==='esc')l.fl=.95}
-  if(G.liftT<=0){G.F.liftOk=1;A.play('bell',{v:1});A.play('metal2',{v:1});G.say('CHEGOU! Entre no monta-cargas!',4);G.anim(1.4,k=>{D.gate.position.y=.08+k*2.1})}};
-}

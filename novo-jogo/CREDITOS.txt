@@ -2,9 +2,9 @@ ALTA NEGADA (título provisório)
 Jogo original de terror: história, mapa, puzzles, rostos e código próprios.
 
 Personagens: Quaternius, "Ultimate Modular Women / Men" (CC0), recoloridos e com cabeças novas
-Texturas: ambientCG (CC0), reduzidas para 128 px
+Texturas: ambientCG e Poly Haven (CC0), reduzidas para 128 px
 Sons: OpenGameArt (pacotes CC0: Horror Hit Soundpack, Horror SFX, Horror Breathing, 80 CC0 creature SFX,
   100 CC0 SFX, qubodup Door Set, wet squish / atmosphere da independent.nu ljudbank, gritos, sustos e batimentos)
   e Kenney "RPG Audio" (CC0)
-Fonte: Special Elite, Astigmatic (Apache 2.0)
+Fontes: Special Elite, Astigmatic (Apache 2.0); IM Fell English SC, Igino Marini (SIL OFL 1.1)
 Motor: three.js (MIT)
