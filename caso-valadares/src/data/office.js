@@ -1,0 +1,89 @@
+// O escritório da Íris: telefonemas, mural, pontas soltas e guarda-roupa. Como nos casos, toda a história mora aqui.
+export const OFFICE = {
+  name: 'Escritório da Íris', place: 'Belo Horizonte, em cima de uma padaria',
+  // ---- telefonemas: when = condição (ver office.js) ----
+  calls: {
+    comeco: { who: 'barros', where: 'Ao telefone', lines: [
+      ['iris', 'Íris, investigações. Se for engano, conte assim mesmo.'],
+      ['nervous', 'Detetive, é o Barros. Estou num casarão, no meio de um temporal, com um cofre vazio e um bolo inteiro.'],
+      ['iris', 'E qual dos dois preocupa o senhor?'],
+      ['suspicious', 'O bolo está sob vigilância. O diamante, não está em lugar nenhum. E o dono da festa não acorda.'],
+      ['iris', 'Não deixe ninguém sair.'],
+      ['neutral', 'Ninguém quer sair. A senhorita não viu a chuva. O endereço está no mapa. Traga guarda-chuva.']] },
+    volta: { who: 'barros', where: 'Ao telefone', lines: [
+      ['happy', 'Detetive! O formulário voltou. Escreveram: “Vítima e ladrão não podem ser a mesma pessoa.”'],
+      ['iris', 'E o que o senhor respondeu?'],
+      ['neutral', 'Mandei a fatia da ponta em anexo. Descanse. Se alguém sumir com alguma coisa em Minas, a senhorita vai ser a primeira a saber.']] },
+    segredo_barros: { who: 'barros', where: 'Ao telefone', lines: [
+      ['suspicious', 'Detetive, li o seu bilhete sobre o Sacristão. Li duas vezes, de porta fechada.'],
+      ['iris', 'E o que vai fazer com ele?'],
+      ['neutral', 'Arquivei. Naquela gaveta que emperra. Faz onze anos que ninguém abre.'],
+      ['sad', 'Minha mãe rezava para um dos santos que voltaram. Isso não entra no relatório.'],
+      ['happy', 'Mandei uma capa da delegacia para a senhorita. Está seca. É o maior elogio que nós temos.']] },
+    segredo_severino: { who: 'severino', where: 'Ao telefone', lines: [
+      ['neutral', 'Boa noite, detetive. Telefono a respeito de um prato que a senhorita achou, examinou e devolveu ao armário.'],
+      ['iris', 'Não me lembro de prato nenhum.'],
+      ['happy', 'Exatamente. É um prazer falar com alguém preciso.'],
+      ['neutral', 'Tomei a liberdade de lhe mandar um casaco. O forro foi feito por freiras. Elas também não se lembram de nada.'],
+      ['sad', 'Faltam dois santos, detetive. Depois disso, talvez eu aceite o relógio de ouro.']] },
+  },
+  silent: ['Só o tom de linha. Belo Horizonte inteira dorme, ou finge.', 'Ninguém na linha. A telefonista manda lembranças.', 'Mudo. Lá embaixo, o padeiro acabou de ligar o forno.'],
+  type: ['Máquina de escrever', 'O relatório começa bem: “A chuva não ajudou.” Depois disso, só três cafés e um desenho do Barros de chapéu.'],
+  type2: ['Máquina de escrever', 'Relatório do caso Valadares, última linha: “Ladrão: a vítima. Vítima: a mesma. Prejuízo: um bolo.” O arquivo devolveu com um ponto de interrogação.'],
+
+  // ---- o mural: um retrato por caso ----
+  cases: [
+    { id: 'cap1', n: 1, title: 'A Estrela de Minas', town: 'Casarão Valadares', at: [560, 610], date: '11 de maio de 1957', room: 'fachada', text: 'Uma festa de setenta anos, um cofre aberto e um diamante que sumiu entre o chá e o bolo.', who: 'Dr. Augusto Valadares', role: 'Dono da casa, vítima e ladrão', photo: 'retrato',
+      why: 'A Estrela era de vidro desde 1948. Na segunda-feira, um homem do museu diria isso em voz alta. Ele preferiu roubar a si mesmo a ver a esposa passar vergonha.',
+      how: 'Tomou quatro doses do sonífero dela, adiantou a própria inocência e enterrou a pedra num vaso do jardim de inverno.', end: 'Ninguém foi preso. O bolo não resistiu.', verdict: 'Perdoado antes da sobremesa' },
+    { id: 'cap2', n: 2, title: 'O Homem com V', town: 'Lugar ainda sem nome', at: [735, 385], soon: true, room: null, text: 'Um recibo de 1948, uma assinatura e um nome que a família jura não conhecer.' },
+  ],
+
+  // ---- pontas soltas: coisas que não ajudam caso nenhum ----
+  secrets: {
+    santo: { room: 'adega', title: 'Santo de madeira', short: 'Um santo antigo, escondido na palha de uma caixa da adega.', text: 'Um santo de madeira, do tamanho de uma garrafa, deitado na palha como quem espera transporte. Não ajuda em nada no caso do diamante. Mas ninguém guarda santo na adega.',
+      details: [
+        { key: 'oco', title: 'Santo do pau oco', text: 'Oco por dentro, como os que levavam ouro escondido. Este leva um papelzinho: “Capela das Mercês, altar da esquerda. Falta desde 1949.”' },
+        { key: 'cera', title: 'Cera nova', text: 'A madeira tem dois séculos. A cera tem uma semana. Alguém passou horas cuidando de um santo que não é seu.' },
+        { key: 'livro', title: 'Livro na mão', text: 'Um cantinho foi colado há pouco, com tanto capricho que só a luz de lado mostra.' }] },
+    bilhetes: { room: 'corredor', title: 'Quatro passagens', short: 'Passagens de ônibus marcando a página de um livro de orações, no corredor de cima.', text: 'Quatro passagens de ônibus marcam a página de um livro de orações esquecido na cadeira: Prados, Congonhas, Catas Altas e Tiradentes. Ninguém nesta família anda de ônibus.',
+      details: [
+        { key: 'quinta', uv: [.27, .36], title: 'Sempre quinta-feira', text: 'Quatro viagens, quatro quintas-feiras. É o dia de folga de alguém.' },
+        { key: 'verso', uv: [.42, .50], back: true, title: 'Contas no verso', text: '“Ida 6h10, volta 17h40. Café do doutor: na mesa às 5h. Ele não repara.” Quem escreveu planeja até a própria ausência.' }] },
+    recorte: { room: 'cozinha', title: 'Recorte de jornal', short: 'Uma notícia dobrada entre os potes da cozinha, com um erro corrigido a lápis.', text: 'Notícia de abril: santos roubados de igrejas reaparecem no altar, um por um, mais limpos do que saíram. O jornal chama o autor de “Sacristão”. Alguém corrigiu a ortografia a lápis.',
+      details: [
+        { key: 'lapis', uv: [.55, .88], title: 'Com certeza', text: 'Separado, sem dó. Quem corrige jornal guardado para si mesmo não suporta coisa fora do lugar.' },
+        { key: 'verso', uv: [.45, .60], back: true, title: 'Lista no verso', text: '“Faltam três: Mercês, Bom Jesus e o menor de todos.” Não é lista de quem rouba. É lista de quem devolve.' }] },
+  },
+  links: [
+    { pair: ['santo', 'recorte'], title: 'O santo ia, não vinha', text: 'O santo da adega não foi roubado para a casa. Está de saída. Falta desde 1949, foi encerado esta semana, e a próxima parada é o altar da esquerda.' },
+    { pair: ['bilhetes', 'recorte'], title: 'Uma cidade por quinta', text: 'Cada passagem bate com uma notícia: o santo volta, e na mesma quinta alguém volta para casa às 17h40.' },
+    { pair: ['santo', 'bilhetes'], title: 'Uma mão enluvada', text: 'Encera como quem lustra prata, viaja na folga e deixa o café na mesa antes de sair. Nesta história, só uma pessoa faz as três coisas.' },
+  ],
+  solved: { title: 'O Sacristão', pic: 'severino', text: ['Severino. Trinta e um anos de casa, luvas brancas e quintas-feiras livres.', 'Durante anos, ladrões levaram santos das igrejas de Minas para enfeitar a sala de gente rica. Severino serve café nessas salas. Ele reconhece, espera, tira de lá e leva de volta. De ônibus.', 'Pela lei, é furto. Pela conta dele, faltam três. E só você sabe.'],
+    ask: 'O que a Íris faz com isso?',
+    keep: { label: 'Guardar segredo', sub: 'Uma ponta solta que fica solta', done: 'Você tirou a linha do mural e guardou no bolso. Algumas gavetas ficam melhores fechadas.' },
+    tell: { label: 'Contar ao Inspetor Barros', sub: 'Ele tem o direito de saber', done: 'Você escreveu um bilhete curto e mandou para a delegacia. Agora é com o Barros. E com a consciência dele.' } },
+  boardEmpty: 'Aqui ficam as pontas soltas: coisas estranhas que não ajudam caso nenhum. Por enquanto, só cortiça.',
+
+  // ---- guarda-roupa: [tom, trama, paleta, brilho] de cada tecido; need = o que libera ----
+  clothes: {
+    casaco: { label: 'Casaco', list: [
+      { id: 'azul', name: 'O de sempre', text: 'Tweed azul. Já viu mais chuva do que o mar.', set: {} },
+      { id: 'camelo', name: 'Camelo', text: 'Para parecer que o caso vai bem.', set: { coat: [.80, 2, 15, 0], trim: [.62, 2, 15, 0], button: [.92, 0, 6, 0] } },
+      { id: 'carvao', name: 'Risca de giz', text: 'Impõe respeito até sentada.', set: { coat: [.62, 7, 16, 0], trim: [.40, 2, 16, 0] } },
+      { id: 'xadrez', name: 'Xadrez ruivo', text: 'Escocês de nome, mineiro de alfaiate.', need: ['medalha', 'bolso', 'Medalha “Casaco pesado”'], set: { coat: [.86, 11, 17, 0], trim: [.52, 2, 17, 0] } },
+      { id: 'musgo', name: 'Verde-musgo', text: 'Bom para jardins, vasos e tocaias.', need: ['medalha', 'digital', 'Medalha “Mão na massa”'], set: { coat: [.70, 1, 4, 0], trim: [.42, 5, 4, .2] } },
+      { id: 'estrela', name: 'Noite de Estrela', text: 'Veludo azul-noite com botões de vidro. Presente de Dona Celeste.', need: ['caso', 'cap1', 'Resolva “A Estrela de Minas”'], set: { coat: [.62, 5, 7, .3], trim: [.92, 6, 5, .6], button: [.98, 6, 7, .8] } },
+      { id: 'lince', name: 'Três estrelas', text: 'Marfim. Só usa quem não derrama café nem prova.', need: ['medalha', 'lince', 'Medalha “Sem um erro”'], set: { coat: [.96, 4, 6, .2], trim: [.70, 2, 15, 0], button: [.66, 6, 5, .8] } },
+      { id: 'sacristia', name: 'Sacristia', text: 'Vinho escuro, costura de freira. Ninguém se lembra de ter feito.', need: ['segredo', 'keep', 'Um segredo que ainda está solto'], set: { coat: [.60, 5, 3, .3], trim: [.90, 6, 5, .6], button: [.66, 6, 5, .8] } },
+      { id: 'delegacia', name: 'Capa da delegacia', text: 'Cinza-chuva e seca por dentro. O maior elogio que o Barros tem.', need: ['segredo', 'tell', 'Um segredo que ainda está solto'], set: { coat: [.72, 4, 12, .15], trim: [.34, 2, 12, 0], button: [.62, 6, 5, .8] } }] },
+    blusa: { label: 'Blusa', list: [
+      { id: 'creme', name: 'Creme', set: {} }, { id: 'vinho', name: 'Vinho', set: { sweater: [.66, 3, 3, 0] } }, { id: 'verde', name: 'Garrafa', set: { sweater: [.62, 3, 4, 0] } }, { id: 'azul', name: 'Azul-claro', set: { sweater: [.86, 3, 7, 0] } }, { id: 'preta', name: 'Preta', set: { sweater: [.40, 3, 12, 0] } }] },
+    cachecol: { label: 'Cachecol', list: [
+      { id: 'laranja', name: 'Laranja', set: {} }, { id: 'marfim', name: 'Marfim', set: { scarf: [.95, 3, 6, 0] } }, { id: 'verde', name: 'Verde', set: { scarf: [.78, 3, 4, 0] } }, { id: 'ouro', name: 'Mostarda', set: { scarf: [.82, 3, 5, 0] } }, { id: 'xadrez', name: 'Xadrez', set: { scarf: [.90, 11, 3, 0] } }, { id: 'noite', name: 'Azul-noite', set: { scarf: [.60, 3, 7, 0] } }] },
+    calca: { label: 'Calça', list: [
+      { id: 'grafite', name: 'Grafite', set: {} }, { id: 'marrom', name: 'Marrom', set: { trousers: [.56, 2, 11, 0] } }, { id: 'marinho', name: 'Marinho', set: { trousers: [.52, 2, 14, 0] } }, { id: 'risca', name: 'Risca de giz', set: { trousers: [.56, 7, 16, 0] } }, { id: 'areia', name: 'Areia', set: { trousers: [.78, 2, 15, 0] } }] },
+  },
+  news: { coat: 'Chegou um casaco novo no guarda-roupa' },
+};

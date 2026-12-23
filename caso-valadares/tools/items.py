@@ -109,8 +109,13 @@ def gravata(S):
     for x, y in pins: S.add('metal', tube([[x - .020, y + .006, .012], [x + .020, y - .006, .013]], .0009, 6), 1.25); S.add('ivory', ball(.0034, 2).t(x - .021, y + .0065, .012), 1.3)
     m = sheet(.052, .036, .008).t(ry=180).t(-.004, -.045, -.0135); S.node('tex_etiqueta', (0, 0, 0)); S.add('tex', m, 1., cast=False); S.end(); S.mark('alfinete', (-.004, .030, .013), (0, 0, 1)); S.mark('etiqueta', (-.004, -.045, -.0135), (0, 0, -1)); S.mark('dobra', (.012, -.180, .008), (0, -.1, 1))
 
+def santo(S):
+    from office import saint
+    saint(S, lambda m, a=0, b=0, c=0, r=0, rx=0, rz=0: m.t(a, b, c, r, rx, rz), 1.); S.add('ink', lathe([(0, 0), (.036, 0)], 30).t(rx=180, y=-.0012), .8, two=True); S.add('wood', tube(ring(.037, -.0012), .0026, 6, caps=False), 1.0)
+    m = plane(.050, .034, .006).t(rx=180).t(0, -.0032, .002, 14); S.node('tex_santo_ficha', (0, 0, 0)); S.add('tex', m, 1., cast=False); S.end(); S.mark('oco', (0, -.004, 0), (0, -1, 0)); S.mark('cera', (.030, .165, .020), (.6, .2, .8)); S.mark('livro', (0, .108, .055), (0, .1, 1))
+
 def itens():
     R = Set(); R.moon((0, -1, 0), 0.)
-    for id, fn, k in (('xicara', xicara, 1.), ('brinco', brinco, .95), ('luvas', luvas, 1.05), ('joia', joia, .95), ('joias', joias, 1.), ('sonifero', sonifero, .95), ('bloco', bloco, 1.), ('nota', nota, 1.), ('foto', fotoid, 1.), ('local', local, 1.), ('gravata', gravata, 1.05), ('pratinho', pratinho, 1.), ('mata', lambda S: leafs(S, 'mata', .21, .145, .10, (), seed=8), 1.),
+    for id, fn, k in (('xicara', xicara, 1.), ('brinco', brinco, .95), ('luvas', luvas, 1.05), ('joia', joia, .95), ('joias', joias, 1.), ('sonifero', sonifero, .95), ('bloco', bloco, 1.), ('nota', nota, 1.), ('foto', fotoid, 1.), ('local', local, 1.), ('santo', santo, 1.05), ('bilhetes', lambda S: leafs(S, 'bilhetes', .20, .156, .05, (), seed=9), 1.), ('recorte', lambda S: leafs(S, 'recorte', .15, .20, .07, (0.,), ear=.06, seed=10), 1.), ('gravata', gravata, 1.05), ('pratinho', pratinho, 1.), ('mata', lambda S: leafs(S, 'mata', .21, .145, .10, (), seed=8), 1.),
                       ('carta', lambda S: leafs(S, 'carta', .15, .20, .06, (-.17, .17), seed=1), 1.), ('metade', lambda S: leafs(S, 'metade', .15, .20, .08, (-.17, .17), seed=3), 1.), ('vale', lambda S: leafs(S, 'vale', .19, .125, .10, (0.,), seed=5), 1.), ('recibo', lambda S: leafs(S, 'recibo', .20, .15, .05, (0.,), ear=.08, seed=6), 1.)): R.item(id, fn, k)
     return R

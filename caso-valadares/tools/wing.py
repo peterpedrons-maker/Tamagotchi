@@ -3,6 +3,7 @@ import numpy as np
 from kit import *
 from props import *
 from doors import doorway, gap
+from office import saint
 from rooms import ROOMS, room, pilaster, panel, bulbs, paper, sconce, table_lamp
 P0 = lambda f, *p: f(M([[0, 0, 0]], [[0, 0, 0]]), *p).v[0]      # where a point of a wall or of a piece of furniture is in the room
 RING = np.linspace(0, 2 * np.pi, 49)
@@ -202,6 +203,9 @@ def corredor(R):
     # two chairs, portraits, clock
     chair(R, -4.55, -.98, 12); chair(R, .95, .98, 176); picture(R, F, 6.9, 1.95, .62, .80, 'mapa'); picture(R, F, 3.35, 1.95, .80, .60, 'navio'); picture(R, F, 1.7, 1.9, .62, .78, 'botanica'); picture(R, B, 1.45, 1.95, .95, .72, 'paisagem2'); picture(R, B, 9.75, 1.95, .55, .72, 'botanica'); picture(R, L, 1.35, 1.95, .95, .72, 'paisagem1'); plant(R, -4.75, .90, 0, 'palm', .85, seed=3); plant(R, 4.7, -.95, 0, 'fern', .9, seed=4)
     for pt, a in ((B, 4.55), (B, 7.1), (F, 7.65), (F, 2.5)): sconce(R, pt, a, 1.95, .85)
+    # a prayer book left on the chair, with something marking the page
+    P = at(.95, .515, .96, 164); R.add('leather', P(box(.135, .012, .185, .004), 0, .0, 0), .55, walk=False); R.add('ivory', P(box(.125, .024, .175, .002), 0, .012, 0), .95, walk=False); R.add('leather', P(box(.135, .010, .185, .004), 0, .036, 0), .55, walk=False); R.add('gold', P(box(.012, .002, .070, .0005), 0, .0462, 0), 1., walk=False); R.add('gold', P(box(.044, .002, .012, .0005), 0, .0462, -.014), 1., walk=False)
+    q = P0(P, .02, .030, .115); R.node('tex_bilhetes', q); R.add('tex', P(plane(.128, .100, .02), .02, .026, .108, 6), 1., walk=False, cast=False); R.end(); R.spot('bilhetes', q, P0(P, .05, .62, .46), P0(P, .01, .02, .05), 30)
     R.add('dye', cushion(.10, .06, .26, 2.8, 14), 6.55, x=3.45, y=.035, z=-1.05, ry=6, walk=False); R.add('dye', cushion(.10, .06, .26, 2.8, 14), 6.55, x=3.60, y=.035, z=-1.04, ry=-4, walk=False)
     for x in (-2.6, 2.3): R.add('lamp', lathe([(.05, 0), (.15, .06), (.16, .16), (.08, .22), (.03, .23)], 26), .82, x=x, y=2.52, cast=False, walk=False); R.add('gold', tube([[x, 2.74, 0], [x, 3.2, 0]], .008, 6), 1., walk=False); R.light(x, 2.50, 0, 2.3, .18, key=x < 0)
 
@@ -252,6 +256,9 @@ def adega(R):
     for y in (.95, 1.40): R.add('wood', F(box(1.9, .035, .26, .005), 2.2, y, .13), 1.1); [jar(R, *P0(F, 1.45 + i * .215, y + .035, .13), [.17, .21, .15][i % 3], .055, [2.5, 1.6, 3.6, 4.6][i % 4], [6.4, 4.7][i % 2]) for i in range(8)]
     P = at(.55, 0, .75); R.add('wood', P(lathe([(0, 0), (.24, 0), (.29, .38), (.24, .76), (0, .76)], 30)), 1.05); [R.add('iron', P(tube(ring(r_, y), .012, 6, caps=False)), 1.2, walk=False) for r_, y in ((.262, .14), (.262, .62))]; candlestick(R, .48, .762, .72, .16, .9); bottle(R, .66, .762, .84); flute(R, .66, .762, .62, False); R.add('book', box(.20, .03, .15, .003), 1.2, x=.42, y=.762, z=.90, ry=20, walk=False)
     for x, z, a, k in ((-2.85, -.55, 8, 1.), (-2.80, -.52, 22, .8)): R.add('wood', box(.52 * k, .36 * k, .42 * k, .006), 1.05, x=x, y=0 if k == 1 else .36, z=z, ry=a)
+    # packed in straw on the topmost crate: something that is not on the list
+    P = at(-2.80, .648, -.52, 78); [R.add('wood', P(box(.36, .13, .014, .002), 0, 0, sg * .13), 1.2, walk=False) for sg in (1, -1)]; [R.add('wood', P(box(.014, .13, .26, .002), sg * .173, 0, 0), 1.2, walk=False) for sg in (1, -1)]; gs = np.random.default_rng(4); R.many('straw', [P(tube(curve([[0, 0, 0], [.04, .02, .01], [.09, .0, .02]], 5), .0022, 4).t(rx=gs.uniform(-30, 30)).t(ry=gs.uniform(0, 360)), gs.uniform(-.13, .13), gs.uniform(.03, .10), gs.uniform(-.09, .09)) for _ in range(90)], list(gs.uniform(.9, 1.5, 90)), walk=False, cast=False)
+    q = P0(P, 0, .13, 0); R.node('item_santo', q); saint(R, lambda m, a=0, b=0, c=0, r=0, rx=0, rz=0: P(m.t(a, b, c, r, rx, rz).t(rx=-90).t(ry=90).t(rx=10), .12, .095, 0), 1.); R.end(); R.spot('santo', q, P0(P, .0, .72, .42), P0(P, 0, .10, 0), 30)
     R.add('dye', cushion(.50, .55, .42, 3.2, 20), 6.7, x=1.55, y=.27, z=2.05, ry=20); R.add('dye', cushion(.44, .48, .38, 3.2, 20), 6.6, x=2.05, y=.24, z=2.12, ry=60)
     doorway(R, F, 5.5, 'cozinha', w=.95, h=2.1, mat='wood')
     for x, z, p in ((-1.4, .3, 2.6), (1.5, -.3, 2.6)): R.add('lamp', lathe([(.03, .10), (.06, .05), (.05, .0), (0, -.02)], 16), 1., x=x, y=2.20, z=z, cast=False, walk=False); R.add('iron', lathe([(.02, .16), (.16, .06), (.165, .05), (.04, .12)], 26), 1.3, x=x, y=2.22, z=z, two=True, walk=False); R.add('iron', tube([[x, 2.36, z], [x, 2.7, z]], .007, 5), 1., walk=False); R.light(x, 2.16, z, p, .10, key=x < 0)
