@@ -18,7 +18,22 @@ export function ps1(m,o={}){m.onBeforeCompile=s=>{s.uniforms.uSnap=U.snap;if(o.b
    float bn=n3(vBP*7.)*.6+n3(vBP*19.)*.4;float drip=n3(vec3(vBP.x*26.,vBP.y*2.5,vBP.z*26.));bn=bn*.7+drip*.3;
    float bm=smoothstep(1.06-uBlood*.46,1.12-uBlood*.46,bn+.28);diffuseColor.rgb*=.8+.4*n3(vBP*13.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.003,.005)*(.55+bn),bm*.95);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    {vec3 q=vBP*vec3(24.,7.,24.);float a0=n3(q),a1=n3(vBP*70.);normal=normalize(normal+vec3(n3(q+vec3(.4,0.,0.))-a0,n3(q+vec3(0.,.4,0.))-a0,n3(q+vec3(0.,0.,.4))-a0)*${o.pele?'.22':'1.5'});${o.pele?'float b1=n3(vBP*9.);diffuseColor.rgb*=.95+.1*a1;diffuseColor.rgb*=mix(vec3(1.06,.9,.86),vec3(1.),smoothstep(.25,.6,b1));':'diffuseColor.rgb*=.86+.28*a1;diffuseColor.rgb*=mix(.62,1.,smoothstep(.0,.45,a0));'}}`)};
- m.customProgramCacheKey=()=>'ps1'+(o.blood?'b':'')+(o.pele?'p':'');return m}
+ if(o.pix){const f0=m.onBeforeCompile;m.onBeforeCompile=s=>{f0(s);s.fragmentShader=s.fragmentShader.replace('varying vec3 vBP;','varying vec3 vBP;\n#define vBP vPx\nvec3 vPx;').replace('varying vec3 vBP;\n#define','varying vec3 vBQ;\n#define').replace('#include <color_fragment>',`vPx=(floor(vBQ*${o.pix==='Skin'?'130.':'96.'})+.5)/${o.pix==='Skin'?'130.':'96.'};\n#include <color_fragment>`).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n{'+PINT[o.pix]+'}');s.vertexShader=s.vertexShader.replace('varying vec3 vBP','varying vec3 vBQ').replace('vBP=position','vBQ=position')}}
+ m.customProgramCacheKey=()=>'ps1'+(o.blood?'b':'')+(o.pele?'p':'')+(o.pix||'');return m}
+/* textura pintada à mão, em quadradinhos, como nos personagens de PS1. vBP = ponto do corpo em repouso (m) */
+const PINT={
+ Skin:`vec3 q=vec3(abs(vBP.x),vBP.yz);float ol=smoothstep(.03,.012,distance(q,vec3(.046,1.69,.15)));diffuseColor.rgb*=mix(vec3(1.),vec3(.7,.56,.54),ol);
+  float bo=smoothstep(.034,.01,distance(q,vec3(.06,1.648,.135)));diffuseColor.rgb*=mix(vec3(1.),vec3(1.1,.8,.74),bo);
+  float na=smoothstep(.016,.006,abs(vBP.x))*smoothstep(1.632,1.638,vBP.y)*smoothstep(1.655,1.645,vBP.y)*step(.15,vBP.z);diffuseColor.rgb*=1.-na*.28;
+  float quei=smoothstep(1.6,1.55,vBP.y)*step(1.5,vBP.y);diffuseColor.rgb*=1.-quei*.26;float jo=smoothstep(.07,.02,abs(vBP.y-.47))*step(.02,vBP.z)*step(vBP.y,.8);diffuseColor.rgb*=1.-jo*(.18+.3*n3(vBP*60.));
+  float su=smoothstep(.55,.72,n3(vBP*vec3(16.,11.,16.)));diffuseColor.rgb*=1.-su*.3*step(vBP.y,1.5);`,
+ Red:`float an=atan(vBP.x,vBP.z-.02);float me=n3(vec3(an*15.,vBP.y*5.+vBP.z*4.,3.)),fi=h3(floor(vec3(an*34.,vBP.y*9.,vBP.z*9.)));diffuseColor.rgb*=.42+1.15*me+.4*(fi-.5);
+  float br=smoothstep(.022,.0,abs(vBP.y-1.775+.02*sin(an*9.)));diffuseColor.rgb+=vec3(.1,.052,.026)*br*fi;`,
+ LimeGreen:`float an=atan(vBP.x,vBP.z-.06);float sa=step(vBP.y,1.13);float pr=sin(an*13.+n3(vBP*9.)*2.6);diffuseColor.rgb*=1.+sa*pr*.26*smoothstep(1.13,.95,vBP.y);
+  float co=step(1.118,vBP.y)*step(vBP.y,1.132);diffuseColor.rgb*=1.-co*.45;float ba=step(vBP.y,.692);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.6+.02,ba*step(.68,vBP.y));
+  vec3 ce=floor(vBQ*96.);float te=mod(ce.x+ce.y+ce.z,2.);diffuseColor.rgb*=.93+.14*te;float ve=step(0.,vBP.x)*step(vBP.x,.008)*step(1.16,vBP.y)*step(.1,vBP.z);diffuseColor.rgb*=1.-ve*.35;
+  float bt=ve*step(.5,fract(vBP.y*21.))*step(fract(vBP.y*21.),.78);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.5,.4),bt);float su=smoothstep(.56,.75,n3(vBP*vec3(12.,8.,12.)));diffuseColor.rgb*=1.-su*.42;`,
+ Brown:'',Gold:`diffuseColor.rgb*=.75+.5*h3(floor(vBP*96.));`};
 
 /* superfície do cenário: relevo e brilho da textura, quina chanfrada e gasta, sujeira em volta do rodapé.
    ab = posição na face em metros + tamanho da face (zero quando não é caixa) */
@@ -54,9 +69,9 @@ export class Screen{
     col=mix(col,vec3(l*.9+.12,.0,.01),clamp(red,0.,1.)*.8);
     float edge=smoothstep(.22,.75,length(c*vec2(1.1,1.))*1.35);col=mix(col,vec3(.3,0.,.01)*(l+.5),edge*hurt*.75);
     vec2 px=floor(v*res);col+=(h(px+fract(time)*91.)-.5)*(.036+p*.02)*grain;
-    col+=(bayer(px)-.5)/52.;col=floor(col*63.+.5)/63.;col+=flash;col*=1.-fade;gl_FragColor=vec4(col,1.);}`});
-  this.ps=new THREE.Scene();const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.pm);q.frustumCulled=false;this.ps.add(q);this.pc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.h=430;this.size()}
- size(){const W=innerWidth,H=innerHeight,h=Math.min(this.h,H),w=Math.round(h*W/H);this.w=w;this.hh=h;this.r.setSize(W,H,false);this.rt.setSize(w,h);this.u.res.value.set(w,h);U.snap.value.set(w/1.25,h/1.25);this.aspect=W/H}
+    col+=(bayer(px)-.5)/34.;col=floor(col*39.+.5)/39.;col+=flash;col*=1.-fade;gl_FragColor=vec4(col,1.);}`});
+  this.ps=new THREE.Scene();const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.pm);q.frustumCulled=false;this.ps.add(q);this.pc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.h=320;this.size()}
+ size(){const W=innerWidth,H=innerHeight,h=Math.min(this.h,H),w=Math.round(h*W/H);this.w=w;this.hh=h;this.r.setSize(W,H,false);this.rt.setSize(w,h);this.u.res.value.set(w,h);U.snap.value.set(w/2.3,h/2.3);this.aspect=W/H}
  render(scene,cam){cam.aspect=this.aspect;cam.updateProjectionMatrix();this.r.setRenderTarget(this.rt);this.r.render(scene,cam);this.r.setRenderTarget(null);this.r.render(this.ps,this.pc)}}
 
 /* ---------- sangue: um atlas 4x4 com respingos, poças, arrastos, mãos e escorridos ---------- */
