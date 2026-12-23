@@ -2107,9 +2107,9 @@ export class Game {
       case "side": {
         // just outside the guard rail, level with the side murals
         const side = this.lat > 0 ? -1 : 1;
-        track.pos(s + 2, side * (12.5 + Math.max(0, extra) * 0.5), out.pos, 3.4);
+        track.pos(s + 2, side * 12, out.pos, 3.4);
         track.pos(s + 0.5, this.lat, out.look, 2.6);
-        out.fov = portrait ? 80 : 58;
+        out.fov = (portrait ? 80 : 58) + Math.max(0, extra) * 2.4;
         break;
       }
       case "front": {
@@ -2122,9 +2122,13 @@ export class Game {
       case "orbit": {
         const a = this.time * 0.22;
         const r = (portrait ? 19 : 16) + extra * 0.9;
-        track.pos(s + Math.cos(a) * r, this.lat + Math.sin(a) * r, out.pos, 5.5 + Math.sin(a * 0.7) * 2);
+        // stay over the road: woods and houses begin just past the guard rail
+        const wide = this.lat + Math.sin(a) * r;
+        const lat = Math.max(-11, Math.min(11, wide));
+        const cut = Math.abs(wide - lat);
+        track.pos(s + Math.cos(a) * r, lat, out.pos, 5.5 + Math.sin(a * 0.7) * 1.5 + cut * 0.12);
         track.pos(s, this.lat, out.look, 2.4);
-        out.fov = portrait ? 70 : 52;
+        out.fov = (portrait ? 70 : 52) + cut * 1.6;
         break;
       }
       case "cab":
