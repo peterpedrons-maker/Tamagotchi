@@ -6,7 +6,7 @@ const V3 = THREE.Vector3, ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a
 const KEY = { up: { at: [.248, 1.215, .215], u: [.03, .985, -.17], h: [-.30, .30, .90], pole: [.24, -.94, -.24] }, front: { at: [.075, 1.06, .335], u: [-.06, .50, .86], h: [-.62, .10, .5], pole: [.8, -.55, -.2] }, side: { at: [.292, .795, .045], u: [.13, -.70, .70], h: [.02, -.93, .22], pole: [.35, -.2, -.9] } };
 const CLOSE = 2.0, OPEN = 1.45, a = new V3(), b = new V3(), c = new V3(), q = new THREE.Quaternion(), yaw = new THREE.Quaternion(), Y = new V3(0, 1, 0);
 export function createBrolly(node, actor, yard, fx, calm) {
-  const live = POSES.umbrella = { R: { at: [0, 0, 0], hand: [0, 0, 1], palm: [-1, 0, 0], curl: .84, thumb: .95 }, L: { at: [0, 0, 0], hand: [0, 0, 1], palm: [-1, 0, 0], curl: .85, thumb: .8, w: 0 } }, fold = []; node.traverse(o => o.material?.uniforms.fold && fold.push(o.material.uniforms.fold));
+  const live = POSES.umbrella = { R: { at: [0, 0, 0], hand: [0, 0, 1], palm: [-1, 0, 0], curl: .84, thumb: .95 }, L: { at: [0, 0, 0], hand: [0, 0, 1], palm: [-1, 0, 0], curl: .85, thumb: .8, w: 0 } }, fold = []; node.traverse(o => o.userData.paint && fold.push(o.userData.paint.fold));
   let open = true, t = 9, said = 0, on = false; const cur = { u: new V3(), f: 1, spin: 0, d: .3 };
   const grip = (o, h, u, out) => { const H = new V3(...h), p = new V3(); H.addScaledVector(u, -H.dot(u)).normalize(); p.crossVectors(H, u); o.hand = H.toArray(); o.palm = p.toArray(); return out; };
   function pose(time) {

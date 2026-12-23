@@ -25,7 +25,7 @@ export function createStudio(W) {
 
   /** the node that holds a model's pieces, with its photograph in place */
   const pieces = (R, model, photo) => { const node = R.nodes[model] ||= Object.entries(R.nodes).filter(([k]) => k.endsWith('@' + model)).reduce((g, [, o]) => { o.position.set(0, 0, 0); g.add(o); return g; }, new THREE.Group()); node.position.set(0, 0, 0); node.rotation.set(0, 0, 0); node.scale.setScalar(1);
-    if (photo) node.traverse(o => { const u = o.material?.uniforms?.tPaper, k = o.parent && Object.entries(R.nodes).find(([, n]) => n === o.parent)?.[0]; if (u && k?.startsWith('tex_f_')) u.value = paperTexture(k.includes('_b@') ? 'f_relogio_b' : photo); }); return node; };
+    if (photo) node.traverse(o => { const u = o.userData.paint?.tPaper, k = o.parent && Object.entries(R.nodes).find(([, n]) => n === o.parent)?.[0]; if (u && k?.startsWith('tex_f_')) u.value = paperTexture(k.includes('_b@') ? 'f_relogio_b' : photo); }); return node; };
   return {
     s, scene, cam, load,
     /** the same object, lent to the room for Íris to hold; shut, about one unit across. It goes back by itself the next time it is examined */

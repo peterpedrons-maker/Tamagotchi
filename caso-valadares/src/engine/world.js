@@ -14,7 +14,7 @@ import { route, nearestFree, BODY, PERSON } from './nav.js';
 const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), D2R = Math.PI / 180, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function createWorld(canvas, calm) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setClearColor(0, 0);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: /Windows/.test(navigator.userAgent) ? 'default' : 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setClearColor(0, 0);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .04, 90), coarse = matchMedia('(pointer: coarse)').matches;
   const shared = { time: { value: 0 }, flash: { value: 0 }, camPos: { value: camera.position }, cut: { value: new THREE.Vector4() }, torch: { value: new THREE.Vector4() }, power: { value: 1 }, ghost: { value: 0 }, /* 0 night, 1 day */ day: { value: 0 }, beamP: { value: new THREE.Vector4() }, beamD: { value: new THREE.Vector3(0, 0, 1) }, dot: { value: .001 }, /* one drawn dot, at one metre */ wind: { value: new THREE.Vector4() }, /* x, z: draught; w: restless air */ brush: { value: new THREE.Vector4() }, reflect: REFLECT() };
   const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048); sun.shadow.bias = -.0008; sun.shadow.normalBias = .010; sun.shadow.radius = 3; Object.assign(sun.shadow.camera, { left: -2.3, right: 2.3, top: 2.3, bottom: -2.3, near: .3, far: 11 }); scene.add(sun, sun.target);
@@ -26,7 +26,20 @@ export function createWorld(canvas, calm) {
   W.pace = createPace(renderer, coarse, q => { rung = q; hairs = q.hair; for (const a of cast) a.locks.share(hairs); W.lush = q.lush; W.room?.yard?.set(q.lush); W.reflect.glass = q.glass; W.reflect.floor = q.floor; W.reflect.every = q.every; DETAIL.near = q.near; DETAIL.far = q.far; if (sun.shadow.mapSize.x !== q.sm) { sun.shadow.mapSize.setScalar(q.sm); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.resize(); });
   W.quality = q => W.pace.choose(q);
   /** The drawing programs of new scenery are prepared in the background, instead of all at once in the first picture. */
-  const ready = new WeakSet(), prepare = L => { L = L.filter(o => !ready.has(o)); L.forEach(o => ready.add(o)); return L.length && Promise.race([Promise.all(L.map(o => renderer.compileAsync(o, camera, scene))).catch(() => 0), new Promise(r => setTimeout(r, 9000))]); };
+  const ready = new WeakSet(), prepare = async L => { L = L.filter(o => !ready.has(o)); L.forEach(o => ready.add(o)); if (!L.length) return; await Promise.race([Promise.all(L.map(o => renderer.compileAsync(o, camera, scene))).catch(() => 0), nap(15000)]); await warm(L); };
+  // Windows finishes a program only when it is first used. So each one draws a single triangle nobody sees, and the next waits for it: the card
+  // is never handed the lot in one go, which is what used to hold up the whole computer.
+  const nap = ms => new Promise(r => setTimeout(r, ms)), used = new Set(), done = async () => { const gl = renderer.getContext(), f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (!f) return; for (let i = 0; i < 400 && gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED; i++) await nap(i < 5 ? 1 : 12); gl.deleteSync(f); };
+  async function warm(L) {
+    const jobs = [], eye = camera.clone(); eye.layers.set(7); sun.layers.enable(7);
+    for (const root of L) root.traverse(o => { if (o.isMesh) [].concat(o.material).forEach((m, i) => { const k = [m.vertexShader, m.fragmentShader, m.transparent, !!o.isSkinnedMesh].join('|'); if (m.fragmentShader && !used.has(k)) { used.add(k); jobs.push([o, i]); } }); });
+    for (const [o, i] of jobs) {
+      const g = o.geometry, was = { groups: g.groups, range: { ...g.drawRange }, n: g.instanceCount, cull: o.frustumCulled, before: o.onBeforeRender, up: [] }, at = Array.isArray(o.material) ? g.groups[i].start : 0; for (let p = o; p; p = p.parent) if (!p.visible) { was.up.push(p); p.visible = true; }
+      o.layers.enable(7); o.frustumCulled = false; o.onBeforeRender = () => {}; g.setDrawRange(at, 3); if (Array.isArray(o.material)) g.groups = [{ start: at, count: 3, materialIndex: i }]; if (g.isInstancedBufferGeometry) g.instanceCount = 1;
+      const auto = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; try { renderer.setRenderTarget(ink.target); renderer.render(scene, eye); } finally { renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = auto; o.layers.disable(7); o.frustumCulled = was.cull; o.onBeforeRender = was.before; g.groups = was.groups; g.setDrawRange(was.range.start, was.range.count); if (g.isInstancedBufferGeometry) g.instanceCount = was.n; was.up.forEach(p => { p.visible = false; }); }
+      await done();
+    }
+  }
 
   // ---------- loading ----------
   W.getRoom = n => rooms[n] || (rooms[n] = loadRoom(n, shared).then(r => { r.group.visible = false; scene.add(r.group); return r; }).catch(e => { delete rooms[n]; throw e; }));

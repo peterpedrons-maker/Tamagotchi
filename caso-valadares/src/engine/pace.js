@@ -1,7 +1,7 @@
 // Keeps the game from asking a computer for more than it can give. It measures what every picture really costs the graphics card, never sends a new
 // one while the last is still being drawn (that queue is what freezes a whole desktop), leaves the machine room to breathe, and moves up and down a
 // ladder of picture qualities. What it learns about a computer is remembered for the next visit.
-const KEY = 'valadares-video', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window */ } };
+const KEY = 'valadares-video-2', WINDOWS = /Windows/.test(navigator.userAgent), read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window */ } };
 
 /** px: millions of drawn points; hair and lush: how much of them; sm: shadow map; floor: polished floors reflect; glass: largest looking-glass;
     every: glasses and shadows are renewed once in so many pictures; near, far: up to where people are drawn in full, and then at half (metres) */
@@ -16,13 +16,13 @@ export const LADDER = [
 const TOP = LADDER.length - 1, now = () => performance.now();
 
 export function createPace(renderer, coarse, set) {
-  const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''), clock = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''), clock = WINDOWS ? null : gl.getExtension('EXT_disjoint_timer_query_webgl2'); // on Windows only the plainest requests: a graphics driver there can take the whole computer down with it
   const soft = /swiftshader|llvmpipe|softpipe|software|basic render|\bwarp\b/i.test(card), strong = /\bRTX\b|GTX (9[5-9]|1[0-9])\d|\bRX [5-9]\d{2,}|Radeon Pro|Arc.* [AB]\d{3}|Apple M\d/i.test(card);
   const P = { card, soft, level: 0, fixed: false, cost: 0, onSoft: null, onLevel: null }; let cap = TOP, good = 0, bad = 0, awful = 0, best = 1000, hz = [], last = 0, turn = 0, free = 0, sent = [], asked = [], open = null, gpu = 0, gap = 0, fresh = 0, slowSince = 0;
   const keep = alive => write({ card, level: P.level, cap, alive: alive ? 1 : 0 });
   const go = l => { l = Math.max(0, Math.min(l, cap, TOP)); good = bad = awful = 0; gpu = gap = 0; fresh = 12; if (l === P.level) return; P.level = l; set(LADDER[l], l); keep(true); P.onLevel?.(l); };
   /** choice: auto, alta or leve. A visit that never said goodbye most likely ended in a frozen computer: start low this time. */
-  P.start = choice => { const old = read(), same = old.card === card, died = same && old.alive; cap = coarse ? 3 : TOP; let l = soft ? 0 : coarse ? 3 : strong ? 4 : 2; if (same) { if (!soft && old.level >= 0) l = old.level; if (old.cap >= 0 && old.cap < cap && died) cap = old.cap; if (died) { l = Math.min(l, Math.max(0, old.level - 1), 1); cap = Math.min(cap, l + 1); } } P.died = !!died; P.level = l; P.choose(died || soft ? 'auto' : choice); keep(true); };
+  P.start = choice => { const old = read(), same = old.card === card, died = same && old.alive; cap = coarse || WINDOWS ? 3 : TOP; let l = soft ? 0 : coarse ? 3 : WINDOWS ? 1 : strong ? 4 : 2; if (same) { if (!soft && old.level >= 0) l = old.level; if (old.cap >= 0 && old.cap < cap && died) cap = old.cap; if (died) { l = Math.min(l, Math.max(0, old.level - 1), 1); cap = Math.min(cap, l + 1); } } P.died = !!died || WINDOWS && !same; /* the first visit on Windows never starts at the top */ P.level = l; P.choose(P.died || soft ? 'auto' : choice); keep(true); };
   P.choose = q => { P.fixed = q !== 'auto'; if (q === 'alta') { cap = TOP; P.level = TOP; } else if (q === 'leve') P.level = Math.min(1, P.level); else if (P.level === TOP && !strong) P.level = coarse ? 3 : 4; good = bad = awful = 0; fresh = 12; set(LADDER[P.level], P.level); };
 
   /** May a picture be drawn at this tick of the screen? */
