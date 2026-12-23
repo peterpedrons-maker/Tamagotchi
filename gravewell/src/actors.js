@@ -1,8 +1,8 @@
 // Helena, o Enfermeiro Anselmo e os corpos.
 import {addFace} from './face.js';
-import {THREE,ps1,clamp,lerp,rnd,pick} from './gfx.js';import {cabeca,veste,mkNurse,mkBaroness,mkGrita,mkBarao} from './monstros.js';export {mkNurse,mkBaroness,mkGrita,mkBarao};
+import {THREE,ps1,clamp,lerp,rnd,pick} from './gfx.js';import {cabeca,veste,mkNurse,mkBaroness,mkGrita,mkBarao,mkMulher} from './monstros.js';export {mkNurse,mkBaroness,mkGrita,mkBarao};
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import * as SK from 'three/addons/utils/SkeletonUtils.js';
-import {A} from './audio.js';import {M as Mus} from './music.js';import {POINTS,ROOMS} from './world.js';
+import {A} from './audio.js';import {poeCorpo} from './corpos.js';import {M as Mus} from './music.js';import {POINTS,ROOMS} from './world.js';
 const lib={};export async function loadModels(){const L=new GLTFLoader();await Promise.all([loadAnim(),...['helena','enfermeiro'].map(async n=>{lib[n]=await L.loadAsync('mdl/'+n+'.glb');lib[n].scene.traverse(o=>{if(o.isMesh){if(n==='helena')o.geometry.userData.n0=o.geometry.attributes.normal.clone();lisa(o.geometry,/Hair|Red/.test(o.material.name)?.55:.2)}})})])}
 /* normais suaves entre faces vizinhas; quinas fortes (dobra maior que o limite) continuam vivas */
 function lisa(g,lim){const p=g.attributes.position,I=g.index,n=I?I.count:p.count,at=i=>I?I.getX(i):i,F=[],K=new Map(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();const key=i=>Math.round(p.getX(i)*4e3)+','+Math.round(p.getY(i)*4e3)+','+Math.round(p.getZ(i)*4e3);
@@ -16,15 +16,17 @@ const aang=(a,b)=>{let d=(b-a)%6.28318;if(d>3.14159)d-=6.28318;if(d<-3.14159)d+=
 import {comLanterna} from './lanterna.js';import {comCorpo,loadAnim} from './corpo.js';
 /* corpos que saíram de cena: devolve os esqueletos e malhas próprias deles à placa de vídeo */
 const vivos=new Set();export const solta=()=>{for(const a of[...vivos]){let r=a.g;while(r.parent)r=r.parent;if(r.isScene)continue;vivos.delete(a);a.m.traverse(o=>{if(o.isSkinnedMesh){o.skeleton.dispose();if(a.o?.ps1)o.geometry.dispose()}});a.mix.stopAllAction()}};
+import {truqueEnf,truqueBar,truqueCir} from './golpes.js';
 export class Actor{
  constructor(kind,o={}){const src=lib[kind];const s=this.m=SK.clone(src.scene);this.g=new THREE.Group();this.g.add(s);s.scale.setScalar(o.scale||1);this.blood={value:o.blood??0};this.bones={};s.traverse(b=>{if(b.isBone)this.bones[b.name.replace(/[._]/g,'')]=b;if(b.isMesh){b.castShadow=true;b.frustumCulled=false;const n=b.material.name;const L={map:b.material.map||null,color:o.colors?.[n]??o.tint??b.material.color},v=o.veste?.[n];b.material=ps1(v?new THREE.MeshPhongMaterial({...L,shininess:16,specular:new THREE.Color(.14,.14,.14)}):new THREE.MeshLambertMaterial(L),{blood:this.blood,pele:!o.ps1&&n==='Skin',pix:o.ps1&&n});b.material.userData.n=n;if(o.ps1){/* faces retas, sem alisar */const g=b.geometry,k=g.clone();k.setAttribute('normal',g.userData.n0);b.geometry=k}if(v)veste(b.material,...v)}});
   this.mix=new THREE.AnimationMixer(s);this.a={};for(const c of src.animations){const a=this.mix.clipAction(c);this.a[c.name.split('|').pop()]=a}
-  if(o.head){const h=this.bones.Head;this.head=cabeca(o.head);this.g.add(this.head);h.scale.setScalar(.001);this.hs=o.hs||1}this.o=o;this.cur=null;vivos.add(this)}
+  if(o.corpo)poeCorpo(this,o.corpo,o.mat());if(o.head){const h=this.bones.Head;this.head=cabeca(o.head);this.g.add(this.head);if(!o.segue)h.scale.setScalar(.001);this.hs=o.hs||1}this.o=o;this.cur=null;vivos.add(this)}
  anim(n,f=.18,rate=1,once){const a=this.a[n];if(!a)return;a.timeScale=rate;if(this.cur===a&&!once)return;a.reset();a.enabled=true;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=!!once;a.fadeIn(f).play();if(this.cur&&this.cur!==a)this.cur.fadeOut(f);this.cur=a}
- update(dt){this.pre?.();if(this.sq)for(const[b,q]of this.sq)b.quaternion.copy(q);this.mix.update(dt);if(this.lean){const B=this.bones;this.sq=[B.Torso,B.UpperArmL,B.UpperArmR,B.LowerArmL,B.LowerArmR].map(b=>[b,b.quaternion.clone()]);this.bones.Torso.rotateX(this.lean)}this.post?.(dt);if(this.head){this.g.updateMatrixWorld(true);const n=this.bones.Neck||this.bones.Head,v=new THREE.Vector3(),q=new THREE.Quaternion(),q2=new THREE.Quaternion();this.bones.Head.getWorldPosition(v);this.g.worldToLocal(v);this.head.position.copy(v);this.head.position.y+=(this.o.hdy??.1)*this.hs;this.head.position.z+=.02;this.head.scale.setScalar(this.hs*1.08);this.head.rotation.set(this.hx||0,this.hy||0,this.hz||0,'YXZ')}}
+ update(dt){this.pre?.();if(this.sq)for(const[b,q]of this.sq)b.quaternion.copy(q);this.antes?.();this.mix.update(dt);this.encaixa?.();if(this.lean){const B=this.bones;this.sq=[B.Torso,B.UpperArmL,B.UpperArmR,B.LowerArmL,B.LowerArmR].map(b=>[b,b.quaternion.clone()]);this.bones.Torso.rotateX(this.lean)}this.post?.(dt);this.planta?.();this.balanca?.(dt);if(this.o.segue)this.cabecaPresa();else if(this.head){this.g.updateMatrixWorld(true);const n=this.bones.Neck||this.bones.Head,v=new THREE.Vector3(),q=new THREE.Quaternion(),q2=new THREE.Quaternion();this.bones.Head.getWorldPosition(v);this.g.worldToLocal(v);this.head.position.copy(v);this.head.position.y+=(this.o.hdy??.1)*this.hs;this.head.position.z+=.02;this.head.scale.setScalar(this.hs*1.08);this.head.rotation.set(this.hx||0,this.hy||0,this.hz||0,'YXZ')}}
+ /* a cabeça e o véu giram juntos, pela base do pescoço */cabecaPresa(){const s=this.o.scale||1,h=this.head,b=this.bones.Head,v=this._v??=new THREE.Vector3(),q=this._q??=new THREE.Quaternion();this.g.updateMatrixWorld(true);h.rotation.set(this.hx||0,this.hy||0,this.hz||0,'YXZ');b.getWorldPosition(v);this.g.worldToLocal(v);h.position.fromArray(this.o.segue).multiplyScalar(s).applyQuaternion(h.quaternion).add(v);h.scale.setScalar(s);this.g.getWorldQuaternion(q).multiply(h.quaternion);b.quaternion.copy(b.parent.getWorldQuaternion(this._p??=new THREE.Quaternion()).invert().multiply(q));b.updateMatrixWorld(true)}
 }
 export const mkHelena=()=>comCorpo(comLanterna(new Actor('helena',{scale:.9,ps1:1,colors:{LimeGreen:'#2f5f86',Red:'#4a2917',Gold:'#c9a44a',Brown:'#5a3320'}})));
-export const mkWoman=()=>{const a=new Actor('helena',{scale:.98,blood:.62,head:'gri',hs:1.12,colors:{LimeGreen:'#5d6f63',Red:'#0b090a',Gold:'#6d6f66',Brown:'#0b090a',Skin:'#a5a99c'}});return a};
+export const mkWoman=()=>mkMulher({blood:.4});
 export const mkPatient=()=>new Actor('enfermeiro',{scale:.97,blood:.74,head:'enf2',hs:1.2,tint:'#9ea595',colors:{Skin:'#8f8771',Tie:'#9ea595'}});
 /* ---------- Helena ---------- */
 export class Player{
@@ -40,13 +42,13 @@ export class Player{
    if(m>.12){mv=1;dir=a;if(this.st<=0)this.tired=true;const nv=G.medo.nv,q=G.time;
     /* fôlego: cheia corre solta, abaixo de um terço ofega, no zero se arrasta */let sp=this.tired?(snk?.95:1.55):run?(this.st<.35?3.55:3.92):snk?1.05:1.85;if(this.hp===1)sp*=.95;if(this.tired)run=false;
     /* medo alto: as pernas não obedecem direito */if(nv>1){a+=Math.sin(q*1.9)*Math.sin(q*.83+1)*(run?.34:.16)*(nv-1);sp*=1+Math.sin(q*3.1)*.05*(nv-1)}
-    if(this.trop>0){this.trop-=dt;sp=Math.min(sp,.8)}this.v=lerp(this.v,sp,1-Math.exp(-dt*9));this.h+=aang(this.h,a)*(1-Math.exp(-dt*11))}
+    if(this.sed>0){this.sed-=dt;sp*=.74;run=run&&sp>2}if(this.trop>0){this.trop-=dt;sp=Math.min(sp,.8)}this.v=lerp(this.v,sp,1-Math.exp(-dt*9));this.h+=aang(this.h,a)*(1-Math.exp(-dt*11))}
    else this.v=lerp(this.v,0,1-Math.exp(-dt*12))}
   else this.v=0;
   if(run&&mv&&this.state==='livre')this.st=Math.max(0,this.st-dt/11);else this.st=Math.min(1,this.st+dt/(this.state==='escondida'?5.5:this.v<.2?6.5:9.5)/(this.hp===1?1.3:1));if(this.st<=0)this.tired=true;if(this.st>.4)this.tired=false;
   if(this.tired&&!this.tl){this.tl=1;if(!G.F.tutF2){G.F.tutF2=1;G.say('Não... consigo... respirar.',2.6)}}if(!this.tired)this.tl=0;
   A.ofega(this.state==='cena'||G.dead||this.hold?0:this.tired?1:clamp((.55-this.st)/.45,0,.85));
-  /* o corpo acompanha: curvada, ombros subindo */this.cs=lerp(this.cs||0,this.tired?1:clamp((.4-this.st)/.4,0,.55),1-Math.exp(-dt*3));this.act.cansa=this.cs;
+  /* o corpo acompanha: curvada, ombros subindo */this.cs=lerp(this.cs||0,this.tired?1:Math.max(this.sed>0?.6:0,clamp((.4-this.st)/.4,0,.55)),1-Math.exp(-dt*3));this.act.cansa=this.cs;
   if(this.v>.05&&this.state==='livre'){const ox=this.p.x,oz=this.p.z;this.p.x+=Math.sin(this.h)*this.v*dt;this.p.z+=Math.cos(this.h)*this.v*dt;W.push(this.p,.31);const md=Math.hypot(this.p.x-ox,this.p.z-oz);if(md<this.v*dt*.3)this.stuck=(this.stuck||0)+dt;else this.stuck=0;
    this.step+=md;this.md=md/Math.max(dt,.001);const stride=run?1.15:snk?.62:.78;if(this.step>stride){this.step=0;this.noise=run?(this.tired?8:10):snk?0:3.2;
     /* apavorada e correndo, tropeça */if(run&&G.medo.nv>1&&!(this.trop>0)&&Math.random()<[0,0,.05,.13][G.medo.nv]*(this.st<.35?1.6:1)){this.trop=.55;this.noise=9;this.act.tropeca();A.play('hit6',{v:.35,rate:1.3});A.play('hurt1',{v:.35,rate:1.25});if(!G.F.tutT){G.F.tutT=1;G.say('Minhas pernas não obedecem...',2.4)}}}}
@@ -65,12 +67,13 @@ export class Player{
 const HUM=1.15;
 export class Nurse{
  make(){return mkNurse()}
+ truque(dt,s,d){return truqueEnf(this,dt,s,d)}
  constructor(G){this.G=G;this.act=this.make();G.root.add(this.act.g);const L=this.act.light;this.lt={room:null,x:0,y:1.2,z:0,color:new THREE.Color(L.c),i:L.i,d:L.d,fl:.15,on:false,k:1,foe:1};G.W.lights.push(this.lt);this.act.g.visible=false;this.p={x:0,z:0};this.h=0;this.on=false;this.state='fora';this.t=60;this.see=0;this.path=null;this.step=0;this.mem={};this.sp=0;this.hi=0;this.ht=2;this.lost=0}
  dist(){const p=this.G.pl.p;return Math.hypot(p.x-this.p.x,p.z-this.p.z)}
  /* aparece longe, fora da tela */
  spawn(far=12,at){const P=this.G.pl.p;let b=at;if(!b){const c=Object.entries(POINTS).filter(([r])=>r!==this.G.room&&!this.G.W.vis.has(r)&&this.reach(POINTS[r])).map(([r,q])=>q);const ok=c.filter(q=>Math.hypot(q[0]-P.x,q[1]-P.z)>far);b=pick(ok.length?ok:c.length?c:[POINTS.ce])}this.p.x=b[0];this.p.z=b[1];this.on=true;this.act.g.visible=true;this.state='ronda';this.t=rnd(45,75)+this.G.heat*8;this.path=null;this.see=0;this.act.anim('Walk',0)}
  reach(q){const l=this.G.pl.p;return !!this.G.W.path(q[0],q[1],l.x,l.z)}
- leave(){this.on=false;this.act.g.visible=false;this.state='fora';this.t=Math.max(20,rnd(38,64)-this.G.heat*4);this.see=0}
+ leave(){this.on=false;this.escuro=this.alto=this.mir=0;this.ga=null;if(this.act)this.act.gancho=null;this.act.g.visible=false;this.state='fora';this.t=Math.max(20,rnd(38,64)-this.G.heat*4);this.see=0}
  go(x,z){this.goal=[x,z];this.path=this.G.W.path(this.p.x,this.p.z,x,z);this.pi=1;return !!this.path}
  hear(x,z,r){if(!this.on||this.state==='caca'||this.state==='agarra'||this.state==='tonto'||this.state==='cena')return;const d=Math.hypot(x-this.p.x,z-this.p.z);const wall=this.G.W.los(this.p.x,this.p.z,x,z)?1:.72;if(d<r*wall*this.G.hearK){if(this.state!=='investiga')A.play(pick(['growl1','growl3']),{x:this.p.x,z:this.p.z,v:.8,rate:.62,r:18});this.state='investiga';this.t=12;this.go(x+rnd(-.6,.6),z+rnd(-.6,.6))}}
  chase(){if(this.state==='caca')return;this.wind=this.state==='tonto'?0:1.05;this.state='caca';this.lost=0;this.rp=0;this.ct=0;this.G.onChase();A.play(pick(['growl2','growl1']),{x:this.p.x,z:this.p.z,v:1.2,rate:.55,r:24});A.play('hit6',{v:.7})}
@@ -85,7 +88,7 @@ export class Nurse{
  canSee(){const P=this.G.pl;if(P.state==='escondida')return 0;const d=this.dist(),W=this.G.W;const R=(P.light?12.5:8.5)*(this.G.seeK);if(d>R)return 0;const a=Math.abs(aang(this.h,Math.atan2(P.p.x-this.p.x,P.p.z-this.p.z)));if(a>(this.state==='caca'?1.5:1)&&d>1.5)return 0;if(!W.los(this.p.x,this.p.z,P.p.x,P.p.z))return 0;return clamp(1.25-d/R,.25,1)}
  update(dt){const G=this.G,P=G.pl,W=G.W;if(this.state==='cena'){this.act.update(dt);this.sync();return}
   if(!this.on){if(G.active&&P.state!=='cena'){this.t-=dt;if(this.t<=0)this.spawn()}return}
-  this.t-=dt;const s=this.canSee(),d=this.dist();
+  this.t-=dt;const s=this.canSee(),d=this.dist();if(this.state!=='agarra'&&this.state!=='tonto'&&this.truque(dt,s,d)){this.pose(dt);this.sync();this.act.update(dt);return}
   if(P.noise)this.hear(P.p.x,P.p.z,P.noise);
   switch(this.state){
    case'ronda':{if(!this.path||this.pi>=this.path.length){this.pw=(this.pw??0)-dt;this.sp=0;if(this.pw<0){this.pw=rnd(1,2.6);/* ronda inteligente: tende a passar perto dela */const c=Object.entries(POINTS).filter(([,q])=>this.reach(q)).map(([r,q])=>[Math.hypot(q[0]-P.p.x,q[1]-P.p.z)+rnd(0,16-G.heat*1.5),q]).sort((a,b)=>a[0]-b[0]);const q=pick(c.slice(0,3))?.[1];if(q)this.go(q[0]+rnd(-.5,.5),q[1]+rnd(-.5,.5))}}else this.move(dt,1.45);
@@ -104,14 +107,15 @@ export class Nurse{
   /* escondida: se ele estiver colado e ela respirar, ele percebe */if(P.state==='escondida'&&this.state!=='caca'&&this.state!=='agarra'){if(d<2.6&&!P.hold){this.ear=(this.ear||0)+dt*(.3+P.panic*.32);if(this.ear>1&&this.state!=='agarra'){this.ear=0;this.state='procura';this.sq=[P.hide];this.si=0;this.sg=0;this.rv=0;this.t=6;this.saw=true;A.play('growl3',{x:this.p.x,z:this.p.z,v:1,rate:.6})}}else this.ear=Math.max(0,(this.ear||0)-dt*.4)}
   this.pose(dt);this.sync();this.act.update(dt)}
  /* o corpo novo: o clipe anda, a camada dele faz o resto */
- modo(){const s=this.state,a=this.act;a.modo=s==='caca'?(this.wind>0?'urro':'caca'):s==='agarra'?'agarra':s==='procura'||s==='investiga'?'procura':s==='fareja'?'fareja':'ronda';a.v=this.sp;a.alvo=s==='caca'||s==='agarra'||this.see>.12?this.G.pl.p:null}
+ modo(){const s=this.state,a=this.act;a.modo=s==='lamento'?'urro':s==='caca'?(this.wind>0?'urro':'caca'):s==='agarra'?'agarra':s==='procura'||s==='investiga'?'procura':s==='fareja'?'fareja':'ronda';a.v=this.sp;a.alvo=s==='caca'||s==='agarra'||this.see>.12?this.G.pl.p:null}
  pose(){this.modo();const a=this.act;if(this.state==='tonto')a.anim('HitRecieve_2',.1,.6);else if(this.state==='agarra')a.anim('Idle_Neutral',.12,1);else if(this.sp>2.2){a.rit=this.sp/3.7;a.anim('Run',.15,a.rit)}else if(this.sp>.2){a.rit=this.sp/1.75;a.anim('Walk',.25,a.rit)}else a.anim('Idle_Neutral',.3,.8)}
- sync(){this.act.g.position.set(this.p.x,this.y||0,this.p.z);this.act.g.rotation.y=this.h;const r=this.G.W.roomAt(this.p.x,this.p.z);const L=this.lt;L.x=this.p.x+Math.sin(this.h)*.65;L.z=this.p.z+Math.cos(this.h)*.65;L.y=this.act.light.y||.95;L.room=r;L.on=this.on||this.state==='cena';this.act.g.visible=this.on||this.state==='cena'?(!r||this.G.W.vis.has(r)):false}
+ sync(){this.act.g.position.set(this.p.x,this.y||0,this.p.z);this.act.g.rotation.y=this.h;const r=this.G.W.roomAt(this.p.x,this.p.z);const L=this.lt;L.x=this.p.x+Math.sin(this.h)*.65;L.z=this.p.z+Math.cos(this.h)*.65;L.y=this.act.light.y||.95;L.room=r;L.on=(this.on||this.state==='cena')&&!this.escuro;if(this.act.fogo)this.act.fogo.visible=!this.escuro;this.act.g.visible=this.on||this.state==='cena'?(!r||this.G.W.vis.has(r)):false}
 }
 
 /* A Baronesa: cega, desliza sem passos. Percebe movimento e respiração; quem para e prende o ar some para ela. */
 export class Baroness extends Nurse{
  make(){return mkBaroness()}
+ truque(dt,s,d){return truqueBar(this,dt,s,d)}
  constructor(G){super(G);this.bx=0}
  leave(){super.leave();this.den=0;this.t=Math.max(14,rnd(24,42)-this.G.heat*3)}
  quiet(){const P=this.G.pl;return P.v<.2&&P.hold}
@@ -126,11 +130,13 @@ export class Baroness extends Nurse{
    const d=this.dist();if(this.state==='ronda'&&d>6)this.den=0;if(this.state==='caca'&&!(this.wind>0)&&this.quiet()&&d>1.1&&P.state==='livre'&&(this.den||0)<3){this.state='fareja';this.see=0;this.t=rnd(3.8,6.2);this.go(P.p.x,P.p.z);A.play('ghost',{x:this.p.x,z:this.p.z,v:1.1,rate:.8,r:20});if(!G.F.tutB){G.F.tutB=1;G.say('Ela me perdeu. Não se mexa.')}}
    if(this.state==='fareja'){this.t-=dt;if(d>1.45)this.move(dt,1.15);else this.sp=0;this.h+=aang(this.h,Math.atan2(P.p.x-this.p.x,P.p.z-this.p.z))*dt*3;const s=this.canSee();if(s>0){this.see=(this.see||0)+dt*2.4;if(this.see>.5){this.den=(this.den||0)+1;this.chase();this.wind=.55}}if(P.state==='escondida'){this.state='procura';this.sr=G.W.roomAt(this.p.x,this.p.z);this.sq=null;this.t=6}else if(this.t<=0&&this.state==='fareja'){this.state='ronda';this.t=rnd(5,10);this.see=0;this.calm=5;this.path=null;this.pw=0;const c=Object.values(POINTS).filter(q=>this.reach(q)).sort((a,b)=>Math.hypot(b[0]-P.p.x,b[1]-P.p.z)-Math.hypot(a[0]-P.p.x,a[1]-P.p.z));if(c[0])this.go(...pick(c.slice(0,4)))}this.pose(dt);this.sync();this.act.update(dt);return}}
   super.update(dt)}
- pose(){this.modo();const a=this.act;a.arms=this.state==='agarra'?1:0;a.alvo=['caca','agarra','fareja'].includes(this.state)?this.G.pl.p:null}
+ pose(){this.modo();const a=this.act;a.arms=this.state==='agarra'?1:0;if(this.sp>.2&&this.state!=='agarra'){a.rit=Math.min(2.1,this.sp/1.55);a.anim('Walk',.3,a.rit)}else a.anim('Idle_Neutral',.35,.7);a.alvo=['caca','agarra','fareja'].includes(this.state)?this.G.pl.p:null}
 }
 
 /* O Barão: quase cego, nunca corre e nunca cansa. Segue o cheiro do sangue nas mãos de Helena. */
 export class Barao extends Nurse{
+ truque(dt,s,d){return truqueCir(this,dt,s,d)}
+ sync(){super.sync();const a=this.act,k=this.alto||0,g=a.g;g.rotation.order='YXZ';g.rotation.x=k*1.5;a.alto=k;if(k){const q=k*1.05;g.position.x-=Math.sin(this.h)*q;g.position.z-=Math.cos(this.h)*q;g.position.y=lerp(0,(this.hT||3)-.62,k);this.lt.y=(this.hT||3)-.9}}
  make(){const a=mkBarao();a.tique=i=>{if(this.on&&Math.random()<.5)A.play(i%2?'metal1':'pick',{x:this.p.x,z:this.p.z,v:.22,rate:rnd(1.5,2.2),r:12,dur:.2})};return a}
  leave(){super.leave();this.t=Math.max(12,rnd(26,44)-this.G.heat*3)}
  fechou(){}
@@ -138,7 +144,7 @@ export class Barao extends Nurse{
  canSee(){const G=this.G,P=G.pl,W=G.W;if(P.state==='escondida')return 0;const d=this.dist();if(d>13||!W.los(this.p.x,this.p.z,P.p.x,P.p.z))return 0;const c=this.cheiro();if(c&&d<c)return clamp(1.3-d/c,.35,1);/* sem sangue: só enxerga de perto e de frente */const R=6*G.seeK,a=Math.abs(aang(this.h,Math.atan2(P.p.x-this.p.x,P.p.z-this.p.z)));if(d>R||(a>(this.state==='caca'?1.2:.85)&&d>1.1))return 0;return clamp(.95-d/R,.15,.8)}
  move(dt,sp){return super.move(dt,sp>2.5?[2.2,2.42,2.62][this.G.opt.dif]:sp*.92)}
  /* sapato fino sem pressa e os braços de metal tateando a parede */
- pes(run,o){this.pk=!this.pk;A.play('hstep'+(5+(Math.random()*3|0)),{...o,v:run?1.5:1.15,rate:.94});A.play('metal1',{...o,v:run?.5:.3,rate:rnd(1.3,1.8),dur:.25,delay:.16});if(this.pk)A.play('pick',{...o,v:.4,rate:.8,delay:.3})}
+ pes(run,o){if(this.alto)return;this.pk=!this.pk;A.play('hstep'+(5+(Math.random()*3|0)),{...o,v:run?1.5:1.15,rate:.94});A.play('metal1',{...o,v:run?.5:.3,rate:rnd(1.3,1.8),dur:.25,delay:.16});if(this.pk)A.play('pick',{...o,v:.4,rate:.8,delay:.3})}
  update(dt){const G=this.G,P=G.pl,W=G.W;if(this.on&&this.state!=='cena'){const d=this.dist(),s=G.sangue||0,R=this.cheiro(),st=this.state;
    /* tosse dentro da máscara */if((this.tos=(this.tos??5)-dt)<0){this.tos=rnd(6,12);if(st!=='caca')A.play('cough',{x:this.p.x,z:this.p.z,v:1,rate:.72,r:20,occ:W.roomAt(this.p.x,this.p.z)===G.room?0:1100})}
    this.act.fareja=R>0&&d<R*1.3&&st!=='caca';

@@ -18,7 +18,7 @@ export class Cine{
   if(this.face){const l=this.line;this.face.talk=l&&(l[3]||'fala')==='fala'&&this.t-l[0]<Math.min(l[1]-l[0]-.5,l[2].replace(/<[^>]*>/g,'').length*.062)?1:0}
   s.tick?.(this.t,d);this.apply(d);u.flash.value=Math.max(0,u.flash.value-d*3);u.panic.value=u.hurt.value=u.red.value=0;const c=G.cam;c.far=s.sc==='ext'?330:60;c.updateMatrixWorld();let sc=G.scene;
   if(s.sc==='ext'){this.ext.update(d,c);sc=this.ext.scene}else if(s.sc==='shaft'){this.shaft.update(d);sc=this.shaft.scene}else{const P=G.pl;P.act.update(d);P.act.face?.tick(d);if(G.nurse.act.g.visible)G.nurse.act.update(d);G.time+=d;G.L.update(d,P.p.x,P.p.z)}
-  A.L.x=c.position.x;A.L.z=c.position.z;A.tick(d,{chase:false,panic:0});G.sc.render(sc,c);if(this.t>=s.d)this.next()}
+  A.L.x=c.position.x;A.L.z=c.position.z;A.tick(d,{chase:false,panic:0});G.sc.render(sc,c,null,sc===G.scene?G.L:null);if(this.t>=s.d)this.next()}
 }
 /* ---------- chuva e trovão sintetizados ---------- */
 export const rain={on(v=.5,lp=5200){const C=A.c;if(!C)return;if(!this.g){const n=C.sampleRate*3,b=C.createBuffer(2,n,C.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let q=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;q=q*.86+w*.14;d[i]=q*.9+w*.16+(Math.random()<.0009?w*.8:0)}for(let i=0;i<4000;i++){const k=i/4000;d[i]=d[i]*k+d[n-4000+i]*(1-k)}}const s=C.createBufferSource();s.buffer=b;s.loop=true;s.loopEnd=(n-4000)/C.sampleRate;this.f=C.createBiquadFilter();this.f.type='lowpass';this.g=C.createGain();this.g.gain.value=0;s.connect(this.f).connect(this.g).connect(A.out);s.start()}this.f.frequency.setTargetAtTime(lp,C.currentTime,.12);this.g.gain.setTargetAtTime(v*.42,C.currentTime,.4)},off(t=.8){if(this.g)this.g.gain.setTargetAtTime(0,A.c.currentTime,t)}};

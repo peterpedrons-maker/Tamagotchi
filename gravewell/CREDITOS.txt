@@ -5,8 +5,9 @@ Personagens: Quaternius, "Ultimate Modular Women / Men" (CC0), recoloridos e com
 Texturas: ambientCG e Poly Haven (CC0; entre elas "Red Brick 03" e "Fabric Leather 02"), reduzidas e recoloridas,
   com relevo e brilho; azulejo português e damasco são desenhos próprios
 Móveis e objetos escaneados (pasta obj): Poly Haven (https://polyhaven.com, CC0), simplificados e reunidos num só arquivo
-Perseguidores (pasta mon): esculturas e peças escaneadas da Poly Haven (CC0): "Gothic Statue" (Baronesa), "Marble Bust 01"
-  (base esculpida e repintada dos rostos), "Old Gas Mask", "Rusted Hacksaw" e "Lantern 01"; o resto é feito em código
+Perseguidores (pasta mon): corpos esculpidos, vestidos e pintados a partir das malhas do pacote "Human Base Meshes",
+  da Blender Studio (https://www.blender.org/download/demo-files/, CC0); peças escaneadas da Poly Haven (CC0): "Marble Bust 01"
+  (base esculpida e repintada de rostos), "Old Gas Mask", "Rusted Hacksaw" e "Lantern 01"; o resto é feito em código
 Ícones da interface: Lorc, Delapouite e colaboradores, https://game-icons.net, licença Creative Commons Atribuição 3.0
   (https://creativecommons.org/licenses/by/3.0/), recoloridos
 Sons: OpenGameArt (pacotes CC0: Horror Hit Soundpack, Horror SFX, Horror Breathing, 80 CC0 creature SFX,
