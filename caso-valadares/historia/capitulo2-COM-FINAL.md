@@ -77,3 +77,15 @@ Praça com fogueira e mastro, recepção (chaves e papagaio), salão do velório
 ## Em aberto
 - Como Augusto escolheu a violeta dos brincos sem contar nada a Celeste merece uma cena curta.
 - Sinalizar cedo, e com justiça, que ninguém na cidade viu V. de perto.
+
+## Proposta: o relógio de bolso (ideia do jogador, ainda não aprovada nem construída)
+- O relógio fica num bolso do casaco. Tocar nele abre a tampa e mostra a hora.
+- O tempo anda com o que se faz (conversar, examinar, trocar de lugar), nunca parado na tela. Não existe derrota por tempo.
+- No velório o relógio de parede está parado de propósito, por costume de luto: a hora certa só sai do bolso dela.
+- Noite de quinta: velório, quermesse, quarto 7. Manhã de sexta: cartório aberto, praça vazia, salão desarrumado, juiz a caminho.
+- Descansar: cama num quarto do hotel durante este capítulo (o escritório fica longe). No escritório, um sofá-cama para escolher a hora de partir para um caso.
+- Pessoas mudam de lugar conforme a hora. O que se perde numa hora volta por outro caminho.
+- A fazer: versões de dia da praça e das janelas.
+
+## A fazer no salão do velório
+- Cena pesada: 1,6 milhão de triângulos com quatro pessoas (o salão do capítulo 1 tem 1,1). Aliviar antes de publicar.

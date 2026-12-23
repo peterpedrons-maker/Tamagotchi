@@ -197,7 +197,7 @@ def suitcase(R, x, y, z, ry, w=.62, h=.42, d=.19, tone=6.4):
 def recepcao(R):
     W, D = 4.7, 3.7; R.shell('tile', beams=4, ctone=.95); K = dict(mat='plaster', dado=1.12, dadomat='azulejo', trim='darkwood')
     B, Rt, F, L = R.walls([[], [gap(5.35, 1.7, 2.5)], [gap(4.7, 1.7, 2.6), (1.0, 2.1, 1.0, 2.75), (7.3, 8.4, 1.0, 2.75)], [gap(2.3)]], **K)
-    for q in (1.55, 7.85): R.window(F, q, 1.1, 1.0, 1.75, 2, 4, 'velvet', mat='darkwood')
+    for q in (1.55, 7.85): R.window(F, q, 1.1, 1.0, 1.75, 2, 4, 'velvet', mat='darkwood', view=3.)
     doorway(R, F, 4.7, 'praca', w=1.7, h=2.6, glass=True, double=True, theme='recepcao'); doorway(R, Rt, 5.35, 'velorio', w=1.7, h=2.5, double=True); doorway(R, L, 2.3, 'cozinhah')
     # black drapes tied back at the door of the wake
     for sg in (1, -1):

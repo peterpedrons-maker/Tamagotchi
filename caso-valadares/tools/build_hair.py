@@ -8,7 +8,7 @@ import body, people
 from outfit import Tailor
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../src/gen/hair.js')
 STYLE = dict(lia='tail', celeste='bun', otavio='slick', severino='sides', barros='crop', augusto='sides')
-SERENO = dict(leta='bun', fausto='slick', tonico='crop')  # chapter 2 travels in a file of its own; IRIS = ['wavy', 'rabo', 'coque', 'bob', 'tranca', 'curto']  # every one of these is laid on every outfit of hers
+SERENO = dict(leta='bun', fausto='slick', tonico='crop', jussara='bun', vidal='sides', anacleto='slick')  # chapter 2 travels in a file of its own; IRIS = ['wavy', 'rabo', 'coque', 'bob', 'tranca', 'curto']  # every one of these is laid on every outfit of hers
 KINDS = ['side', 'fringe', 'tail', 'held', 'wisp']
 
 CLOTH = ('sweater', 'coat', 'trim', 'scarf', 'shirt', 'vest', 'dress', 'fur', 'satin', 'tie', 'skin'); FINE, CELL, UNIT = .005, .010, .0005

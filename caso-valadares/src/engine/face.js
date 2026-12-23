@@ -17,6 +17,7 @@ const AVERT = { neutral: .22, happy: .16, nervous: .55, suspicious: .08, surpris
 // how strongly each one shows things, which half of the face leads, what the face does when it does nothing
 const WHO = {
   iris: { k: .92, side: 1, rest: { browOut: [.14, .02] }, hands: .8 }, lia: { k: 1.12, side: -1, grin: 1, rest: { smile: .14, browUp: .10, wide: .12 }, hands: 1.3 }, otavio: { k: 1.15, side: -1, grin: .8, rest: { smile: [.30, .04], browOut: [0, .22], cheek: [.12, 0] }, hands: 1.2 },
+  jussara: { k: 1.25, side: 1, grin: .6, rest: { browUp: .14, press: .04, browOut: .06 }, hands: 1.35 }, vidal: { k: .9, side: -1, rest: { browUp: .22, press: .14, smile: .04 }, hands: .9, chin: -.05 }, anacleto: { k: .95, side: 1, rest: { browUp: [.18, .10], press: .12, frown: .10 }, hands: .9 },
   leta: { k: .84, side: -1, rest: { browOut: [.02, .20], press: .18, frown: .06 }, hands: .8, chin: -.05 }, fausto: { k: 1.12, side: 1, grin: .7, rest: { smile: .26, browUp: .08, cheek: .10 }, hands: 1.2 }, tonico: { k: 1.2, side: -1, grin: 1, rest: { smile: .10, browUp: .12, wide: .10 }, hands: 1.3 },
   celeste: { k: 1.05, side: 1, grin: .35, rest: { browOut: .22, browUp: .06, press: .08 }, hands: .9, chin: -.05 }, severino: { k: .78, side: 1, rest: { browUp: [.02, .20], press: .22, frown: .08 }, hands: .6, chin: -.06 },
   barros: { k: 1.0, side: -1, rest: { browDown: .18, squeeze: .12, frown: .16 }, hands: 1. }, augusto: { k: 1.0, side: 1, rest: { smile: .16, cheek: .16, browIn: .10 }, hands: .9 },

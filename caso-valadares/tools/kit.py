@@ -143,12 +143,12 @@ class Room:
                 for i in range(n): fw = max(.10, w - .20); s.add(dadomat, put(frame(fw, dado - .42, .026, .016), r[0] + w * (i + .5), .09 + dado / 2, .0), 1.14); s.add(dadomat, put(box(fw - .07, dado - .49, .012, .008), r[0] + w * (i + .5), .09 + dado / 2 - (dado - .49) / 2, .004), 1.05)
         if corn: rail(y1 - .10, .10, .15); rail(y1 - .17, .075, .10); rail(y1 - .23, .045, .05); n = int(L / .16); s.many(trim, [put(box(.075, .055, .05, .004), L * (i + .5) / n, y1 - .165, .118) for i in range(n)], [1.25] * n, walk=False)
         return put
-    def window(s, put, q, w, y, h, cols=2, rows=4, curtain='velvet', tone=1., mat='wood', pane='night', depth=.16):
+    def window(s, put, q, w, y, h, cols=2, rows=4, curtain='velvet', tone=1., mat='wood', pane='night', depth=.16, view=1.):
         for x in (-w / 2, w / 2): s.add(mat, put(box(.07, h + .14, depth, .006), q + x, y - .07, -depth / 2 + .04), 1.1)
         s.add(mat, put(box(w + .24, .09, .09, .01), q, y + h, .02), 1.15); s.add(mat, put(box(w + .24, .05, .16, .01), q, y - .06, .02), 1.2)
         for i in range(1, cols): s.add(mat, put(box(.035, h, .035, .004), q - w / 2 + w * i / cols, y, -.05), 1.1)
         for i in range(1, rows): s.add(mat, put(box(w, .028, .03, .004), q, y + h * i / rows, -.05), 1.1)
-        s.add(pane, put(sheet(w, h, .3), q, y + h / 2, -.07), 1., cast=False)
+        s.add(pane, put(sheet(w, h, .3), q, y + h / 2, -.07), view, cast=False)
         if curtain:
             H = y + h + .28; nu, nv = 46, 26
             for sg in (1, -1):
