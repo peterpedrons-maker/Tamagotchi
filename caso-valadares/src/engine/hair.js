@@ -51,7 +51,7 @@ export async function growHair(who, fig, shared) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setIndex(I); geo.setAttribute('hair', new THREE.InstancedBufferAttribute(HA, 4)); geo.setAttribute('own', new THREE.InstancedBufferAttribute(OA, 3)); geo.instanceCount = N;
   const cloth3 = new THREE.Data3DTexture(Uint8Array.from(field, v => v + 128), C0.n[2], C0.n[1], C0.n[0]); cloth3.format = THREE.RedFormat; cloth3.minFilter = cloth3.magFilter = THREE.LinearFilter; cloth3.unpackAlignment = 1; cloth3.needsUpdate = true;
   const mine = { tCloth: { value: cloth3 }, wear0: { value: new THREE.Matrix4() }, wear1: { value: new THREE.Matrix4() }, clothO: { value: new V3(...C0.o) }, clothN: { value: new V3(...C0.n) }, clothK: { value: new THREE.Vector4(C0.cell, C0.unit, ...C0.y) }, tNode: { value: map }, headM: { value: new THREE.Matrix4() }, ctr: { value: new V3(...skull.c) }, drawnH: shared.dot, cut: { value: new THREE.Vector4(cut[5] || .78, cut[2] * 1e-3, cut[3] * 1e-3, cut[4] * 1e-3) } }, look = lookOf(who, 'hair');
-  const mat = new THREE.ShaderMaterial({ lights: true, side: THREE.DoubleSide, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, ...mine, camPosW: shared.camPos, flash: shared.flash, keyDir: fig.own.keyDir, fillUp: fig.own.fillUp, warmth: fig.own.warmth, look: { value: new THREE.Vector4(...look) } },
+  const mat = new THREE.ShaderMaterial({ lights: true, side: THREE.DoubleSide, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, ...mine, camPosW: shared.camPos, flash: shared.flash, keyDir: fig.own.keyDir, fillUp: fig.own.fillUp, dim: fig.own.dim, warmth: fig.own.warmth, look: { value: new THREE.Vector4(...look) } },
     vertexShader: /* glsl */`
       #include <common>
       #include <shadowmap_pars_vertex>
@@ -66,11 +66,11 @@ export async function growHair(who, fig, shared) {
       #include <shadowmap_pars_fragment>
       #include <shadowmask_pars_fragment>
       ${OUT}
-      uniform vec4 look; uniform vec3 keyDir, camPosW; uniform float fillUp, warmth, flash; varying vec3 vN, vW, vTg; varying float vTone, vZ, vT, vR, vIn, vS;
+      uniform vec4 look; uniform vec3 keyDir, camPosW; uniform float fillUp, warmth, flash, dim; varying vec3 vN, vW, vTg; varying float vTone, vZ, vT, vR, vIn, vS;
       void main(){
         vec3 n = normalize(vN), V = normalize(camPosW - vW), H = normalize(keyDir + V); float sh = max(mix(getShadowMask(), 1., .15), .35), d = dot(n, keyDir), k = smoothstep(-.12, 1., d) * sh, fill = .5 + .5 * dot(n, V), up = .5 + .5 * n.y, fr = 1. - max(dot(n, V), 0.), rim = pow(fr, 3.);
         float ao = mix(.62, 1., smoothstep(-1., .5, vS)) * mix(1., .50, vIn), back = pow(max(dot(n, normalize(vec3(-keyDir.x, .35, -keyDir.z))), 0.), 1.5);
-        float L = (.12 + .16 * up + .20 * fill) * ao * fillUp + .66 * k * mix(.6, 1., ao) + .18 * back * ao + flash * .5 * up; L = L * .9 + .05;
+        float L = (.12 + .16 * up + .20 * fill) * ao * fillUp + .66 * k * mix(.6, 1., ao) + .18 * back * ao + flash * .5 * up; L = (L * .9 + .05) * max(dim, .10); if (dim < 0. && fract(sin(dot(floor(gl_FragCoord.xy / 3.), vec2(12.9898, 78.233))) * 43758.5) < -dim - .02) discard;
         float albedo = look.x * vTone * mix(.84, 1.10, vT); float hs = fract(vR * 17.3); vec3 T1 = normalize(vTg + n * (.02 + .16 * hs)), T2 = normalize(vTg - n * (.10 + .20 * hs)); float a1 = dot(T1, H), a2 = dot(T2, H), face = smoothstep(-.25, .45, d); float spec = look.w * (.50 * pow(1. - a1 * a1, 34.) * (.35 + .65 * hs) + .22 * pow(1. - a2 * a2, 9.)) * face * (.35 + sh * .65) * ao;
         float tone = pow(clamp(L * albedo * 1.14 + spec + rim * .10 * up, 0., 1.), .90); emitC(paint(tone, look.z, warmth * mix(.55, 1.25, k)), 0., 1., (viewMatrix * vec4(n, 0.)).xyz, vZ, 1. / 26.);
       }` });

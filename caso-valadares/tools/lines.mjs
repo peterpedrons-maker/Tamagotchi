@@ -6,6 +6,10 @@ const say = (pack, who, v) => { if (!v) return; for (const b of typeof v[0] === 
 for (const t of C.intro) add('abertura', 'narra', '', t);
 for (const [id, p] of Object.entries(C.people)) { say(id, id, p.hello); for (const t of p.again) add(id, id, '', t); for (const q of p.ask) say(id, id, q.a); for (const r of Object.values(p.react)) say(id, id, r); for (const o of p.other) say(id, id, o); }
 for (const L of Object.values(C.chatter)) for (const c of L) for (const [who, t] of c) add(who, who, '', t);
+for (const d of C.duets) for (const [who, t] of d) add(who, who, '', t);
+for (const [id, p] of Object.entries(C.people)) { say(id, id, p.hurt); for (const t of p.closed || []) add(id, id, 'suspicious', t); for (const q of p.ask) say(id, id, q.lie?.caught); if (C.dark[id]) add(id, id, '', C.dark[id]); }
+for (const e of C.ears) { for (const [who, mood, t] of e.lines) add(who || 'noite', who || 'narra', mood, t); for (const [who, t] of e.hush) add(who, who, '', t); }
+for (const r of C.night.rows) add('noite', 'narra', '', r.text); add('noite', 'narra', '', C.night.done[1]); add('noite', 'narra', '', C.night.wrong);
 const A = C.accuse, B = 'barros'; for (let n = 1; n <= C.needDeductions; n++) add(B, B, 'suspicious', C.few(n)); say(B, B, A.ask); for (const w of Object.values(A.wrong)) say(B, B, w); say(B, B, A.stunned); for (const s of A.steps) { say(B, B, s.ask); say(B, B, ['suspicious', s.miss]); } say(B, B, A.proofAsk); say(B, B, ['suspicious', A.proofMiss]); say(B, B, ['neutral', A.wait]);
 for (const [who, mood, t] of C.ending) add('final', who, mood, t);
 console.log(JSON.stringify(out));

@@ -9,7 +9,7 @@ export function createCoat(X) {
   const G = () => X.G, clue = id => C.clues[id], details = id => (C.details[id] || []), total = Object.values(C.details).flat().length, key = (id, d) => `${id}.${d.key}`, found = id => details(id).filter(d => G().found.includes(key(id, d))).length;
   // which object stands for a clue right now
   const form = id => { const done = G().done[id]; return { augusto: ['local', 'f_augusto'], bandeja: ['local', 'f_bandeja'], relogio: ['local', done ? 'f_relogio2' : 'f_relogio'], quadro: ['local', done ? 'f_quadro2' : 'f_quadro'], vaso: done ? ['joia'] : ['local', 'f_vaso'], gaveta: done ? ['recibo'] : ['local', 'f_gaveta'] }[id] || [id]; };
-  const VIEW = { xicara: [.45, .5], joias: [.5, .5], sonifero: [.35, .6], joia: [.35, .5], luvas: [0, .05], brinco: [.25, .15], local: [.18, 0] };
+  const VIEW = { xicara: [.45, .5], joias: [.5, .5], sonifero: [.35, .6], pratinho: [.3, .75], joia: [.35, .5], luvas: [0, .05], brinco: [.25, .15], local: [.18, 0] };
   const thumb = id => C.notes[id] ? pic('people', C.notes[id].who) : pic('items', { vaso: G().done.vaso ? 'joia' : 'f_vaso', gaveta: G().done.gaveta ? 'recibo' : 'f_gaveta', joias: G().done.joias ? 'joias2' : 'joias', sonifero: G().done.sonifero ? 'sonifero2' : 'sonifero' }[id] || (form(id)[0] === 'local' ? form(id)[1] : id), 'cut');
   const text = id => { const c = X.entry(id); return G().done[id] && c.after ? c.after : c.text; };
   const isNew = id => !(G().seen ||= []).includes(id), seen = id => { if (isNew(id)) { G().seen.push(id); X.save(); } };
@@ -29,7 +29,7 @@ export function createCoat(X) {
     if (opening) return; msg = ''; first = null; sewing = t === 'costurar'; if (C.deductions[t]) t = 'conclusoes'; const swing = B.hidden && !X.calm && X.state === 'walk' && !X.worn; if (swing) { opening = true; await X.wear(true); } else if (B.hidden && !X.worn) S.fx('abrecasaco', { v: .9 });
     X.overlay('bag', B, true);  S.inside(true); draw(); $('bagPage').scrollTop = 0; clearTimeout(settle);
     if (swing) { X.peek(true); pose('unfold'); const g = grow(true); g.finished.then(() => { g.cancel(); opening = false; X.peek(false); threads(); }, () => 0); settle = setTimeout(() => pose(), 1700); } else if (!X.calm) { pose(home ? '' : 'again'); if (home) { const b = L.querySelector(`[data-id="${home}"]`); if (b) { b.scrollIntoView({ block: 'nearest' }); b.classList.add('home'); } } else settle = setTimeout(() => pose(), 700); }
-    if (t === 'conclusoes' || t === 'suspeitos' || t === 'falas') book(t); B.querySelector('.close').focus({ preventScroll: true });
+    if (t === 'conclusoes' || t === 'suspeitos' || t === 'falas' || t === 'noite') book(t); B.querySelector('.close').focus({ preventScroll: true });
   }
   async function hide() {
     if (opening) return; clearTimeout(settle); $('book').hidden = $('slip').hidden = true; S.inside(false); if (X.calm || !X.worn) S.fx('fechacasaco', { v: .9 }); else { opening = true; X.peek(true); pose('shut'); const g = grow(false); await g.finished.catch(() => 0); B.hidden = true; g.cancel(); pose(); }
@@ -93,8 +93,8 @@ export function createCoat(X) {
   $('sew').addEventListener('click', () => { sewing = !sewing; first = null; msg = ''; S.fx(sewing ? 'agulha' : 'solta', { v: .8 }); draw(); });
 
   // ---------- the notebook ----------
-  const lead = t => el('p', 'lead', t), PAGES = [['conclusoes', 'Conclusões', 'needle'], ['falas', 'Falas', 'quote'], ['suspeitos', 'Suspeitos', 'user']];
-  function book(t = page) { page = t; const K = $('book'); if (K.hidden) S.fx('livro', { v: .9 }); K.hidden = false; tabs($('bookTabs'), PAGES, page, k => { S.page(); book(k); }); $('bookPage').replaceChildren(...{ conclusoes, falas, suspeitos }[page]()); $('bookPage').scrollTop = 0; }
+  const lead = t => el('p', 'lead', t), PAGES = [['conclusoes', 'Conclusões', 'needle'], ['falas', 'Falas', 'quote'], ['noite', 'A noite', 'clock'], ['suspeitos', 'Suspeitos', 'user']];
+  function book(t = page) { page = t; const K = $('book'); if (K.hidden) S.fx('livro', { v: .9 }); K.hidden = false; tabs($('bookTabs'), PAGES, page, k => { S.page(); book(k); }); $('bookPage').replaceChildren(...{ conclusoes, falas, suspeitos, noite: () => X.story.page(() => { const y = $('bookPage').scrollTop; book('noite'); $('bookPage').scrollTop = y; }) }[page]()); $('bookPage').scrollTop = 0; }
   const shut = () => { $('book').hidden = true; S.fx('livro', { v: .8, rate: .9 }); draw(); $('openBook').focus({ preventScroll: true }); }; $('openBook').addEventListener('click', () => { book(); $('book').querySelector('.close').focus({ preventScroll: true }); }); $('book').querySelector('.close').addEventListener('click', shut);
   function falas() { if (!G().notes.length) return [lead('Nenhuma fala importante ainda. Converse com a família e mostre as provas que encontrar.')]; return G().notes.map(id => { const n = C.notes[id]; seen(id); return el('article', 'quote', pic('people', n.who), el('div', '', el('h3', '', n.title), el('p', '', n.text))); }); }
   function conclusoes() {
@@ -103,7 +103,7 @@ export function createCoat(X) {
   function suspeitos() {
     return [lead('A marca de suspeita é só sua: serve para organizar as ideias.'), ...Object.entries(C.people).filter(([, p]) => !p.inspector).map(([id, p]) => {
       const met = G().met.includes(id), q = G().notes.filter(k => C.notes[k].who === id), lv = G().sus[id] || 0, seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', `Suspeita sobre ${p.name}`); DOUBT.forEach((t, i) => { const b = el('button', '', t); b.type = 'button'; b.setAttribute('aria-pressed', lv === i); b.addEventListener('click', () => { S.fx('lapis', { v: .7 }); G().sus[id] = i; X.save(); const y = $('bookPage').scrollTop; book('suspeitos'); $('bookPage').scrollTop = y; }); seg.append(b); });
-      return el('article', `file lv${lv}`, el('div', 'mug', pic('people', id, met ? '' : 'dim')), el('div', '', el('h3', '', p.name), el('small', '', `${p.role} · ${C.rooms[C.at[id]]}`), el('p', '', !met ? 'Você ainda não conversou com essa pessoa.' : q.length ? q.map(k => C.notes[k].text).join(' ') : 'Nada de importante anotado até agora.')), seg); })];
+      return el('article', `file lv${lv}`, el('div', 'mug', pic('people', id, met ? '' : 'dim')), el('div', '', el('h3', '', p.name), el('small', '', `${p.role} · ${C.rooms[X.story.place(id)]}`), el('p', '', !met ? 'Você ainda não conversou com essa pessoa.' : q.length ? q.map(k => C.notes[k].text).join(' ') : 'Nada de importante anotado até agora.')), seg); })];
   }
 
   // ---------- an item in the hand ----------

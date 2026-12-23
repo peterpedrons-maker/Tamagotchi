@@ -11,7 +11,7 @@ export async function loadFigure(who, shared) {
   META.bones.forEach(([, p, h], i) => { const o = p < 0 ? [0, 0, 0] : META.bones[p][2]; bones[i].position.set(h[0] - o[0], h[1] - o[1], h[2] - o[2]); if (p >= 0) bones[p].add(bones[i]); });
   const root = new THREE.Group(); root.add(bones[0]); root.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(bones);
   const id = n => META.bones.findIndex(b => b[0] === n), rest = n => new THREE.Vector3(...META.bones[id(n)][2]);
-  const own = { warmth: { value: .5 }, keyDir: { value: new THREE.Vector3(.4, .8, .5).normalize() }, fillUp: { value: 1 }, caps: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, .01)) }, bend: { value: new THREE.Vector4() }, flap: { value: 0 }, flow: { value: new THREE.Vector4() }, hinge: { value: new THREE.Vector4(rest('upperarm01.L').x * .93, 0, rest('upperarm01.L').y, META.kh) } };
+  const own = { dim: { value: 1 }, warmth: { value: .5 }, keyDir: { value: new THREE.Vector3(.4, .8, .5).normalize() }, fillUp: { value: 1 }, caps: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, .01)) }, bend: { value: new THREE.Vector4() }, flap: { value: 0 }, flow: { value: new THREE.Vector4() }, hinge: { value: new THREE.Vector4(rest('upperarm01.L').x * .93, 0, rest('upperarm01.L').y, META.kh) } };
   const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...own, ...PAINT, camPosW: shared.camPos, time: shared.time, flash: shared.flash,
     look: { value: META.mats.map(m => { const l = lookOf(who, m); return new THREE.Vector4(...l); }) }, face: { value: new THREE.Vector4(...(LOOKS[who]?.face || [.5, 0, 0, 0])) }, lip: { value: new THREE.Vector4(...(LOOKS[who]?.lip || [.70, .30, .28, .5])) },
     armA: { value: rest('upperarm01.L') }, armE: { value: rest('lowerarm01.L') }, armB: { value: rest('wrist.L') }, neckY: { value: rest('neck01').y }, eyeP: { value: rest('eye.L') }, hipY: { value: rest('root').y }, kneeP: { value: rest('lowerleg01.L') } };
@@ -83,7 +83,7 @@ function clothMaterial(META, uniforms) {
       #include <shadowmap_pars_fragment>
       #include <shadowmask_pars_fragment>
       ${OUT}
-      uniform vec4 look[${META.mats.length}]; uniform vec3 keyDir, camPosW, armA, armE, armB, eyeP, kneeP; uniform vec4 bend; uniform vec4 face, lip; uniform float time, neckY, hipY, warmth, flash, fillUp;
+      uniform vec4 look[${META.mats.length}]; uniform vec3 keyDir, camPosW, armA, armE, armB, eyeP, kneeP; uniform vec4 bend; uniform vec4 face, lip; uniform float time, neckY, hipY, warmth, flash, fillUp, dim;
       varying float vLeaf; uniform float flap; varying vec3 vRest, vN, vW, vRN; varying float vTone, vAO, vZ, vNail, vCover; flat varying float vMat; varying vec2 vPart;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
@@ -119,7 +119,7 @@ function clothMaterial(META, uniforms) {
         float sh = getShadowMask(), ao = m == M_HAIR ? max(vAO, .74) : vAO; if (m == M_HAIR) sh = max(sh, .35); if (m == M_COAT && vPart.y < .5) { float under = smoothstep(.15, .5, vCover); ao = mix(ao, .9, under); sh = mix(sh, 1., under * .75); } // the coat under a sleeve reads as that sleeve
         sh = mix(sh, 1., m == M_SKIN ? .40 : .15); float d = dot(n, keyDir); float k = smoothstep(-.12, 1., d) * sh; float fill = .5 + .5 * dot(n, V), up = .5 + .5 * n.y; vec3 H = normalize(keyDir + V); float nh = max(dot(n, H), 0.), fr = 1. - max(dot(n, V), 0.), rim = pow(fr, 3.);
         float back = pow(max(dot(n, normalize(vec3(-keyDir.x, .35, -keyDir.z))), 0.), 1.5);
-        float L = (.12 + .16 * up + .20 * fill) * ao * fillUp + .66 * k * mix(.6, 1., ao) + .18 * back * ao + flash * .5 * up; float albedo = lk.x * vTone, spec = 0., ink = 0.; float ramp = lk.z; vec2 th = weave(wv, uv, near);
+        float L = (.12 + .16 * up + .20 * fill) * ao * fillUp + .66 * k * mix(.6, 1., ao) + .18 * back * ao + flash * .5 * up; L *= max(dim, .10); if (dim < 0. && fract(sin(dot(floor(gl_FragCoord.xy / 3.), vec2(12.9898, 78.233))) * 43758.5) < -dim - .02) discard; float albedo = lk.x * vTone, spec = 0., ink = 0.; float ramp = lk.z; vec2 th = weave(wv, uv, near);
         vec3 tint = vec3(1.); vec4 over = vec4(0.);
         if (m == M_SKIN && vRest.y > eyeP.y - .13) { // the face: lips, blush, shaved cheeks, lids
           vec2 f = vec2(abs(vRest.x) - eyeP.x, vRest.y - eyeP.y); float front = smoothstep(eyeP.z - .055, eyeP.z - .015, vRest.z);
@@ -169,17 +169,17 @@ function clothMaterial(META, uniforms) {
 
 function eyeMaterial(shared, own, iris = [.36, .22, .14]) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...PAINT, camPosW: shared.camPos, time: shared.time, warmth: own.warmth, col: { value: new THREE.Vector3(...iris) } },
+    uniforms: { ...PAINT, camPosW: shared.camPos, time: shared.time, warmth: own.warmth, dim: own.dim, col: { value: new THREE.Vector3(...iris) } },
     vertexShader: 'varying vec3 vP; varying float vZ; void main(){ vP = normalize(position); vec4 v = modelViewMatrix * vec4(position, 1.); vZ = -v.z; gl_Position = projectionMatrix * v; }',
     fragmentShader: /* glsl */`
       ${OUT}
-      uniform float time, warmth; uniform vec3 col; varying vec3 vP; varying float vZ;
+      uniform float time, warmth, dim; uniform vec3 col; varying vec3 vP; varying float vZ;
       void main(){
         float r = length(vP.xy), a = atan(vP.y, vP.x), aw = fwidth(r) + .004; float lidS = 1. - .50 * smoothstep(.12, .62, vP.y) - .10 * smoothstep(.55, 1., r);
         vec3 c = vec3(.99, .95, .93) * lidS; c = mix(c, c * vec3(1., .84, .82), smoothstep(.55, .9, r) * .6);
         float rays = .5 + .5 * sin(a * 23. + sin(a * 7.) * 2.); vec3 ir = col * (.62 + .50 * rays * smoothstep(.20, .34, r) + .75 * smoothstep(.15, -.35, vP.y)); ir *= 1. - .75 * smoothstep(.36, .455, r); ir *= mix(1., lidS, .7); ir = mix(ir, vec3(.03, .02, .05), smoothstep(.215 + aw, .215 - aw, r));
         c = mix(c, ir, smoothstep(.455 + aw, .455 - aw, r) * step(0., vP.z)); vec2 h1 = vP.xy - vec2(-.14, .17), h2 = vP.xy - vec2(.13, -.15); float gl = smoothstep(.105, .080, length(h1)) + .55 * smoothstep(.055, .035, length(h2)); c = mix(c, vec3(1.), clamp(gl, 0., 1.) * step(0., vP.z));
-        c *= mix(vec3(.86, .90, 1.06), vec3(1.04, .98, .88), warmth); emitC(c * .95, 0., 1., vec3(0., 0., 1.), vZ, 0.);
+        c *= mix(vec3(.86, .90, 1.06), vec3(1.04, .98, .88), warmth); if (dim < 0. && fract(sin(dot(floor(gl_FragCoord.xy / 3.), vec2(12.9898, 78.233))) * 43758.5) < -dim - .02) discard; emitC(c * .95 * max(dim, .10), 0., 1., vec3(0., 0., 1.), vZ, 0.);
       }`,
   });
 }

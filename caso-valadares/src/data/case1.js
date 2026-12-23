@@ -28,7 +28,8 @@ export const CASE = {
     bandeja: { room: 'cozinha', title: 'Bandeja do chá', text: 'O bule de camomila está limpo por dentro. Seja o que for aquele pó, não saiu daqui.' },
     nota: { room: 'cozinha', title: 'Nota de entrega', text: '“Armazém São José: 3 caixas de tomate e 1 barra de gelo. Entregue às 21h35. Recebido por: Severino.”' },
     mata: { room: 'jantar', title: 'Mata-borrão', text: 'No aparador, entre os cartões da mesa. A folha bebeu tinta duas vezes: uns nomes fortes por cima e, por baixo, já pálidas, umas linhas compridas e ao contrário.' },
-    gravata: { room: 'banheiro', title: 'Gravata de reserva', text: 'Azul, listrada, pendurada ao lado do espelho. Passada, engomada e cheirando a ferro quente. Está esperando alguém desde a tarde.' },
+    gravata: { room: 'banheiro', title: 'Gravata de reserva', text: 'Vinho, com listras douradas, pendurada ao lado do espelho. Passada, engomada e cheirando a ferro quente. Está esperando alguém desde a tarde.' },
+    pratinho: { room: 'biblioteca', title: 'Pratinho de bolo', text: 'Porcelana da festa, farelo fresco e um garfo lambido, no chão ao lado da poltrona. Antes do apagão, isto não estava aqui. O inspetor jura que não foi ele. Jura até demais.', dark: true },
     vaso: { room: 'jardim', title: 'Orquídea recém-plantada', item: 'Pedra enterrada', text: 'A terra deste vaso está fofa e escura. A dos outros está seca, e cada um tem uma etiqueta com a data da próxima troca.', after: 'A Estrela de Minas! Só que há uma bolhinha de ar bem no meio. Diamante não tem bolha. Isto é vidro.' },
     luvas: { room: 'jardim', title: 'Luvas de jardim', text: 'Luvas pequenas, com um “C” bordado no punho. Há terra ainda úmida nas pontas dos dedos.' },
     joias: { room: 'quarto', title: 'Caixa de joias', text: 'Uma caixinha de nogueira com um cartão: “Para minha Celeste, com fecho de ouro desta vez. Seu Augusto.” Está destrancada.', after: 'Um colar e um único brinco de pérola, com fecho de ouro. O lugar do par está vazio.' },
@@ -75,6 +76,10 @@ export const CASE = {
       { key: 'alfinete', title: 'Dois alfinetes', text: 'Os alfinetes de passar ainda estão no lugar. Ninguém experimentou esta gravata, nem por educação.' },
       { key: 'etiqueta', title: 'Bilhete no avesso', text: '“Para hoje. Passada às 16h. Severino.” Preso com o carinho de quem já sabe que não vai adiantar.' },
       { key: 'dobra', title: 'Ponta engomada', text: 'Lisa, sem uma ruga. Gravata que passa por um pescoço, mesmo que seja por um minuto, nunca mais fica assim.' }],
+    pratinho: [
+      { key: 'migalhas', title: 'Migalhas', text: 'Ainda úmidas. Quem comeu foi no escuro, com pressa, e não deixou nem a cobertura.' },
+      { key: 'garfo', title: 'Garfo da sala de jantar', text: 'É dos garfos novos, de prata. O faqueiro da festa era outro. Alguém conhece bem as gavetas desta casa.' },
+      { key: 'digital', po: true, title: 'Digital no cabo', text: 'Um polegar largo, com uma cicatriz em meia-lua. No escuro, ninguém lembra de limpar o garfo.' }],
     vaso: [
       { key: 'bolha', title: 'Bolhinha de ar', text: 'Presa bem no meio da pedra. Diamante nasce debaixo da terra; bolha nasce em forno de vidraceiro.' },
       { key: 'aresta', title: 'Quina riscada', text: 'Uma das quinas está gasta, com um risquinho prateado, como tinta de espelho. Alguém já testou esta pedra. Faz tempo.' }],
@@ -107,6 +112,11 @@ export const CASE = {
     n_fone: { who: 'otavio', title: 'Otávio ao telefone', text: 'Às 22h05, do telefone do hall, viu a porta da biblioteca se fechar e sentiu perfume de violeta.' },
     n_porta: { who: 'severino', title: 'Severino e a xícara', text: 'Deixou a xícara servida e sozinha por cinco minutos, às 21h35. Na volta, Dona Celeste saía da cozinha com um copo d’água.' },
     n_cofre: { who: 'severino', title: 'Severino e o cofre', text: 'Só o doutor e Dona Celeste sabem a combinação.' },
+    n_vazio: { who: 'celeste', title: 'Celeste e o cofre', text: 'Pega na mentira, admitiu: às 22h05 esteve na biblioteca. Jura que o cofre já estava aberto, e já estava vazio.' },
+    n_mentira: { who: 'lia', title: 'Lia e o brinco', text: 'Pega na mentira, admitiu: na hora da foto, viu que faltava um brinco na avó. Resolveu não perguntar.' },
+    n_bonde: { who: 'severino', title: 'Severino e a cozinha vazia', text: 'Pego na mentira, admitiu: não ficou ao lado do chá. Entre 21h35 e 21h40, qualquer pessoa da casa podia passar pela cozinha.' },
+    n_escuta: { who: 'severino', title: 'Atrás da porta do jardim', text: 'Severino aconselhou Dona Celeste a contar onde esteve. Ela mudou de assunto. Ele também sabe do brinco.' },
+    n_ronco: { who: 'barros', title: 'Atrás da porta da biblioteca', text: 'Barros perguntou se guardavam bolo para o doutor. O ronco parou. Quando ele disse que não, voltou.' },
     n_sapato: { who: 'severino', title: 'Severino e os sapatos', text: 'Encontrou o doutor dormindo com terra nos sapatos. Achou indigno e limpou.' },
   },
 
@@ -123,17 +133,19 @@ export const CASE = {
     terra: { title: 'A luva não serve', pairs: [['vaso', 'luvas']], need: { luvas: 'forro' }, text: 'Quem enterrou a pedra usou as luvas de Dona Celeste, mas tinha a mão grande demais para elas. Não foi a dona. Foi alguém que queria sujar pouco e entendia menos ainda de orquídeas.' },
     antes: { title: 'Um furto com hora marcada', pairs: [['mata', 'quadro'], ['mata', 'carta'], ['mata', 'metade']], need: { mata: 'verso' }, text: 'Alguém contou ao museu que a Estrela tinha sido furtada, e contou antes das seis da tarde. Nenhum ladrão entrou nesta casa. Alguém aqui dentro já sabia que o cofre ia amanhecer vazio, e ainda pediu desculpas pelo incômodo.' },
     troca: { title: 'A gravata que ficou', pairs: [['gravata', 'n_hall']], text: 'O doutor subiu para trocar de gravata e nem tocou na outra. Ninguém sobe uma escada daquelas aos setenta anos para mudar de ideia. Ele foi fazer alguma coisa lá em cima, e a gravata foi a desculpa.' },
+    acordado: { title: 'Um sono muito atento', pairs: [['pratinho', 'n_ronco'], ['pratinho', 'augusto'], ['pratinho', 'xicara'], ['pratinho', 'joias'], ['augusto', 'n_ronco']], need: { pratinho: 'digital' }, text: 'Quem dorme de verdade não para de roncar quando falam de bolo, e muito menos levanta no escuro para buscar uma fatia. O remédio já passou faz tempo. Alguém prefere que a casa inteira pense que não.' },
     passeio: { title: 'Um passeio na chuva', pairs: [['n_hall', 'vaso'], ['n_hall', 'luvas'], ['n_sapato', 'vaso'], ['n_sapato', 'luvas'], ['n_hall', 'n_sapato']], text: 'Antes de dormir, o Dr. Augusto esteve no jardim de inverno. Todo mundo viu ou soube, e ninguém achou que valia a pena contar. Afinal, ele é a vítima.' },
   },
 
   people: {
     lia: { name: 'Lia', role: 'A neta jornalista',
       hello: [['happy', 'Detetive Íris! Lia Valadares, Diário de Minas. Uma palavrinha para os leitores?'], ['iris', 'Boa noite.'], ['happy', '“Detetive evita comentar o caso.” Perfeito. Já tenho o segundo parágrafo.']],
+      hurt: [['suspicious', 'Isso é tudo? Detetive, no jornal a gente confere antes de acusar.'], ['neutral', 'Vou escrever o horóscopo. Volte quando tiver fonte.']], closed: ['Estou no meio de uma frase. Volte depois.', 'Sem comentários. Viu como é ruim?'],
       again: ['Voltou! Tem manchete ou veio só pelo meu charme?', 'Fala devagar, que eu estou sem borracha.', 'Pode perguntar. Eu respondo quase tudo com quase toda a verdade.'],
       ask: [
-        { q: 'Onde você estava às dez?', a: [['neutral', 'No salão, brigando com o tripé. Ele ganhou o primeiro assalto.'], ['iris', 'E antes disso?'], ['happy', 'Aqui no hall, ouvindo conversa alheia. Na minha família chamam de falta de educação. No jornal chamam de fonte.']] },
+        { q: 'Onde você estava às dez?', a: [['neutral', 'No salão, brigando com o tripé. Ele ganhou o primeiro assalto.'], ['iris', 'E antes disso?'], ['happy', 'No hall, ouvindo conversa alheia. Na minha família chamam de falta de educação. No jornal chamam de fonte.']] },
         { q: 'Quem passou por aqui?', a: [['happy', 'Todo mundo! Vovô subiu para trocar a gravata e desceu com a mesma. Severino passou com a bandeja às 21h40. Vovô foi ver a chuva no jardim, às 21h45, assobiando.'], ['iris', 'Mais alguém?'], ['neutral', 'Vovó, voltando da cozinha com um copo d’água e cara de velório. E titio umas três vezes, namorando o telefone. É um corredor muito movimentado para uma família que diz que não se fala.']], note: 'n_hall' },
-        { q: 'Notou alguma coisa estranha?', a: [['suspicious', 'O relógio da biblioteca. Bate de quinze em quinze minutos e dá para ouvir do salão. Bateu às dez. Às 22h15 eu estava com o dedo no botão da câmera, esperando a batida para fazer a foto.'], ['iris', 'E?'], ['suspicious', 'E nada. Nunca vi um relógio perder a deixa.']], note: 'n_lia' },
+        { q: 'Notou alguma coisa estranha?', lie: { proofs: ['foto', 'brinco', 'joias'], caught: [['nervous', 'Está bem! Faltava um brinco na vovó. Eu vi pela lente.'], ['iris', 'E não achou que valia contar.'], ['sad', 'Eu escrevi no verso da foto. É o que faço quando não quero dizer em voz alta.']], note: 'n_mentira' }, a: [['suspicious', 'O relógio da biblioteca. Bate de quinze em quinze minutos e dá para ouvir do salão. Bateu às dez. Às 22h15 eu estava com o dedo no botão da câmera, esperando a batida para fazer a foto.'], ['iris', 'E?'], ['suspicious', 'E nada. Nunca vi um relógio perder a deixa.']], note: 'n_lia' },
         { q: 'O jornal anda bem?', a: [['nervous', 'O jornal, sim. Eu, nem tanto. Meu editor disse que, sem uma manchete até o fim do mês, me passa para o horóscopo.'], ['iris', 'Um roubo na família ajudaria.'], ['happy', 'Ajudaria muito! …Isso soou péssimo, não soou? Risca. Risca isso.']] },
         { q: 'Você sabia e não me contou.', need: 'metade', a: [['sad', 'Eu escrevi a notícia, detetive. Inteirinha. Ficou ótima.'], ['iris', 'E não mandou.'], ['sad', 'Aí lembrei que a “fraude do casarão” me ensinou a ler. Vou de horóscopo mesmo. Áries: evite cofres.']] },
       ],
@@ -168,9 +180,10 @@ export const CASE = {
 
     celeste: { name: 'Dona Celeste', role: 'A esposa',
       hello: [['neutral', 'Detetive. Que gentileza vir com esse tempo. Cuidado com a samambaia: ela é ciumenta.'], ['iris', 'A senhora parece calma.'], ['happy', 'Tenho sessenta e oito anos e criei o Otávio. Calma é só o que sobrou.']],
+      hurt: [['suspicious', 'Minha filha, eu tenho idade para ser acusada direito.'], ['neutral', 'Vou conversar com a samambaia. Ela não aponta o dedo.']], closed: ['Agora não, detetive. Estou ofendida, e isso leva um tempinho.', 'A samambaia e eu ainda estamos conversando sobre você.'],
       again: ['Pois não? Já mexeu em tudo ou falta alguma gaveta?', 'Ainda por aqui? Que dedicação. Que inconveniente.', 'Sente-se. As orquídeas não gostam de quem investiga em pé.'],
       ask: [
-        { q: 'Onde a senhora estava?', a: [['neutral', 'Aqui e ali. Uma anfitriã é como um garçom que não recebe gorjeta. Às 22h15 em ponto eu estava no salão, propondo o brinde. Às 22h15.'], ['iris', 'A senhora já disse a hora.'], ['neutral', 'Na minha idade, a gente repete.']], note: 'n_brinde' },
+        { q: 'Onde a senhora estava?', lie: { proofs: ['brinco', 'n_fone', 'joias', 'quadro'], caught: [['nervous', 'Eu… entrei. Um minuto. Às dez e cinco.'], ['iris', 'E o cofre?'], ['sad', 'Aberto. E vazio, detetive. Eu juro pela minha coleção inteira de orquídeas. Eu cheguei depois.']], note: 'n_vazio' }, a: [['neutral', 'Aqui e ali. Uma anfitriã é como um garçom que não recebe gorjeta. Às 22h15 em ponto eu estava no salão, propondo o brinde. Às 22h15.'], ['iris', 'A senhora já disse a hora.'], ['neutral', 'Na minha idade, a gente repete.']], note: 'n_brinde' },
         { q: 'Quem prepara o chá do doutor?', a: [['neutral', 'Severino, há trinta e um anos. Augusto diz que o meu fica “aguado”.'], ['iris', 'E fica?'], ['happy', 'Fica. Dá um trabalho danado fazer aguado daquele jeito.']] },
         { q: 'O que a Estrela significa para a família?', a: [['sad', 'Na seca de 48, quando esta casa quase se foi, todo mundo dizia: “Ao menos temos a Estrela.”'], ['iris', 'E tinham.'], ['neutral', 'É engraçado, detetive. Uma pedra não precisa fazer nada para segurar uma família em pé. Basta ninguém olhar muito de perto.']] },
         { q: 'A senhora esteve na biblioteca.', need: 'presenca', a: [['nervous', 'Entrei para chamar meu marido. Ele roncava. Achei indelicado acordar.'], ['iris', 'O cofre estava aberto?'], ['sad', '…Eu arrumei o que pude. Casa desarrumada dá má impressão à polícia.'], ['iris', 'Arrumou para quem?'], ['suspicious', 'Próxima pergunta, detetive.']] },
@@ -198,9 +211,10 @@ export const CASE = {
 
     otavio: { name: 'Otávio', role: 'O filho boa-vida',
       hello: [['happy', 'Detetive! Champanhe?'], ['iris', 'Estou trabalhando.'], ['happy', 'Então são duas para mim. Alguém nesta casa precisa manter a média.']],
+      hurt: [['sad', 'Magoou. Eu minto o tempo todo, mas desta vez não.'], ['neutral', 'Preciso de uma taça e de um minuto. Nessa ordem.']], closed: ['Ainda magoado. Tente depois da próxima taça.', 'Estou fazendo beiço, detetive. Respeite.'],
       again: ['De novo você! Vou começar a achar que é paixão.', 'Pergunte. Eu sou um livro aberto. Meio molhado, mas aberto.', 'Se for para me prender, espere eu terminar a taça.'],
       ask: [
-        { q: 'Onde você estava às dez?', a: [['happy', 'Aqui, sendo encantador. Tenho testemunhas, se alguma ainda estiver em pé.'], ['iris', 'A noite toda?'], ['nervous', 'Quase toda. Um homem tem o direito de… arejar.']] },
+        { q: 'Onde você estava às dez?', lie: { proofs: ['bloco', 'vale'], caught: [['surprised', 'Onde você… Está bem. Às dez e cinco eu estava no hall, pendurado no telefone.'], ['iris', 'E viu alguma coisa?'], ['suspicious', 'Vi a porta da biblioteca se fechar. Devagarinho. E ficou um perfume de violeta. Não me faça dizer de quem.']], note: 'n_fone' }, a: [['happy', 'No salão, sendo encantador. Tenho testemunhas, se alguma ainda estiver em pé.'], ['iris', 'A noite toda?'], ['nervous', 'Quase toda. Um homem tem o direito de… arejar.']] },
         { q: 'Como foi esse brinde?', a: [['neutral', 'Esquisito. Não estava no programa. Às 22h10 mamãe apareceu branca feito vela, me agarrou pelo braço e mandou parar a música.'], ['iris', 'E mandou tirar uma foto.'], ['suspicious', '“Fique do meu lado e sorria.” Mamãe não me segurava assim desde que eu tentei fugir com o circo. Eu tinha trinta e quatro anos.']], note: 'n_puxao' },
         { q: 'Você se dá bem com seu pai?', a: [['neutral', 'Ele diz que eu tenho “potencial”. Diz isso desde 1923.'], ['iris', 'É um elogio.'], ['sad', 'Aos seis anos, era. Aos quarenta, é um diagnóstico.']] },
         { q: 'Sabe a combinação do cofre?', a: [['happy', 'Eu? Papai muda de assunto quando eu olho para o quadro.'], ['iris', 'Isso não incomoda?'], ['neutral', 'Detetive, eu também não me contaria.']] },
@@ -227,9 +241,10 @@ export const CASE = {
 
     severino: { name: 'Severino', role: 'O mordomo',
       hello: [['neutral', 'Boa noite, detetive. Limpou os pés?'], ['iris', 'Limpei.'], ['neutral', 'Então podemos falar de crime.']],
+      hurt: [['suspicious', 'Detetive, eu posso ser muitas coisas. Impreciso, não.'], ['neutral', 'Com licença. Há uma colher que confia em mim.']], closed: ['No momento, estou lustrando a minha dignidade.', 'Volte mais tarde. E limpe os pés.'],
       again: ['Às ordens, detetive. Só não às ordens demais.', 'Voltou. Deixei a cadeira no lugar de propósito.', 'Se for demorar, eu passo um café. Se não for, também.'],
       ask: [
-        { q: 'Como foi o chá do doutor?', a: [['neutral', 'Servi às 21h30 e levei às 21h40. Camomila, sem açúcar, na xícara de 1909. Como em todas as noites desde 1926.'], ['iris', 'Ele disse alguma coisa?'], ['suspicious', 'Disse “obrigado, Severino, foi um prazer”. Em trinta e um anos, ele sempre parou no “obrigado”.']] },
+        { q: 'Como foi o chá do doutor?', lie: { proofs: ['nota', 'n_hall'], caught: [['nervous', 'A nota do gelo. Naturalmente. Eu mesmo a guardei. Que decepção comigo.'], ['iris', 'O senhor deixou o chá sozinho.'], ['sad', 'Cinco minutos. Em trinta e um anos, foram os únicos. E olhe no que deu.']], note: 'n_bonde' }, a: [['neutral', 'Servi às 21h30 e levei às 21h40. Camomila, sem açúcar, na xícara de 1909. Como em todas as noites desde 1926.'], ['iris', 'Ele disse alguma coisa?'], ['suspicious', 'Disse “obrigado, Severino, foi um prazer”. Em trinta e um anos, ele sempre parou no “obrigado”.']] },
         { q: 'A xícara ficou sozinha?', a: [['nervous', 'Por cinco minutos. Às 21h35 chegou o gelo, e gelo não espera.'], ['iris', 'E quando voltou?'], ['nervous', 'Dona Celeste saía da cozinha com um copo d’água. E, se me permite, com um pão de queijo na outra mão. Ela me fez jurar segredo sobre o pão de queijo.']], note: 'n_porta' },
         { q: 'Quem sabe a combinação do cofre?', a: [['neutral', 'O doutor e Dona Celeste.'], ['iris', 'E o senhor, que tira o pó do quadro?'], ['neutral', 'Eu tiro o pó olhando para o outro lado. É uma técnica.']], note: 'n_cofre' },
         { q: 'O senhor gosta de trabalhar aqui?', a: [['neutral', 'O doutor quer me aposentar no mês que vem. Com relógio de ouro e discurso.'], ['iris', 'O senhor ficou magoado?'], ['sad', 'Detetive, eu tenho sessenta e nove anos e sei onde fica cada colher desta casa. Lá fora, eu não sei onde fica nenhuma.']] },
@@ -270,10 +285,65 @@ export const CASE = {
     salao: [[['otavio', 'Festa boa é assim: todo mundo foi embora e ninguém levou o champanhe.']], [['otavio', 'Trinta taças. Eu contei. Vinte e oito. Vinte e sete.']], [['otavio', 'Se alguém perguntar, eu estou de luto. Pelo bolo.']]],
     cozinha: [[['severino', 'Alguém guardou uma colher de chá com as de sobremesa. O mundo está acabando.']], [['severino', 'Quarenta convidados, trinta e nove guardanapos. Eu vou descobrir quem foi.']], [['severino', 'Não é ronco, é trovão. …Não. É ronco.']]],
     jardim: [[['celeste', 'Não se assuste, minha filha. É só chuva.'], ['celeste', 'Estou falando com a orquídea, detetive.']], [['celeste', 'Setenta anos. E ele inventa de dormir logo hoje.']], [['celeste', 'Polícia na casa e eu sem oferecer nem um cafezinho.']]],
+    jantar: [[['celeste', 'Escrevi cada cartão à mão. Ninguém sentou.']], [['severino', 'O garfo de peixe está do lado errado. Eu sinto daqui.']]],
+    corredor: [[['lia', 'Este espelho me engorda. Vou pôr no jornal.']], [['lia', 'Quem é que risca um espelho sempre no mesmo lugar?']]],
+    quarto: [[['celeste', 'Este quarto já foi mais arrumado. Eu também.']]],
+    biblioteca: [[['barros', 'Doutor, se quiser dar uma pista, ronque duas vezes.']], [['barros', 'O Delegado está me olhando. Eu não fiz nada.']]],
   },
+  // conversa a dois, quando a casa junta duas pessoas no mesmo cômodo
+  duets: [
+    [['lia', 'Titio, sorria.'], ['otavio', 'Estou sorrindo desde 1923.']],
+    [['otavio', 'Lia, você colocaria o seu tio no jornal?'], ['lia', 'Só na página policial ou na de festas. Escolha.']],
+    [['severino', 'A senhora aceita um chá?'], ['celeste', 'Hoje não, Severino. Hoje ninguém quer chá.']],
+    [['otavio', 'Tem alguma coisa doce nesta cozinha?'], ['severino', 'O temperamento do senhor, quando quer dinheiro.']],
+  ],
 
   // ---- onde cada pessoa está ----
   at: { lia: 'hall', barros: 'hall', celeste: 'jardim', otavio: 'salao', severino: 'cozinha', augusto: 'biblioteca' },
+
+  // A casa viva: conforme Íris junta provas, a família muda de lugar. [a partir de quantas provas, { quem: [cômodo, x, z, para onde olha, pose] }]
+  life: [
+    [6, { lia: ['salao', 1.0, 2.35, 100, 'notes'], severino: ['jardim', .30, .30, 78, 'hands'] }],
+    [11, { lia: ['corredor', .75, -.40, 180, 'notes'], barros: ['biblioteca', .25, 1.45, -110, 'hands'], otavio: ['cozinha', -.55, 2.15, 165, 'glass'], celeste: ['jantar', .30, 2.05, 180, 'clasp'], severino: ['cozinha', .30, -.72, 10, 'hands'] }],
+    [17, { celeste: ['quarto', .35, -1.0, 215, 'clasp'], severino: ['jantar', 1.70, 1.85, 180, 'hands'] }],
+  ],
+  // enquanto Íris não está falando com eles, andam um pouco: [x, z, para onde olham, pose]
+  steps: {
+    hall: { lia: [[-2.75, .55, 60, 'notes'], [-2.30, 3.0, 70, 'notes'], [1.70, -1.4, -150, 'notes']], barros: [[1.75, 3.1, -60, 'stand'], [2.30, .35, -80, 'hands']] },
+    salao: { otavio: [[2.35, 1.75, -50, 'glass'], [-1.2, -1.75, 180, 'glass'], [5.1, -.6, 90, 'glass'], [.2, .4, 20, 'glass']], lia: [[1.0, 2.35, 100, 'notes'], [-4.2, .3, 60, 'notes']] },
+    cozinha: { severino: [[.30, -.72, 0, 'hands'], [.95, -1.75, 180, 'hands'], [-1.2, -1.5, 180, 'hands']], otavio: [[-.55, 2.15, 165, 'glass'], [1.4, 2.1, 200, 'glass']] },
+    jardim: { celeste: [[1.35, .55, -40, 'clasp'], [-1.45, -.7, -100, 'clasp'], [.25, -.15, 180, 'clasp']], severino: [[.30, .30, 78, 'hands'], [2.0, 2.0, 200, 'hands']] },
+    jantar: { celeste: [[.30, 2.05, 180, 'clasp'], [-2.6, -2.2, 0, 'clasp'], [2.7, .9, -100, 'clasp']], severino: [[1.70, 1.85, 180, 'hands'], [.6, -2.35, 0, 'hands'], [-2.9, .4, 90, 'hands']] },
+    corredor: { lia: [[.75, -.40, 180, 'notes'], [-3.4, .1, 60, 'notes'], [3.6, .1, -80, 'notes']] },
+    quarto: { celeste: [[.35, -1.0, 215, 'clasp'], [.3, 1.05, 180, 'clasp']] },
+  },
+  // Atrás da porta: [cômodo, a partir de que fase, quem está lá, falas, nota, o que dizem se Íris entra sem escutar]
+  ears: [
+    { room: 'jardim', phase: 1, note: 'n_escuta', lines: [['severino', 'suspicious', 'Se me permite, a senhora devia contar onde esteve.'], ['celeste', 'neutral', 'Eu devia muitas coisas, Severino.'], ['severino', 'nervous', 'E o brinco?'], ['celeste', 'suspicious', 'Que brinco?'], ['severino', 'neutral', 'Exatamente, senhora.']], hush: [['severino', '…e foi assim que eu tirei a mancha do tapete.']] },
+    { room: 'salao', phase: 1, lines: [['lia', 'surprised', 'Doze contos, titio?'], ['otavio', 'nervous', 'Fale baixo! É um investimento.'], ['lia', 'suspicious', 'Em quê?'], ['otavio', 'nervous', 'Em quatro sabores.'], ['lia', 'surprised', 'O quê?'], ['otavio', 'neutral', 'Nada. Não publique.']], hush: [['otavio', 'Falávamos do tempo! Que tempo, hein?']] },
+    { room: 'cozinha', phase: 2, lines: [['otavio', 'neutral', 'Severino, por hipótese. Quanto sorvete cabe na nossa adega?'], ['severino', 'suspicious', 'Por hipótese, nenhum. A chave da adega é minha.'], ['otavio', 'sad', 'Você destrói sonhos com muita educação.'], ['severino', 'neutral', 'Trinta e um anos de prática, senhor.']], hush: [['severino', 'O Sr. Otávio veio ver onde fica a cozinha.']] },
+    { room: 'biblioteca', phase: 2, note: 'n_ronco', snore: true, lines: [['barros', 'neutral', 'Cá entre nós, doutor: eu não faço a menor ideia.'], ['barros', 'happy', 'Mas o bolo está bonito. Será que guardaram um pedaço para o senhor?'], ['', '', 'O ronco para.'], ['barros', 'suspicious', '…Doutor?'], ['barros', 'neutral', 'Não, não guardaram.'], ['', '', 'O ronco volta, um pouco mais triste.']], hush: [['barros', 'Eu não estava conversando com ele. Estava interrogando.']] },
+  ],
+  // o que cada um diz quando a luz cai
+  dark: { lia: 'Isto é um presente para o jornal.', barros: 'Eu não estou com medo. Estou parado por estratégia.', celeste: 'Ninguém se mexe. Tem vaso no chão.', otavio: 'Se alguma coisa sumir agora, eu quero testemunhas.', severino: 'O quadro de luz fica na adega, detetive. Eu iria, mas alguém precisa segurar a prataria.' },
+
+  // A noite: a linha do tempo que Íris monta na caderneta e depois vê acontecer. know = o que ela precisa ter para saber que algo houve
+  night: {
+    lead: 'Quem estava onde? Complete a noite com o que descobriu. Depois feche os olhos e veja se a cena se sustenta.',
+    rows: [
+      { h: '21h35', what: 'Assina o recibo do gelo', know: ['nota'], who: 'severino', room: 'cozinha', pose: 'hands', text: 'Às nove e trinta e cinco, uma barra de gelo entrou por uma porta, e a atenção de Severino saiu pela outra.' },
+      { h: '21h45', what: 'Vai ver a chuva, assobiando', know: ['n_hall', 'n_sapato'], who: 'augusto', room: 'jardim', pose: 'stand', text: 'Às nove e quarenta e cinco, o aniversariante foi ver a chuva. Assobiava. Ninguém perguntou por quê.' },
+      { h: '22h00', what: 'Briga com um tripé', know: ['n_lia', 'foto'], who: 'lia', room: 'salao', pose: 'notes', text: 'Às dez em ponto, o relógio bateu, e Lia perdeu o primeiro assalto para um tripé.' },
+      { h: '22h05', what: 'Cochicha ao telefone', know: ['bloco', 'n_fone'], who: 'otavio', room: 'hall', pose: 'stand', text: 'Às dez e cinco, Otávio pediu mais prazo, e uma porta se fechou devagarinho às costas dele.' },
+      { h: '22h05', what: 'Perde uma coisa e não percebe', know: ['brinco', 'n_vazio'], who: 'celeste', room: 'biblioteca', pose: 'clasp', text: 'Do outro lado da mesma porta, uma pérola caiu no tapete. Não fez barulho nenhum.' },
+      { h: '22h15', what: 'Pede um brinde fora do programa', know: ['foto', 'n_brinde', 'n_puxao'], who: 'celeste', room: 'salao', pose: 'toast', text: 'E, às dez e quinze, todos sorriram para a fotografia. Um sorriso custou mais que os outros.' },
+    ],
+    rooms: ['hall', 'salao', 'biblioteca', 'cozinha', 'jardim', 'quarto'], who: ['augusto', 'celeste', 'otavio', 'lia', 'severino'],
+    // onde a pessoa fica em cada cômodo: x, z, para onde olha
+    marks: { hall: [2.55, -.10, 20], salao: [-1.0, .9, 25], biblioteca: [2.55, .35, -30], cozinha: [.30, -.72, 10], jardim: [-1.2, -.2, 40], quarto: [.3, -.3, 10] },
+    wrong: 'Não. A cena não se sustenta. Alguém está no lugar errado, ou no lugar de outra pessoa.',
+    done: ['A noite inteira', 'Lado a lado, as cenas deixam um buraco. Todos na casa sabem dizer onde os outros estavam, menos um. De uma pessoa ninguém disse nada depois das dez, porque ninguém achou que precisava perguntar.'],
+  },
 
   // ---- detalhes para olhar, sem valor de prova; o terceiro texto aparece quando alguém mexe ----
   looks: {
@@ -293,7 +363,7 @@ export const CASE = {
     espelho_riscado: ['Espelho do corredor', 'No canto de baixo, uns risquinhos finos e paralelos, todos do mesmo tamanho. Não foi gato, não foi acidente e não é de hoje. Alguém ficou aqui, tentando a mesma coisa várias vezes.'],
     banheira: ['Banheira', 'Pés de leão e torneira de latão. A casa inteira diz que toma banho rápido. A tábua com livro e sabonete diz outra coisa.'],
     barril: ['Barril', '“Valadares, 1922.” Vinho da casa. Otávio jura que ajudou a fazer. Severino jura que ele ajudou a acabar.'],
-    chave: ['Quadro de luz', 'Chave de faca, do tempo em que eletricidade se ligava com coragem. Com uma chuva destas, é bom saber onde fica.'],
+    chave: ['Quadro de luz', 'Chave de faca, do tempo em que eletricidade se ligava com coragem. Com uma chuva destas, é bom saber onde fica.', 'A chave desce com um estalo, e a casa inteira acende. Lá em cima, alguém arrasta um pé, bem depressa. Depois, silêncio.', 'O raio jogou a chave para cima, e a casa apagou junto. Ela parece esperar uma mão com pouco juízo.'],
     mala: ['Mala antiga', 'Couro gasto e poeira de décadas, menos no fecho. Alguém ainda a abre de vez em quando.', 'Uma foto de dois meninos de gravata, abraçados. Embaixo, a lápis: “Augusto e V., 1899.” Quem escondeu isto na adega não queria esquecer. Só não queria que perguntassem.'],
     chafariz: ['Chafariz', 'Ligado, debaixo de um temporal. É a família Valadares em forma de água.'],
     coreto: ['Coreto', 'A banda ia tocar aqui. Com a chuva, foi tocar lá dentro, e as partituras ficaram. Uma delas está assinada: “Para Celeste. Desafinem com carinho. A.”'],

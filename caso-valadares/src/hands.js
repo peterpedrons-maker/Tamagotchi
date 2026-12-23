@@ -2,13 +2,14 @@
 // how each thing is moved, what it sounds like on the way and at the end
 const LOOSE = {
   quadro: ['swing', 'arrasta', 'bate'], retrato_familia: ['swing', 'arrasta', 'bate'], casamento: ['swing', 'arrasta', 'bate'], relogio: ['swing', 'range', 'vidro'], cama: ['swing', 'pano', 'pano'],
+  chave: ['swing', 'range', 'lata'],
   gaveta: ['pull', 'arrasta', 'gaveta'], joias: ['lift', 'range', 'caixa'], mala: ['lift', 'range', 'caixa'], sonifero: ['lift', 'lata', 'lata'], vaso: ['dig', 'terra', 'perola'], globo: ['spin', 'range', ''],
 }, REACH = { swing: 165, pull: 120, lift: 110, dig: 950 };
 
 /** X: shared context. frame(view): puts the camera on the close-up again. opened(id): something came loose for good. */
 export function createHands(X, { aim, opened }) {
   const { S } = X; let id = null, spot = null, lean = [0, 0], g = null, spin = 0, n = 0, disc = false, purr = 0;
-  const loose = () => LOOSE[id] && (LOOSE[id][0] === 'spin' || !X.G.done[id]) ? LOOSE[id] : null;
+  const loose = () => LOOSE[id] && (id !== 'chave' || X.G.dark === 1) && (LOOSE[id][0] === 'spin' || !X.G.done[id]) ? LOOSE[id] : null;
   const on = (x, y, pad = 14) => { const b = loose() && X.W.partBox(id); return b && x > b.x0 - pad && x < b.x1 + pad && y > b.y0 - pad && y < b.y1 + pad; };
   function done() { const q = LOOSE[id]; g = null; X.G.done[id] = 1; X.save(); X.W.act(id); S.fx(q[2], { v: 1 }); opened(id); }
   function toy(x, y) {

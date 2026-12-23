@@ -46,7 +46,7 @@ export function createSound() {
 
   // ---------- music ----------
   const pile = {}; // which record is next in each scene, and where the last one stopped
-  function music(name, t = 1.8) { if (name === scene) return; const D = deck; deck = null; if (D) { if (pile[scene]) pile[scene].at = D.s ? (ac.currentTime - D.t0) : 0; if (D.s) { ramp(D.g.gain, 0, t); try { D.s.stop(ac.currentTime + t + .1); } catch { /* already over */ } } } scene = name; if (ac && name) spin(t * .8); }
+  function music(name, t = 1.8) { if (S.still && name !== 'acusacao') name = null; if (name === scene) return; const D = deck; deck = null; if (D) { if (pile[scene]) pile[scene].at = D.s ? (ac.currentTime - D.t0) : 0; if (D.s) { ramp(D.g.gain, 0, t); try { D.s.stop(ac.currentTime + t + .1); } catch { /* already over */ } } } scene = name; if (ac && name) spin(t * .8); }
   function spin(t) {
     const name = scene, L = RECORDS[name], P = pile[name] ||= { i: 0, at: 0 }, song_ = L[P.i % L.length], D = deck = { name: song_ };
     load('m_' + song_).then(b => { if (deck !== D) return; const s = D.s = ac.createBufferSource(), g = D.g = ac.createGain(), from = P.at < b.duration - 12 ? P.at : 0; P.at = 0; s.buffer = b; s.connect(g).connect(soft); g.gain.setValueAtTime(from || t > 1 ? 0 : 1, ac.currentTime); g.gain.linearRampToValueAtTime(1, ac.currentTime + Math.max(.03, t)); s.start(0, from); D.t0 = ac.currentTime - from; s.onended = () => { if (deck !== D) return; P.i++; D.s = null; D.next = ac.currentTime + (PAUSE[name] ?? 12 + Math.random() * 14); }; for (const k of [...bufs.keys()]) if (k.startsWith('m_') && k !== 'm_' + song_) bufs.delete(k); }).catch(() => { if (deck === D) D.next = ac.currentTime + 20; });
@@ -73,6 +73,7 @@ export function createSound() {
   function room(name, now) { place = name; const P = PLACE[name] || PLACE.hall; if (!ac) return; const t = now ? .8 : 1.6; music(P.tune, t); loop('chuva', P.rain * 1.4, t); ramp(rainF.frequency, P.open, t); for (const k of ['calha', 'fogo', 'fonte']) loop(k, P[k] || 0, t); loop('ronrom', 0, .4); }
   const levels = t => { if (ac) { ramp(out.gain, on ? vol[1] : 0, t); ramp(song.gain, level(), t); ramp(voice.gain, on ? vol[2] : 0, t); } };
   const S = {
+    /** the lights are out: no gramophone, only the rain */ still: false,
     start, fx, music, tick, loop, duck, speak, shut, mouth,
     /** get these voices ready */
     cast(...L) { if (ac && on && vol[2]) for (const n of L.slice(0, 2)) { keep.add(n); if (keep.size > 2) keep.delete(keep.values().next().value); reel(n).catch(() => 0); } },

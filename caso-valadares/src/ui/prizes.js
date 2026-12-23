@@ -11,6 +11,7 @@ export function createPrizes(X) {
     ['digital', 'print', 'Mão na massa', 'Ache 8 detalhes examinando os itens na mão.', G => G.found.length >= 8], ['lupa', 'star', 'Olho de lupa', 'Ache todos os detalhes dos itens.', G => X.bag && G.found.length >= X.bag.total],
     ['ponto', 'needle', 'Primeiro ponto', 'Costure uma conclusão no casaco.', G => G.ded.length > 0], ['costura', 'scissors', 'Alta-costura', 'Costure todas as conclusões.', G => G.ded.length >= deds],
     ['gato', 'cat', 'Com todo o respeito', 'Cumprimente o Delegado.', G => G.looked.includes('gato')], ['curiosa', 'house', 'Curiosidade de ofício', 'Olhe tudo o que há para olhar na casa.', G => Object.keys(C.looks).every(k => G.looked.includes(k))],
+    ['mentira', 'mask', 'Nariz comprido', 'Pegue alguém na mentira.', G => Object.keys(G.caught || {}).length > 0], ['porta', 'ear', 'Ouvido de ouro', 'Escute uma conversa atrás da porta.', G => (G.heard || []).length > 0], ['luz', 'bulb', 'Haja luz', 'Religue a casa no meio da tempestade.', G => G.dark === 2], ['noite', 'clock', 'A noite inteira', 'Reconstitua a noite do crime, cena por cena.', G => Object.values(G.night || {}).filter(s => s.ok).length >= C.night.rows.length],
     ['caso', 'folder', 'Caso encerrado', 'Resolva o Capítulo 1.', G => G.solved > 0], ['lince', 'medal', 'Sem um erro', 'Resolva o caso com três estrelas.', G => G.solved === 3], ['cafe', 'clock', 'Antes do café', 'Resolva o caso em menos de 40 minutos.', G => G.solved > 0 && G.time < 2400],
   ];
   let has = read(), queue = [], showing = false;

@@ -13,6 +13,7 @@ POSES.awake = { ...POSES.sleep, seat: { ...POSES.sleep.seat, lean: -.20, head: [
 POSES.hang = { at: [.215, .84, .07], hand: [.05, -1, .15], palm: [-.9, 0, -.2], curl: .4, thumb: .2 };
 POSES.edge = { at: [.085, 1.02, .205], hand: [-.92, .22, .10], palm: [-.10, .05, -1], curl: .92, thumb: .8 }; // `at` is the edge itself; the wrist rides outside the cloth
 POSES.hip = { at: [.235, .985, .045], hand: [-.42, -.48, .77], palm: [-.88, .12, -.42], curl: .42, thumb: .2, pole: [.96, .02, -.28] };
+POSES.lamp = { R: { at: [.17, 1.10, .29], hand: [-.10, .06, .99], palm: [-.95, .10, .05], curl: 1.0, thumb: .95, lift: 1.6 }, L: { at: [.225, .90, .065], hand: [-.15, -.85, .4], palm: [-.9, .1, -.3], curl: .45 } };
 // putting a find away: held up to look at, slipped inside the coat, and a pat on the cloth outside
 POSES.show = { at: [.055, 1.165, .275], hand: [-.55, .52, .55], palm: [-.45, .45, -.78], curl: .52, thumb: .7, pole: [.70, -.62, -.36] };
 POSES.tuck = { at: [-.070, 1.105, .268], hand: [-.88, -.02, -.40], palm: [-.30, .20, -.93], curl: .30, thumb: .4, pole: [.66, -.60, -.10] };

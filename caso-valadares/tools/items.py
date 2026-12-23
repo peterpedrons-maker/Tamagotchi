@@ -95,6 +95,11 @@ def nota(S): m, e = leafs(S, 'nota', .19, .25, .05, (), ear=.10, seed=4)
 def fotoid(S): m, e = leafs(S, 'foto', .20, .24, .035, thick=.003, seed=2); card_edge(S, m, e)
 def local(S): m, e = leafs(S, 'f_relogio', .22, .25, .03, thick=.003, seed=7); card_edge(S, m, e)
 
+def pratinho(S):
+    S.add('china', lathe([(0, 0), (.052, 0), (.060, .004), (.088, .013), (.090, .0155), (.086, .0150), (.058, .0068), (0, .0060)], 56), 1.05); S.add('gold', tube(ring(.0885, .0156), .0010, 6, caps=False)); g = np.random.default_rng(12)
+    w = [ball(g.uniform(.0016, .0046), 1).t(g.normal(-.012, .020), .0085, g.normal(.004, .018)) for _ in range(46)]; S.many('soil', w[:26], [1.9] * 26); S.many('ivory', w[26:], [1.3] * 20); S.add('ivory', cushion(.030, .008, .012, 2.4, 12).t(-.020, .010, -.022, ry=30), 1.35)
+    P = lambda m: m.t(ry=-34).t(.018, .0125, .006); S.add('metal', P(tube(curve([[0, .004, .090], [0, .006, .040], [0, .001, .004], [0, .0015, -.012]], 16), [.0032] * 3 + [.0024] * 10 + [.0030] * 3, 8)), 1.15); S.add('metal', P(box(.017, .0016, .016, .0006).t(0, .0008, -.020)), 1.15); S.many('metal', [P(tube([[q, .0016, -.026], [q, .0030, -.052]], [.0012, .0007], 6)) for q in (-.0066, -.0022, .0022, .0066)], [1.15] * 4)
+    e = P(M([[0, .010, .062]], [[0, 0, 0]])).v[0]; S.mark('garfo', P(M([[0, .003, -.044]], [[0, 0, 0]])).v[0], (0, 1, 0)); S.mark('migalhas', (-.022, .012, .008), (0, 1, .1)); S.mark('digital', e, (0, 1, .15))
 def gravata(S):
     f = lambda sg, l, z, tw: extrude(np.array([(-.016, .09), (.016, .09), (.040, -l + .045), (0, -l), (-.040, -l + .045)])[::-1], .005).t(rz=sg * tw).t(sg * .012, 0, z)
     A, B = f(1, .20, .004, 5), f(-1, .15, -.006, -4); S.add('dye', A, 2.42); S.add('dye', B, 2.36); S.add('dye', tube(curve([[-.012, .088, -.006], [-.010, .104, -.001], [.006, .106, .003], [.013, .088, .006]], 12), .013, 10), 2.40)
@@ -106,6 +111,6 @@ def gravata(S):
 
 def itens():
     R = Set(); R.moon((0, -1, 0), 0.)
-    for id, fn, k in (('xicara', xicara, 1.), ('brinco', brinco, .95), ('luvas', luvas, 1.05), ('joia', joia, .95), ('joias', joias, 1.), ('sonifero', sonifero, .95), ('bloco', bloco, 1.), ('nota', nota, 1.), ('foto', fotoid, 1.), ('local', local, 1.), ('gravata', gravata, 1.05), ('mata', lambda S: leafs(S, 'mata', .21, .145, .10, (), seed=8), 1.),
+    for id, fn, k in (('xicara', xicara, 1.), ('brinco', brinco, .95), ('luvas', luvas, 1.05), ('joia', joia, .95), ('joias', joias, 1.), ('sonifero', sonifero, .95), ('bloco', bloco, 1.), ('nota', nota, 1.), ('foto', fotoid, 1.), ('local', local, 1.), ('gravata', gravata, 1.05), ('pratinho', pratinho, 1.), ('mata', lambda S: leafs(S, 'mata', .21, .145, .10, (), seed=8), 1.),
                       ('carta', lambda S: leafs(S, 'carta', .15, .20, .06, (-.17, .17), seed=1), 1.), ('metade', lambda S: leafs(S, 'metade', .15, .20, .08, (-.17, .17), seed=3), 1.), ('vale', lambda S: leafs(S, 'vale', .19, .125, .10, (0.,), seed=5), 1.), ('recibo', lambda S: leafs(S, 'recibo', .20, .15, .05, (0.,), ear=.08, seed=6), 1.)): R.item(id, fn, k)
     return R

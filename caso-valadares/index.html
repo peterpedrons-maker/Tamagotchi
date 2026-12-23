@@ -100,6 +100,16 @@ img{display:block;-webkit-user-select:none;user-select:none}
 .mk span{position:absolute;bottom:47px;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 15px/1.2 var(--display);border:5px solid transparent;border-image:var(--f-thin) 17/5px stretch;background:#f1e7d0;background-clip:padding-box;color:var(--ink);padding:1px 8px;opacity:0;transition:opacity .15s;pointer-events:none}
 .mk.near span,.mk:hover span,.mk:focus-visible span{opacity:1}
 #ping{position:absolute;left:0;top:0;width:26px;height:14px;margin:-7px -13px;border:2px solid #f1e7d0;border-radius:50%;pointer-events:none;opacity:0}
+/* a line heard behind a door, or told over a remembered scene */
+#cap{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 20px);width:max-content;max-width:min(620px,calc(100% - 40px));padding:12px 20px 13px;background:#f1e7d0;color:var(--ink);border:6px solid transparent;border-image:var(--f-ink) 17/6px stretch;background-clip:padding-box;font-size:18px;line-height:1.35;text-align:center;text-wrap:balance;cursor:pointer}#cap b{display:block;font:600 15px/1.2 var(--display);color:var(--red);margin-bottom:2px}#cap.tale{font-style:italic}
+#capStop{position:absolute;z-index:6;right:calc(env(safe-area-inset-right) + 16px);top:calc(env(safe-area-inset-top) + 16px)}
+.mk.ear i{background-image:var(--d-red)}.mk.ear i .ic{animation:prick 1.8s ease-in-out infinite}@keyframes prick{0%,70%,100%{transform:none}80%{transform:rotate(-9deg) scale(1.08)}90%{transform:rotate(7deg)}}
+#panel .mini .nm{color:var(--ink)}#panel .opts .btn.liar{color:var(--red);font-style:italic}
+/* the page of the night */
+.hora{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;padding-bottom:16px;border-bottom:1.5px solid rgba(23,18,15,.4)}.hora .h{font:600 19px/1.3 var(--display);color:var(--red)}.hora.off{opacity:.62}.hora.ok .h{color:var(--ink)}.hora p{margin:0 0 8px}.hora.off p{margin:0}
+.duo2{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.pick{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:3px 13px 3px 4px;background:#fffaf0;color:var(--ink);border:0;box-shadow:0 0 0 1.5px var(--ink);font:600 15px/1.15 var(--display);text-align:left;cursor:pointer}.pick img{width:40px;height:40px;object-fit:cover}.pick .ic{width:26px;height:26px;margin-left:6px}.pick.none{background:none;box-shadow:inset 0 0 0 1.5px rgba(23,18,15,.45)}.pick.on{box-shadow:0 0 0 2.5px var(--red)}.pick:disabled{cursor:default;color:var(--ink);opacity:1}.certo{width:34px;height:34px}.certo .ic{width:34px;height:34px}
+.choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px;margin-top:11px;padding:10px;background:rgba(23,18,15,.07)}.hora .erro{color:var(--red);font-weight:600;margin:9px 0 0}
+@media (prefers-reduced-motion:reduce){.mk.ear i .ic{animation:none}}
 /* dialogue */
 #panel{position:absolute;left:0;right:0;margin-inline:auto;bottom:calc(env(safe-area-inset-bottom) + 15px);width:min(700px,calc(100% - 30px));padding:20px 12px 8px}
 #panel .plate{position:absolute;z-index:2;left:8px;top:-7px;transform:translateY(-55%) rotate(-1deg);max-width:calc(100% - 20px);padding:2px 12px 3px;font-size:19px;line-height:1.15;border:6px solid transparent;border-image:var(--f-ink) 17/6px stretch;background:var(--ink);background-clip:padding-box;color:#fdf3dc}.plate small{font-size:14px;font-weight:500;margin-left:9px;display:inline-block;color:#d8c7a2}
@@ -247,7 +257,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;heigh
   <section id="news" class="screen" hidden aria-label="Fim do capítulo"></section>
   <section id="card" hidden></section>
   <section id="turn" hidden role="dialog" aria-label="Vire o celular"><div class="in"><i class="phone"><b></b></i><h2>Vire o celular</h2><p>O casarão é largo. Se a tela não girar, desligue a trava de rotação do aparelho.</p><button id="turnStay" class="btn" type="button"><span>Jogar em pé mesmo</span></button></div></section>
-  <div id="notice" hidden role="status"></div><div id="toast" hidden role="status"></div><div id="prize" hidden role="status"></div>
+  <div id="cap" hidden role="status"></div><button id="capStop" class="btn half" type="button" hidden data-ic="close"><span>Afastar-se</span></button><div id="notice" hidden role="status"></div><div id="toast" hidden role="status"></div><div id="prize" hidden role="status"></div>
   <div id="modal" hidden role="dialog" aria-modal="true"></div>
   <div id="load"><div class="in"><span class="emb"></span><h2>Pocketful of Lies</h2><i class="bar"><b></b></i><p>Acendendo as luzes do casarão…</p></div></div>
   <div id="err" hidden></div>

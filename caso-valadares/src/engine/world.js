@@ -12,7 +12,7 @@ const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), D2R 
 export function createWorld(canvas, calm) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setClearColor(0, 0);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .04, 90), coarse = matchMedia('(pointer: coarse)').matches;
-  const shared = { time: { value: 0 }, flash: { value: 0 }, camPos: { value: camera.position }, cut: { value: new THREE.Vector4() }, torch: { value: new THREE.Vector4() }, dot: { value: .001 }, /* one drawn dot, at one metre */ wind: { value: new THREE.Vector4() }, /* x, z: draught; w: restless air */ brush: { value: new THREE.Vector4() }, reflect: REFLECT() };
+  const shared = { time: { value: 0 }, flash: { value: 0 }, camPos: { value: camera.position }, cut: { value: new THREE.Vector4() }, torch: { value: new THREE.Vector4() }, power: { value: 1 }, ghost: { value: 0 }, beamP: { value: new THREE.Vector4() }, beamD: { value: new THREE.Vector3(0, 0, 1) }, dot: { value: .001 }, /* one drawn dot, at one metre */ wind: { value: new THREE.Vector4() }, /* x, z: draught; w: restless air */ brush: { value: new THREE.Vector4() }, reflect: REFLECT() };
   const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048); sun.shadow.bias = -.0008; sun.shadow.normalBias = .010; sun.shadow.radius = 3; Object.assign(sun.shadow.camera, { left: -2.3, right: 2.3, top: 2.3, bottom: -2.3, near: .3, far: 11 }); scene.add(sun, sun.target);
   const ink = createInk(renderer), cam = createCamera(camera), rooms = {}, actors = {}, W = { renderer, scene, camera, shared, ink, cam, actors, rooms, room: null, people: [], player: null, mode: 'walk', path: [], input: { x: 0, y: 0, run: false }, onStep: null, onThunder: null, onDoor: null, coarse }; W.reflect = createReflect(W);
 
@@ -29,7 +29,8 @@ export function createWorld(canvas, calm) {
 
   // ---------- movable parts ----------
   // [node, position|rotation, axis, how far, delay, seconds]. What has no delay follows the hand; the rest plays once it is done.
-  const PARTS = {
+  const LEVER = 2.33, PARTS = {
+    chave: [['chave_geral', 'rotation', 'z', -LEVER, 0, .3]],
     quadro: [['quadro', 'rotation', 'y', -2.0, 0, 1.5], ['cofre_porta', 'rotation', 'y', -1.35, .9, 1.4]], relogio: [['relogio_porta', 'rotation', 'y', -1.75, 0, 1.4]],
     vaso: [['terra', 'position', 'y', -.055, 0, 1.0], ['joia', 'position', 'y', .115, .6, 1.6], ['joia', 'rotation', 'y', 5.2, .6, 2.4]], joias: [['caixa_tampa', 'rotation', 'z', -1.75, 0, 1.2]],
     gaveta: [['gaveta', 'position', 'z', -.30, 0, 1.2]], sonifero: [['tampa', 'position', 'y', .075, 0, .8], ['tampa', 'position', 'x', -.085, .5, .8], ['tampa', 'rotation', 'z', .55, .5, .8]],
@@ -39,6 +40,10 @@ export function createWorld(canvas, calm) {
   const base = (o, k, x) => (o.userData.base ||= { position: o.position.clone(), rotation: o.rotation.clone() })[k][x], piece = id => PARTS[id] && W.room.nodes[PARTS[id][0][0]];
   W.act = (id, now) => { const R = W.room; for (const [n, k, x, v, d, t] of PARTS[id] || []) { const o = R.nodes[n]; if (!o) continue; const b = base(o, k, x); if (now) o[k][x] = b + v; else tweens.push({ o, k, x, a: o[k][x], b: b + v, t: -d, d: t }); } if (id === 'vaso') R.nodes.joia && (R.nodes.joia.visible = true); };
   /** Moves a part by hand: 0 = as found, 1 = all the way. */
+  /** The knife switch in the cellar: thrown up while the lights are out. */
+  W.fuse = (off, done) => { const o = W.room?.nodes.chave_geral; if (!o) return; base(o, 'rotation', 'z'); const b = o.userData.base.rotation; b.z = off || done ? LEVER : 0; o.rotation.z = off ? LEVER : 0; };
+  /** A remembered scene: one brown picture, and the people in it only shadows. */
+  W.memory = on => { shared.ghost.value = on ? 1 : 0; ink.mat.uniforms.sepia.value = on ? 1 : 0; for (const p of W.people) { p.actor.gone = undefined; p.actor.fig.own.dim.value = on ? .10 : 1; } }; W.vanish = a => { a.gone = 0; };
   W.setPart = (id, u) => { for (const [n, k, x, v, d] of byHand(id)) { const o = W.room.nodes[n]; if (o) o[k][x] = base(o, k, x) + v * clamp((u - d * .6) / (1 - d * .6), 0, 1); } };
   /** Lets go: the part falls back to where it was. */
   W.dropPart = (id, u) => { for (const [n, k, x] of byHand(id)) { const o = W.room.nodes[n]; if (o) tweens.push({ o, k, x, a: o[k][x], b: base(o, k, x), t: 0, d: .18 + .4 * u }); } };
@@ -50,16 +55,16 @@ export function createWorld(canvas, calm) {
   W.partWay = id => { const a = W.partBox(id); if (!a) return [0, -1]; W.setPart(id, .55); const b = W.partBox(id); W.setPart(id, 0); const x = b.x - a.x, y = b.y - a.y, l = Math.hypot(x, y); return l < 4 ? [0, 1] : [x / l, y / l]; };
   W.resetParts = () => { tweens.length = 0; for (const r of Object.values(W.loaded)) for (const o of Object.values(r.nodes)) { const b = o.userData.base; if (b) { o.position.copy(b.position); o.rotation.copy(b.rotation); } } }; W.loaded = {};
   // evidence already in the bag is gone from the room
-  const TAKE = { xicara: ['item_xicara'], carta: ['tex_carta'], brinco: ['item_brinco'], foto: ['tex_foto'], vale: ['tex_vale'], bloco: ['item_bloco', 'tex_bloco'], nota: ['tex_nota'], luvas: ['item_luvas'], joias: ['item_joias', 'caixa_tampa'], sonifero: ['item_sonifero', 'tampa'], vaso: ['joia'], gaveta: ['tex_recibo@gaveta'], mata: ['item_mata'], gravata: ['item_gravata'] };
+  const TAKE = { xicara: ['item_xicara'], carta: ['tex_carta'], brinco: ['item_brinco'], foto: ['tex_foto'], vale: ['tex_vale'], bloco: ['item_bloco', 'tex_bloco'], nota: ['tex_nota'], luvas: ['item_luvas'], joias: ['item_joias', 'caixa_tampa'], sonifero: ['item_sonifero', 'tampa'], vaso: ['joia'], gaveta: ['tex_recibo@gaveta'], mata: ['item_mata'], gravata: ['item_gravata'], pratinho: ['item_pratinho'] };
   W.takeable = id => !!TAKE[id]; W.taken = ids => { for (const [id, L] of Object.entries(TAKE)) for (const n of L) { const o = W.room?.nodes[n]; if (o) o.visible = !ids.includes(id); } };
 
   // ---------- entering a room ----------
   let doorArmed = false; const tmp = new V3(), tmp2 = new V3();
-  W.enter = async (name, { from = null, at = null, stage = null, done = {} } = {}) => {
-    const R = await W.getRoom(name), cast = stage || R.META.people.filter(p => p.id !== 'iris'); let n = 1; const all = cast.length + 2, got = a => { W.onLoad?.(++n / all); return a; }; W.onLoad?.(1 / all); const people = await Promise.all(cast.map(async p => ({ ...p, actor: got(await W.getActor(p.id)) }))), me = got(await W.getActor('iris')); if (R.nodes.guarda_chuva) R.nodes.guarda_chuva.visible = false;
+  W.enter = async (name, { from = null, at = null, stage = null, done = {}, cast: who = null } = {}) => {
+    const R = await W.getRoom(name), cast = stage || who || R.META.people.filter(p => p.id !== 'iris'); let n = 1; const all = cast.length + 2, got = a => { W.onLoad?.(++n / all); return a; }; W.onLoad?.(1 / all); const people = await Promise.all(cast.map(async p => ({ ...p, at: [...p.at], actor: got(await W.getActor(p.id)) }))), me = got(await W.getActor('iris')); if (R.nodes.guarda_chuva) R.nodes.guarda_chuva.visible = false;
     if (W.room) W.room.group.visible = false; for (const p of W.people) p.actor.root.visible = false; W.room = R; W.loaded[name] = R; R.group.visible = true; W.people = people; W.player = me; W.path = []; doorArmed = false; if (R.nodes.joia) R.nodes.joia.visible = !!done.vaso;
     for (const id of Object.keys(PARTS)) if (done[id]) W.act(id, true);
-    for (const p of people) { p.actor.setPose(p.pose); p.actor.place(p.at[0], 0, p.at[2], p.yaw * D2R); p.actor.speed = 0; p.actor.root.visible = true; p.actor.light(R.META.lights, 0); p.actor.mo.express(p.expr || (p.pose === 'sleep' ? 'sleep' : 'neutral')); }
+    for (const p of people) { p.actor.gone = undefined; p.actor.setPose(p.pose); p.actor.place(p.at[0], 0, p.at[2], p.yaw * D2R); p.actor.speed = 0; p.actor.root.visible = true; p.actor.light(R.META.lights, 0); p.actor.mo.express(p.expr || (p.pose === 'sleep' ? 'sleep' : 'neutral')); }
     const d = R.META.doors.find(d => d.to === from); let x = 0, z = 0, yaw = Math.PI; if (at) [x, z, yaw] = at; else if (d) { yaw = d.yaw * D2R; x = d.at[0] + Math.sin(yaw) * 1.55; z = d.at[2] + Math.cos(yaw) * 1.55; } if (R.nav) { R.nav.bodies = people.map(p => { const y = p.yaw * D2R, o = p.pose === 'sleep' ? .50 : 0; return [p.at[0] + Math.sin(y) * o, p.at[2] + Math.cos(y) * o, PERSON]; }); if (R.nav.room(x, z) < BODY) { const f = nearestFree(R.nav, x, z); if (f) [x, z] = R.nav.xz(...f); } } shared.brush.value.set(x, z, 0, 0); touch = null; stuck = 0;
     me.setPose('stand'); me.speed = 0; me.place(x, 0, z, yaw); me.light(R.META.lights, 0); me.root.visible = true; cam.s.yaw = yaw + Math.PI + .28; cam.s.pitch = .20; cam.s.want = cam.s.dist = vw < vh ? 3.0 : 2.8; ink.mat.uniforms.rainy.value = name === 'fachada' ? 1 : 0; shared.wind.value.set(...(name === 'fachada' ? [2.6, 0, .9, 1.1] : name === 'jardim' ? [.55, 0, .3, .32] : [.22, 0, .12, .16])); W.mode = 'walk'; cam.walk();
     for (let i = 0; i < 3; i++) for (const a of [me, ...people.map(p => p.actor)]) a.update(1 / 60, null); cam.update(1, me.root.position, R.META.size, vw, vh, name !== 'fachada', R.META.solids); cam.snap();
@@ -96,6 +101,19 @@ export function createWorld(canvas, calm) {
     if (W.mode === 'walk') { let near = null; for (const D of W.room.META.doors) { const y = D.yaw * D2R, q = Math.hypot(p.x - D.at[0] + Math.sin(y) * .30, p.z - D.at[2] + Math.cos(y) * .30); if (q < .50) near = D; } if (!near) doorArmed = true; else if (doorArmed && a.speed > .2 && !W.path.length) { doorArmed = false; W.onDoor?.(near.to); } }
   }
 
+  // ---------- the family on the move ----------
+  /** Someone walks to a point of the room and settles there. */
+  W.stroll = (p, x, z, yaw, pose, then) => { const i = W.people.indexOf(p), nav = W.room.nav, b = nav.bodies[i]; if (!b) return false; const r = b[2]; b[2] = -9; const L = route(nav, [p.at[0], p.at[2]], [x, z]); b[2] = r; if (!L.length) return false; p.walk = { L, yaw, pose, then }; p.actor.setPose('stand'); return true; };
+  W.halt = p => { if (!p.walk) return; const w = p.walk; p.walk = null; p.actor.speed = 0; p.actor.setPose(w.pose); p.pose = w.pose; p.yaw = p.actor.heading / D2R; };
+  function folk(dt) {
+    W.people.forEach((p, i) => {
+      const a = p.actor, w = p.walk; if (p.face != null) { a.heading += wrap(p.face - a.heading) * (1 - Math.exp(-dt * 5)); if (Math.abs(wrap(p.face - a.heading)) < .02) { p.yaw = p.face / D2R; p.face = null; } } if (!w) return; const q = a.root.position, [tx, tz] = w.L[0], dx = tx - q.x, dz = tz - q.z, d = Math.hypot(dx, dz), me = W.player.root.position; let top = Math.min(1.15, .30 + (w.L.length > 1 ? 9 : d) * 1.9);
+      if (W.mode !== 'walk') top = 0; for (const o of [me, ...W.people.filter(o => o !== p).map(o => o.actor.root.position)]) { const ex = o.x - q.x, ez = o.z - q.z, l = Math.hypot(ex, ez); if (l < .85 && (ex * dx + ez * dz) / (l * d + 1e-4) > .3) top = 0; }
+      if (d < (w.L.length > 1 ? .15 : .06)) { w.L.shift(); if (!w.L.length) { p.walk = null; a.speed = 0; p.pose = w.pose; p.expr = null; a.setPose(w.pose); p.face = w.yaw * D2R; w.then?.(); return; } } w.wait = top ? 0 : (w.wait || 0) + dt; if (w.wait > 5 && W.mode === 'walk') { W.halt(p); return; }
+      const turn = wrap(Math.atan2(dx, dz) - a.heading); a.heading += turn * (1 - Math.exp(-dt * 7)); a.speed += (top - a.speed) * (1 - Math.exp(-dt * 6)); if (a.speed < .02) a.speed = 0; const v = Math.min(d, a.speed * Math.max(0, Math.cos(turn)) * dt); q.x += dx / (d || 1) * v; q.z += dz / (d || 1) * v; p.at[0] = q.x; p.at[2] = q.z; const b = W.room.nav?.bodies[i]; if (b) { b[0] = q.x; b[1] = q.z; }
+    });
+  }
+
   // ---------- storm ----------
   let bolt = 9, fl = 0; function storm(dt) { bolt -= dt; if (bolt < 0) { bolt = 14 + Math.random() * 18; fl = 1; setTimeout(() => W.onThunder?.(), 500 + Math.random() * 900); } fl = Math.max(0, fl - dt * 1.5); shared.flash.value = calm ? 0 : fl * fl * .8; ink.mat.uniforms.time.value = calm ? 1 : shared.time.value; ink.mat.uniforms.flash.value = shared.flash.value; }
   W.time = () => shared.time.value;
@@ -107,12 +125,14 @@ export function createWorld(canvas, calm) {
     if (!W.room) return; const t = shared.time.value += dt; storm(dt); const a = W.player, L = W.room.META.lights, inside = W.room.name !== 'fachada';
     if (inside || W.mode === 'walk') move(dt);
     for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt; const u = clamp(w.t / w.d, 0, 1); w.o[w.k][w.x] = w.a + (w.b - w.a) * u * u * (3 - 2 * u); if (u >= 1) tweens.splice(i, 1); }
+    folk(dt); const pw = shared.power; pw.value += ((W.dark ? 0 : 1) - pw.value) * (1 - Math.exp(-dt * (W.dark ? 14 : 3))); // the lamp she carries when the lights are out
+    const B = shared.beamP.value, lit = W.dark && inside; B.w += ((lit ? W.mode === 'coat' ? .7 : 1 : 0) - B.w) * (1 - Math.exp(-dt * 8)); if (lit) { const D = shared.beamD.value; if (W.mode === 'walk') { const y = a.heading + Math.sin(t * 1.7) * .02; D.set(Math.sin(y), -.17 + Math.sin(t * 2.3) * .012, Math.cos(y)).normalize(); B.set(a.root.position.x + Math.sin(y) * .34 - Math.cos(y) * .15, 1.12, a.root.position.z + Math.cos(y) * .34 + Math.sin(y) * .15, B.w); } else { camera.getWorldDirection(D); B.set(camera.position.x, camera.position.y, camera.position.z, B.w); } }
     const tv = shared.torch.value; tv.w += ((W.mode === 'close' && W.torch ? .42 : 0) - tv.w) * (1 - Math.exp(-dt * 5)); if (W.torch) tv.set(W.torch[0], W.torch[1], W.torch[2], tv.w);
     // doors stand ajar and swing wide when someone comes close
     for (const D of W.room.META.doors) for (const [n, deg] of D.leaves || []) { const o = W.room.nodes[n]; if (!o) continue; const near = Math.hypot(a.root.position.x - D.at[0], a.root.position.z - D.at[2]) < 1.75 && inside ? 1 : 0; const k = o.userData.open ??= near; o.userData.open += (near - k) * (1 - Math.exp(-dt * 4.5)); o.rotation.y = o.userData.open * deg * D2R; }
     const tail = W.room.nodes.rabo; if (tail) tail.rotation.y = Math.sin(t * 1.3) * .16 + Math.sin(t * .4) * .1;
     if (a.root.visible || W.mode === 'walk') { a.light(L, dt); a.update(dt, W.glance || (W.mode === 'talk' && W.film?.on ? W.partner.head(tmp2.set(0, 0, 0)).clone() : null) || (W.mode === 'walk' && a.speed < .1 ? W.reflect.facing(a.root.position, a.heading, a.head(tmp2.set(0, 0, 0)), mirrorEye) : null)); } // she cannot pass a mirror without a look
-    const pair = W.mode === 'talk' && W.film?.on; W.film?.update(dt); const eye = W.mode === 'talk' && !pair ? camera.position : a.head(tmp2.set(0, 0, 0)); for (const p of W.people) { const near = Math.hypot(p.at[0] - a.root.position.x, p.at[2] - a.root.position.z) < 3.2; p.actor.update(dt, p.pose === 'sleep' ? null : W.mode === 'talk' && p.actor === W.partner ? eye.clone() : near ? eye.clone() : null); }
+    const pair = W.mode === 'talk' && W.film?.on; W.film?.update(dt); const eye = W.mode === 'talk' && !pair ? camera.position : a.head(tmp2.set(0, 0, 0)); for (const p of W.people) { const near = Math.hypot(p.at[0] - a.root.position.x, p.at[2] - a.root.position.z) < 3.2; p.actor.update(dt, p.gaze ? p.gaze.head(new V3()) : W.staged || p.pose === 'sleep' || p.walk ? null : W.mode === 'talk' && p.actor === W.partner ? eye.clone() : near ? eye.clone() : null); }
     cam.update(dt, a.root.position, W.room.META.size, vw, vh, inside, W.room.META.solids); if (W.mode === 'walk') a.root.visible = camera.position.distanceTo(tmp.set(a.root.position.x, 1.45, a.root.position.z)) > .62 || !inside;
     // shadows follow whoever matters now
     const F = W.mode === 'talk' && W.partner ? W.partner : a; sun.target.position.set(F.root.position.x, .8, F.root.position.z); if (pair) sun.target.position.lerp(tmp.set(a.root.position.x, .8, a.root.position.z), .5); sun.position.copy(sun.target.position).addScaledVector(F.fig.own.keyDir.value, 5);

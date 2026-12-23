@@ -19,7 +19,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function createPlan(X) {
   const { C, S } = X, box = $('map'), view = $('plan'), card = $('planCard'), tabs = $('floors'); let P = null, sheet, pins, lv = 'terreo', sel = null, aim = null, open = false; const v = { x: 0, y: 0, k: 20 }, inked = new Set();
-  const seen = id => X.G.rooms.includes(id), clues = id => Object.entries(C.clues).filter(([, c]) => c.room === id && !c.hidden).map(([k]) => k), got = id => clues(id).filter(k => X.G.clues.includes(k)), room = id => C.rooms[id], person = id => C.people[id]?.name || 'Dr. Augusto';
+  const seen = id => X.G.rooms.includes(id), clues = id => Object.entries(C.clues).filter(([, c]) => c.room === id && !c.hidden && (!c.dark || X.G.dark === 2)).map(([k]) => k), got = id => clues(id).filter(k => X.G.clues.includes(k)), room = id => C.rooms[id], person = id => C.people[id]?.name || 'Dr. Augusto';
+  const folk = id => X.story.folk(id, P[id].people);
   const BOUNDS = () => FLOORS[lv][1], rooms = () => Object.keys(AT).filter(id => AT[id][3] === lv), LV = id => AT[id][3];
   /** the part of the sheet a room takes */
   const rect = id => { const [cx, cz, q, , cut] = AT[id], [w, d] = P[id].size, W = q ? d : w, D = q ? w : d; return cut || [cx - W / 2, cz - D / 2, cx + W / 2, cz + D / 2]; };
@@ -63,7 +64,7 @@ export function createPlan(X) {
       const n = got(id).length, t = clues(id).length, [x0, z0, x1, z1] = rect(id), known = seen(id), low = AT[id][1] >= -3 && id !== 'fachada';
       L.push(pin(id, ...local(id, (x0 + x1) / 2, low ? z1 + .12 : z0 - .12), knob('plate2' + (t && n === t ? ' full' : known ? '' : ' unk'), `${room(id)}${known ? t ? `, ${n} de ${t} provas` : '' : ', ainda não visitado'}`, () => choose(id), el('b', '', SHORT[id] || room(id)), known && t ? el('small', '', `${n}/${t}`) : null, known && t && n === t ? icon('check') : null)));
       if (known) for (const k of got(id)) { const s = P[id].spots[k]; if (s) L.push(pin(id, ...s.map((q, i) => clamp(q, -P[id].size[i] / 2 + .6, P[id].size[i] / 2 - .6)), knob('find', X.name(k), () => item(id, k), X.bag.thumb(k), el('span', '', X.name(k))))); }
-      for (const [who, x, z] of P[id].people) if (known) { const met = X.G.met.includes(who) || who === 'augusto'; L.push(pin(id, x, z, knob('face', met ? person(who) : 'Pessoa desconhecida', () => choose(id, who), pic('people', who, met ? '' : 'dim'), el('span', '', met ? person(who) : 'Quem é?')))); }
+      for (const [who, x, z] of folk(id)) if (known) { const met = X.G.met.includes(who) || who === 'augusto'; L.push(pin(id, x, z, knob('face', met ? person(who) : 'Pessoa desconhecida', () => choose(id, who), pic('people', who, met ? '' : 'dim'), el('span', '', met ? person(who) : 'Quem é?')))); }
     }
     for (const [id, x, z, to, t, label] of WAYS) if (LV(id) === lv) L.push(pin(id, x, z, knob('way', label, () => floorTo(to), icon(id === 'fachada' || to === 'fora' ? 'door' : 'steps'), el('span', '', t))));
     if (aim) L.push(pin(aim.id, aim.x, aim.z, el('i', 'aim', icon('pin'))));
@@ -79,10 +80,10 @@ export function createPlan(X) {
   const go = f => { S.click(); close(); f(); };
   function show(...k) { const x = tool('close', 'Fechar os detalhes', () => overview(), 'close'); card.replaceChildren(x, ...k.filter(Boolean)); card.hidden = false; card.scrollTop = 0; }
   function choose(id, who) {
-    if (LV(id) !== lv) lay(LV(id)); sel = id; aim = null; const at = here() === id, G = got(id), t = clues(id).length, known = seen(id), folk = known ? P[id].people.map(p => p[0]) : []; const met = w => X.G.met.includes(w) || w === 'augusto';
+    if (LV(id) !== lv) lay(LV(id)); sel = id; aim = null; const at = here() === id, G = got(id), t = clues(id).length, known = seen(id), folk_ = known ? folk(id).map(p => p[0]) : []; const met = w => X.G.met.includes(w) || w === 'augusto';
     show(el('h3', '', room(id)), el('p', 'sum', known ? !t ? 'Nenhuma prova por aqui.' : G.length === t ? 'Você já encontrou tudo daqui.' : `Provas encontradas: ${G.length} de ${t}.` : 'Você ainda não entrou aqui.'),
       G.length ? el('div', 'finds', ...G.map(k => knob('mini', X.name(k), () => item(id, k), X.bag.thumb(k)))) : null,
-      ...folk.map(w => el('div', 'folk', pic('people', w, met(w) ? '' : 'dim'), el('b', '', met(w) ? person(w) : 'Quem é?'), w !== 'augusto' ? btn('Conversar', () => go(() => X.walkTo(id, null, w)), who === w ? 'go' : '') : null)),
+      ...folk_.map(w => el('div', 'folk', pic('people', w, met(w) ? '' : 'dim'), el('b', '', met(w) ? person(w) : 'Quem é?'), w !== 'augusto' ? btn('Conversar', () => go(() => X.walkTo(id, null, w)), who === w ? 'go' : '') : null)),
       at ? el('p', 'sum', 'Você está aqui. Toque no chão do desenho para ir até um ponto.') : btn(`Ir para ${/^(Bib|Coz|Sala |Ade)/.test(room(id)) ? 'a' : 'o'} ${(id === 'fachada' ? room(id) : SHORT[id] || room(id)).toLowerCase()}`, () => go(() => X.travel(id)), who ? '' : 'go', 'steps')); marks(); fit(frame(id));
   }
   function item(id, k) { if (LV(id) !== lv) lay(LV(id)); sel = id; aim = null; show(el('div', 'one', X.bag.thumb(k), el('h3', '', X.name(k))), el('p', 'sum', `Encontrado em: ${room(id)}.`), btn('Examinar', () => { S.click(); close(); X.bag.exam(k, X.G.clues, null); }, 'go', 'lens'), btn('Ir até o lugar', () => go(() => X.walkTo(id, P[id].spots[k])), '', 'steps'), btn('Voltar ao cômodo', () => choose(id), '', 'prev')); marks(); if (v.k <= NEAR) fit(frame(id)); }

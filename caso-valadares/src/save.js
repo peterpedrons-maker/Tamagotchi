@@ -1,6 +1,6 @@
 // Everything the browser remembers: the case in progress, the options and the best results.
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: play on without saving */ } };
-export const blank = start => ({ room: start, clues: [], done: {}, notes: [], ded: [], asked: {}, met: [], rooms: [], trail: [], looked: [], found: [], sewn: {}, sus: {}, miss: 0, solved: 0, time: 0, began: false });
+export const blank = start => ({ room: start, clues: [], done: {}, notes: [], ded: [], asked: {}, met: [], rooms: [], trail: [], looked: [], found: [], sewn: {}, sus: {}, miss: 0, solved: 0, time: 0, began: false, dark: 0, phase: 0, caught: {}, sore: {}, heard: [], hush: {}, night: {} });
 // the case was rewritten: an investigation begun before that keeps what was found, and starts its talks and conclusions afresh
 const STORY = 2, reopen = g => !g || g.story === STORY || g.solved ? g : { ...g, notes: [], ded: [], sewn: {}, asked: {}, met: [], found: [], seen: [], sus: {}, story: STORY };
 export const caseFile = { get: () => reopen(read('valadares-cap1')), set: g => write('valadares-cap1', { ...g, story: STORY }) };
