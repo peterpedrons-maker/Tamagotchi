@@ -54,7 +54,7 @@ export function canvasTex(w,h,fn,o={}){const c=document.createElement('canvas');
 
 /* ---------- tela ---------- */
 export class Screen{
- constructor(canvas){const r=this.r=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});r.setPixelRatio(1);r.shadowMap.enabled=true;r.shadowMap.type=THREE.BasicShadowMap;r.autoClear=true;
+ constructor(canvas){const r=this.r=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'default'});r.debug.checkShaderErrors=false;r.setPixelRatio(1);r.shadowMap.enabled=true;r.shadowMap.type=THREE.BasicShadowMap;r.autoClear=true;
   this.rt=new THREE.WebGLRenderTarget(16,16,{magFilter:THREE.NearestFilter,minFilter:THREE.NearestFilter,type:THREE.HalfFloatType});
   this.u={t:{value:this.rt.texture},res:{value:new THREE.Vector2()},time:U.time,panic:{value:0},hurt:{value:0},flash:{value:0},red:{value:0},fade:{value:0},bright:{value:1},grain:{value:1}};
   this.pm=new THREE.ShaderMaterial({uniforms:this.u,depthTest:false,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
@@ -70,9 +70,13 @@ export class Screen{
     float edge=smoothstep(.22,.75,length(c*vec2(1.1,1.))*1.35);col=mix(col,vec3(.3,0.,.01)*(l+.5),edge*hurt*.75);
     vec2 px=floor(v*res);col+=(h(px+fract(time)*91.)-.5)*(.036+p*.02)*grain;
     col+=(bayer(px)-.5)/34.;col=floor(col*39.+.5)/39.;col+=flash;col*=1.-fade;gl_FragColor=vec4(col,1.);}`});
-  this.ps=new THREE.Scene();const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.pm);q.frustumCulled=false;this.ps.add(q);this.pc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.h=320;this.size()}
- size(){const W=innerWidth,H=innerHeight,h=Math.min(this.h,H),w=Math.round(h*W/H);this.w=w;this.hh=h;this.r.setSize(W,H,false);this.rt.setSize(w,h);this.u.res.value.set(w,h);U.snap.value.set(w/2.3,h/2.3);this.aspect=W/H}
- render(scene,cam,over){cam.aspect=this.aspect;cam.updateProjectionMatrix();this.r.setRenderTarget(this.rt);this.r.render(scene,cam);if(over?.on){const r=this.r;r.autoClear=false;r.clearDepth();r.render(over.scene,over.cam);r.autoClear=true}this.r.setRenderTarget(null);this.r.render(this.ps,this.pc)}}
+  this.ps=new THREE.Scene();const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.pm);q.frustumCulled=false;this.ps.add(q);this.pc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.h=320;this.nv=0;this.nq=0;r.shadowMap.autoUpdate=false;this.size()}
+ /* peso do desenho: 0 normal, 1 econômico, 2 leve. Não troca os programas de vídeo, só o tamanho e a frequência das sombras */
+ peso(n){this.nv=n;this.h=[320,270,240][n];this.size()}
+ /* compila no formato em que o jogo desenha de verdade; devolve promessa que não trava a página */
+ prepara(scene,cam,alvo){const r=this.r,o=r.getRenderTarget();r.setRenderTarget(this.rt);const p=r.compileAsync(scene,cam,alvo);r.setRenderTarget(o);return p}
+ size(){const W=innerWidth,H=innerHeight,h=Math.min(this.h,H),w=Math.round(h*W/H);this.w=w;this.hh=h;const k=Math.min(1,(this.nv?w*2:1920)/W);this.r.setSize(Math.round(W*k),Math.round(H*k),false);this.rt.setSize(w,h);this.u.res.value.set(w,h);U.snap.value.set(w/2.3,h/2.3);this.aspect=W/H}
+ render(scene,cam,over){cam.aspect=this.aspect;cam.updateProjectionMatrix();this.r.shadowMap.needsUpdate=this.nq++%[1,2,3][this.nv]===0;this.r.setRenderTarget(this.rt);this.r.render(scene,cam);if(over?.on){const r=this.r;r.autoClear=false;r.clearDepth();r.shadowMap.needsUpdate=true;r.render(over.scene,over.cam);r.autoClear=true}this.r.setRenderTarget(null);this.r.render(this.ps,this.pc)}}
 
 /* ---------- sangue: um atlas 4x4 com respingos, poças, arrastos, mãos e escorridos ---------- */
 const BL=(a=1)=>`rgba(${70+rnd(45)|0},${rnd(7)|0},${4+rnd(8)|0},${a})`;

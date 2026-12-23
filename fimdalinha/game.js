@@ -1,3 +1,26 @@
+// Protege o computador: limita os quadros, não deixa a placa de vídeo acumular fila e baixa o peso sozinho quando algo vai mal.
+// nível 0 = normal, 1 = econômico, 2 = leve. muda(n) aplica o nível; fim(txt) avisa que a placa de vídeo parou.
+class Freio{
+ constructor(r,{chave,muda,parou,fixo=0}){this.r=r;this.gl=r.getContext();this.ch=chave;this.muda=muda;this.fila=[];this.nx=0;this.nv=0;this.fixo=fixo;this.ruim=0;this.bom=0;this.lat=16;this.lento=false;this.morto=false;const L=localStorage;
+  /* sem aceleração de vídeo o navegador desenha pelo processador e pode travar tudo */
+  let n='';try{const e=this.gl.getExtension('WEBGL_debug_renderer_info');n=String(e?this.gl.getParameter(e.UNMASKED_RENDERER_WEBGL):this.gl.getParameter(this.gl.RENDERER))}catch(e){}this.nome=n;this.soft=/swiftshader|llvmpipe|software|basic render|softpipe/i.test(n);
+  /* a última partida acabou sem fechar a página (aba caiu, computador travou): volta no modo leve */
+  try{this.caiu=!!L.getItem(chave+'_viva')||!!L.getItem(chave+'_caiu');if(this.caiu){L.setItem(chave+'_caiu','1')}}catch(e){}
+  const viva=v=>{try{v?L.setItem(chave+'_viva','1'):L.removeItem(chave+'_viva')}catch(e){}};this.viva=viva;
+  addEventListener('pagehide',()=>viva(0));document.addEventListener('visibilitychange',()=>viva(this.on&&!document.hidden));
+  r.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();this.morto=true;viva(0);try{L.setItem(chave+'_caiu','1')}catch(e){}parou?.()});
+  this.nivel(this.soft||this.caiu?2:0)}
+ /* começou a partida: a partir daqui, sumir sem fechar conta como queda */
+ joga(){this.on=true;this.viva(!document.hidden)}
+ nivel(n,f){if(f!==undefined)this.fixo=f;this.nv=Math.max(n,this.fixo);this.ruim=0;this.muda?.(this.nv)}
+ /* este quadro deve ser desenhado? */
+ pode(t,calmo){if(this.morto)return false;const max=this.soft?24:this.nv>1?30:calmo||!document.hasFocus()?30:60,p=1000/max;if(t<this.nx-2)return false;
+  const g=this.gl;while(this.fila.length){const q=this.fila[0],s=g.clientWaitSync(q.s,0,0);if(s===g.TIMEOUT_EXPIRED&&t-q.t<3000)break;g.deleteSync(q.s);this.fila.shift();this.mede(t-q.t)}
+  if(this.fila.length>1)return false;this.nx=Math.max(this.nx+p,t-p);return true}
+ depois(t){const g=this.gl,s=g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE,0);if(s){this.fila.push({s,t});g.flush()}}
+ /* demora entre pedir e a placa terminar */
+ mede(ms){this.lat+=(ms-this.lat)*.08;if(this.lat>70)this.ruim+=ms;else this.ruim=Math.max(0,this.ruim-ms*2);if(this.ruim>4000&&this.nv<2)this.nivel(this.nv+1)}
+}
 'use strict';
 /* ================= núcleo ================= */
 const TAU=Math.PI*2;
@@ -2189,6 +2212,8 @@ const REALFX={gun:[4,.12],cannon:[4,.36],mortar:[2,.48],boom:[5,.5],hit:[4,.28],
 async function realFxLoad(){const c=AU.ctx;if(!c)return;await Promise.all(Object.keys(REALFX).map(async k=>{const[n,v]=REALFX[k],L=[];
  await Promise.all([...Array(n)].map(async(_,i)=>{try{const r=await fetch('snd/fx/'+k+'_'+i+'.mp3');if(!r.ok)return;const ab=await r.arrayBuffer();L.push(await new Promise((ok,no)=>c.decodeAudioData(ab,ok,no)))}catch(e){}}));
  if(L.length&&SD[k]){AU.B[k]=L;SD[k].v=v;SD[k].real=1}}))}
+/* bicho que saiu de cena: devolve à placa de vídeo o esqueleto (uma textura por bicho) */
+function foeFree(r){const f=new Set();r.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton&&!f.has(o.skeleton)){f.add(o.skeleton);o.skeleton.dispose()}})}
 /* ================= jogo ================= */
 let scene,camera,renderer,sun,hemi,spot;
 const ETYPES={
@@ -2335,7 +2360,7 @@ function spawnEnemy(type,o={}){
  if(d.boss){G.boss=e;showBoss(true,d.name);sfx('roar');musMode('boss');musStinger('boss')}
  if(type==='mole'){m.body.visible=false}
  if(G.mods&&G.mods.length)e.spdM=(e.spdM||1)*modV('spd');if(!d.boss&&!o.noElite&&ELITEOK.includes(type)&&Math.random()<eliteChance()+modA('elite'))makeElite(e);
- if((d.x2||d.ghost)&&!foe2Init(e,o)){scene.remove(m.root);if(G.boss===e)G.boss=null;return null}
+ if((d.x2||d.ghost)&&!foe2Init(e,o)){scene.remove(m.root);foeFree(m.root);if(G.boss===e)G.boss=null;return null}
  G.enemies.push(e);
  if(!G.seen[type]&&d.desc&&!d.boss){G.seen[type]=1;introEnemy(type)}
  if(type==='wolf'&&Math.random()<.25)sfx('howl',2,x,z);
@@ -2647,7 +2672,7 @@ function finishRecord(){const hpP=clamp(G.hp/hpMax(),0,1);const stars=G.ct?ctSta
  rec.unlocked=Math.max(rec.unlocked||1,Math.min(WORLDS.length,G.wi+2));saveRec(rec);G.lastRes=res;return res}
 
 /* ---------- estações ---------- */
-function clearWorld(){clearMarks();poolClear();G.sub=null;G.slowT=0;G.turFrz=0;scorchClear();if(SFI){SFI.p.length=0;SSM.p.length=0}for(const e of G.enemies){scene.remove(e.m.root);if(e.hpb)scene.remove(e.hpb)}G.enemies=[];for(const p of G.proj){scene.remove(p.m);if(p.mk)scene.remove(p.mk)}tracerClear();fx2Clear();G.proj=[];G.boss=null;showBoss(false);clearEvents();
+function clearWorld(){clearMarks();poolClear();G.sub=null;G.slowT=0;G.turFrz=0;scorchClear();if(SFI){SFI.p.length=0;SSM.p.length=0}for(const e of G.enemies){scene.remove(e.m.root);foeFree(e.m.root);if(e.hpb)scene.remove(e.hpb)}G.enemies=[];for(const p of G.proj){scene.remove(p.m);if(p.mk)scene.remove(p.mk)}tracerClear();fx2Clear();G.proj=[];G.boss=null;showBoss(false);clearEvents();
  if(PF){PF.p.length=0;PL.p.length=0;BM.b.length=0;PC.p.length=0}}
 function newCP(wi){return{wi,ns:0,gold:START_GOLD[wi]+35*PU('gold')+perkGold(),hp:null,armor:0,dynLv:0,wagons:1,turrets:[null,['gat',perk('tur2')?2:1,'near'],null],tl:{rep:0,ovr:0,frz:0,air:0,flr:0},lf:0,ll:0,kills:0,time:0,goldTotal:0,bossKilled:0,dif:difNow()}}
 async function startFrom(cp,wi=0){if(!cp){cp=newCP(wi);PROF.st.runs++;profSave()}hideOv();$('title').classList.add('hidden');
@@ -5091,7 +5116,7 @@ function bindInput(){
  addEventListener('resize',resize);
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state==='play'&&!G.paused)togglePause()})}
 function setMute(on){auMute(on);$('bMute').innerHTML=on?SND_ON:SND_OFF;try{localStorage.setItem('fimdalinha.mute',on?'0':'1')}catch(e){}}
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);const a=w/h,base=21;let vw,vh;if(a>=1){vh=base;vw=base*a}else{vw=base*1.08;vh=vw/a}
+function resize(){const w=innerWidth,h=innerHeight;{const mob=Math.min(w,h)<600,q=POST.q,r=pxLim(Math.min(devicePixelRatio||1,q===0?1:q===1?1.5:2));if(Math.abs(r-renderer.getPixelRatio())>.01)renderer.setPixelRatio(r)}renderer.setSize(w,h,false);const a=w/h,base=21;let vw,vh;if(a>=1){vh=base;vw=base*a}else{vw=base*1.08;vh=vw/a}
  camera.left=-vw/2;camera.right=vw/2;camera.top=vh/2;camera.bottom=-vh/2;camera.updateProjectionMatrix();if(typeof postSize==='function')postSize()}
 
 /* ---------- laço ---------- */
@@ -5104,7 +5129,7 @@ function ambient(dt){if(!G.bio)return;const b=bioAt(G.focusS||0),f=G.focus;const
 function update(dt){G.clock+=dt;if(G.state==='play'){G.time+=dt;wagonTick(dt)}
  updTrain(dt);tunUpd(dt);if(G.state==='play'){updWaves(dt);updEvents(dt);updFeat(dt)}else if(G.events.length)updEvents(dt);
  for(const e of G.enemies)updEnemy(e,dt);
- for(let i=G.enemies.length-1;i>=0;i--){const e=G.enemies[i];if(e.remove){scene.remove(e.m.root);if(e.hpb)scene.remove(e.hpb);if(G.boss===e){G.boss=null;showBoss(false)}if(G.sub===e){G.sub=null;if(!G.boss)showBoss(false)}if(e.sl){e.sl.jam=null;e.sl=null}if(G.block===e)G.block=null;G.enemies.splice(i,1)}
+ for(let i=G.enemies.length-1;i>=0;i--){const e=G.enemies[i];if(e.remove){scene.remove(e.m.root);foeFree(e.m.root);if(e.hpb)scene.remove(e.hpb);if(G.boss===e){G.boss=null;showBoss(false)}if(G.sub===e){G.sub=null;if(!G.boss)showBoss(false)}if(e.sl){e.sl.jam=null;e.sl=null}if(G.block===e)G.block=null;G.enemies.splice(i,1)}
   else if(e.hpb){const hb=e.type==='brute'||e.d.stat;e.hpb.position.set(e.x,e.y+(e.type==='balloon'?2.2:e.d.fly?.8:e.d.stat?3.2:2.1*e.d.sc*(e.type==='brute'?1.25:1)),e.z);e.hpb.quaternion.copy(camera.quaternion);e.hpb.scale.setScalar(hb?1.5:.9)}}
  updTurrets(dt);updProj(dt);updMarks(dt);ambient(dt);PF.update(dt);PL.update(dt);PC.update(dt);BM.update(dt);BMG.update(dt);tracerUpd(dt);fx2Update(dt);fxUpdate(dt);softUpdate(dt);tutTick(dt);updCamera(dt);envUpdate(dt);ltUpdate(dt);stagsUpdate();
  for(const sl of G.slots)if(sl.tur&&sl.tur.pop!==undefined){sl.tur.pop+=dt*4;const k=Math.min(1,sl.tur.pop);sl.tur.model.g.scale.setScalar(k<1?.2+.8*k+Math.sin(k*Math.PI)*.3:1);if(k>=1)delete sl.tur.pop}
@@ -5120,9 +5145,14 @@ function update(dt){G.clock+=dt;if(G.state==='play'){G.time+=dt;wagonTick(dt)}
  if(G.state==='win'){G.fwT-=dt;if(G.fwT<=0){G.fwT=R(.25,.5);const p=tpos(W.st[W.st.length-1]-6+R(-8,8),{});const x=p.x+R(-6,6),z=p.z+R(-6,6),y=p.y+R(8,13),col=pick(['#ff5a4a','#ffd23f','#4fb6e0','#7cd05a','#ff8fd0','#ffffff']);
   for(let k=0;k<26;k++){const a=R(0,TAU),b=R(-1,1),sp=R(4,7);PF.emit(x,y,z,Math.cos(a)*Math.sqrt(1-b*b)*sp,b*sp,Math.sin(a)*Math.sqrt(1-b*b)*sp,R(.8,1.3),R(.16,.24),0,col,{grav:5,drag:1.6})}sfx('pop',0,x,z)}}
  if(G.state==='play'||G.state==='station')hudUpdate()}
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,Math.max(.001,(now-last)/1000));last=now;
+var FR=null;
+/* a placa de vídeo parou: não insiste, avisa e oferece reabrir */
+function gpuParou(){try{AU.ctx&&AU.ctx.suspend()}catch(e){}const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:999;display:grid;place-items:center;background:#1a120c;color:#fff3dc;text-align:center;padding:20px;font-family:Nunito,sans-serif';d.innerHTML='<div style="max-width:420px"><h2 style="margin:0 0 10px">A placa de vídeo parou</h2><p>Parei o jogo para não travar o seu computador.</p><button class="btn" style="font-size:18px;padding:10px 22px;margin-top:12px">Reabrir no modo leve</button></div>';d.querySelector('button').onclick=()=>location.reload();document.body.append(d)}
+/* resolução: nunca mais pontos do que o PC aguenta com folga */
+function pxLim(r){const n=innerWidth*innerHeight,max=(FR&&FR.soft?.5:POST.q===0?1.3:POST.q===1?2.1:2.8)*1e6;return Math.min(r,Math.sqrt(max/Math.max(1,n)))}
+function loop(now){requestAnimationFrame(loop);if(FR&&!FR.pode(now,G.paused))return;const dt=Math.min(.05,Math.max(.001,(now-last)/1000));last=now;
  if(G.state!=='loading'&&!G.paused){if(G.tfreeze||G.lvlUp){tutTick(dt);updCamera(dt);hudUpdate()}else update(dt)}
- postRender(dt);if(G.state==='play'&&!G.paused)postAuto(dt);numsUpdate(G.paused?0:dt,camera,innerWidth,innerHeight)}
+ postRender(dt);if(G.state==='play'&&!G.paused)postAuto(dt);numsUpdate(G.paused?0:dt,camera,innerWidth,innerHeight);if(FR)FR.depois(now)}
 
 /* ---------- início ---------- */
 const tick=()=>new Promise(r=>setTimeout(r,16));
@@ -5132,7 +5162,7 @@ async function loadWorld(wi,wd){const L=$('loading'),lf=$('loadFill');$('loadTxt
  
  G.wi=wi;await prog(100);L.classList.add('hidden');G.state=prev==='loading'?'title':prev}
 async function init(){
- renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'});
+ renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'default'});renderer.debug.checkShaderErrors=false;
  const mobile=Math.min(innerWidth,innerHeight)<600;renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.75:2));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  scene=new THREE.Scene();scene.background=new THREE.Color('#a6dcf3');scene.fog=new THREE.Fog('#a6dcf3',128,215);
@@ -5140,7 +5170,7 @@ async function init(){
  hemi=new THREE.HemisphereLight(0xd8f1ff,0x6a8a4a,.78);scene.add(hemi);
  sun=new THREE.DirectionalLight(0xfff3dc,.92);sun.castShadow=true;const S=sun.shadow;S.mapSize.set(mobile?1024:2048,mobile?1024:2048);
  Object.assign(S.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:130});S.bias=-.0006;S.normalBias=.04;scene.add(sun,sun.target);
- spot=new THREE.SpotLight(0xfff0c0,0,34,.62,.55,1.2);scene.add(spot,spot.target);dayInit();ltInit();gfxApply();
+ spot=new THREE.SpotLight(0xfff0c0,0,34,.62,.55,1.2);scene.add(spot,spot.target);dayInit();ltInit();{const qs=new URLSearchParams(location.search).get('peso');if(qs===null){FR=new Freio(renderer,{chave:'fimdalinha',parou:gpuParou,muda:null});if(FR.soft||FR.caiu){POST.q=0;gfxBtn()}FR.muda=n=>{const q=n>1?0:n?Math.min(POST.q,1):POST.q;if(q!==POST.q){POST.q=q;gfxApply();gfxBtn()}};document.addEventListener('pointerdown',()=>FR.joga(),{once:true});document.addEventListener('keydown',()=>FR.joga(),{once:true})}}gfxApply();
  try{await Promise.race([document.fonts.load('40px "Lilita One"'),new Promise(r=>setTimeout(r,2500))])}catch(e){}
  $('loadTxt').textContent='Carregando modelos';await loadAssets(p=>{$('loadFill').style.width=Math.round(p*100)+'%'});
  enemyGeos();for(const t in ETYPES)enemyPortrait(t);
@@ -5196,12 +5226,12 @@ var GFXN=['Leve','Médio','Alto'];
 function gfxLoad(){let v=2;try{const s=localStorage.getItem('fimdalinha.gfx');if(s!==null){v=+s;POST.auto=false}}catch(e){}POST.q=clamp(v|0,0,2);gfxBtn()}
 function gfxBtn(){for(const id of['bGfx','bGfx2']){const b=$(id);if(b)b.textContent='Gráficos: '+['Leve','Médio','Alto'][POST.q]}}
 function gfxApply(){if(!renderer||!sun)return;const q=POST.q,mob=Math.min(innerWidth,innerHeight)<600,dpr=devicePixelRatio||1;
- renderer.setPixelRatio(Math.min(dpr,q===0?1:q===1?1.5:mob?2:2));
+ renderer.setPixelRatio(pxLim(Math.min(dpr,q===0?1:q===1?1.5:2)));
  const ms=q===0?1024:q===1?2048:(mob?2048:4096);const S=sun.shadow;if(S.mapSize.x!==ms){S.mapSize.set(ms,ms);if(S.map){S.map.dispose();S.map=null}}
  const st=q===0?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;if(renderer.shadowMap.type!==st){renderer.shadowMap.type=st;renderer.shadowMap.needsUpdate=true;scene&&scene.traverse(o=>{if(o.material&&o.material.needsUpdate!==undefined)o.material.needsUpdate=true})}
  gfxDecorShadows();resize()}
 function gfxDecorShadows(){const on=POST.q>0;for(const c of W.cells||[])for(const im of c.g.children)if(im.userData.cast)im.castShadow=on}
-function gfxCycle(){POST.q=(POST.q+2)%3;POST.auto=false;try{localStorage.setItem('fimdalinha.gfx',POST.q)}catch(e){}gfxBtn();gfxApply();sfx('click');toast('Gráficos: '+['Leve','Médio','Alto'][POST.q],['Mais leve: sem efeitos e menos sombras','Equilíbrio entre beleza e desempenho','Máximo: sombras nítidas e todos os efeitos'][POST.q])}
+function gfxCycle(){if(FR){try{localStorage.removeItem('fimdalinha_caiu')}catch(e){}FR.nv=0;FR.ruim=0}POST.q=(POST.q+2)%3;POST.auto=false;try{localStorage.setItem('fimdalinha.gfx',POST.q)}catch(e){}gfxBtn();gfxApply();sfx('click');toast('Gráficos: '+['Leve','Médio','Alto'][POST.q],['Mais leve: sem efeitos e menos sombras','Equilíbrio entre beleza e desempenho','Máximo: sombras nítidas e todos os efeitos'][POST.q])}
 /* ================= modo de fases: sobrevivência sobre trilhos ================= */
 /* o trem não para: bichos deixam cristais, cristais dão nível, cada nível é uma carta */
 const SVB={dm:2.2,ed:.6,h0:.55,h1:.11,h2:.011,r0:.45,r1:.17,c0:10,c1:4};
