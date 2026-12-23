@@ -2,12 +2,11 @@
 import numpy as np
 from kit import *
 from props import *
-from doors import doorway, gap, THEMES
+from doors import doorway, gap
 from rooms import room, table_lamp, sconce, bulbs, panel
 from office import telephone, saint
 from garden import bench, disc
 P0 = lambda P, a, b, c: P(M([[0, 0, 0]], [[0, 0, 0]]), a, b, c).v[0]
-THEMES.update(recepcao=('tile', 'plaster', 'azulejo', 'warm'), capela=('planks', 'plaster', 'azulejo', 'warm'), cartorio=('planks', 'plaster', 'wood', 'warm'), velorio=('planks', 'damask', 'wood', 'warm'), cozinhah=('tile', 'plaster', 'azulejo', 'warm'))
 WHITE, BLUE, YELLOW, RED, GREEN = 5.93, .42, 4.62, 2.46, 3.44
 
 # ---------- the town ----------
@@ -198,7 +197,7 @@ def recepcao(R):
     W, D = 4.7, 3.7; R.shell('tile', beams=4, ctone=.95); K = dict(mat='plaster', dado=1.12, dadomat='azulejo', trim='darkwood')
     B, Rt, F, L = R.walls([[], [gap(5.35, 1.7, 2.5)], [gap(4.7, 1.7, 2.6), (1.0, 2.1, 1.0, 2.75), (7.3, 8.4, 1.0, 2.75)], [gap(2.3)]], **K)
     for q in (1.55, 7.85): R.window(F, q, 1.1, 1.0, 1.75, 2, 4, 'velvet', mat='darkwood', view=3.)
-    doorway(R, F, 4.7, 'praca', w=1.7, h=2.6, glass=True, double=True, theme='recepcao'); doorway(R, Rt, 5.35, 'velorio', w=1.7, h=2.5, double=True); doorway(R, L, 2.3, 'cozinhah')
+    doorway(R, F, 4.7, 'praca', w=1.7, h=2.6, glass=True, double=True, sky=True); doorway(R, Rt, 5.35, 'velorio', w=1.7, h=2.5, double=True); doorway(R, L, 2.3, 'cozinhah')
     # black drapes tied back at the door of the wake
     for sg in (1, -1):
         nu, nv = 30, 22; u, t = np.meshgrid(np.linspace(0, 1, nu), np.linspace(0, 1, nv)); wd = .62 * (1 - .50 * np.exp(-((t - .62) / .17) ** 2)); X = sg * 1.12 - sg * u * wd; V = np.c_[X.ravel(), (2.85 * (1 - t) + .02).ravel(), (.13 + .035 * np.sin(u * 30 + t * 2)).ravel()]; R.add('dye', Rt(M(V, orient(V, grid_f(nu, nv), np.tile([0, 0, 1.], (len(V), 1)))), 5.35, 0), 7.34, two=True, walk=False); R.add('gold', Rt(tube([[sg * 1.13, 1.12, .06], [sg * .98, 1.09, .19], [sg * .80, 1.12, .12]], .012, 7), 5.35, 0), 1., walk=False)

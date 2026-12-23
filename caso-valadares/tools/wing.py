@@ -192,9 +192,9 @@ def lavabo(R):
 
 @room(10.4, 2.7, 3.2)
 def corredor(R):
-    W, D = 5.2, 1.35; R.shell('planks', beams=5); sh = (7.7,); B, Rt, F, L = R.walls([[gap(3.3), gap(8.4)], [(.70, 2.0, .75, 2.55)], [gap(5.2, 1.5, 2.4), gap(8.55)], []], mat='paper', dado=1.0); R.window(Rt, 1.35, 1.3, .75, 1.8, 2, 4, 'lace'); R.moon((-1, -.6, .1), 1.2); beam(R, 0, .8, 1.3, 1.6, -5.1, (0, -.6, 1), .1) if False else None
+    W, D = 5.2, 1.35; R.shell('planks', beams=5); sh = (7.7,); B, Rt, F, L = R.walls([[gap(3.3), gap(8.4)], [(.70, 2.0, .75, 2.55)], [gap(5.2, 1.5, 2.1), gap(8.55)], []], mat='paper', dado=1.0); R.window(Rt, 1.35, 1.3, .75, 1.8, 2, 4, 'lace'); R.moon((-1, -.6, .1), 1.2); beam(R, 0, .8, 1.3, 1.6, -5.1, (0, -.6, 1), .1) if False else None
     m = plane(9.0, 1.15, .07); R.add('rug', m, 1., y=.011, walk=False); e = [plane(.06, .010, .2).t(sg * 4.53, .008, q) for sg in (1, -1) for q in np.linspace(-.56, .56, 26)]; R.many('ivory', e, walk=False)
-    doorway(R, B, 3.3, 'quarto', mat='boiserie'); doorway(R, F, 5.2, 'hall', w=1.5, h=2.4, double=True, glass=True); doorway(R, B, 8.4, 'otavio', shut=True); doorway(R, F, 8.55, 'lia', shut=True)
+    doorway(R, B, 3.3, 'quarto', mat='boiserie'); doorway(R, F, 5.2, 'hall', w=1.5, h=2.1, double=True, glass=True); R.add('stone', F(box(1.6, .03, .26, .004), 5.2, -.03, -.35), 1., walk=False); doorway(R, B, 8.4, 'otavio', shut=True); doorway(R, F, 8.55, 'lia', shut=True)
     # the scratched mirror over its console
     q = 5.85; P = lambda m, a=0, b=0, c=0, r=0, rx=0, rz=0: B(m.t(a, 0, c, r, rx, rz), q, b, 0); R.add('gold', P(frame(.80, 1.10, .08, .05), 0, 1.72, .01), 1.05, walk=False); R.add('mirror', P(sheet(.80, 1.10, .1), 0, 1.72, .02), 1., walk=False); g = np.random.default_rng(12)
     S = []

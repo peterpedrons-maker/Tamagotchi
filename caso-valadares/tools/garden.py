@@ -111,4 +111,4 @@ def garden(R):
         R.many('dye', F, T_, two=True, cast=False)
     # where grass may grow and what keeps the rain off; the game reads this (engine/yard.js)
     R.yard = dict(rects=[[-1.45, 1.45, -5, 11], [-9.2, 9.2, 8.55, 11], [-4.7, -1.2, 3.17, 4.93], [1.2, 4.7, 3.17, 4.93], [-2.0, 2.0, -5, -1.7], [-15, 15, -12, -4.0], [-15, 15, 10.6, 20]], discs=[[7.2, 4.8, 3.2], [-7.2, 4.8, 3.2]], roofs=[dict(x=-7.2, z=4.8, r=2.60, y=2.40, top=3.75), dict(x=0, z=-3.2, hx=1.80, hz=1.10, y=4.15, top=4.6)])
-    R.door('hall', 0, -1.62, 0); R.solid(-14, 14, 12, -12, -3.7); R.solid(-1.9, 1.9, 4.2, -4.6, -2.0); R.solid(3.2, 7.7, 1.5, 8.9, 10.7)
+    R.door('hall', 0, -1.62, 0, **R.entry); R.solid(-14, 14, 12, -12, -3.7); R.solid(-1.9, 1.9, 4.2, -4.6, -2.0); R.solid(3.2, 7.7, 1.5, 8.9, 10.7)

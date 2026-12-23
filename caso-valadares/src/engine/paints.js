@@ -129,7 +129,7 @@ ${IDS}
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 ${OUT}
-uniform float power, day; uniform vec4 beamP; uniform vec3 beamD; uniform float time, flash, gain, outside, studio, powder; uniform vec3 camPosW; uniform vec4 cut, torch; uniform vec2 hs; uniform sampler2D tPaper, tMir[2], tFloor; uniform vec4 mirO[2], mirU[2], mirV[2]; uniform mat4 floorM; uniform float floorK;
+uniform float power, day; uniform vec4 beamP; uniform vec3 beamD; uniform float time, flash, gain, outside, studio, powder; uniform vec3 camPosW; uniform vec4 cut, torch; uniform vec2 hs, slitW; uniform vec4 slit; uniform sampler2D tPaper, tMir[2], tFloor; uniform vec4 mirO[2], mirU[2], mirV[2]; uniform mat4 floorM; uniform float floorK;
 varying vec3 vP, vN, vW, vNo; varying vec2 vUv, vL; varying float vTone, vAO, vZ; flat varying float vMat, vId;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
@@ -142,6 +142,8 @@ const START = /* glsl */`
 void main(){
 int m = int(vMat + .5); vec3 n = normalize(vN), no = normalize(vNo), V = normalize(camPosW - vW); if (dot(n, V) < 0.) { n = -n; }
 if (outside < .5) { vec2 c = camPosW.xz, l = hs - .50; if (c.x > hs.x && vW.x > l.x || c.x < -hs.x && vW.x < -l.x || c.y > hs.y && vW.z > l.y || c.y < -hs.y && vW.z < -l.y) discard; }
+if (slitW.x > 0.) { vec2 d = vW.xz - slit.xy; if (-dot(d, slit.zw) > .245 && abs(d.x * slit.w - d.y * slit.z) < slitW.x && vW.y < slitW.y) discard; } // behind an open door there is only the next room
+if (slitW.x < -1.5) { if (-dot(vW.xz - slit.xy, slit.zw) < slitW.y) discard; } else if (slitW.x < 0. && abs(vW.x) < slit.x && abs(vW.z) < slit.y && vW.y > slit.z) discard; // and none of that room shows on this side of it
 if (cut.w < 0. && vZ < -cut.w && vP.y > .22) discard;
 if (cut.w > 0. && vZ < cut.w - .45 && m != E_NIGHT) { float d = length((gl_FragCoord.xy - cut.xy) * vec2(1., .62)); if (d < cut.z * .8) discard; }
 vec3 an = abs(no); vec2 q = an.y > .7 ? vP.xz : an.x > an.z ? vec2(vP.z, vP.y) : vP.xy; float near = smoothstep(7., 1.2, vZ);

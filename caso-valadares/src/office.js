@@ -1,5 +1,6 @@
 // The office: where every case begins and ends. The wall map of Minas, the culprits, the loose ends,
 // the shelf, the telephone and the wardrobe. The words are in data/office.js.
+import { createCord } from './engine/cord.js';
 import * as THREE from 'three';
 import { OFFICE as O } from './data/office.js';
 import { MINAS } from './data/minas.js';
@@ -63,9 +64,14 @@ export function createOffice(X) {
   async function phone() {
     if (!ringing) return close_up('telefone', 'Telefone', O.silent[Math.floor(Math.random() * O.silent.length)]);
     const id = ringing, call = O.calls[id], W = X.W, a = W.player, f = W.room.nodes.fone, home = f.position.clone(); ringing = null; S.fx('trinco', { v: .7 });
-    // the receiver rides on her head, ear to mouth, and the hand follows it
-    const P_ = structuredClone(POSES.phone), eye = new V3(), t = new V3(), qh = new THREE.Quaternion(), ax = new V3(-.030, .075, -.095).normalize(), out = new V3(-1, -.10, .16).addScaledVector(ax, -new V3(-1, -.10, .16).dot(ax)).normalize(), basis = new THREE.Matrix4().makeBasis(ax, out, ax.clone().cross(out)), qr = new THREE.Quaternion().setFromRotationMatrix(basis), k = a.fig.kh;
-    const hold = () => { a.root.updateMatrixWorld(true); const B = a.fig.B; B['eye.L'].getWorldPosition(eye).add(B['eye.R'].getWorldPosition(t)).multiplyScalar(.5); B.head.getWorldQuaternion(qh); f.position.copy(eye).add(t.set(-.106, -.052, -.052).multiplyScalar(k).applyQuaternion(qh)); f.quaternion.copy(qh).multiply(qr); f.scale.setScalar(.74); a.root.worldToLocal(t.copy(f.position)).multiplyScalar(1 / k); const R = P_.R; for (let i = 0; i < 3; i++) R.at[i] = [-t.x, t.y, t.z][i] - R.hand[i] * .082 - R.palm[i] * .030; };
+    // the receiver rides on her head, from the ear to the corner of the mouth; the hand closes round its handle and the elbow hangs
+    const P_ = structuredClone(POSES.phone), eye = new V3(), t = new V3(), qh = new THREE.Quaternion(), EAR = new V3(-.088, -.030, -.082), LIP = new V3(-.052, -.120, .058), ax = EAR.clone().sub(LIP).normalize(), mid = EAR.clone().add(LIP).multiplyScalar(.5), out = new V3(-1, -.18, .10).addScaledVector(ax, -new V3(-1, -.18, .10).dot(ax)).normalize(), qr = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, out, ax.clone().cross(out))), k = a.fig.kh, back = new THREE.Quaternion(), h = new V3(), p = new V3();
+    const cord = createCord(f.children[0]), foot = home.clone().add(new V3(-.075, -.085, -.03)); W.scene.add(cord.mesh); mid.addScaledVector(out, .010); const hold = () => {
+      a.root.updateMatrixWorld(true); const B = a.fig.B, R = P_.R; B['eye.L'].getWorldPosition(eye).add(B['eye.R'].getWorldPosition(t)).multiplyScalar(.5); B.head.getWorldQuaternion(qh); f.position.copy(eye).add(t.copy(mid).multiplyScalar(k).applyQuaternion(qh)); f.quaternion.copy(qh).multiply(qr); f.scale.setScalar(.66 * k);
+      back.copy(a.root.quaternion).invert().multiply(f.quaternion); p.set(0, -1, 0).applyQuaternion(back); h.set(0, 1, 0); t.set(1, 0, 0).applyQuaternion(back); h.addScaledVector(t, -h.dot(t)).addScaledVector(p, -h.dot(p)).normalize().multiplyScalar(.52).addScaledVector(t, .85).normalize(); /* the handle lies across the palm */ p.addScaledVector(h, -p.dot(h)).normalize();
+      R.hand = [-h.x, h.y, h.z]; R.palm = [-p.x, p.y, p.z]; a.root.worldToLocal(t.copy(f.position)).multiplyScalar(1 / k); [-t.x, t.y, t.z].forEach((v, i) => { R.at[i] = v - R.hand[i] * .084 - R.palm[i] * .030; });
+      t.copy(EAR).multiplyScalar(k * 1.1).applyQuaternion(qh).add(eye); h.set(-.075, -.135, -.005).multiplyScalar(k).applyQuaternion(qh).add(eye); p.set(.45, 0, -1).applyQuaternion(qh); a.locks.part(t, h, .062 * k, p); f.updateMatrixWorld(true); cord.lay(f.localToWorld(h.set(-.145, -.022, 0)), foot, .085);
+    };
     await X.cut('talk', () => { a.setPose('stand'); a.mo.setPose(P_); a.speed = 0; W.stop(); a.place(1.62, 0, -.52, .22); a.root.visible = true; W.mode = 'coat'; W.glance = null; hold(); for (let i = 0; i < 30; i++) { a.update(1 / 30, null); hold(); } W.hold = hold; view(0); W.cam.snap(); });
     // the camera moves a little with every turn of the talk
     function view(i) { const p = a.root.position, wide = innerWidth > innerHeight * 1.25 ? [.15, .06, .02, .10][i % 4] : 0, L = [[[-.35, 1.42, 1.30], [.02, 1.36, 0], 34], [[.62, 1.40, 1.12], [.0, 1.38, 0], 30], [[-.10, 1.36, .92], [.02, 1.42, 0], 27], [[-1.25, 1.55, 1.55], [.15, 1.20, -.2], 42]][i % 4]; W.cam.shot(new V3(p.x + L[0][0] + wide, L[0][1], p.z + L[0][2]), new V3(p.x + L[1][0] + wide, L[1][1], p.z + L[1][2]), L[2], X.lift(), i ? 2.2 : 60); }
@@ -73,7 +79,7 @@ export function createOffice(X) {
       if (i >= call.lines.length) return bye(); const [m, t] = call.lines[i++], mine = m === 'iris', dur = S.speak(mine ? 'iris' : call.who, t, mine ? 1 : .95); a.mo.talk(mine && !X.quietly ? (dur ? dur + .3 : t.length * .05) : 0, dur ? S.mouth : null); a.mo.listen(!mine); a.mo.express(mine ? 'neutral' : m === 'sad' ? 'sad' : m === 'happy' ? 'happy' : 'neutral');
       X.panel(mine ? 'Íris' : P.name, mine ? 'Detetive' : call.where, t, [btn(i === call.lines.length ? 'Desligar' : 'Continuar', next, 'go', i === call.lines.length ? 'phone' : 'next')], null, dur); $('panel').classList.toggle('me', mine); if (i > 1 && i % 2) view((i - 1) / 2 | 0); $('panel').querySelector('.opts .btn')?.focus({ preventScroll: true });
     }; next();
-    async function bye() { S.shut(); S.fx('trinco', { v: .8 }); D.calls.push(id.startsWith('segredo') ? 'segredo' : id); save(); await X.cut('walk', () => { W.hold = null; f.position.copy(home); f.rotation.set(0, 0, 0); f.scale.setScalar(1); a.mo.talk(0); a.mo.listen(false); a.mo.express('neutral'); a.setPose('stand'); W.cam.s.yaw = .22 + .3; }); ringing = due(); ringT = 4; X.goal(true); }
+    async function bye() { S.shut(); S.fx('trinco', { v: .8 }); D.calls.push(id.startsWith('segredo') ? 'segredo' : id); save(); await X.cut('walk', () => { W.hold = null; a.locks.part(null); cord.dispose(); f.position.copy(home); f.rotation.set(0, 0, 0); f.scale.setScalar(1); a.mo.talk(0); a.mo.listen(false); a.mo.express('neutral'); a.setPose('stand'); W.cam.s.yaw = .22 + .3; }); ringing = due(); ringT = 4; X.goal(true); }
   }
 
   // ---------- full pages: map, culprits, loose ends ----------

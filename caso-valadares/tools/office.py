@@ -87,17 +87,17 @@ def escritorio(R):
     for n, a, k in top: X = P0(P, a, ys[2 + k] + .016, .03); medal(R, 'm_' + n, *X, n)
     X = P0(P, .02, ys[2] + .016, .03); medal(R, 'm_santo', *X, 'santo'); books(R, lambda m, a=0, b_=0, c_=0, r=0, rx=0, rz=0: P(m, a - .50, b_, c_, r, rx, rz), .50, .37, d, ys[2] + .016); R.add('china', P(lathe([(.0, 0), (.035, 0), (.03, .012), (.062, .06), (.066, .09), (.03, .15), (.028, .17), (.04, .185)], 18), .55, ys[2] + .016, .02), .8, walk=False)
     R.spot('estante', P0(P, 0, 1.45, .10), P0(P, 0, 1.52, 1.75), P0(P, 0, 1.40, 0), 42); R.light(*P0(P, 0, 2.45, .70), .55, .08)
-    armchair(R, 2.75, 1.98, -138); floor_lamp(R, 3.12, 1.22 + .20, .75); side_table(R, 1.98, 2.32, .22, .52); R.add('china', lathe([(0, 0), (.03, 0), (.045, .05), (.042, .05), (0, .004)], 20), 1.1, x=1.98, y=.52, z=2.32, walk=False)
+    armchair(R, 2.86, -1.72, -52); floor_lamp(R, 3.20, 1.42, .75); side_table(R, 3.16, -.92, .20, .52); R.add('china', lathe([(0, 0), (.03, 0), (.045, .05), (.042, .05), (0, .004)], 20), 1.1, x=3.16, y=.52, z=-.92, walk=False)
     # the sofa bed: a blanket, a pillow, and the shape of someone who works late
-    P = at(.72, 0, D - .46, 180); w = 1.86; R.add('darkwood', P(box(w, .10, .74, .012), 0, .10, 0), 1.05); [R.add('darkwood', P(lathe([(.018, 0), (.030, .10)], 9), a, 0, b), 1.) for a in (-w / 2 + .07, w / 2 - .07) for b in (-.30, .30)]
+    P = at(2.42, 0, D - .46, 180); w = 1.86; R.add('darkwood', P(box(w, .10, .74, .012), 0, .10, 0), 1.05); [R.add('darkwood', P(lathe([(.018, 0), (.030, .10)], 9), a, 0, b), 1.) for a in (-w / 2 + .07, w / 2 - .07) for b in (-.30, .30)]
     [R.add('dye', P(cushion(w / 2 - .10, .19, .62, 4.2, 20), sx * (w / 4 - .05), .29, .05), 3.42) for sx in (-1, 1)]; R.add('dye', P(cushion(w - .10, .50, .20, 4.5, 24), 0, .52, -.27, 0, -8), 3.38); [R.add('dye', P(cushion(.17, .40, .74, 3.6, 18), sx * (w / 2 - .02), .36, 0), 3.36) for sx in (-1, 1)]
     q = plane(.80, .92, .05); u = q.v[:, 2]; q.v[:, 1] = np.where(u > .31, -(u - .31) * 1.7, 0) + .010 * np.sin(q.v[:, 0] * 14 + 1) * np.sin(u * 9); q.v[:, 2] = np.where(u > .31, .335 + .012 * np.sin(q.v[:, 0] * 18), u); q.uv = None; R.add('dye', P(q, -.40, .400, .07), 2.45, two=True, walk=False); [R.add('dye', P(box(.78, .003, .022, .001), -.40, .406, .07 + k), 5.8, walk=False) for k in (-.34, -.28, .14)]
-    R.add('cloth', P(cushion(.44, .14, .34, 2.8, 18), .52, .45, .02, 18, 0, -10), 1.25, walk=False); R.spot('sofa', P0(P, 0, .60, .20), P0(P, .35, 1.62, 2.15), P0(P, 0, .42, 0), 42, [.55, 1.25])
+    R.add('cloth', P(cushion(.44, .14, .34, 2.8, 18), .52, .45, .02, 18, 0, -10), 1.25, walk=False); R.spot('sofa', P0(P, 0, .60, .20), P0(P, .35, 1.62, 2.15), P0(P, 0, .42, 0), 42, [2.2, 1.30])
     # the wardrobe and its glass
     P = at(-2.15, 0, D - .31, 180); R.add('darkwood', P(box(1.5, 2.16, .56, .014)), 1.); R.add('darkwood', P(box(1.62, .10, .66, .014), 0, 2.16, 0), 1.35); R.add('darkwood', P(box(1.58, .10, .62, .012)), 1.2)
     for sx in (-.37, .37): R.add('darkwood', P(frame(.56, 1.82, .05, .026), sx, 1.14, .28), 1.4); R.add('gold', P(ball(.018), sx * .16, 1.10, .31), 1.)
     R.add('mirror', P(sheet(.54, 1.78, .3), -.37, 1.14, .283), .8, walk=False); R.spot('guarda_roupa', [-2.15, 1.2, D - .62], [-2.0, 1.45, .55], [-2.15, 1.15, D - .6], 40); R.add('dye', lathe([(.20, 0), (.20, .16), (.185, .17), (0, .17)], 26), 6.6, x=-2.5, y=2.27, z=D - .30, walk=False); R.add('dye', box(.44, .15, .30, .015), 2.4, x=-1.86, y=2.26, z=D - .30, ry=8, walk=False)
-    hook_rack(R, F, 4.55, 1.80, .62, (('hat', 7.35), ('coat', 7.45))); picture(R, F, .95, 1.75, .62, .46, 'paisagem2')
+    hook_rack(R, F, 4.55, 1.80, .62, (('hat', 7.35), ('coat', 7.45))); picture(R, F, 1.08, 1.75, .62, .46, 'paisagem2')
     # one plain lamp over it all
     R.add('ink', tube([[0, R.h - .18, 0], [0, 2.42, 0]], .006, 6), 1., x=.1, z=.3, cast=False, walk=False); R.add('dye', lathe([(.03, .16), (.06, .13), (.21, .0), (.215, -.005)], 34), 3.40, x=.1, y=2.28, z=.3, two=True, cast=False, walk=False); R.add('lamp', ball(.045, 2), 1.1, x=.1, y=2.30, z=.3, cast=False, walk=False); R.light(.1, 2.24, .3, 1.75, .06, key=True)
     R.light(1.45, 1.6, -2.35, .30, .2, 'moon' if False else 'warm'); R.moon((-.25, -.55, 1), .9)

@@ -2,12 +2,11 @@
 import numpy as np
 from kit import *
 from props import *
-from doors import doorway, gap, THEMES
+from doors import doorway, gap
 from rooms import room, table_lamp, sconce
 from office import radio
 from outfit import grid_f, orient
 from hotel import P0
-THEMES.update(quarto7=('planks', 'paper', 'wood', 'warm'))
 BLACK, GREY = 7.36, 7.55
 
 def loft(ys, rx, rz, n=28, z0=None):

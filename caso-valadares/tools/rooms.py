@@ -54,7 +54,7 @@ def hall(R):
     for q in (4.18, 6.05): sconce(R, L, q, 2.25, .42)
     for q in (4.55, 7.35): sconce(R, Rt, q, 2.3, .42)
     # front door with stained glass
-    doorway(R, F, 3.8, 'frente', w=1.7, h=2.6, glass=True, double=True, shut=True); R.door('fachada', 0, 4.42, 180); R.add('night', F(sheet(1.7, 2.6, .3), 3.8, 1.3, -.20), 1., cast=False)
+    R.door('fachada', 0, 4.42, 180, **doorway(R, F, 3.8, 'frente', w=1.7, h=2.6, glass=True, double=True, front='sky'))
     for sg in (1, -1): sconce(R, F, 3.8 + sg * 1.45)
     m = plane(1.35, .62, .1).t(0, .010, 4.02); m.uv = None; R.add('straw', m, .8, walk=False)
     rug(R, 0, 1.9, 1.9, 3.6, 0, 'runner')
@@ -330,7 +330,7 @@ def fachada(R):
             for i in range(9): R.add('iron', put(lathe([(.012, 0), (.02, .3), (.012, .6)], 6), a - .62 + i * .155, 4.35, .42), 1.3)
             R.add('iron', put(box(1.42, .04, .05, .006), a, 4.95, .42), 1.3); R.add('stone', put(box(1.6, .10, .56, .02), a, 4.26, .26), 1.3)
     # door, porch
-    pu = lambda m, q, y=0, o_=0.: put(m, q, y + .5, o_); doorway(R, pu, 6.5, 'entrada', w=1.6, h=2.8, glass=True, double=True, shut=True); R.add('lamp', put(sheet(1.6, 2.8, .3), 6.5, 1.9, -.22), .72, cast=False)
+    pu = lambda m, q, y=0, o_=0.: put(m, q, y + .5, o_); R.entry = doorway(R, pu, 6.5, 'entrada', w=1.6, h=2.8, glass=True, double=True, front='hall'); R.node('vidro_entrada', put(M([[0, 0, 0]], [[0, 0, 0]]), 6.5, 1.9, -.22).v[0]); R.add('lamp', put(sheet(1.6, 2.8, .3), 6.5, 1.9, -.22), .72, cast=False); R.end()
     for i in range(3): R.add('stone', put(box(3.6 - i * .3, .17, 2.6 - i * .32, .02), 6.5, i * .17, 1.0), 1.2)
     for sg in (1, -1):
         R.add('stone', put(lathe([(.24, 0), (.24, .10), (.19, .16), (.17, .24), (.15, 2.9), (.19, 3.0), (.24, 3.06), (.24, 3.16)], 26), 6.5 + sg * 1.35, .5, 1.75), 1.35); q = put(M([[0, 0, 0]], [[0, 0, 0]]), 6.5 + sg * 1.35, 2.7, 1.2).v[0]

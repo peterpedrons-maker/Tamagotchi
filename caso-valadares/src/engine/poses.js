@@ -19,7 +19,7 @@ POSES.show = { at: [.055, 1.165, .275], hand: [-.55, .52, .55], palm: [-.45, .45
 POSES.tuck = { at: [-.070, 1.105, .268], hand: [-.88, -.02, -.40], palm: [-.30, .20, -.93], curl: .30, thumb: .4, pole: [.66, -.60, -.10] };
 POSES.pat = { at: [-.045, 1.120, .292], hand: [-.90, .18, -.34], palm: [-.30, .05, -.95], curl: .16, thumb: .2, pole: [.70, -.58, -.10] };
 // the receiver at her ear
-POSES.phone = { busy: 'R', R: { at: [.150, 1.335, .115], hand: [-.32, .93, -.16], palm: [-.86, -.10, -.45], curl: .86, thumb: .7, lift: 1.4, pole: [.62, -.74, .10] }, L: { at: [.120, 1.075, .215], hand: [-.95, .16, .05], palm: [.0, .30, -.95], curl: .45, thumb: .3 } };
+POSES.phone = { busy: 'R', R: { at: [.150, 1.335, .115], hand: [-.32, .93, -.16], palm: [-.86, -.10, -.45], curl: .95, thumb: .75, pole: [.62, -.74, .22] } };
 // holding the umbrella over the right shoulder
 POSES.umbrella = { R: { at: [.165, 1.165, .235], hand: [-.42, .22, .85], palm: [-.9, .12, -.35], curl: .98, thumb: .9, lift: 1.5 }, L: { at: [.225, .90, .065], hand: [-.15, -.85, .4], palm: [-.9, .1, -.3], curl: .45 } };
 // hands that speak. `beat`: how far they jump on a stressed word, `shoulders`: how much the shoulders join in

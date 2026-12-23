@@ -2,7 +2,7 @@
 import numpy as np
 from kit import *
 from props import *
-from doors import doorway, gap, THEMES
+from doors import doorway, gap
 from rooms import room, sconce, panel
 from wing import long_cloth, plate, column, candelabra, medallion
 from hotel import FLAGS, wreath, buns, paper_lamp, P0

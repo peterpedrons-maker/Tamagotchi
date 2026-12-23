@@ -7,6 +7,7 @@ import { loadRoom } from './room.js';
 import { createActor } from './actor.js';
 import { createCamera } from './camera.js';
 import { createStudio } from './studio.js';
+import { createDoors } from './doorway.js';
 import { createReflect, REFLECT } from './reflect.js';
 import { createPace, LADDER } from './pace.js';
 import { DETAIL } from './figure.js';
@@ -26,7 +27,9 @@ export function createWorld(canvas, calm) {
   W.pace = createPace(renderer, coarse, q => { rung = q; hairs = q.hair; for (const a of cast) a.locks.share(hairs); W.lush = q.lush; W.room?.yard?.set(q.lush); W.reflect.glass = q.glass; W.reflect.floor = q.floor; W.reflect.every = q.every; DETAIL.near = q.near; DETAIL.far = q.far; if (sun.shadow.mapSize.x !== q.sm) { sun.shadow.mapSize.setScalar(q.sm); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.resize(); });
   W.quality = q => W.pace.choose(q);
   /** The drawing programs of new scenery are prepared in the background, instead of all at once in the first picture. */
-  const ready = new WeakSet(), prepare = async L => { L = L.filter(o => !ready.has(o)); L.forEach(o => ready.add(o)); if (!L.length) return; await Promise.race([Promise.all(L.map(o => renderer.compileAsync(o, camera, scene))).catch(() => 0), nap(15000)]); await warm(L); };
+  const ready = new WeakMap(); let queue = Promise.resolve(); const make = async L => { await Promise.race([Promise.all(L.map(o => renderer.compileAsync(o, camera, scene))).catch(() => 0), nap(15000)]); await warm(L); };
+  const prepare = L => { const fresh = L.filter(o => !ready.has(o)); if (fresh.length) { queue = queue.catch(() => 0).then(() => make(fresh)); for (const o of fresh) ready.set(o, queue); } return Promise.all(L.map(o => ready.get(o))); };
+  /** The slow half of it, done quietly ahead of time for the rooms next door. */ W.foresee = async R => { if (!R.seen) { R.seen = true; await renderer.compileAsync(R.group, camera, scene).catch(() => 0); } };
   // Windows finishes a program only when it is first used. So each one draws a single triangle nobody sees, and the next waits for it: the card
   // is never handed the lot in one go, which is what used to hold up the whole computer.
   const nap = ms => new Promise(r => setTimeout(r, ms)), used = new Set(), done = async () => { const gl = renderer.getContext(), f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (!f) return; for (let i = 0; i < 400 && gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED; i++) await nap(i < 5 ? 1 : 12); gl.deleteSync(f); };
@@ -91,7 +94,7 @@ export function createWorld(canvas, calm) {
   let doorArmed = false; const tmp = new V3(), tmp2 = new V3();
   W.enter = async (name, { from = null, at = null, stage = null, done = {}, cast: who = null } = {}) => {
     const R = await W.getRoom(name), cast = stage || who || R.META.people.filter(p => p.id !== 'iris'); let n = 1; const all = cast.length + 2, got = a => { W.onLoad?.(++n / all); return a; }; W.onLoad?.(1 / all); const people = await Promise.all(cast.map(async p => ({ ...p, at: [...p.at], actor: got(await W.getActor(p.id)) }))), me = got(await W.getActor('iris')); if (R.nodes.guarda_chuva) R.nodes.guarda_chuva.visible = false; await prepare([R.group, me.root, ...people.map(p => p.actor.root)]);
-    if (W.room) W.room.group.visible = false; for (const p of W.people) p.actor.root.visible = false; W.room = R; W.loaded[name] = R; R.group.visible = true; R.yard?.set(W.lush ?? 1); W.people = people; W.player = me; W.path = []; doorArmed = false; if (R.nodes.joia) R.nodes.joia.visible = !!done.vaso;
+    W.doors.end(); if (W.room) W.room.group.visible = false; for (const p of W.people) p.actor.root.visible = false; W.room = R; W.loaded[name] = R; R.group.visible = true; R.yard?.set(W.lush ?? 1); W.people = people; W.player = me; W.path = []; doorArmed = false; if (R.nodes.joia) R.nodes.joia.visible = !!done.vaso;
     for (const id of Object.keys(PARTS)) if (done[id]) W.act(id, true); for (const q of [me, ...people.map(p => p.actor)]) q.fig.floor = R.ground;
     for (const p of people) { p.actor.gone = undefined; p.actor.setPose(p.pose); p.actor.place(p.at[0], 0, p.at[2], p.yaw * D2R); p.actor.speed = 0; p.actor.root.visible = true; p.actor.light(R.META.lights, 0); p.actor.mo.express(p.expr || (p.pose === 'sleep' ? 'sleep' : 'neutral')); }
     const d = R.META.doors.find(d => d.to === from); let x = 0, z = 0, yaw = Math.PI; if (at) [x, z, yaw] = at; else if (d) { yaw = d.yaw * D2R; x = d.at[0] + Math.sin(yaw) * 1.55; z = d.at[2] + Math.cos(yaw) * 1.55; } if (R.nav) { R.nav.bodies = people.map(p => { const y = p.yaw * D2R, o = p.pose === 'sleep' ? .50 : 0; return [p.at[0] + Math.sin(y) * o, p.at[2] + Math.cos(y) * o, PERSON]; }); if (R.nav.room(x, z) < BODY) { const f = nearestFree(R.nav, x, z); if (f) [x, z] = R.nav.xz(...f); } } shared.brush.value.set(x, z, 0, 0); touch = null; stuck = 0;
@@ -100,6 +103,7 @@ export function createWorld(canvas, calm) {
   };
 
   // ---------- movement ----------
+  W.doors = createDoors(W, prepare);
   W.goTo = (x, z, then) => { stuck = 0; W.path = route(W.room.nav, [W.player.root.position.x, W.player.root.position.z], [x, z]); W.arrive = then || null; if (!W.path.length && then) { W.arrive = null; then(); } return W.path.length > 0; };
   W.stop = () => { W.path = []; W.arrive = null; };
   /** The floor under a tap; a tap on furniture means the floor in front of it. */
@@ -109,7 +113,7 @@ export function createWorld(canvas, calm) {
   W.project = p => { tmp.set(...p).project(camera); return { x: (tmp.x + 1) / 2 * vw, y: (1 - tmp.y) / 2 * vh, ok: tmp.z < 1 && tmp.z > -1 }; };
   let stepPhase = 0, touch = null, stuck = 0, rustle = 0;
   function move(dt) {
-    const a = W.player, p = a.root.position, nav = W.room.nav, I = W.input; let ix = I.x, iy = I.y, l = Math.hypot(ix, iy), dirX = 0, dirZ = 0, top = 0;
+    if (W.doors.step(dt)) return; const a = W.player, p = a.root.position, nav = W.room.nav, I = W.input; let ix = I.x, iy = I.y, l = Math.hypot(ix, iy), dirX = 0, dirZ = 0, top = 0;
     if (W.mode === 'walk' && l > .08) { W.stop(); const s = Math.sin(cam.s.yaw), c = Math.cos(cam.s.yaw); dirX = (ix * c - iy * s) / l; dirZ = (-ix * s - iy * c) / l; top = (I.run || l > 1.35) ? 2.9 : 1.35 * clamp(l, .5, 1); }
     else if (W.mode === 'walk' && W.path.length) { const [tx, tz] = W.path[0]; let dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d < (W.path.length > 1 ? .16 : .07)) { W.path.shift(); if (!W.path.length) { const f = W.arrive; W.arrive = null; f?.(); } } else { dirX = dx / d; dirZ = dz / d; let rest = d; for (let i = 1; i < W.path.length; i++) rest += Math.hypot(W.path[i][0] - W.path[i - 1][0], W.path[i][1] - W.path[i - 1][1]); top = Math.min(rest > 3 ? 2.4 : 1.5, .35 + rest * 2.2); } }
     if (top && touch && !W.path.length) { // against something: walk along it, or stop when it is straight ahead
@@ -127,7 +131,7 @@ export function createWorld(canvas, calm) {
     const ph = Math.floor(a.mo.state.phase * 2); if (ph !== stepPhase && a.speed > .4) W.onStep?.(); stepPhase = ph;
     // camera drifts behind the player when nobody is steering it
     if (top && !W.mouse && !W.dragging && Date.now() - (W.dragAt || 0) > 900) cam.s.yaw += wrap(a.heading + Math.PI - cam.s.yaw) * (1 - Math.exp(-dt * (W.path.length ? 1.5 : .7))) * (Math.abs(wrap(a.heading + Math.PI - cam.s.yaw)) > 2.4 ? .15 : 1);
-    if (W.mode === 'walk') { let near = null; for (const D of W.room.META.doors) { const y = D.yaw * D2R, q = Math.hypot(p.x - D.at[0] + Math.sin(y) * .30, p.z - D.at[2] + Math.cos(y) * .30); if (q < .50) near = D; } if (!near) doorArmed = true; else if (doorArmed && a.speed > .2 && !W.path.length) { doorArmed = false; W.onDoor?.(near.to); } }
+    if (W.mode === 'walk') { let near = null; for (const D of W.room.META.doors) { const y = D.yaw * D2R; if (D.leaves.length && D.sill && D.sill[1] < .1) { const dx = p.x - D.sill[0], dz = p.z - D.sill[2], out = dx * Math.sin(y) + dz * Math.cos(y); if (out < .64 && Math.abs(dx * Math.cos(y) - dz * Math.sin(y)) < D.w / 2 && (!doorArmed || Math.cos(a.heading - y) < -.5)) near = D; continue; } const q = Math.hypot(p.x - D.at[0] + Math.sin(y) * .30, p.z - D.at[2] + Math.cos(y) * .30); if (q < .50) near = D; } if (!near) doorArmed = true; else if (doorArmed && a.speed > .2 && !W.path.length) { doorArmed = false; W.onDoor?.(near.to); } }
   }
 
   // ---------- the family on the move ----------
@@ -158,8 +162,6 @@ export function createWorld(canvas, calm) {
     folk(dt); { const D = shared.day; if (W.sun !== undefined) D.value += (W.sun - D.value) * (1 - Math.exp(-dt * .9)); ink.mat.uniforms.day.value = W.room.name === 'fachada' ? 0 : D.value; } const pw = shared.power; pw.value += ((W.dark ? 0 : 1) - pw.value) * (1 - Math.exp(-dt * (W.dark ? 14 : 3))); // the lamp she carries when the lights are out
     const B = shared.beamP.value, lit = W.dark && inside; B.w += ((lit ? W.mode === 'coat' ? .7 : 1 : 0) - B.w) * (1 - Math.exp(-dt * 8)); if (lit) { const D = shared.beamD.value; if (W.mode === 'walk') { const y = a.heading + Math.sin(t * 1.7) * .02; D.set(Math.sin(y), -.17 + Math.sin(t * 2.3) * .012, Math.cos(y)).normalize(); B.set(a.root.position.x + Math.sin(y) * .34 - Math.cos(y) * .15, 1.12, a.root.position.z + Math.cos(y) * .34 + Math.sin(y) * .15, B.w); } else { camera.getWorldDirection(D); B.set(camera.position.x, camera.position.y, camera.position.z, B.w); } }
     const tv = shared.torch.value; tv.w += ((W.mode === 'close' && W.torch ? .42 : 0) - tv.w) * (1 - Math.exp(-dt * 5)); if (W.torch) tv.set(W.torch[0], W.torch[1], W.torch[2], tv.w);
-    // doors stand ajar and swing wide when someone comes close
-    for (const D of W.room.META.doors) for (const [n, deg] of D.leaves || []) { const o = W.room.nodes[n]; if (!o) continue; const near = Math.hypot(a.root.position.x - D.at[0], a.root.position.z - D.at[2]) < 1.75 && !wet ? 1 : 0; const k = o.userData.open ??= near; o.userData.open += (near - k) * (1 - Math.exp(-dt * 4.5)); o.rotation.y = o.userData.open * deg * D2R; }
     const tail = W.room.nodes.rabo; if (tail) tail.rotation.y = Math.sin(t * 1.3) * .16 + Math.sin(t * .4) * .1;
     if (a.root.visible || W.mode === 'walk') { a.light(L, dt); a.update(dt, W.glance || (W.mode === 'talk' && W.film?.on ? W.partner.head(tmp2.set(0, 0, 0)).clone() : null) || (W.mode === 'walk' && a.speed < .1 ? W.reflect.facing(a.root.position, a.heading, a.head(tmp2.set(0, 0, 0)), mirrorEye) : null)); } // she cannot pass a mirror without a look
     const pair = W.mode === 'talk' && W.film?.on; W.film?.update(dt); const eye = W.mode === 'talk' && !pair ? camera.position : a.head(tmp2.set(0, 0, 0)); for (const p of W.people) { const near = Math.hypot(p.at[0] - a.root.position.x, p.at[2] - a.root.position.z) < 3.2; p.actor.update(dt, p.gaze ? p.gaze.head(new V3()) : W.staged || p.pose === 'sleep' || p.walk ? null : W.mode === 'talk' && p.actor === W.partner ? eye.clone() : near ? eye.clone() : null); }

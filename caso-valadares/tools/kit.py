@@ -111,7 +111,7 @@ class Room:
     def light(s, x, y, z, power, r=.08, kind='warm', key=False): s.lights.append(dict(p=[x, y, z], power=power, r=r, kind=kind, key=key))
     def moon(s, d, power): s.lights.append(dict(d=[float(q) for q in norm(np.array(d, float))], power=power, kind='moon'))
     def spot(s, id, at, eye, look=None, fov=30, stand=None): s.spots[id] = dict(at=list(map(float, at)), eye=list(map(float, eye)), look=list(map(float, at if look is None else look)), fov=fov, stand=stand)
-    def door(s, to, x, z, ry, spawn=None, leaves=()): s.doors.append(dict(to=to, at=[x, 1.25, z], yaw=ry, spawn=spawn, leaves=list(leaves)))
+    def door(s, to, x, z, ry, spawn=None, leaves=(), **more): s.doors.append(dict(to=to, at=[x, 1.25, z], yaw=ry, spawn=spawn, leaves=list(leaves), **more))
 
     # ---- shell ----
     def wall(s, a, b, holes=(), mat='paper', y0=0, y1=None, dado=1.0, dadomat='wood', trim='wood', step=.085, tone=1., skirt=True, corn=True):

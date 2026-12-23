@@ -125,7 +125,7 @@ export function createMotion(ch) {
 
   return {
     state: st,
-    setPose(p) { pose = p; clothReady = false; }, getPose: () => pose, express(e) { F.express(e); }, face: F, /** Speak for some seconds; `src` tells what the mouth does, or null to mime. */ talk(sec, src = null) { talkT = sec; heard = src; }, /** Follows what the other one says, with a nod now and then. */ listen(on) { st.listen = on; }, /** The body gives when it walks into something (0 to 1). */ jolt(k) { jv = -2.1 * k; }, resetCloth() { clothReady = false; },
+    setPose(p, keep) { pose = p; clothReady &&= !!keep; }, getPose: () => pose, express(e) { F.express(e); }, face: F, /** Speak for some seconds; `src` tells what the mouth does, or null to mime. */ talk(sec, src = null) { talkT = sec; heard = src; }, /** Follows what the other one says, with a nod now and then. */ listen(on) { st.listen = on; }, /** The body gives when it walks into something (0 to 1). */ jolt(k) { jv = -2.1 * k; }, resetCloth() { clothReady = false; },
     /** speed in m/s; look = world point the eyes follow (or null) */
     update(dt, speed, look, turn, wind) {
       st.t += dt; const amt = ss(.02, .9, speed); st.move += (amt - st.move) * (1 - Math.exp(-dt * 9)); const rT = ss(1.7, 2.9, speed); st.run += (rT - st.run) * (1 - Math.exp(-dt * 6)); const m = st.move, r = st.run; narrow = ch.tight || 0; const cyc = mix(1.30, 2.35, r) * kh * (1 - .40 * narrow * mix(.45, 1, r)); if (m > .01) st.phase = (st.phase + speed / (cyc * Math.max(m, .35)) * dt) % 1; else st.phase = 0;
