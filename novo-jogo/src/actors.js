@@ -11,8 +11,8 @@ export class Actor{
  anim(n,f=.18,rate=1,once){const a=this.a[n];if(!a)return;a.timeScale=rate;if(this.cur===a&&!once)return;a.reset();a.enabled=true;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=!!once;a.fadeIn(f).play();if(this.cur&&this.cur!==a)this.cur.fadeOut(f);this.cur=a}
  update(dt){if(this.sq)for(const[b,q]of this.sq)b.quaternion.copy(q);this.mix.update(dt);if(this.lean){const B=this.bones;this.sq=[B.Torso,B.UpperArmL,B.UpperArmR,B.LowerArmL,B.LowerArmR].map(b=>[b,b.quaternion.clone()]);this.bones.Torso.rotateX(this.lean)}this.post?.(dt);if(this.head){this.g.updateMatrixWorld(true);const n=this.bones.Neck||this.bones.Head,v=new THREE.Vector3(),q=new THREE.Quaternion(),q2=new THREE.Quaternion();this.bones.Head.getWorldPosition(v);this.g.worldToLocal(v);this.head.position.copy(v);this.head.position.y+=.115*this.hs;this.head.position.z+=.025;this.head.scale.setScalar(this.hs*1.08);this.head.rotation.set(this.hx||0,this.hy||0,this.hz||0)}}
 }
-export const mkHelena=()=>new Actor('helena',{scale:.9,colors:{LimeGreen:'#d8c48e',Red:'#4a2917',Gold:'#b59a55',Brown:'#5a3320'}});
-export const mkWoman=()=>{const a=new Actor('helena',{scale:.98,blood:.62,head:'mul',hs:1.12,colors:{LimeGreen:'#b9bcae',Red:'#0b090a',Gold:'#6d6f66',Brown:'#0b090a',Skin:'#a5a99c'}});return a};
+export const mkHelena=()=>new Actor('helena',{scale:.9,colors:{LimeGreen:'#2f5f86',Red:'#4a2917',Gold:'#c9a44a',Brown:'#5a3320'}});
+export const mkWoman=()=>{const a=new Actor('helena',{scale:.98,blood:.62,head:'mul',hs:1.12,colors:{LimeGreen:'#5d6f63',Red:'#0b090a',Gold:'#6d6f66',Brown:'#0b090a',Skin:'#a5a99c'}});return a};
 export const mkPatient=()=>new Actor('enfermeiro',{scale:.97,blood:.74,head:'pac',hs:1.12,tint:'#9ea595',colors:{Skin:'#8f8771',Tie:'#9ea595'}});
 /* prende uma peça a um osso, com a posição dada no espaço do corpo em repouso */
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
