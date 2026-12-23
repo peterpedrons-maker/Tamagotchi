@@ -9,7 +9,7 @@ const OLHA={armario:[.8,.24,.34,.13,.06],cama:[.95,.16,.07,.22,-.02],cortina:[.9
 export function installHide(C){Object.assign(C.prototype,{
  /* espiar: dedo, mouse, direcional ou setas viram o rosto dela; a fresta acompanha */
  espia(h,dt){const I=this.input,s=this.opt.sens||1,m=OLHA[h.type],o=this.olh??={y:0,p:0,ty:0,tp:0};const vx=I.x*1.5*dt+I.lx*s*.8,vy=-I.y*.9*dt+I.ly*s*.8;I.lx=I.ly=0;if(vx||vy)o.ja=(o.ja||0)+Math.abs(vx)+Math.abs(vy);o.ty=clamp(o.ty-vx,-m[0],m[0]);o.tp=clamp(o.tp+vy,-m[1],m[2]);const k=1-Math.exp(-dt*9);o.y+=(o.ty-o.y)*k;o.p+=(o.tp-o.p)*k;
-  const e=this.eSl??=$('#slit'),t=`translate(${(o.y*15).toFixed(2)}vw,${(-o.p*30).toFixed(2)}vh)`;if(this.slT!==t)e.style.transform=this.slT=t;return[h.ry+o.y,m[4]+o.p,o.y/m[0]*m[3]]},
+  const e=this.eSl??=$('#slit'),t=`translate(${(o.y*6).toFixed(2)}vw,${(-o.p*30).toFixed(2)}vh)`;if(this.slT!==t)e.style.transform=this.slT=t;return[h.ry+o.y,m[4]+o.p,o.y/m[0]*m[3]]},
  hideIn(h){const P=this.pl,N=this.nurse;if(P.state!=='livre')return;const i=this.W.hides.indexOf(h),cor=N.on&&N.state==='caca';h.used++;N.mem[i]=(N.mem[i]||0)+1;if(cor&&(N.canSee()>0||N.lost<.5)&&N.dist()<9)N.saw=true;
   P.state='entrando';P.v=0;P.hold=false;this.hd={h,t:0,d:cor?.68:1.05,x:P.p.x,z:P.p.z,a:P.h,s:0};A.play(TP[h.type][0],{v:.75,rate:h.type==='tumba'?.7:1})},
  hideTick(dt){const H=this.hd;if(!H)return;const P=this.pl,h=H.h;if(P.state!=='entrando'){h.abre?.(0);P.y=0;this.hd=null;return}
