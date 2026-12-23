@@ -9,3 +9,18 @@ Sons: OpenGameArt (pacotes CC0: Horror Hit Soundpack, Horror SFX, Horror Breathi
 Fontes: Special Elite, Astigmatic (Apache 2.0); IM Fell English, Igino Marini (SIL OFL 1.1);
   Barlow Condensed, Jeremy Tribby (SIL OFL 1.1)
 Motor: three.js (MIT)
+
+MÚSICAS
+Todas de Kevin MacLeod (https://incompetech.com), licença Creative Commons Atribuição 4.0
+(https://creativecommons.org/licenses/by/4.0/). Foram cortadas, niveladas e, quando indicado, alteradas.
+  "Gone Beyond"               título, Quarto 13 e fim de capítulo
+  "Wounded"                   abertura do capítulo 1
+  "Rites"                     abertura do capítulo 2
+  "Loss"                      tela de morte
+  "Penumbra", "Unnatural Situation"        exploração do capítulo 1
+  "Ghost Processional", "Phantasm"         exploração do capítulo 2
+  "Eternal Terminal"          Anselmo por perto (em laço)
+  "Nightmare Machine"         caçada do Anselmo (em laço)
+  "Darkest Child"             Baronesa por perto (em laço)
+  "Darkest Child var A" com trecho de "The House of Leaves"
+                              caçada da Baronesa (em laço, com tambores acrescentados)

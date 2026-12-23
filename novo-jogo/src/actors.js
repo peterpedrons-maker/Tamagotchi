@@ -2,7 +2,7 @@
 import {addFace} from './face.js';
 import {THREE,ps1,makeHead,canvasTex,clamp,lerp,rnd,pick,U} from './gfx.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import * as SK from 'three/addons/utils/SkeletonUtils.js';
-import {A} from './audio.js';import {POINTS,ROOMS} from './world.js';
+import {A} from './audio.js';import {M as Mus} from './music.js';import {POINTS,ROOMS} from './world.js';
 const lib={};export async function loadModels(){const L=new GLTFLoader();await Promise.all(['helena','enfermeiro'].map(async n=>{lib[n]=await L.loadAsync('mdl/'+n+'.glb')}))}
 const aang=(a,b)=>{let d=(b-a)%6.28318;if(d>3.14159)d-=6.28318;if(d<-3.14159)d+=6.28318;return d};
 export class Actor{
@@ -49,20 +49,19 @@ export class Player{
  put(x,z,h){this.p.x=x;this.p.z=z;if(h!==undefined)this.h=h;this.sync()}
  sync(){this.act.g.position.set(this.p.x,this.y||0,this.p.z);this.act.g.rotation.y=this.h}
  get ctl(){return this.state==='livre'}
- addPanic(v){this.panic=clamp(this.panic+v,0,1)}
+ /* a coragem segura a subida; com medo alto, a calma demora mais */addPanic(v){if(v>0)v*=this.G.medo.freio;else v*=[1,.7,.4,.4][this.G.medo.nv];this.panic=clamp(this.panic+v,0,1)}
  update(dt){const G=this.G,I=G.input,W=G.W;this.noise=0;let mv=0,run=false,snk=false,dir=0;
-  if(this.state==='livre'||this.state==='panico'){let m=I.mag,a=I.ang;if(this.state==='panico'){this.pt-=dt;/* corre sem controle: só dá para puxar um pouco */if(this.pa===undefined||(this.pr-=dt)<0||this.stuck>.25){this.pr=rnd(.5,1.1);this.pa=(this.stuck>.25?(this.pa??this.h)+rnd(1.6,3.2):this.h+rnd(-.9,.9));this.stuck=0}a=m>.2?this.pa+aang(this.pa,a)*.45:this.pa;m=1;run=true;if(this.pt<=0){this.state='livre';this.panic=.55;this.pa=undefined;G.ui.sub('')}}
-   else{run=I.run&&m>.3;snk=I.sneak||(I.stick&&m<.45);}
-   if(m>.12){mv=1;dir=a;const tired=this.st<=0||this.tired;if(this.st<=0)this.tired=true;let sp=run?(tired?2.8:3.85):snk?1.05:1.85;if(this.hp===1)sp*=.92;if(this.state==='panico')sp=3.9;this.v=lerp(this.v,sp,1-Math.exp(-dt*9));this.h+=aang(this.h,a)*(1-Math.exp(-dt*11))}
+  if(this.state==='livre'){let m=I.mag,a=I.ang;
+   run=I.run&&m>.3;snk=I.sneak||(I.stick&&m<.45);
+   if(m>.12){mv=1;dir=a;const tired=this.st<=0||this.tired;if(this.st<=0)this.tired=true;let sp=run?(tired?2.8:3.85):snk?1.05:1.85;if(this.hp===1)sp*=.92;this.v=lerp(this.v,sp,1-Math.exp(-dt*9));this.h+=aang(this.h,a)*(1-Math.exp(-dt*11))}
    else this.v=lerp(this.v,0,1-Math.exp(-dt*12))}
   else this.v=0;
   if(run&&mv&&this.state==='livre')this.st=Math.max(0,this.st-dt/9);else this.st=Math.min(1,this.st+dt/(this.hp===1?9:6.5));if(this.st>.45)this.tired=false;
   if(this.tired&&!this.tl){this.tl=1;A.play('tired',{v:.6,dry:1,flat:1,rate:1.15})}if(!this.tired)this.tl=0;
-  if(this.v>.05&&(this.state==='livre'||this.state==='panico')){const ox=this.p.x,oz=this.p.z;this.p.x+=Math.sin(this.h)*this.v*dt;this.p.z+=Math.cos(this.h)*this.v*dt;W.push(this.p,.31);const md=Math.hypot(this.p.x-ox,this.p.z-oz);if(md<this.v*dt*.3)this.stuck=(this.stuck||0)+dt;else this.stuck=0;
+  if(this.v>.05&&this.state==='livre'){const ox=this.p.x,oz=this.p.z;this.p.x+=Math.sin(this.h)*this.v*dt;this.p.z+=Math.cos(this.h)*this.v*dt;W.push(this.p,.31);const md=Math.hypot(this.p.x-ox,this.p.z-oz);if(md<this.v*dt*.3)this.stuck=(this.stuck||0)+dt;else this.stuck=0;
    this.step+=md;const stride=run?1.15:snk?.62:.78;if(this.step>stride){this.step=0;A.play('step'+(Math.random()*5|0),{v:run?.75:snk?.1:.32,rate:run?1.08:.98,x:this.p.x,z:this.p.z,r:30});this.noise=run?(this.tired?8:10):snk?0:3.2;if(G.steps)G.steps(this)}}
-  if(this.state==='livre'||this.state==='panico'){const sp=this.v;if(sp>2.3)this.act.anim('Run',.15,sp/3.6);else if(sp>.25)this.act.anim('Walk',.2,sp/1.45*(snk?1.1:1));else this.act.anim('Idle_Neutral',.25,1+this.panic*1.5)}
-  /* pânico: perto dele sobe, longe dele desce */const N=G.nurse;let d=99;if(N.on){d=Math.hypot(N.p.x-this.p.x,N.p.z-this.p.z);const see=d<13&&W.los(N.p.x,N.p.z,this.p.x,this.p.z);if(N.state==='caca')this.panic+=dt*(see?.05:.028);else if(see)this.panic+=dt*.075;else if(d<6)this.panic+=dt*.03;else this.panic-=dt*.014}else this.panic-=dt*.03;if(this.state==='escondida'&&d>5)this.panic-=dt*.03;this.panic=clamp(this.panic,0,1);this.nd=d;
-  if(this.panic>=.985&&this.state==='livre'){this.state='panico';this.pt=4.2;this.pa=undefined;A.play('scream1',{v:.8});this.noise=14;G.ui.sub('PÂNICO! Helena perdeu o controle.');A.play('breath',{v:.7,dry:1})}
+  if(this.state==='livre'){const sp=this.v;if(sp>2.3)this.act.anim('Run',.15,sp/3.6);else if(sp>.25)this.act.anim('Walk',.2,sp/1.45*(snk?1.1:1));else this.act.anim('Idle_Neutral',.25,1+this.panic*1.5)}
+  /* pânico: perto dele sobe, longe dele desce */const N=G.nurse;let d=99;if(N.on){d=Math.hypot(N.p.x-this.p.x,N.p.z-this.p.z);const see=d<13&&W.los(N.p.x,N.p.z,this.p.x,this.p.z);this.addPanic(dt*(N.state==='caca'?(see?.05:.028):see?.075:d<6?.03:-.014))}else this.addPanic(-dt*.03);if(this.state==='escondida'&&d>5)this.addPanic(-dt*.03);this.panic=clamp(this.panic,0,1);this.nd=d;
   this.sync();this.act.blood.value=lerp(this.act.blood.value,[.8,.62,.4,this.G.stain||0][this.hp],dt*2);this.act.update(dt)}
 }
 
@@ -116,7 +115,7 @@ export class Baroness extends Nurse{
  quiet(){const P=this.G.pl;return P.v<.2&&P.hold}
  canSee(){const G=this.G,P=G.pl,W=G.W;if(P.state==='escondida')return 0;const d=this.dist();if(this.quiet())return d<.7?1:0;if(this.calm>0&&P.v<2.4)return 0;if(P.v<.2)return d<3&&W.los(this.p.x,this.p.z,P.p.x,P.p.z)?.35:0;const R=(P.v>2.4?13:P.v>1.3?9.5:5)*G.seeK;if(d>R||!W.los(this.p.x,this.p.z,P.p.x,P.p.z))return 0;return clamp(1.2-d/R,.25,1)}
  move(dt,sp){this.step=-99;return super.move(dt,sp*(sp>2.5?.97:.9))}
- update(dt){const G=this.G,P=G.pl;this.calm=Math.max(0,(this.calm||0)-dt);this.tc=this.quiet()?.75:1.3;/* passos correndo denunciam, mesmo atrás da parede */if(this.state==='caca'&&P.state==='livre'&&P.v>2.4&&this.dist()<13){this.lost=Math.min(this.lost,.6);this.last=[P.p.x,P.p.z]}if(this.on&&this.state!=='cena'){/* caixinha de música */this.bt=(this.bt||0)-dt;if(this.bt<=0&&this.state!=='caca'){this.bt=.42;const m=[4,2,4,7,5,4,-1,3,2,3,5,4,2,-1,-1,-1];const n=m[this.bx++%m.length];if(n>=0)A.box(n,{x:this.p.x,z:this.p.z,r:19,occ:G.W.roomAt(this.p.x,this.p.z)===G.room?0:1500})}
+ update(dt){const G=this.G,P=G.pl;this.calm=Math.max(0,(this.calm||0)-dt);this.tc=this.quiet()?.75:1.3;/* passos correndo denunciam, mesmo atrás da parede */if(this.state==='caca'&&P.state==='livre'&&P.v>2.4&&this.dist()<13){this.lost=Math.min(this.lost,.6);this.last=[P.p.x,P.p.z]}if(this.on&&this.state!=='cena'){/* caixinha de música */this.bt=(this.bt||0)-dt;if(this.bt<=0&&this.state!=='caca'){this.bt=.42;const m=[4,2,4,7,5,4,-1,3,2,3,5,4,2,-1,-1,-1];const n=m[this.bx++%m.length];if(n>=0)A.box(n,{v:.9*(1-.5*Mus.near),x:this.p.x,z:this.p.z,r:19,occ:G.W.roomAt(this.p.x,this.p.z)===G.room?0:1500})}
    const d=this.dist();if(this.state==='caca'&&!(this.wind>0)&&this.quiet()&&d>1.1&&P.state==='livre'){this.state='fareja';this.t=rnd(3.8,6.2);this.go(P.p.x,P.p.z);A.play('ghost',{x:this.p.x,z:this.p.z,v:1.1,rate:.8,r:20});if(!G.F.tutB){G.F.tutB=1;G.say('Ela me perdeu. Não se mexa.')}}
    if(this.state==='fareja'){this.t-=dt;if(d>1.45)this.move(dt,1.15);else this.sp=0;this.h+=aang(this.h,Math.atan2(P.p.x-this.p.x,P.p.z-this.p.z))*dt*3;const s=this.canSee();if(s>0){this.see=(this.see||0)+dt*2.4;if(this.see>.5){this.wind=0;this.chase()}}if(P.state==='escondida'){this.state='procura';this.sr=G.W.roomAt(this.p.x,this.p.z);this.sq=null;this.t=6}else if(this.t<=0&&this.state==='fareja'){this.state='ronda';this.t=rnd(5,10);this.see=0;this.calm=5;this.path=null;this.pw=0;const c=Object.values(POINTS).filter(q=>this.reach(q)).sort((a,b)=>Math.hypot(b[0]-P.p.x,b[1]-P.p.z)-Math.hypot(a[0]-P.p.x,a[1]-P.p.z));if(c[0])this.go(...pick(c.slice(0,4)))}this.pose(dt);this.sync();this.act.update(dt);return}}
   super.update(dt)}

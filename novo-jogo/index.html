@@ -37,6 +37,10 @@ body.cine:before,body.cine:after{content:"";position:fixed;left:0;right:0;height
 /* durante o jogo */
 .hud{opacity:0;pointer-events:none;transition:opacity .4s}
 #ecg{position:fixed;left:var(--el);top:14px;width:132px;height:40px;filter:drop-shadow(0 0 3px #000)}.play #ecg.on{opacity:1}
+#medoN{position:fixed;left:calc(var(--el) + 142px);top:20px;font:italic 20px/1 Fell,serif;color:var(--osso);text-shadow:0 0 5px #000,0 1px 2px #000;opacity:0;transition:opacity .4s;pointer-events:none}.play[data-medo="1"] #medoN,.play[data-medo="2"] #medoN,.play[data-medo="3"] #medoN{opacity:1}.play[data-medo="3"] #medoN{color:#ff8f7d}
+#encara{position:fixed;left:0;top:0;width:0;height:0;opacity:0;pointer-events:none;transition:opacity .2s;z-index:4}#encara.on{opacity:1}#encara svg{inset:auto;left:-38px;top:-38px;width:76px;height:76px}#encara svg circle:last-child{stroke-dashoffset:100}#encara span{position:absolute;top:44px;transform:translateX(-50%);font-weight:600;font-size:18px;text-shadow:0 0 5px #000,0 1px 2px #000}
+#calma{display:none;position:fixed;right:calc(var(--er) + 150px);bottom:200px;width:84px;height:84px;border-radius:50%;place-items:center;z-index:7;background:rgba(40,6,6,.62);color:var(--osso);touch-action:none}.play #calma.on{display:grid}#calma svg{width:44px;height:44px}#calma u{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 3px #ff8f7d;transform:scale(var(--r,1.7));opacity:.85}#calma.ja{background:#e9dfc6;color:#3a0c0a}#calma.erro{background:#7d1512}#calma b{position:absolute;right:-6px;bottom:-4px;display:grid;place-items:center;width:28px;height:28px;border-radius:5px;background:var(--osso);color:var(--tinta);font-weight:600;font-size:18px}.touch #calma b{display:none}.touch #calma{bottom:96px}.play.touch[data-medo="3"] #bHold{display:none!important}#encara.fora::after{content:"";position:absolute;left:50px;top:-11px;border:11px solid transparent;border-left:15px solid #fff;border-right:0}#encara.fora.esq::after{left:-65px;border-left:0;border-right:15px solid #fff}#encara .anel circle:last-child{stroke:#fff}#calma span{position:absolute;top:calc(100% + 12px);display:flex;gap:7px}#calma i{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--osso)}#calma i.ok{background:var(--osso)}
+body.ui :is(#medoN,#encara,#calma),body:has(#die:not([hidden])) :is(#medoN,#encara,#calma),.grab :is(#medoN,#encara,#calma){display:none!important}
 #room{position:fixed;left:0;right:0;top:16px;text-align:center;opacity:0;pointer-events:none;font:clamp(23px,6.6vh,34px)/1.1 Fell,serif;text-shadow:0 1px 10px #000,0 0 3px #000}#room.on{animation:rm 3.4s}@keyframes rm{14%,70%{opacity:1}}
 #saved{position:fixed;left:var(--el);bottom:16px;opacity:0;font-size:16px;color:var(--osso2);text-shadow:0 1px 3px #000;pointer-events:none}#saved.on{animation:rm 2.6s}.touch #saved{bottom:auto;left:auto;right:var(--er);top:72px}
 #bars{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:210px;opacity:0;transition:opacity .4s;pointer-events:none}.play #bars.on{opacity:1}#bars div{height:4px;border-radius:2px;background:rgba(0,0,0,.6);overflow:hidden}#bars i{display:block;height:100%;background:var(--osso)}#bars.low i{background:#e2453a}#bars span{display:block;text-align:center;font-size:15px;text-shadow:0 1px 3px #000}
@@ -96,7 +100,7 @@ body.ui :is(.tb,#stick,#szone,#lzone,#ecg,#room,#prompt,#bars,#saved,#sub),body:
 </head>
 <body class="menu">
 <canvas id="c"></canvas><div id="slit"></div>
-<canvas id="ecg" class="hud"></canvas><div id="room"></div><div id="saved">Progresso salvo</div>
+<canvas id="ecg" class="hud"></canvas><div id="medoN"></div><div id="encara"><span>Encare</span><svg class="anel on" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" pathLength="100"/><circle cx="50" cy="50" r="47" pathLength="100"/></svg></div><button id="calma" data-ic="pulmao"><b>Q</b><u></u><span><i></i><i></i><i></i><i></i></span></button><div id="room"></div><div id="saved">Progresso salvo</div>
 <div id="bars"><span></span><div><i></i></div></div><div id="prompt"></div><div id="sub" role="status"></div><div id="toasts"></div>
 <div id="szone"></div><div id="lzone"></div><div id="stick"><svg class="anel" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" pathLength="100"/><circle cx="50" cy="50" r="47" pathLength="100"/></svg><div id="nub"></div></div>
 <button class="tb" id="bAct" aria-label="Interagir"><div id="bActI"></div><span id="bActT"></span></button>
@@ -110,6 +114,6 @@ body.ui :is(.tb,#stick,#szone,#lzone,#ecg,#room,#prompt,#bars,#saved,#sub),body:
 <div id="menu" hidden><h1></h1><nav><button id="bCont" hidden>Continuar<em id="bContS"></em></button><button id="bNew">Novo jogo</button><button id="bCaps" hidden>Capítulos</button><button id="bOpt">Opções</button><button id="bCred">Créditos</button></nav><small>Contém sangue, sustos altos, clarões e temas de morte e internação. Para maiores de 16. Jogue com fone.</small></div>
 <div id="cineT" role="status"></div><div id="cap"></div><button id="skip" hidden>Pular</button><div id="card" hidden></div><div id="ov"></div><div id="turn">Gire o celular para jogar.</div>
 <div id="load"><div><i></i></div></div>
-<script src="game.js?v=ad96b2e4"></script>
+<script src="game.js?v=67e408e5"></script>
 </body>
 </html>
