@@ -3,17 +3,21 @@ import {addFace} from './face.js';
 import {THREE,ps1,makeHead,canvasTex,clamp,lerp,rnd,pick,U} from './gfx.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import * as SK from 'three/addons/utils/SkeletonUtils.js';
 import {A} from './audio.js';import {M as Mus} from './music.js';import {POINTS,ROOMS} from './world.js';
-const lib={};export async function loadModels(){const L=new GLTFLoader();await Promise.all(['helena','enfermeiro'].map(async n=>{lib[n]=await L.loadAsync('mdl/'+n+'.glb')}))}
+const lib={};export async function loadModels(){const L=new GLTFLoader();await Promise.all(['helena','enfermeiro'].map(async n=>{lib[n]=await L.loadAsync('mdl/'+n+'.glb');lib[n].scene.traverse(o=>{if(o.isMesh)lisa(o.geometry,/Hair|Red/.test(o.material.name)?.55:.2)})}))}
+/* normais suaves entre faces vizinhas; quinas fortes (dobra maior que o limite) continuam vivas */
+function lisa(g,lim){const p=g.attributes.position,I=g.index,n=I?I.count:p.count,at=i=>I?I.getX(i):i,F=[],K=new Map(),a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();const key=i=>Math.round(p.getX(i)*4e3)+','+Math.round(p.getY(i)*4e3)+','+Math.round(p.getZ(i)*4e3);
+ for(let i=0;i<n;i+=3){const v=[at(i),at(i+1),at(i+2)];a.fromBufferAttribute(p,v[0]);b.fromBufferAttribute(p,v[1]).sub(a);c.fromBufferAttribute(p,v[2]).sub(a);const N=b.clone().cross(c),A=N.length();if(A<1e-12)continue;F.push({n:N.multiplyScalar(1/A),A});for(const q of v){const k=key(q);(K.get(k)||K.set(k,[]).get(k)).push(F.length-1)}}
+ const o=g.attributes.normal,v=new THREE.Vector3();for(let i=0;i<p.count;i++){const L=K.get(key(i));if(!L)continue;v.fromBufferAttribute(o,i).normalize();c.set(0,0,0);for(const f of L)if(F[f].n.dot(v)>lim)c.addScaledVector(F[f].n,F[f].A);if(c.lengthSq()>1e-14){c.normalize();o.setXYZ(i,c.x,c.y,c.z)}}o.needsUpdate=true}
 const aang=(a,b)=>{let d=(b-a)%6.28318;if(d>3.14159)d-=6.28318;if(d<-3.14159)d+=6.28318;return d};
 import {comLanterna} from './lanterna.js';
 export class Actor{
- constructor(kind,o={}){const src=lib[kind];const s=this.m=SK.clone(src.scene);this.g=new THREE.Group();this.g.add(s);s.scale.setScalar(o.scale||1);this.blood={value:o.blood??0};this.bones={};s.traverse(b=>{if(b.isBone)this.bones[b.name.replace(/[._]/g,'')]=b;if(b.isMesh){b.castShadow=true;b.frustumCulled=false;const n=b.material.name;b.material=ps1(new THREE.MeshLambertMaterial({map:b.material.map||null,color:o.colors?.[n]??o.tint??b.material.color}),{blood:this.blood})}});
+ constructor(kind,o={}){const src=lib[kind];const s=this.m=SK.clone(src.scene);this.g=new THREE.Group();this.g.add(s);s.scale.setScalar(o.scale||1);this.blood={value:o.blood??0};this.bones={};s.traverse(b=>{if(b.isBone)this.bones[b.name.replace(/[._]/g,'')]=b;if(b.isMesh){b.castShadow=true;b.frustumCulled=false;const n=b.material.name;b.material=ps1(new THREE.MeshLambertMaterial({map:b.material.map||null,color:o.colors?.[n]??o.tint??b.material.color}),{blood:this.blood,pele:n==='Skin'})}});
   this.mix=new THREE.AnimationMixer(s);this.a={};for(const c of src.animations){const a=this.mix.clipAction(c);this.a[c.name.split('|').pop()]=a}
   if(o.head){const h=this.bones.Head;this.head=makeHead(o.head);this.g.add(this.head);h.scale.setScalar(.001);this.hs=o.hs||1}this.o=o;this.cur=null}
  anim(n,f=.18,rate=1,once){const a=this.a[n];if(!a)return;a.timeScale=rate;if(this.cur===a&&!once)return;a.reset();a.enabled=true;a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=!!once;a.fadeIn(f).play();if(this.cur&&this.cur!==a)this.cur.fadeOut(f);this.cur=a}
  update(dt){this.pre?.();if(this.sq)for(const[b,q]of this.sq)b.quaternion.copy(q);this.mix.update(dt);if(this.lean){const B=this.bones;this.sq=[B.Torso,B.UpperArmL,B.UpperArmR,B.LowerArmL,B.LowerArmR].map(b=>[b,b.quaternion.clone()]);this.bones.Torso.rotateX(this.lean)}this.post?.(dt);if(this.head){this.g.updateMatrixWorld(true);const n=this.bones.Neck||this.bones.Head,v=new THREE.Vector3(),q=new THREE.Quaternion(),q2=new THREE.Quaternion();this.bones.Head.getWorldPosition(v);this.g.worldToLocal(v);this.head.position.copy(v);this.head.position.y+=.115*this.hs;this.head.position.z+=.025;this.head.scale.setScalar(this.hs*1.08);this.head.rotation.set(this.hx||0,this.hy||0,this.hz||0)}}
 }
-export const mkHelena=()=>comLanterna(new Actor('helena',{scale:.9,colors:{LimeGreen:'#2f5f86',Red:'#4a2917',Gold:'#c9a44a',Brown:'#5a3320'}}));
+export const mkHelena=()=>comLanterna(new Actor('helena',{scale:.9,colors:{LimeGreen:'#33587a',Red:'#4a2917',Gold:'#c9a44a',Brown:'#5a3320'}}));
 export const mkWoman=()=>{const a=new Actor('helena',{scale:.98,blood:.62,head:'mul',hs:1.12,colors:{LimeGreen:'#5d6f63',Red:'#0b090a',Gold:'#6d6f66',Brown:'#0b090a',Skin:'#a5a99c'}});return a};
 export const mkPatient=()=>new Actor('enfermeiro',{scale:.97,blood:.74,head:'pac',hs:1.12,tint:'#9ea595',colors:{Skin:'#8f8771',Tie:'#9ea595'}});
 /* prende uma peça a um osso, com a posição dada no espaço do corpo em repouso */

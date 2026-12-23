@@ -17,8 +17,8 @@ export function ps1(m,o={}){m.onBeforeCompile=s=>{s.uniforms.uSnap=U.snap;if(o.b
    `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float bn=n3(vBP*7.)*.6+n3(vBP*19.)*.4;float drip=n3(vec3(vBP.x*26.,vBP.y*2.5,vBP.z*26.));bn=bn*.7+drip*.3;
    float bm=smoothstep(1.06-uBlood*.46,1.12-uBlood*.46,bn+.28);diffuseColor.rgb*=.8+.4*n3(vBP*13.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.003,.005)*(.55+bn),bm*.95);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-   {vec3 q=vBP*vec3(24.,7.,24.);float a0=n3(q),a1=n3(vBP*70.);normal=normalize(normal+vec3(n3(q+vec3(.4,0.,0.))-a0,n3(q+vec3(0.,.4,0.))-a0,n3(q+vec3(0.,0.,.4))-a0)*1.7);diffuseColor.rgb*=.86+.28*a1;diffuseColor.rgb*=mix(.62,1.,smoothstep(.0,.45,a0));}`)};
- m.customProgramCacheKey=()=>'ps1'+(o.blood?'b':'');return m}
+   {vec3 q=vBP*vec3(24.,7.,24.);float a0=n3(q),a1=n3(vBP*70.);normal=normalize(normal+vec3(n3(q+vec3(.4,0.,0.))-a0,n3(q+vec3(0.,.4,0.))-a0,n3(q+vec3(0.,0.,.4))-a0)*${o.pele?'.22':'1.5'});${o.pele?'float b1=n3(vBP*9.);diffuseColor.rgb*=.95+.1*a1;diffuseColor.rgb*=mix(vec3(1.06,.9,.86),vec3(1.),smoothstep(.25,.6,b1));':'diffuseColor.rgb*=.86+.28*a1;diffuseColor.rgb*=mix(.62,1.,smoothstep(.0,.45,a0));'}}`)};
+ m.customProgramCacheKey=()=>'ps1'+(o.blood?'b':'')+(o.pele?'p':'');return m}
 
 /* superfície do cenário: relevo e brilho da textura, quina chanfrada e gasta, sujeira em volta do rodapé.
    ab = posição na face em metros + tamanho da face (zero quando não é caixa) */
@@ -74,7 +74,14 @@ export function bloodAtlas(){return canvasTex(1024,1024,(g)=>{const S=256;for(le
   else if(i===12){for(const s of[-1,1]){g.save();g.translate(s*42,s*42);g.fillStyle=BL(.8);blob(g,0,-22,19);blob(g,0,2,14);blob(g,0,30,14);for(let t=0;t<5;t++)blob(g,-15+t*7.5,-48+Math.abs(t-1.2)*3,4.5);g.restore()}}
   else if(i<15){/* bolor: várias manchas soltas, ralas nas bordas */const C=[];for(let k=0;k<9;k++)C.push([rnd(-70,70),rnd(-70,70),rnd(14,40)]);for(let k=0;k<420;k++){const q=pick(C),a=rnd(6.283),d=q[2]*Math.sqrt(rnd()),x=q[0]+Math.cos(a)*d,y=q[1]+Math.sin(a)*d;g.fillStyle=`rgba(${rnd(22,52)|0},${rnd(26,46)|0},${rnd(14,28)|0},${rnd(.03,.11)})`;blob(g,x,y,rnd(2,13))}for(let k=0;k<130;k++){const q=pick(C);g.fillStyle='rgba(18,20,12,.3)';blob(g,q[0]+rnd(-1,1)*q[2]*1.3,q[1]+rnd(-1,1)*q[2]*1.3,rnd(.8,2.6))}}
   else for(let k=0;k<34;k++){g.fillStyle=BL(.9);blob(g,rnd(-110,110),rnd(-110,110),rnd(2,9))}
-  g.restore()}})}
+  g.restore()}molha(g)})}
+/* tinta chapada vira líquido: borda ondulada, miolo escuro e grosso, orla seca, brilho nas beiradas */
+function molha(g){const N=1024,I=g.getImageData(0,0,N,N),s=I.data,A=new Float32Array(N*N),B=new Float32Array(N*N),o=g.createImageData(N,N),d=o.data;
+ const w=(x,y)=>[Math.sin(y*.11+Math.sin(x*.05)*2)*2.2+Math.sin(y*.31+x*.13)*1.1,Math.sin(x*.1+Math.sin(y*.06)*2)*2.2+Math.sin(x*.29-y*.17)*1.1];const at=(x,y)=>{const cx=x>>8,cy=y>>8,[a,b]=w(x,y);return(clamp(y+b,cy*256,cy*256+255)|0)*N+(clamp(x+a,cx*256,cx*256+255)|0)};
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++)A[y*N+x]=s[at(x,y)*4+3]/255;
+ /* espessura = desfoque dentro de cada célula */const R=7,T=new Float32Array(N*N);B.set(A);for(let q=0;q<2;q++){for(let y=0;y<N;y++)for(let c=0;c<4;c++){let v=0;const o=y*N+c*256;for(let x=-R;x<256;x++){if(x+R<256)v+=B[o+x+R];if(x-R-1>=0)v-=B[o+x-R-1];if(x>=0)T[o+x]=v/(2*R+1)}}for(let x=0;x<N;x++)for(let c=0;c<4;c++){let v=0;const o=c*256*N+x;for(let y=-R;y<256;y++){if(y+R<256)v+=T[o+(y+R)*N];if(y-R-1>=0)v-=T[o+(y-R-1)*N];if(y>=0)B[o+y*N]=v/(2*R+1)}}}
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,j=i*4,c=(y>>8)*4+(x>>8);if(c===13||c===14){for(let k=0;k<4;k++)d[j+k]=s[j+k];continue}const a=A[i];if(a<.02)continue;const t=B[i],dx=(B[i+(x<N-1?1:0)]-B[i-(x?1:0)]),dy=(B[i+(y<N-1?N:0)]-B[i-(y?N:0)]);const orla=clamp((.62-t)*3,0,1)*clamp((t-.12)*6,0,1),br=Math.pow(clamp((dx+dy)*7,0,1),3)*clamp(t*1.6-.5,0,1),n=Math.sin(x*.07+Math.sin(y*.09)*1.7)*.5+.5;const m=clamp(t*1.25,0,1);let r=lerp(132,60,m)+n*10,G=lerp(14,3,m),b=lerp(12,5,m);r*=1-orla*.45;G*=1-orla*.3;d[j]=r+br*150;d[j+1]=G+br*96;d[j+2]=b+br*88;d[j+3]=Math.min(255,a*255*lerp(.72,.98,m))}
+ g.putImageData(o,0,0)}
 
 /* ---------- rostos esculpidos: o Enfermeiro (enfaixado) e a Mulher (pálida) ---------- */
 function paintFace(kind){return canvasTex(256,256,(g,W,H)=>{const X=u=>(u+1)*128,Y=v=>(1-v)*128;const line=(c,w,...p)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();p.forEach(([a,b],i)=>i?g.lineTo(X(a),Y(b)):g.moveTo(X(a),Y(b)));g.stroke()};const ell=(c,u,v,a,b)=>{g.fillStyle=c;g.beginPath();g.ellipse(X(u),Y(v),a*128,b*128,0,0,7);g.fill()};

@@ -30,7 +30,7 @@ export const ACT2={
  elev:G=>G.F.sino?G.end2():(G.say('A cabine subiu sem mim. Só desce se alguém tocar o sino da torre.'),A.play('locked',{v:.7})),
  aviso:G=>G.doc('aviso'),
  retratos:G=>G.doc('retratos',()=>{if(!G.F.ret){G.F.ret=1;G.after(1.4,()=>{G.W.bleed('gal',[['drip',13,1.7,.16,1,'n'],['drip',9.2,1.7,.16,1,'n']]);A.play('gore3',{v:.6});G.say('Os olhos dos retratos começaram a escorrer.')})}}),
- retr4:G=>{G.say(G.F.r4?'Agora ela está sorrindo.':'A tela está úmida. Ainda está sendo pintada.');if(!G.F.r4){G.F.r4=1;G.after(2,()=>{const m=G.W.dyn.ret3;m.material.map=portrait('grita');m.material.needsUpdate=true;A.play('hit2',{v:1});G.pl.addPanic(.2)})}},
+ retr4:G=>{G.say(G.F.r4?'Agora ela está sorrindo.':'A tela está úmida. Ainda está sendo pintada.');if(!G.F.r4){G.F.r4=1;G.after(2,()=>{const m=G.W.dyn.ret3;m.material.map=portrait('hri');m.material.needsUpdate=true;A.play('hit2',{v:1});G.pl.addPanic(.2)})}},
  diario:G=>G.doc('diario',()=>{if(!G.F.dia){G.F.dia=1;G.primeira2()}}),
  maquina:G=>{G.say('A linha é cabelo.');if(!G.F.maq){G.F.maq=1;G.after(1,()=>{A.play('mach',{v:.8,rate:1.6})})}},
  relogio2:G=>{if(G.F.rel)return G.say('Ele voltou a andar. Para trás.');G.ui.clock(t=>{if(t===G.S.esp){G.F.rel=1;A.play('gong',{v:.9});A.play('bell',{v:.7});G.give('chave_atelie');G.heatUp();G.save();G.noise(12);G.after(2,()=>{G.dark(1.2);A.play('ghost',{v:1});G.say('“...minha menina...”')});return true}A.play('gong',{v:.6,rate:.6});G.noise(9);return false})},
