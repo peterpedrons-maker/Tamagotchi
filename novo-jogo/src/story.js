@@ -9,7 +9,7 @@ export function sortear(){const N=shuf(['Alzira M.','Benedito R.','Celina P.','D
  return{P,mortes:mm.map(o=>({n:o.n,t:`${o.dia} de ${mes[o.m]} de 1952`})),code,T,nums,hs,qual,hino:hs[qual]}}
 const ORD=['primeiro','segundo','terceiro','quarto','quinto'];
 export const DOCS={
- carta0:()=>['Carta da mãe',`<p>Helena,</p><p>quando você ler isto, já terão fechado o Sanatório Santa Dinfna. Não acredite no que disseram de mim.</p><p>Deixei uma coisa sua aqui dentro. Ela está no lugar onde você nasceu.</p><p>Não venha à noite. <b>À noite ele ainda faz a ronda.</b></p><p class="r">— Mamãe</p>`],
+ carta0:()=>['Carta da mãe',`<p>Helena,</p><p>quando você ler isto, já terão fechado o Sanatório Gravewell. Não acredite no que disseram de mim.</p><p>Deixei uma coisa sua aqui dentro. Ela está no lugar onde você nasceu.</p><p>Não venha à noite. <b>À noite ele ainda faz a ronda.</b></p><p class="r">— Mamãe</p>`],
  registro:()=>['Livro de registro, 1946',`<p>Última página usada. A tinta parece fresca.</p><p><b>Leito 13</b><br>Paciente: <b>HELENA V.</b><br>Idade: 28 anos<br>Entrada: 4 de outubro de 1946<br>Alta: <span class="stamp">NEGADA</span></p><p>Colada ao lado, há uma fotografia. É o seu rosto.</p><p>1946 é o ano em que você nasceu.</p>`],
  planta:()=>['Planta da ala',`<p>Você arranca a planta da parede e guarda.</p><p>Alguém riscou a saída principal e escreveu ao lado:</p><p class="b">por aqui ninguém sai<br>só pelo monta-cargas</p><p><i>A planta agora está nas suas coisas.</i></p>`],
  prontuario:()=>['Prontuário nº 13',`<p><b>12/nov/46.</b> A paciente insiste que a criança nasceu viva. Dose dobrada.</p><p><b>15/nov/46.</b> Ouve a criança chorar dentro da parede. O enfermeiro Anselmo diz que também ouve.</p><p><b>20/nov/46.</b> Tratamento da banheira, das 22h às 5h.</p><p><b>21/nov/46.</b> Continua viva. O enfermeiro Anselmo pediu para ficar com ela <b>depois</b>.</p><p>O resto foi arrancado. Sobrou uma linha, em outra letra:</p><p class="b">ele não sabe que está morto</p>`],
@@ -86,7 +86,7 @@ export function installStory(G){const W=G.W,D=W.dyn;
 }
 
 export function glints(G){const W=G.W;{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');const r=g.createRadialGradient(16,16,0,16,16,9);r.addColorStop(0,'#fff');r.addColorStop(1,'transparent');g.fillStyle=r;g.fillRect(0,0,32,32);g.fillStyle='#fff';g.fillRect(15,1,2,30);g.fillRect(1,15,30,2);const t=new THREE.CanvasTexture(c);for(const o of W.inter)if(o.glint){const s=o.spr=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));s.position.set(o.x,o.y+.12,o.z);W.groups[W.roomAt(o.x,o.z)].add(s)}}
- G.glints=()=>{for(const o of W.inter)if(o.spr){const k=Math.max(0,Math.sin(G.time*2.4+o.x*3));const s=o.done?0:.05+.13*k*k*k;o.spr.scale.setScalar(s+.001);o.spr.material.opacity=o.done?0:.35+.65*k}}}
+ G.glints=()=>{for(const o of W.inter)if(o.spr){const k=Math.max(0,Math.sin(G.time*2.4+o.x*3));const s=o.done?0:(.035+.085*k*k*k)*clamp(Math.hypot(o.x-G.cam.position.x,o.y-G.cam.position.y,o.z-G.cam.position.z)/3,.25,1.6);o.spr.scale.setScalar(s+.001);o.spr.material.opacity=o.done?0:.35+.65*k}}}
 
 export const solto=G=>{const W=G.W,wm=W.dyn.woman;const o=rnd()<.5?-.8:.8,near=()=>{const R=ROOMS[G.room].r;return[clamp(G.pl.p.x+rnd(-5,5),R[0]+1,R[2]-1),clamp(G.pl.p.z+rnd(-5,5),R[1]+1,R[3]-1)]};const L=[
    ()=>{A.play('slam1',{v:.8,pan:o});G.after(.5,()=>A.play('slam1',{v:.6,pan:o}));G.after(.9,()=>A.play('slam2',{v:1,pan:o}));G.pl.addPanic(.05)},
