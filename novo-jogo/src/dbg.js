@@ -1,0 +1,3 @@
+import {THREE,Screen} from './gfx.js';import {World,ZONES} from './world.js';import {Lights} from './light.js';
+(async()=>{const S=new Screen(document.querySelector('canvas')),sc=new THREE.Scene();sc.fog=new THREE.Fog('#07090d',6,26);sc.background=new THREE.Color('#050608');const W=new World(sc);await W.load();const L=new Lights(sc,W);const cam=new THREE.PerspectiveCamera(60,1,.05,60);
+window.Z=(i)=>{const z=ZONES[i];cam.position.set(...z[5]);cam.fov=z[6];cam.lookAt((z[1]+z[3])/2,.7,(z[2]+z[4])/2);W.show(z[0]);W.cur=z[0];for(let k=0;k<9;k++)L.update(.1,(z[1]+z[3])/2,(z[2]+z[4])/2);S.render(sc,cam);return [S.r.info.render.calls,S.r.info.render.triangles]};window.NZ=ZONES.length;window.W=W;window.ready=1})()
