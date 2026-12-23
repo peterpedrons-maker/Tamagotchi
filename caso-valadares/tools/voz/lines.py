@@ -12,7 +12,7 @@ instr=lambda w,m: CAST[w][0]+BR+P+' '+MOOD[m]
 if __name__ == '__main__':
     S = sys.argv[1]; os.makedirs(S + '/full', exist_ok=True); R = json.load(open(S + '/refs.json')); L = json.loads(subprocess.run(['node', H + '/../lines.mjs', H + '/../../src/data/case1.js'], capture_output=True, check=True, text=True).stdout); C = []; G = []; seen = set()
     for p, w, m, t in L:
-        if w in ('iris', 'narra') or (w, t) in seen: continue
+        if w == 'iris' or (w, t) in seen: continue
         seen.add((w, t)); k = hashlib.md5((w + '|' + t).encode()).hexdigest()[:14]; j = dict(who=w, mood=m, raw=t, plain=plain(acted(t)), text=spoken(t), ref=R[w][0], ref_text=R[w][1], instruct=instr(w, m)); C.append({**j, 'out': f'{S}/full/{k}_c.wav', 'seed': 11})
-        if m != 'neutral': G.append({**j, 'out': f'{S}/full/{k}_g.wav', 'seed': 23})
+        if m != 'neutral' or w == 'narra': G.append({**j, 'out': f'{S}/full/{k}_g.wav', 'seed': 23})
     json.dump(C, open(S + '/full/c.json', 'w')); json.dump(G, open(S + '/full/g.json', 'w'))
