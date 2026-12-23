@@ -1,5 +1,6 @@
 // Procedural walk/run with feet locked to the ground (two-bone IK), poses, expressions, idle life, and verlet cloth.
 import * as THREE from 'three';
+import { close } from './grip.js';
 import { POSES } from './poses.js';
 import { createFace } from './face.js';
 import { soles } from './ground.js';
@@ -87,7 +88,8 @@ export function createMotion(ch) {
     const dir = T.clone().normalize(), ca = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1), pl = new V3(...(o.pole || [.55, -.55, -.6])); pl.x *= g.sg; pl.addScaledVector(dir, -pl.dot(dir)).normalize(); const u = dir.clone().multiplyScalar(l1 * ca).addScaledVector(pl, l1 * Math.sqrt(1 - ca * ca)), v = T.clone().sub(u), nz = Z.clone().negate();
     const qu = frame(g.a, nz, u, pl, new Q()), ql = frame(g.b, nz, v, pl, new Q()); quatIn(ua.parent, pq0); ua.quaternion.copy(pq0.invert().multiply(qu)); ua.updateMatrixWorld(true); quatIn(la.parent, pq0); la.quaternion.copy(pq0.invert().multiply(ql)); la.updateMatrixWorld(true);
     if (o.hand) { const h = new V3(o.hand[0] * g.sg, o.hand[1], o.hand[2]), n = new V3(o.palm[0] * g.sg, o.palm[1], o.palm[2]); frame(g.h0, g.n0, h, n, hq); quatIn(wr.parent, pq0); wr.quaternion.copy(pq0.invert().multiply(hq)); }
-    if (o.curl !== undefined) curl(s, g.sg, o.curl, o.thumb ?? o.curl * .5, o.fan);
+    if (o.grip) { if (!o.fit) { fingers(s, g.sg, 0, 0, 0); wr.updateMatrixWorld(true); o.fit = close(B, s, { k: knuckle[s].map(K => K && K.k), thumb: thumb[s], along: g.h0 }, kh, o.grip); } for (const n in o.fit) B[n].quaternion.copy(o.fit[n]); }
+    else if (o.curl !== undefined) curl(s, g.sg, o.curl, o.thumb ?? o.curl * .5, o.fan);
   }
   /** Bends the fingers by `c` (one amount, or one per finger), the thumb by `th`; `fan` opens them sideways, in radians between neighbours. */
   function curl(s, sg, c, th, fan = 0) {

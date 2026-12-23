@@ -1,11 +1,11 @@
 // Wrist targets [out, up, forward] in Íris-sized metres; the engine scales them to each body.
 export const POSES = {
   stand: null,
-  notes: { L: { at: [.075, 1.02, .27], hand: [-.75, .25, .55], palm: [.05, .9, -.45], curl: .30, thumb: .5, lift: 1 }, R: { at: [.085, 1.07, .27], hand: [-.70, -.15, .6], palm: [-.35, -.9, .1], curl: .95, thumb: 1.1, lift: 1.4 } },
-  glass: { R: { at: [.20, 1.10, .28], hand: [-.35, .25, .85], palm: [-.9, .1, -.2], curl: .72, thumb: .6, lift: 1.5 }, L: { at: [.215, .885, .085], hand: [-.2, -.8, .45], palm: [-.9, .1, -.3], curl: .55 } },
+  notes: { L: { at: [.120, 1.00, .268], hand: [-.80, .12, .52], palm: [-.05, .93, -.36], curl: .30, thumb: .5, lift: 1 }, R: { at: [.085, 1.07, .27], hand: [-.62, -.20, .76], palm: [-.32, -.94, -.10], curl: .95, thumb: 1.1, lift: 1 } },
+  glass: { R: { at: [.20, 1.10, .28], hand: [-.35, .02, .92], palm: [-.92, .06, -.35], curl: .72, thumb: .6, lift: 1.5 }, L: { at: [.215, .885, .085], hand: [-.2, -.8, .45], palm: [-.9, .1, -.3], curl: .55 } },
   hands: { L: { at: [.055, .955, .245], hand: [-.85, -.45, .25], palm: [.0, -.3, -.95], curl: .45, lift: 1 }, R: { at: [.050, .985, .265], hand: [-.85, -.45, .15], palm: [.0, -.3, -.95], curl: .45, lift: 1 } },
   clasp: { L: { at: [.070, 1.00, .235], hand: [-.92, -.20, .25], palm: [0, .55, -.75], curl: .50, lift: 1 }, R: { at: [.062, 1.035, .250], hand: [-.92, -.25, .2], palm: [0, -.45, -.85], curl: .55, lift: 1 } },
-  toast: { R: { at: [.24, 1.36, .30], hand: [-.15, .55, .8], palm: [-.95, .1, -.1], curl: .72, thumb: .6 }, L: { at: [.10, 1.00, .22], hand: [-.92, -.1, .3], palm: [0, .2, -.95], curl: .4 } },
+  toast: { R: { at: [.24, 1.36, .30], hand: [-.20, .14, .96], palm: [-.96, .05, -.20], curl: .72, thumb: .6 }, L: { at: [.10, 1.00, .22], hand: [-.92, -.1, .3], palm: [0, .2, -.95], curl: .4 } },
   sleep: { seat: { y: .60, z: -.10, lean: -.30, feet: [.13, .50], curl: .10, head: [.62, .10, .30] }, L: { at: [.10, .62, .20], hand: [-.8, -.35, .45], palm: [-.1, -.85, -.35], curl: .35, lift: 3 }, R: { at: [.30, .60, .14], hand: [.05, -.35, .9], palm: [-.1, -.95, -.2], curl: .30 } },
 };
 POSES.awake = { ...POSES.sleep, seat: { ...POSES.sleep.seat, lean: -.20, head: [.12, .0, 0] } };
@@ -13,7 +13,7 @@ POSES.awake = { ...POSES.sleep, seat: { ...POSES.sleep.seat, lean: -.20, head: [
 POSES.hang = { at: [.215, .84, .07], hand: [.05, -1, .15], palm: [-.9, 0, -.2], curl: .4, thumb: .2 };
 POSES.edge = { at: [.085, 1.02, .205], hand: [-.92, .22, .10], palm: [-.10, .05, -1], curl: .92, thumb: .8 }; // `at` is the edge itself; the wrist rides outside the cloth
 POSES.hip = { at: [.235, .985, .045], hand: [-.42, -.48, .77], palm: [-.88, .12, -.42], curl: .42, thumb: .2, pole: [.96, .02, -.28] };
-POSES.lamp = { R: { at: [.17, 1.10, .29], hand: [-.10, .06, .99], palm: [-.95, .10, .05], curl: 1.0, thumb: .95, lift: 1.6 }, L: { at: [.225, .90, .065], hand: [-.15, -.85, .4], palm: [-.9, .1, -.3], curl: .45 } };
+POSES.lamp = { R: { at: [.17, 1.10, .29], hand: [-.64, -.54, .53], palm: [-.69, .72, 0], curl: 1.0, thumb: .95, lift: 1.6 }, L: { at: [.225, .90, .065], hand: [-.15, -.85, .4], palm: [-.9, .1, -.3], curl: .45 } };
 // putting a find away: held up to look at, slipped inside the coat, and a pat on the cloth outside
 POSES.show = { at: [.055, 1.165, .275], hand: [-.55, .52, .55], palm: [-.45, .45, -.78], curl: .52, thumb: .7, pole: [.70, -.62, -.36] };
 POSES.tuck = { at: [-.070, 1.105, .268], hand: [-.88, -.02, -.40], palm: [-.30, .20, -.93], curl: .30, thumb: .4, pole: [.66, -.60, -.10] };

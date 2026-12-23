@@ -4,6 +4,7 @@ import { OUT, PAINT, GLASS } from './ink.js';
 import { loadFigure } from './figure.js';
 import { createMotion } from './motion.js';
 import { POSES } from './poses.js';
+import { PALM, links, slab, seat, solidIn, palmOf } from './grip.js';
 import { growHair } from './hair.js';
 const V3 = THREE.Vector3, Q = THREE.Quaternion;
 
@@ -14,14 +15,22 @@ const propMat = (tone, ramp, shine = 0, see = 1) => new THREE.ShaderMaterial({ s
 function flute() { const g = new THREE.Group(), pts = [[0, -.095], [.030, -.095], [.030, -.092], [.004, -.086], [.0035, -.02], [.012, -.004], [.022, .03], [.024, .07], [.020, .115]].map(p => new THREE.Vector2(...p)); g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 20), propMat(.75, 7, .5, .30))); const w = new THREE.Mesh(new THREE.LatheGeometry([[0, .0], [.012, .0], [.0205, .032], [.0222, .066], [0, .067]].map(p => new THREE.Vector2(...p)), 18), propMat(.86, 5, .2)); g.add(w); return g; }
 function notebook() { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(.115, .010, .165), propMat(.45, 3))); const p = new THREE.Mesh(new THREE.BoxGeometry(.108, .008, .158), propMat(1, 6)); p.position.y = .008; g.add(p); for (let i = 0; i < 7; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(.075 - (i % 3) * .012, .001, .0025), propMat(.2, 0)); l.position.set(0, .0127, -.055 + i * .015); g.add(l); } return g; }
 function pencil() { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.CylinderGeometry(.0042, .0042, .13, 7), propMat(.75, 5)), b = new THREE.Mesh(new THREE.ConeGeometry(.0042, .016, 7), propMat(.3, 6)); b.rotation.x = Math.PI; b.position.y = -.073; g.add(a, b); return g; }
-function lamp() { const g = new THREE.Group(), tube = new THREE.Mesh(new THREE.CylinderGeometry(.017, .016, .15, 16), propMat(.55, 3, .4)), head = new THREE.Mesh(new THREE.CylinderGeometry(.030, .018, .045, 18), propMat(.8, 1, .5)), glass = new THREE.Mesh(new THREE.CylinderGeometry(.0265, .0265, .003, 18), new THREE.ShaderMaterial({ uniforms: { ...PAINT }, vertexShader: 'varying float vZ; void main(){ vec4 v = modelViewMatrix * vec4(position, 1.); vZ = -v.z; gl_Position = projectionMatrix * v; }', fragmentShader: `${OUT} varying float vZ; void main(){ emit(1.05, 0., 1., .9, 1., vec3(0., 0., 1.), vZ, .72); }` })); head.position.y = .095; glass.position.y = .119; g.add(tube, head, glass); const w = new THREE.Group(); g.rotation.x = Math.PI / 2; w.add(g); return w; }
-const HOLD = { lamp: [['R', lamp, [0, .012, .09], [.10, 0, 0]]], notes: [['L', notebook, [0, .035, .075], [-.35, 0, 0]], ['R', pencil, [.012, .035, .085], [.5, 0, -.35]]], glass: [['R', flute, [.0, .025, .085], [.06, 0, .05]]], toast: [['R', flute, [.0, .025, .085], [.05, 0, .05]]] };
+function lamp() { const g = new THREE.Group(), tube = new THREE.Mesh(new THREE.CylinderGeometry(.017, .016, .15, 16), propMat(.55, 3, .4)), head = new THREE.Mesh(new THREE.CylinderGeometry(.030, .018, .045, 18), propMat(.8, 1, .5)), glass = new THREE.Mesh(new THREE.CylinderGeometry(.0265, .0265, .003, 18), new THREE.ShaderMaterial({ uniforms: { ...PAINT }, vertexShader: 'varying float vZ; void main(){ vec4 v = modelViewMatrix * vec4(position, 1.); vZ = -v.z; gl_Position = projectionMatrix * v; }', fragmentShader: `${OUT} varying float vZ; void main(){ emit(1.05, 0., 1., .9, 1., vec3(0., 0., 1.), vZ, .72); }` })); head.position.y = .095; glass.position.y = .119; g.add(tube, head, glass); return g; }
+// what each pose holds: the hand, the thing, where it lies in that hand and its solid shape
+const TORCH = [.53, 0, .85], NIB = .081, PEN = { y: [-.025, -.042, .001], g: [.102, .051, .0375] }, curled = { 2: [.30, .60, .30], 3: [.55, .80, .40], 4: [.80, 1.0, .55], 5: [.95, 1.1, .60] };
+const FLUTE = links([[0, -.090, 0, .0045], [0, -.020, 0, .0045], [0, -.004, 0, .0125], [0, .030, 0, .0225], [0, .070, 0, .0245], [0, .115, 0, .0205]]), inHand = ['R', flute, seat([0, 0, 1], [0, 1, 0], [.080, PALM + .008, .034]), FLUTE];
+const BOOK = seat([0, 1, 0], [0, 0, 1], [.1040, PALM + .0062, .004]), PENCIL = (() => { const y = new V3(...PEN.y).normalize(), g = new V3(...PEN.g).addScaledVector(y, .045); return seat(PEN.y, [0, 0, 1], g.toArray()); })();
+const HOLD = { glass: [inHand], toast: [inHand], lamp: [['R', lamp, seat(TORCH, [0, 1, 0], [.078 + .53 * .02, PALM + .0172, .85 * .02]), links([[0, -.075, 0, .0162], [0, .060, 0, .0172], [0, .075, 0, .019], [0, .117, 0, .030]])]], notes: [['L', notebook, BOOK, slab(.0575, .0085, .0825)], ['R', pencil, PENCIL, links([[0, -.065, 0, .0042], [0, .065, 0, .0042]]), curled]] };
+{ // the pencil touches the page: the writing hand is placed from the hand that holds the book
+  const L = POSES.notes.L, R = POSES.notes.R, basis = (o, x) => { const h = new V3(o.hand[0] * x, o.hand[1], o.hand[2]).normalize(), n = new V3(o.palm[0] * x, o.palm[1], o.palm[2]); n.addScaledVector(h, -n.dot(h)).normalize(); return new THREE.Matrix4().makeBasis(h, n, new V3().crossVectors(h, n)); };
+  const page = new V3(-.012, .0125, .006).applyMatrix4(BOOK).applyMatrix4(basis(L, 1)).add(new V3(...L.at)), nib = new V3(0, -NIB, 0).applyMatrix4(PENCIL).applyMatrix4(basis(R, -1)); page.sub(nib); R.at = [-page.x, page.y, page.z];
+}
 
 export async function createActor(who, shared, wear = {}) {
   const dressed = wear.set ? `${who}_${wear.set}` : who, fig = await loadFigure(who, shared, dressed); let locks = await growHair(who, fig, shared, dressed, wear.hair); const air = new THREE.Vector4(), mo = createMotion(fig), wind = new V3(), a = { who, fig, mo, get locks() { return locks; }, root: fig.root, heading: 0, speed: 0, turn: 0, held: [], pose: 'stand' };
-  const wq = new Q(), rq = new Q(), up = new V3(), tq = new Q(), eu = new THREE.Euler(), wp = new V3();
+  const wq = new Q(), up = new V3(), tq = new Q(), un = new THREE.Matrix4();
   fig.busy = s => a.held.some(h => h.s === s && a.pose !== 'notes') || (a.pose === 'notes' && s === 'L');
-  a.setPose = name => { a.held.forEach(h => h.obj.removeFromParent()); a.held = []; a.pose = name; mo.setPose(POSES[name] || null); for (const [s, make, off, rot] of HOLD[name] || []) { const obj = make(); obj.traverse(o => { o.frustumCulled = false; }); fig.root.add(obj); a.held.push({ s, obj, off, rot }); } };
+  a.setPose = name => { a.held.forEach(h => h.obj.removeFromParent()); a.held = []; a.pose = name; const own = HOLD[name] ? { ...POSES[name] } : POSES[name] || null; for (const [s, make, place, shape, most] of HOLD[name] || []) { const obj = make(); obj.traverse(o => { o.frustumCulled = false; }); obj.matrixAutoUpdate = false; fig.root.add(obj); a.held.push({ s, obj, place }); own[s] = { ...own[s], fit: null, grip: solidIn(fig.B, s, fig.kh, place, shape, most) }; } mo.setPose(own); };
   let fresh = true; a.place = (x, y, z, yaw) => { fresh = true; a.root.position.set(x, y, z); a.heading = yaw; a.root.rotation.y = yaw; mo.resetCloth(); locks.reset(); };
   /** another hairstyle on the same head */
   a.comb = async style => { const n = await growHair(who, fig, shared, dressed, style); n.look.copy(locks.look); locks.dispose(); locks = n; locks.reset(); };
@@ -36,7 +45,7 @@ export async function createActor(who, shared, wear = {}) {
   };
   a.update = (dt, look) => {
     a.root.rotation.y = a.heading; { const p = a.root.position, g = fig.floor && !mo.getPose()?.seat ? fig.floor.body(p.x, p.z) : 0; p.y += (Math.min(g, fig.floor?.top || .20) - p.y) * (fresh ? 1 : 1 - Math.exp(-dt * 11)); fresh = false; } mo.state.far = shared.camPos.value.distanceTo(a.root.position) > 9; wind.set(0, 0, 0); mo.update(dt, a.speed, look, a.turn, wind); mo.cloth(dt, wind); a.root.updateMatrixWorld(true); const W = shared.wind.value; locks.rest(shared.camPos.value.distanceTo(a.root.position) > 7); locks.step(dt, W); fig.capsules();
-    if (a.held.length) { a.root.getWorldQuaternion(rq); for (const h of a.held) { const wr = fig.B['wrist.' + h.s], f = fig.B['finger3-1.' + h.s], f2 = fig.B['finger1-2.' + h.s]; wr.getWorldPosition(wp); f.getWorldPosition(up); wp.lerp(up, .82); f2.getWorldPosition(up); wp.lerp(up, .42); h.obj.position.copy(a.root.worldToLocal(wp)); h.obj.position.x += h.off[0]; h.obj.position.y += h.off[1]; h.obj.position.z += h.off[2] - .07; h.obj.quaternion.setFromEuler(eu.set(...h.rot)); } }
+    if (a.held.length) { un.copy(a.root.matrixWorld).invert(); for (const h of a.held) { palmOf(fig.B, h.s, fig.kh, h.obj.matrix).multiply(h.place).premultiply(un); h.obj.matrixWorldNeedsUpdate = true; } }
   };
   a.head = (out = new V3()) => { fig.B.head.getWorldPosition(out); out.y += .055 * fig.kh; return out; };
   a.setPose('stand'); return a;
