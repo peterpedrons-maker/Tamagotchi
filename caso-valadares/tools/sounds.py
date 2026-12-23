@@ -28,6 +28,13 @@ def brush(seed):
 def stitch():
     """Thread pulled through cloth four times, a little tighter each time."""
     p = c(K + 'handleSmallLeather2', level=-22); z = c(K + 'clothBelt2', a=.05, b=.34, level=-26, lo=500); return mix(*[(i * .17, np.interp(np.arange(0, len(q) - 1, 1 + i * .07), np.arange(len(q)), q), g) for i in range(4) for q, g in ((p, 1.), (z, .8))])
+def bell():
+    """A 1950s telephone: one clapper between two brass gongs, 21 strokes a second, inside a hollow case."""
+    g = np.random.default_rng(8); n = int(2.6 * SR); t = np.arange(n) / SR; y = np.zeros(n + SR)
+    for k in range(int(1.45 * 42)):
+        i = int((k / 42 + g.normal(0, .0009)) * SR); f0 = (1130, 1405)[k % 2]; u = np.arange(int(.9 * SR)) / SR; a = 1 + g.normal(0, .10)
+        s = sum(h * np.sin(2 * np.pi * f0 * r * u + g.uniform(0, 6)) * np.exp(-u * d) for r, h, d in ((1, .55, 5.5), (2.02, .42, 8), (2.71, .50, 11), (3.94, .30, 16), (5.33, .22, 26), (6.8, .12, 40))); c_ = g.normal(0, 1, 160) * np.linspace(1, 0, 160) * .5; s[:160] += c_; y[i:i + len(u)] += s * a
+    y = y[:n]; b = filt(y, 500, 7500) + .5 * filt(y, 280, 900); b[-int(.5 * SR):] *= np.linspace(1, 0, int(.5 * SR)) ** 2; return cut(b, a=0, b=2.55, lo=260, hi=8500, level=-23, fade=.3)
 def main():
     O = {}; S = lambda k, *L: O.__setitem__(k, list(L))
     S('toque', *[c(C + f'card-slide-{i}', level=-26, lo=250, b=None) for i in (1, 3, 5)]); S('botao', *[mix((0, c(C + f'card-place-{i}', level=-22), 1), (.012, c(K + 'handleSmallLeather', level=-29), 1)) for i in (1, 2, 3, 4)])
@@ -44,6 +51,7 @@ def main():
     S('trovao', *T); g = np.random.default_rng(3); n = int(1.2 * SR); cr = np.zeros(n); q = g.integers(0, n, 26); cr[q] = g.normal(0, 1, 26); S('chiado', cut(filt(cr, 500, 6000) + filt(g.normal(0, .02, n), 300, 5000), a=0, b=1.2, level=-32))
     # little rewards: pizzicato, a pencil, and the band's own last bars
     S('achado', mix((0, c(C + 'card-place-2', level=-24), 1), (.06, jing('PIZZA02', -19), 1))); S('anotado', mix((0, c(P2 + 'write', a=0, b=.62, level=-25, hi=14000), 1), (.50, jing('PIZZA08', -23), 1))); S('detalhe', jing('PIZZA10', -21)); S('errado', jing('PIZZA14', -20)); S('medalha', mix((0, c(K + 'handleCoins2', level=-27, hi=15000), 1), (.05, jing('PIZZA15', -20), 1)))
+    S('telefone', bell())
     r = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', HERE + '/../public/som/m_malandros.mp3', '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout; r = np.frombuffer(r, 'f4').astype(float); S('conclusao', cut(r.copy(), a=40.78, b=43.5, level=-17, fade=.5)); S('novocaso', mix((0, c(K + 'metalLatch', level=-24, hi=14000), 1), (.10, c(D + 'Open06', level=-24), 1), (.55, jing('PIZZA12', -20), 1)))
     for k, x in score.stings().items(): x = np.asarray(x); on = np.where(np.abs(x) > .004)[0]; x = x[max(0, on[0] - 200):on[-1]]; k2, *m = k.split('_'); O[k] = [x]
     y, at = [np.zeros(int(.05 * SR)), np.r_[.95 * np.ones(6), -.95 * np.ones(6)], np.zeros(int(.25 * SR))], {}; pos = sum(map(len, y)); z = int(.05 * SR)

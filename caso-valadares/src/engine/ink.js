@@ -2,7 +2,7 @@
 // light. A second pass draws the ink outlines from depth and shape, and a third one smooths their edges.
 import * as THREE from 'three';
 
-const RAMPS = [
+export const RAMPS = [
   ['#080713', '#1b1a42', '#3a3d78', '#6c72ab', '#afb2d6', '#f6eedd'], // 0 moonlit indigo
   ['#0d0812', '#351a2f', '#74403a', '#ba7746', '#ecbd7c', '#fff2d2'], // 1 lamplight (picked by warmth)
   ['#16080d', '#50181e', '#a53d1f', '#ea8029', '#ffbf68', '#fff3d6'], // 2 orange

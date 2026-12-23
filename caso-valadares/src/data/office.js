@@ -33,10 +33,10 @@ export const OFFICE = {
 
   // ---- o mural: um retrato por caso ----
   cases: [
-    { id: 'cap1', n: 1, title: 'A Estrela de Minas', town: 'Casarão Valadares', at: [560, 610], date: '11 de maio de 1957', room: 'fachada', text: 'Uma festa de setenta anos, um cofre aberto e um diamante que sumiu entre o chá e o bolo.', who: 'Dr. Augusto Valadares', role: 'Dono da casa, vítima e ladrão', photo: 'retrato',
+    { id: 'cap1', n: 1, title: 'A Estrela de Minas', town: 'Casarão Valadares', at: [512, 640], date: '11 de maio de 1957', room: 'fachada', text: 'Uma festa de setenta anos, um cofre aberto e um diamante que sumiu entre o chá e o bolo.', who: 'Dr. Augusto Valadares', role: 'Dono da casa, vítima e ladrão', photo: 'retrato',
       why: 'A Estrela era de vidro desde 1948. Na segunda-feira, um homem do museu diria isso em voz alta. Ele preferiu roubar a si mesmo a ver a esposa passar vergonha.',
       how: 'Tomou quatro doses do sonífero dela, adiantou a própria inocência e enterrou a pedra num vaso do jardim de inverno.', end: 'Ninguém foi preso. O bolo não resistiu.', verdict: 'Perdoado antes da sobremesa' },
-    { id: 'cap2', n: 2, title: 'O Homem com V', town: 'Lugar ainda sem nome', at: [735, 385], soon: true, room: null, text: 'Um recibo de 1948, uma assinatura e um nome que a família jura não conhecer.' },
+    { id: 'cap2', n: 2, title: 'O Homem com V', town: 'Lugar ainda sem nome', at: [745, 268], soon: true, room: null, text: 'Um recibo de 1948, uma assinatura e um nome que a família jura não conhecer.' },
   ],
 
   // ---- pontas soltas: coisas que não ajudam caso nenhum ----

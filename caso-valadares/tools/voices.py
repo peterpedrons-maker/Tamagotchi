@@ -1,5 +1,5 @@
 """Dubs the case: every line of tools/lines.mjs acted by a synthetic cast (Supertonic 3, MIT code, OpenRAIL-M weights), one mp3 pack per conversation.
-usage: python3 voices.py <folder of sherpa-onnx-supertonic-3-tts-int8> <cache folder> <folder with sherpa-onnx whisper small> [--again]
+usage: python3 voices.py <folder of sherpa-onnx-supertonic-3-tts-int8> <cache folder> <folder with sherpa-onnx whisper small> [--again] [--only <pack>]
 Each person has a voice of their own. Every line is read a few times; the liveliest take that whisper still understands is kept. ACT holds the stage directions."""
 import sys, os, re, json, hashlib, subprocess, difflib, unicodedata, numpy as np, soundfile as sf
 from multiprocessing import Pool
@@ -74,12 +74,13 @@ def one(L):
         if q > .97: break
     sf.write(f + '.wav', best[2], SR); json.dump([round(best[0], 3), best[1], round(float(best[3]), 1)], open(f + '.json', 'w'))
 def finish(L):
-    f = key(L); eq = CAST[L[1]][3]; r = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f + '.wav', '-af', f'highpass=f=65{eq},acompressor=threshold=-18dB:ratio=1.8:attack=12:release=180,deesser=i=.2,aresample={OUT}', '-f', 'f32le', '-ac', '1', '-'], check=True, capture_output=True).stdout
+    f = key(L); eq = CAST[L[1]][3] + (',highpass=f=420,lowpass=f=3300,equalizer=f=1500:t=q:w=1:g=4,acrusher=bits=11:mix=.25' if L[0] == 'escritorio' and L[1] != 'iris' else ''); r = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f + '.wav', '-af', f'highpass=f=65{eq},acompressor=threshold=-18dB:ratio=1.8:attack=12:release=180,deesser=i=.2,aresample={OUT}', '-f', 'f32le', '-ac', '1', '-'], check=True, capture_output=True).stdout
     a = np.frombuffer(r, 'f4').astype('f8'); w = int(.4 * OUT); e = np.sqrt(np.convolve(a ** 2, np.ones(w) / w, 'same')); a = a * .135 / np.percentile(e[e > e.max() * .1], 70); a = np.where(np.abs(a) < .7, a, np.sign(a) * (.7 + .28 * np.tanh((np.abs(a) - .7) / .28))); a[:320] *= np.linspace(0, 1, 320); a[-1200:] *= np.linspace(1, 0, 1200); return a
 def main():
     L = json.loads(subprocess.run(['node', HERE + '/lines.mjs', HERE + '/../src/data/case1.js'], capture_output=True, check=True, text=True).stdout)
-    for a, _ in ACT: assert sum(a in acted_raw(l[3]) for l in L), 'no line has: ' + a
-    with Pool(4, init) as p:
+    for a, _ in ACT: assert '--only' in sys.argv or sum(a in acted_raw(l[3]) for l in L), 'no line has: ' + a
+    only = sys.argv[sys.argv.index('--only') + 1] if '--only' in sys.argv else None; L = [l for l in L if not only or l[0] == only]
+    with Pool(3 if only else 4, init) as p:
         for i, _ in enumerate(p.imap_unordered(one, sorted(L, key=lambda l: -len(l[3])))): i % 20 == 19 and print(i + 1, flush=True)
     Q = [json.load(open(key(l) + '.json')) for l in L]; [print(q, l[1], '|', plain(acted(l[3])), '|', h) for (q, h, _), l in sorted(zip(Q, L), key=lambda x: x[0][0])[:34]]; print('understood', np.mean([q[0] for q in Q]))
     idx, packs = {}, {}
@@ -87,6 +88,7 @@ def main():
         pack, who, _, t = l; a = finish(l); y = packs.setdefault(pack, [np.zeros(int(.05 * OUT)), np.r_[.95 * np.ones(5), -.95 * np.ones(5)], np.zeros(int(.25 * OUT))]); pos = sum(map(len, y)); idx[f'{who}|{t}'] = [pack, round(pos / OUT - .05, 3), round(len(a) / OUT, 3)]; y += [a, np.zeros(int(.12 * OUT))]
     for k, y in packs.items():
         y = np.concatenate(y); sf.write(CACHE + '/pack.wav', y, OUT); o = f'{HERE}/../public/som/voz_{k}.mp3'; subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', CACHE + '/pack.wav', '-ac', '1', '-b:a', '64k', '-map_metadata', '-1', o], check=True); print(k, round(len(y) / OUT), 's', os.path.getsize(o) // 1024, 'KB')
+    if only: old = json.loads(re.sub(r'^[^{]*', '', open(HERE + '/../src/gen/vox.js').read()).rstrip().rstrip(';')); idx = {**{k: v for k, v in old.items() if v[0] != only}, **idx}
     with open(HERE + '/../src/gen/vox.js', 'w') as f: f.write('// made by tools/voices.py: "who|line" -> [pack, start, length] in seconds after the opening click\nexport const VOX = ' + json.dumps(idx, ensure_ascii=False, separators=(',', ':')) + ';\n')
 def acted_raw(t):
     for a, b in SAY: t = re.sub(a, b, t)

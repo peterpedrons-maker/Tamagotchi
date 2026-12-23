@@ -4,7 +4,7 @@ import { FX } from '../gen/fx.js';
 import { VOX } from '../gen/vox.js';
 const URL_ = n => `${import.meta.env.BASE_URL}som/${n}.mp3`, RATE = 32000;
 // each scene has its records. One plays to its end, the rain has the room for a while, then the next one: nobody hears the same tune twice in a row
-const RECORDS = { titulo: ['malandros', 'cafe'], casa: ['azedo', 'saul', 'malandros'], misterio: ['labuta', 'cafe'], jardim: ['tomo', 'azedo'], acusacao: ['delirio'], final: ['manha'], jornal: ['saul', 'manha'] }, PAUSE = { titulo: 2.5, acusacao: .5, final: 2, jornal: 4 };
+const RECORDS = { titulo: ['malandros', 'cafe'], casa: ['azedo', 'saul', 'malandros'], misterio: ['labuta', 'cafe'], jardim: ['tomo', 'azedo'], acusacao: ['delirio'], final: ['manha'], jornal: ['saul', 'manha'], escritorio: ['cafe', 'saul', 'labuta'] }, PAUSE = { titulo: 2.5, acusacao: .5, final: 2, jornal: 4 };
 const LOOP = { chuva: 9.6, calha: 18, fogo: 12, fonte: 7.2, ronrom: 4.4 };
 // each place: its music, how loud and how open the rain is, and what else can be heard
 const PLACE = {
@@ -84,6 +84,7 @@ export function createSound() {
     /** get these voices ready */
     cast(...L) { if (ac && on && vol[2]) for (const n of L.slice(0, 2)) { keep.add(n); if (keep.size > 2) keep.delete(keep.values().next().value); reel(n).catch(() => 0); } },
     get on() { return on; }, set on(v) { on = v; levels(.1); if (!v) shut(); }, volume(m, f, v) { vol = [m, f, v]; levels(.08); if (!v) shut(); },
+    /** the wireless: what plays in a place from now on */ tune(at, name) { PLACE[at].tune = name; if (place === at) music(name, .8); },
     room, home() { music((PLACE[place] || PLACE.hall).tune, 1.4); }, get place() { return PLACE[place]; },
     /** the band plays lower while a conversation goes on */
     near(v) { const b = v ? .6 : 1; if (b === base) return; base = b; if (ac) ramp(song.gain, level(), .8); },

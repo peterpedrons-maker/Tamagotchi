@@ -12,4 +12,7 @@ for (const e of C.ears) { for (const [who, mood, t] of e.lines) add(who || 'noit
 for (const r of C.night.rows) add('noite', 'narra', '', r.text); add('noite', 'narra', '', C.night.done[1]); add('noite', 'narra', '', C.night.wrong);
 const A = C.accuse, B = 'barros'; for (let n = 1; n <= C.needDeductions; n++) add(B, B, 'suspicious', C.few(n)); say(B, B, A.ask); for (const w of Object.values(A.wrong)) say(B, B, w); say(B, B, A.stunned); for (const s of A.steps) { say(B, B, s.ask); say(B, B, ['suspicious', s.miss]); } say(B, B, A.proofAsk); say(B, B, ['suspicious', A.proofMiss]); say(B, B, ['neutral', A.wait]);
 for (const [who, mood, t] of C.ending) add('final', who, mood, t);
+// the office: telephone calls
+const { OFFICE: O } = await import('data:text/javascript;base64,' + Buffer.from(readFileSync(process.argv[2].replace(/[^/]*$/, 'office.js'))).toString('base64'));
+for (const c of Object.values(O.calls)) for (const [m, t] of c.lines) add('escritorio', m === 'iris' ? 'iris' : c.who, m, t);
 console.log(JSON.stringify(out));

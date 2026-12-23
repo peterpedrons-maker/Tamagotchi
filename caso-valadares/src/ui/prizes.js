@@ -12,13 +12,13 @@ export function createPrizes(X) {
     ['ponto', 'needle', 'Primeiro ponto', 'Costure uma conclusão no casaco.', G => G.ded.length > 0], ['costura', 'scissors', 'Alta-costura', 'Costure todas as conclusões.', G => G.ded.length >= deds],
     ['gato', 'cat', 'Com todo o respeito', 'Cumprimente o Delegado.', G => G.looked.includes('gato')], ['curiosa', 'house', 'Curiosidade de ofício', 'Olhe tudo o que há para olhar na casa.', G => Object.keys(C.looks).every(k => G.looked.includes(k))],
     ['mentira', 'mask', 'Nariz comprido', 'Pegue alguém na mentira.', G => Object.keys(G.caught || {}).length > 0], ['porta', 'ear', 'Ouvido de ouro', 'Escute uma conversa atrás da porta.', G => (G.heard || []).length > 0], ['luz', 'bulb', 'Haja luz', 'Religue a casa no meio da tempestade.', G => G.dark === 2], ['noite', 'clock', 'A noite inteira', 'Reconstitua a noite do crime, cena por cena.', G => Object.values(G.night || {}).filter(s => s.ok).length >= C.night.rows.length],
-    ['caso', 'folder', 'Caso encerrado', 'Resolva o Capítulo 1.', G => G.solved > 0], ['lince', 'medal', 'Sem um erro', 'Resolva o caso com três estrelas.', G => G.solved === 3], ['cafe', 'clock', 'Antes do café', 'Resolva o caso em menos de 40 minutos.', G => G.solved > 0 && G.time < 2400],
+    ['caso', 'folder', 'Caso encerrado', 'Resolva o Capítulo 1.', G => G.solved > 0], ['lince', 'medal', 'Sem um erro', 'Resolva o caso com três estrelas.', G => G.solved === 3], ['solta', 'needle', 'Ponta solta', 'Ache uma coisa que não é deste caso.', () => X.office?.data.secrets.length > 0, 1], ['no', 'star', 'Ponto sem nó', 'Descubra o que ninguém pediu para descobrir.', () => !!X.office?.data.choice, 1], ['cafe', 'clock', 'Antes do café', 'Resolva o caso em menos de 40 minutos.', G => G.solved > 0 && G.time < 2400],
   ];
   let has = read(), queue = [], showing = false;
   const free = () => ['walk', 'news'].includes(X.state) && !X.bag?.busy; // never over a talk or an open coat
   function next() { if (showing || !queue.length) return; if (!free()) return void setTimeout(next, 900); showing = true; const [, ic, title] = queue.shift(), A = $('prize'); A.replaceChildren(el('i', 'medalha on', icon(ic)), el('span', '', el('small', '', 'Conquista'), title)); A.hidden = false; S.prize?.(); setTimeout(() => { A.hidden = true; showing = false; setTimeout(next, 350); }, 3400); }
   /** called at every save */
   function check(G) { let any = false; for (const a of LIST) if (!has[a[0]] && a[4](G)) { has[a[0]] = 1; any = true; queue.push(a); } if (any) { write(has); setTimeout(next, 700); } }
-  const page = () => LIST.map(([id, ic, t, d]) => el('div', 'prize' + (has[id] ? ' on' : ''), el('i', 'medalha' + (has[id] ? ' on' : ''), icon(has[id] ? ic : 'lock')), el('div', '', el('h3', '', t), el('p', '', d))));
-  return { check, page, get count() { return LIST.filter(a => has[a[0]]).length; }, total: LIST.length };
+  const page = () => LIST.map(([id, ic, t, d, , hush]) => el('div', 'prize' + (has[id] ? ' on' : ''), el('i', 'medalha' + (has[id] ? ' on' : ''), icon(has[id] ? ic : 'lock')), el('div', '', el('h3', '', hush && !has[id] ? 'Medalha secreta' : t), el('p', '', hush && !has[id] ? 'Ninguém sabe como se ganha.' : d))));
+  return { check, page, has: id => !!has[id], get count() { return LIST.filter(a => has[a[0]]).length; }, total: LIST.length };
 }

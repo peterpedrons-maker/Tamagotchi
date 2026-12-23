@@ -1,0 +1,149 @@
+// The office: where every case begins and ends. The wall map of Minas, the culprits, the loose ends,
+// the shelf, the telephone and the wardrobe. The words are in data/office.js.
+import * as THREE from 'three';
+import { OFFICE as O } from './data/office.js';
+import { MINAS } from './data/minas.js';
+import { $, el, icon, btn, pic, stars, tabs } from './ui/kit.js';
+import { caseFile, best, officeFile } from './save.js';
+import { RAMPS } from './engine/ink.js';
+import { POSES } from './engine/poses.js';
+const V3 = THREE.Vector3, NS = 'http://www.w3.org/2000/svg', svg = (t, a = {}, ...k) => { const e = document.createElementNS(NS, t); for (const n in a) e.setAttribute(n, a[n]); e.append(...k); return e; };
+const clock = s => { const m = Math.floor((s || 0) / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; }, plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+/** a colour of the painted palette, for swatches on paper */
+const tint = ([tone, , ramp]) => { const R = RAMPS[ramp], v = Math.min(4.99, (tone * .78 + .02) * 5), k = Math.floor(v), f = v - k, h = i => parseInt(R[i].slice(1), 16), a = h(k), b = h(k + 1); return '#' + [16, 8, 0].map(s => Math.round((a >> s & 255) * (1 - f) + (b >> s & 255) * f).toString(16).padStart(2, '0')).join(''); };
+
+export function createOffice(X) {
+  const { C, S } = X, D = Object.assign({ secrets: [], found: [], links: [], choice: null, wear: {}, calls: [], cases: {}, coats: null }, officeFile.get()); let ringing = null, ringT = 0, open = null;
+  const save = () => { officeFile.set(D); X.prizes?.check(X.G); };
+  // results from before the office existed
+  if (!D.cases.cap1 && best.get().stars) { const g = caseFile.get(), full = g?.solved > 0; D.cases.cap1 = { stars: best.get().stars, ...(full ? { clues: g.clues, ded: g.ded.length, found: g.found.length, miss: g.miss, time: g.time } : {}) }; }
+
+  // ---------- clothes ----------
+  const met = n => !n || (n[0] === 'medalha' ? X.prizes.has(n[1]) : n[0] === 'caso' ? !!D.cases[n[1]] : D.choice === n[1]), kinds = Object.keys(O.clothes), piece = k => O.clothes[k].list.find(p => p.id === D.wear[k] && met(p.need)) || O.clothes[k].list[0];
+  function dress(over = {}) { const f = X.W?.player?.fig; if (!f?.look) return; f.plain ||= f.look.value.map(v => v.clone()); f.look.value.forEach((v, i) => v.copy(f.plain[i])); for (const k of kinds) { const p = over[k] || piece(k); for (const [m, l] of Object.entries(p.set)) { const i = f.META.mats.indexOf(m); if (i >= 0) f.look.value[i].set(...l); } } const i = f.META.mats.indexOf('coat'), c = f.look.value[i]; document.documentElement.style.setProperty('--coat', tint([c.x, c.y, c.z])); }
+  const unlocked = () => O.clothes.casaco.list.filter(p => met(p.need)).map(p => p.id);
+
+  // ---------- the room itself ----------
+  function paint() {
+    const N = X.W.room.nodes, show = (n, on) => { for (const k of [n, 'tex_' + n]) if (N[k]) N[k].visible = !!on; }, won = D.cases.cap1, has = X.prizes.has;
+    show('preso1', won); show('p_preso1', won); show('manchete1', won); show('vaga1', !won); for (const id of Object.keys(O.secrets)) { show('ponta_' + id, D.secrets.includes(id)); show('p_ponta_' + id, D.secrets.includes(id)); } O.links.forEach((l, i) => show('fio' + [1, 2, 3][['santo+bilhetes', 'bilhetes+recorte', 'santo+recorte'].indexOf(l.pair.join('+'))], D.links.includes(i) && D.choice !== 'keep'));
+    for (const [n, on] of Object.entries({ m_estrela: won, m_taca: has('lince'), m_lupa: has('digital') || has('lupa'), m_relogio: has('noite') || has('cafe'), m_linha: has('ponto'), m_gato: has('gato'), m_vela: has('luz'), m_santo: D.choice })) show(n, on);
+  }
+  const due = () => { const old = caseFile.get(), fresh = !old?.began && !D.cases.cap1; if (fresh) return D.calls.includes('comeco') ? null : 'comeco'; if (D.choice && !D.calls.includes('segredo')) return D.choice === 'tell' ? 'segredo_barros' : 'segredo_severino'; if (D.cases.cap1 && !D.calls.includes('volta')) return 'volta'; return null; };
+  function enter() { paint(); dress(); ringing = due(); ringT = 1.4; S.cast('escritorio'); const now = unlocked(); if (D.coats && now.some(i => !D.coats.includes(i))) setTimeout(() => { if (X.hub) { X.toast(O.news.coat); S.fx('abrecasaco', { v: .6 }); } }, 2600); D.coats = now; save(); }
+  function tick(dt) { if (!ringing || !X.hub) return; const f = X.W.room.nodes.fone, p = X.W.player.root.position, d = Math.hypot(p.x - 2.05, p.z + 1.15); if (X.state === 'walk' && !X.busy) { ringT -= dt; if (ringT < 0) { ringT = 3.6; S.fx('telefone', { v: Math.max(.45, 1 - d * .09), jitter: 0, air: .2 }); } } if (f) f.rotation.z = ringT > 1.9 && ringT < 3.5 && !X.quietly ? Math.sin(performance.now() * .09) * .035 : 0; }
+  const goal = () => { const g = caseFile.get(); return ringing ? 'Atenda o telefone' : g?.began && !g.solved ? 'Volte ao caso pelo mapa da parede' : D.cases.cap1 ? 'Nenhum caso novo, por enquanto' : 'Escolha um caso no mapa da parede'; };
+  const SPOTS = { telefone: ['phone', 'Telefone'], mapa: ['map', 'Mapa de Minas'], culpados: ['user', 'Culpados'], pontas: ['needle', 'Pontas soltas'], estante: ['medal', 'Estante'], guarda_roupa: ['bag', 'Guarda-roupa'], maquina: ['quill', 'Máquina de escrever'], radio: ['radio', 'Rádio'] };
+  const use = id => ({ telefone: phone, mapa: map, culpados: culprits, pontas: board, estante: () => X.menus.prizes(), guarda_roupa: closet, maquina: () => close_up('maquina', ...(D.cases.cap1 ? O.type2 : O.type)), radio })[id]();
+
+  // ---------- a closer look, in the room ----------
+  function near(id, wide = 1.12) { const s = X.W.room.META.spots[id]; X.W.mode = 'close'; X.W.player.root.visible = false; X.W.torch = null; X.W.cam.shot(new V3(...s.eye), new V3(...s.look), s.fov * wide, X.lift(), 4); }
+  function close_up(id, title, text, more = []) { X.enterState('look'); S.tap(); const r = X.panel(title, '', text, [...more, btn('Voltar', X.walkMode, 'half')]); near(id); return r; }
+  const WAVES = [['escritorio', 'Rádio Inconfidência, para pensar'], ['jardim', 'Uma valsa de salão'], ['misterio', 'Jazz de madrugada'], [null, 'Desligado']]; let wave = 0;
+  function radio() { close_up('radio', 'Rádio', WAVES[wave][1] + '.', [btn('Mudar de estação', () => { wave = (wave + 1) % WAVES.length; S.fx('trinco', { v: .7 }); S.fx('chiado', { v: .8 }); S.tune('escritorio', WAVES[wave][0]); $('panel').querySelector('p').textContent = WAVES[wave][1] + '.'; }, '', 'turn')]); }
+
+  // ---------- the telephone ----------
+  async function phone() {
+    if (!ringing) return close_up('telefone', 'Telefone', O.silent[Math.floor(Math.random() * O.silent.length)]);
+    const id = ringing, call = O.calls[id], W = X.W, a = W.player, f = W.room.nodes.fone, home = f.position.clone(); ringing = null; S.fx('trinco', { v: .7 });
+    // the receiver rides on her head, ear to mouth, and the hand follows it
+    const P_ = structuredClone(POSES.phone), eye = new V3(), t = new V3(), qh = new THREE.Quaternion(), ax = new V3(-.030, .075, -.095).normalize(), out = new V3(-1, -.10, .16).addScaledVector(ax, -new V3(-1, -.10, .16).dot(ax)).normalize(), basis = new THREE.Matrix4().makeBasis(ax, out, ax.clone().cross(out)), qr = new THREE.Quaternion().setFromRotationMatrix(basis), k = a.fig.kh;
+    const hold = () => { a.root.updateMatrixWorld(true); const B = a.fig.B; B['eye.L'].getWorldPosition(eye).add(B['eye.R'].getWorldPosition(t)).multiplyScalar(.5); B.head.getWorldQuaternion(qh); f.position.copy(eye).add(t.set(-.106, -.052, -.052).multiplyScalar(k).applyQuaternion(qh)); f.quaternion.copy(qh).multiply(qr); f.scale.setScalar(.74); a.root.worldToLocal(t.copy(f.position)).multiplyScalar(1 / k); const R = P_.R; for (let i = 0; i < 3; i++) R.at[i] = [-t.x, t.y, t.z][i] - R.hand[i] * .082 - R.palm[i] * .030; };
+    await X.cut('talk', () => { a.setPose('stand'); a.mo.setPose(P_); a.speed = 0; W.stop(); a.place(1.62, 0, -.52, .22); a.root.visible = true; W.mode = 'coat'; W.glance = null; hold(); for (let i = 0; i < 30; i++) { a.update(1 / 30, null); hold(); } W.hold = hold; view(0); W.cam.snap(); });
+    // the camera moves a little with every turn of the talk
+    function view(i) { const p = a.root.position, L = [[[-.35, 1.42, 1.30], [.02, 1.36, 0], 34], [[.62, 1.40, 1.12], [.0, 1.38, 0], 30], [[-.10, 1.36, .92], [.02, 1.42, 0], 27], [[-1.25, 1.55, 1.55], [.15, 1.20, -.2], 42]][i % 4]; W.cam.shot(new V3(p.x + L[0][0], L[0][1], p.z + L[0][2]), new V3(p.x + L[1][0], L[1][1], p.z + L[1][2]), L[2], X.lift(), i ? 2.2 : 60); }
+    let i = 0; const P = C.people[call.who]; const next = () => {
+      if (i >= call.lines.length) return bye(); const [m, t] = call.lines[i++], mine = m === 'iris', dur = S.speak(mine ? 'iris' : call.who, t, mine ? 1 : .95); a.mo.talk(mine && !X.quietly ? (dur ? dur + .3 : t.length * .05) : 0, dur ? S.mouth : null); a.mo.listen(!mine); a.mo.express(mine ? 'neutral' : m === 'sad' ? 'sad' : m === 'happy' ? 'happy' : 'neutral');
+      X.panel(mine ? 'Íris' : P.name, mine ? 'Detetive' : call.where, t, [btn(i === call.lines.length ? 'Desligar' : 'Continuar', next, 'go', i === call.lines.length ? 'phone' : 'next')], null, dur); $('panel').classList.toggle('me', mine); if (i > 1 && i % 2) view((i - 1) / 2 | 0); $('panel').querySelector('.opts .btn')?.focus({ preventScroll: true });
+    }; next();
+    async function bye() { S.shut(); S.fx('trinco', { v: .8 }); D.calls.push(id.startsWith('segredo') ? 'segredo' : id); save(); await X.cut('walk', () => { W.hold = null; f.position.copy(home); f.rotation.set(0, 0, 0); f.scale.setScalar(1); a.mo.talk(0); a.mo.listen(false); a.mo.express('neutral'); a.setPose('stand'); W.cam.s.yaw = .22 + .3; }); ringing = due(); ringT = 4; X.goal(true); }
+  }
+
+  // ---------- full pages: map, culprits, loose ends ----------
+  const page = $('desk'), body = $('deskPage'); let closing = null;
+  function show(kind, title, kids, after) { const first = page.hidden; page.className = 'screen ' + kind; page.querySelector('h2').replaceChildren(icon(SPOTS[kind][0]), title); body.replaceChildren(...kids); page.setAttribute('aria-label', title); closing = after || null; open = kind; if (first) { X.overlay('desk', page, true); S.fx(kind === 'mapa' ? 'mapa' : 'papel', { v: .8 }); page.querySelector('.close').focus({ preventScroll: true }); if (!X.quietly) body.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' }); } }
+  function shut() { open = null; S.fx('papel', { v: .6 }); X.overlay(null, page, false); paint(); closing?.(); }
+  page.querySelector('.close').addEventListener('click', shut);
+
+  // the state of Minas on the wall; every case is a pin
+  let chosen = 'cap1';
+  function map() {
+    const s = svg('svg', { viewBox: '-14 -14 1028 847', 'aria-hidden': 'true' }), P = L => 'M' + L.map(p => p.join(' ')).join('L'), flow = L => { let d = `M${L[0]}`; L.forEach((p, i) => { const n = L[i + 1]; if (i && n) d += `Q${p} ${(p[0] + n[0]) / 2},${(p[1] + n[1]) / 2}`; else if (i) d += `L${p}`; }); return d; };
+    const land = P(MINAS.line) + 'Z'; s.append(svg('defs', {}, svg('clipPath', { id: 'mgc' }, svg('path', { d: land })))); s.append(svg('path', { d: land, class: 'under' }), svg('path', { d: land, class: 'land' })); const inner = svg('g', { 'clip-path': 'url(#mgc)' }); inner.append(svg('path', { d: land, class: 'edge' }));
+    // little hills, the way old maps drew them
+    let hills = ''; for (let i = 0; i < 150; i++) { const a = i * 2.39996, r = Math.sqrt(i / 150) * 560, x = Math.round(620 + Math.cos(a) * r), y = Math.round(500 + Math.sin(a) * r * .8); if (MINAS.towns.some(t => x > t[1] - 26 && x < t[1] + 175 && Math.abs(y - t[2]) < 26) || O.cases.some(c => Math.abs(c.at[0] - x) < 60 && Math.abs(c.at[1] - y) < 60)) continue; hills += `M${x - 11} ${y}q5 -13 11 -13t11 13M${x + 3} ${y - 10}l5 9`; } inner.append(svg('path', { d: hills, class: 'hills' })); for (const r of MINAS.rivers) inner.append(svg('path', { d: flow(r), class: 'river' })); for (const r of MINAS.rails) inner.append(svg('path', { d: flow(r), class: 'rail' })); s.append(inner, svg('path', { d: land, class: 'line' }));
+    const bh = MINAS.towns[0], c = O.cases.find(c => c.id === chosen), [x0, y0, x1, y1] = [bh[1], bh[2], ...c.at]; for (const [n, x, y, big] of MINAS.towns) { if (!big) s.append(svg('circle', { cx: x, cy: y, r: 5, class: 'dot' })); const t = svg('text', { x: x + (big ? 27 : 13), y: y + (big ? -14 : 7), class: big ? 'big' : '' }); t.textContent = n; s.append(t); }
+    s.append(svg('path', { d: `M${x0} ${y0}Q${(x0 + x1) / 2 - (y1 - y0) * .35} ${(y0 + y1) / 2 + (x1 - x0) * .35} ${x1} ${y1}`, class: 'thread', pathLength: 1 }));
+    const rose = svg('g', { transform: 'translate(120 640)', class: 'rose' }); rose.append(svg('circle', { r: 58 }), svg('path', { d: 'M0-76L13-13 76 0 13 13 0 76-13 13-76 0-13-13z' }), svg('path', { d: 'M0-76L13-13 0 0zM76 0L13 13 0 0zM0 76L-13 13 0 0zM-76 0L-13-13 0 0z', class: 'dark' })); s.append(rose);
+    const at = ([x, y]) => `left:${(x + 14) / 10.28}%;top:${(y + 14) / 8.47}%`, box = el('div', 'state', s), old = caseFile.get(), going = old?.began && !old.solved;
+    const home = el('span', 'home', icon('house')); home.style.cssText = at([x0, y0]); box.append(home);
+    for (const k of O.cases) { const done = D.cases[k.id], b = el('button', 'pinb' + (k.soon ? ' soon' : done ? ' done' : '') + (k.id === chosen ? ' on' : ''), icon(k.soon ? 'lock' : 'pin'), el('span', '', k.soon ? `Capítulo ${k.n}` : k.title)); b.type = 'button'; b.style.cssText = at(k.at); b.setAttribute('aria-pressed', k.id === chosen); b.addEventListener('click', () => { chosen = k.id; S.click(); map(); }); box.append(b); }
+    const all = Object.keys(C.clues).length, won = D.cases[c.id], go = fresh => { open = null; X.overlay(null, page, false); X.begin(fresh); }, acts = c.soon ? [el('p', 'plus', 'Em breve')] : going ? [btn('Voltar ao caso', () => go(false), 'go', 'play', `${old.clues.length} de ${all} provas, ${clock(old.time)}`), btn('Começar do zero', () => X.menus.sure(() => go(true)), '', 'folder')] : [btn(won ? 'Investigar de novo' : 'Pegar o caso', () => go(true), 'go', won ? 'folder' : 'lens')];
+    show('mapa', 'Mapa de Minas', [box, el('aside', 'slipc', el('small', '', `Capítulo ${c.n}`), el('h3', '', c.title), el('p', 'town', c.soon ? c.town : `${c.town}, ${c.date}`), c.room ? pic('rooms', c.room, 'view') : null, el('p', '', c.text), won ? el('p', 'res', stars(won.stars), ' Caso encerrado') : null, el('div', 'acts', ...acts))]);
+  }
+
+  // who did it, why, and what was left behind
+  let shown = 'cap1';
+  function culprits() {
+    const cards = O.cases.map(c => { const w = D.cases[c.id], b = el('button', 'mugc' + (w ? '' : ' none') + (c.id === shown ? ' on' : ''), el('i', 'tack'), w ? pic('people', c.id === 'cap1' ? 'augusto' : 'augusto') : el('span', 'who', '?'), el('span', 'nm', w ? c.who : `Capítulo ${c.n}`)); b.type = 'button'; b.setAttribute('aria-pressed', c.id === shown); b.addEventListener('click', () => { shown = c.id; S.click(); culprits(); }); return b; });
+    const c = O.cases.find(c => c.id === shown), w = D.cases[c.id], row = (a, b) => el('div', '', el('dt', '', a), el('dd', '', b)); let paper;
+    if (!w) paper = el('article', 'dossier', el('h3', '', c.title), el('p', '', c.soon ? 'Este caso ainda não chegou à mesa. Quando chegar, alguém vai ganhar uma moldura.' : 'A moldura está vazia. Quem vai para o mural, só você pode dizer.'));
+    else {
+      const all = Object.keys(C.clues), left = {}; for (const id of w.clues ? all.filter(i => !w.clues.includes(i)) : []) { const r = C.rooms[C.clues[id].room]; left[r] = (left[r] || 0) + 1; } const L = Object.entries(left);
+      paper = el('article', 'dossier', el('i', 'stamp', 'Encerrado'), el('small', '', `Capítulo ${c.n}: ${c.title}`), el('h3', '', c.who), el('p', 'town', c.role), stars(w.stars), el('p', '', c.why), el('p', '', c.how), el('p', 'end', c.end), w.clues ? el('dl', '', row('Provas', `${w.clues.length} de ${all.length}`), row('Detalhes', `${w.found} de ${X.bag.total}`), row('Conclusões', `${w.ded} de ${Object.keys(C.deductions).length}`), row('Tempo', clock(w.time))) : null, w.clues ? el('p', 'left', el('b', '', L.length ? 'Ficou para trás: ' : 'Nada ficou para trás.'), L.map(([r, n]) => `${plural(n, 'prova', 'provas')} em ${r}`).join('; ')) : null);
+    }
+    show('culpados', 'Culpados', [el('div', 'mugs', ...cards), paper]);
+  }
+
+  // the other board: things that belong to no case. Red thread, two by two
+  let sewing = false, first = null, msg = '', lastSew = null;
+  const linkOf = (a, b) => O.links.findIndex(l => l.pair.includes(a) && l.pair.includes(b));
+  function board() {
+    const ids = Object.keys(O.secrets), have = D.secrets.filter(i => O.secrets[i]), all = O.links.every((_, i) => D.links.includes(i)), wall = el('div', 'cork'), th = svg('svg', { class: 'fios', 'aria-hidden': 'true' });
+    ids.forEach((id, i) => { if (!have.includes(id)) { if (have.length) wall.append(el('span', 'ponta none p' + i)); return; } const s = O.secrets[id], f = s.details.filter(d => D.found.includes(`${id}.${d.key}`)).length, b = el('button', 'ponta p' + i, el('i', 'tack'), pic('items', id), el('span', 'nm', s.title), el('span', 'dots', ...s.details.map((_, k) => el('i', k < f ? 'on' : '')))); b.type = 'button'; b.dataset.id = id; if (sewing) b.setAttribute('aria-pressed', first === id); b.addEventListener('click', () => pick(id)); wall.append(b); }); wall.append(th);
+    const list = D.links.map(i => O.links[i]), side = el('aside', 'slipc');
+    if (!have.length) side.append(el('p', '', O.boardEmpty)); else if (D.choice) { const v = O.solved; side.append(el('small', '', 'Ponta solta'), el('h3', '', v.title), pic('people', v.pic, 'face'), el('p', '', v.text[1]), el('p', 'end', v[D.choice].done)); }
+    else { side.append(el('p', 'say', msg || (sewing ? first ? `Agora a outra ponta da linha.` : 'Linha na mão. Toque em duas coisas que se explicam.' : 'Toque numa ponta solta para olhar de perto.'))); for (const l of list) side.append(el('div', 'lk', el('h4', '', l.title), el('p', '', l.text))); side.append(el('div', 'acts', all ? btn('Dar nome a esta ponta', name, 'go', 'pin') : have.length > 1 ? btn(sewing ? 'Soltar a linha' : 'Pegar a linha', () => { sewing = !sewing; first = null; msg = ''; S.fx(sewing ? 'agulha' : 'solta', { v: .8 }); board(); }, sewing ? '' : 'go', 'needle') : null)); [...side.lastChild.childNodes].forEach(n => n.nodeType === 3 && n.remove()); }
+    show('pontas', 'Pontas soltas', [wall, side]); requestAnimationFrame(threads);
+    function threads() { const o = wall.getBoundingClientRect(), mid = id => { const r = wall.querySelector(`[data-id="${id}"] .tack`)?.getBoundingClientRect(); return r && [r.left - o.left + r.width / 2, r.top - o.top + r.height / 2]; }; th.replaceChildren(); if (D.choice === 'keep') return; for (const i of D.links) { const [a, b] = O.links[i].pair.map(mid); if (!a || !b) continue; const d = `M${a}Q${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2 + 26} ${b}`; for (const c of ['sh', 'th', 'hi']) th.append(svg('path', { d, class: c + (lastSew === i ? ' new' : ''), pathLength: 1 })); } lastSew = null; }
+  }
+  function pick(id) {
+    if (!sewing) { S.grab(id); page.hidden = true; return X.bag.exam(id, D.secrets, () => board()); }
+    if (!first || first === id) { first = first === id ? null : id; S.fx('agulha', { v: .7 }); msg = ''; return board(); }
+    const a = first, i = linkOf(a, id), seen = k => O.secrets[k].details.some(d => D.found.includes(`${k}.${d.key}`)); first = null;
+    if (D.links.includes(i)) { msg = 'Essas duas já estão ligadas.'; S.fx('solta'); } else if (!seen(a) || !seen(id)) { msg = 'A linha não segura. Falta conhecer melhor o que está pendurado aqui.'; S.wrong(); } else { D.links.push(i); lastSew = i; msg = ''; save(); S.fx('costura', { v: 1, jitter: 0 }); setTimeout(() => S.solved(), 500); if (D.links.length === O.links.length) sewing = false; } board();
+  }
+  function name() {
+    const who = Object.keys(C.people).concat('augusto'); let said = 'As três coisas passaram pela mesma mão, naquela casa. Pela mão de quem?';
+    const ask = () => { const r = el('aside', 'slipc wide', el('h3', '', 'De quem é a mão?'), el('p', 'say', said), el('div', 'faces', ...who.map(w => { const b = el('button', 'mini', pic('people', w), el('span', 'nm', C.people[w]?.name || 'Dr. Augusto')); b.type = 'button'; b.addEventListener('click', () => { S.fx('carimbo'); if (w === O.solved.pic) return reveal(); S.wrong(); said = 'O nó se desmancha. Essa mão não explica as três coisas.'; ask(); }); return b; }))); body.lastChild.replaceWith(r); }; ask();
+  }
+  function reveal() {
+    const v = O.solved, wall = body.firstChild; S.solved(); const pickIt = c => { D.choice = c; save(); S.fx(c === 'keep' ? 'solta' : 'lapis', { v: 1 }); board(); };
+    show('pontas', 'Pontas soltas', [wall, el('aside', 'slipc wide', el('div', 'named', pic('people', v.pic, 'face'), el('h3', '', v.title)), ...v.text.map(t => el('p', '', t)), el('h4', '', v.ask), el('div', 'acts', btn(v.keep.label, () => pickIt('keep'), '', 'needle', v.keep.sub), btn(v.tell.label, () => pickIt('tell'), '', 'letter', v.tell.sub)))]); body.lastChild.scrollTop = 0;
+  }
+
+  // ---------- the wardrobe ----------
+  let tab = 'casaco', yaw = 0;
+  async function closet() {
+    const W = X.W, a = W.player; await X.cut('closet', () => { W.stop(); a.setPose('stand'); a.speed = 0; a.place(-2.02, 0, 1.22, Math.PI + .25); yaw = a.heading; a.root.visible = true; W.mode = 'coat'; S.fx('range', { v: .7 }); a.mo.express('neutral'); for (let i = 0; i < 20; i++) a.update(1 / 30, null); draw(''); frame(60); W.cam.snap(); });
+    W.glance = W.camera.position; frame(60);
+    function frame(k = 4) { const up = tab === 'cachecol'; W.cam.shot(new V3(up ? -1.85 : -1.62, up ? 1.42 : 1.22, up ? -.35 : -1.75), new V3(-2.06, up ? 1.26 : .90, 1.22), up ? 30 : 38, X.lift(), k); }
+    function draw(text) {
+      const L = O.clothes[tab], cur = piece(tab), r = X.panel('Guarda-roupa', '', text || cur.text || cur.name, [btn('Pronto', done, 'go', 'check')]), T = el('div', 'rail'), grid = el('div', 'cloths');
+      tabs(T, kinds.map(k => [k, O.clothes[k].label, { casaco: 'bag', blusa: 'user', cachecol: 'needle', calca: 'steps' }[k]]), tab, k => { tab = k; S.fx('pano', { v: .5 }); draw(''); frame(); });
+      const F = a.fig, base = m => F.plain[F.META.mats.indexOf(m)], MAIN = { casaco: ['coat', 'button'], blusa: ['sweater'], cachecol: ['scarf'], calca: ['trousers'] }[tab], val = (p, m) => p.set[m] || (b => [b.x, b.y, b.z, b.w])(base(m));
+      grid.append(...L.list.map(p => { const ok = met(p.need), c = val(p, MAIN[0]), b = el('button', `cl w${c[1]}` + (ok ? '' : ' shut'), el('i', '', ok ? MAIN[1] ? el('b') : null : icon('lock')), el('span', 'nm', ok ? p.name : '?')); b.type = 'button'; b.style.setProperty('--c', ok ? tint(c) : '#8d8069'); if (MAIN[1]) b.style.setProperty('--b', tint(val(p, 'button'))); b.setAttribute('aria-pressed', p === cur); b.setAttribute('aria-label', ok ? p.name : `Bloqueado. ${p.need[2]}`); b.addEventListener('click', () => { if (!ok) { S.fx('tranca', { v: .5 }); return draw(p.need[2] + '.'); } D.wear[tab] = p.id; save(); dress(); S.fx('fechacasaco', { v: .6, rate: 1.1 }); a.mo.jolt?.(.25); draw(p.text ? `${p.name}. ${p.text}` : p.name + '.'); }); return b; }));
+      r.o.before(T, grid); r.more(); frame();
+    }
+    async function done() { S.fx('range', { v: .5 }); await X.cut('walk', () => { W.glance = null; W.cam.s.yaw = a.heading + Math.PI + .3; }); }
+  }
+  const spin = dx => { yaw += dx * .011; X.W.player.heading = yaw; };
+
+  return {
+    data: D, secrets: O.secrets, spots: SPOTS, enter, tick, use, goal, map, dress, spin, save, name: O.name,
+    get open() { return open; }, esc: () => { if (sewing) { sewing = false; first = null; board(); } else shut(); },
+    /** something odd, put away: it waits on the second board */
+    keep(id) { if (D.secrets.includes(id)) return false; D.secrets.push(id); save(); return true; },
+    solve(id, r) { const o = D.cases[id]; if (!o || !o.clues || r.stars > o.stars || r.stars === o.stars && r.clues.length >= o.clues.length) D.cases[id] = { ...r, stars: Math.max(r.stars, o?.stars || 0) }; save(); },
+  };
+}

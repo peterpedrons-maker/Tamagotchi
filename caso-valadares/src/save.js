@@ -5,6 +5,8 @@ export const blank = start => ({ room: start, clues: [], done: {}, notes: [], de
 const STORY = 2, reopen = g => !g || g.story === STORY || g.solved ? g : { ...g, notes: [], ded: [], sewn: {}, asked: {}, met: [], found: [], seen: [], sus: {}, story: STORY };
 export const caseFile = { get: () => reopen(read('valadares-cap1')), set: g => write('valadares-cap1', { ...g, story: STORY }) };
 export const best = { get: () => ({ stars: Math.max(read('valadares-geral')?.stars || 0, read('valadares-cap1')?.solved || 0) }), set: stars => write('valadares-geral', { stars: Math.max(best.get().stars, stars) }) };
+/** the office: loose ends, clothes, calls and solved cases outlive any one investigation */
+export const officeFile = { get: () => read('valadares-escritorio') || {}, set: v => write('valadares-escritorio', v) };
 const DEF = { sound: true, music: 7, fx: 8, voice: 8, cam: 5, quality: 'auto', speed: 'normal', big: false, glint: false, full: true };
 export const options = { ...DEF, ...(read('valadares-opcoes') || {}) };
 if (!read('valadares-opcoes') && read('valadares-som') === 0) options.sound = false; // carried over from the first version

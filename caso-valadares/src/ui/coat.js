@@ -6,13 +6,13 @@ const DOUBT = ['Sem suspeita', 'De olho', 'Suspeita forte'], NS = 'http://www.w3
 
 export function createCoat(X) {
   const { C, S } = X; let sewing = false, first = null, msg = '', page = 'conclusoes', cur = null, list = [], back = null, brush = false, spots = [], note = null, open = false, say = '', opening = false, glintT = 0;
-  const G = () => X.G, clue = id => C.clues[id], details = id => (C.details[id] || []), total = Object.values(C.details).flat().length, key = (id, d) => `${id}.${d.key}`, found = id => details(id).filter(d => G().found.includes(key(id, d))).length;
+  const G = () => X.G, loose = id => X.office?.secrets[id], clue = id => C.clues[id] || loose(id), details = id => (C.details[id] || loose(id)?.details || []), log = id => loose(id) ? X.office.data.found : G().found, total = Object.values(C.details).flat().length, key = (id, d) => `${id}.${d.key}`, found = id => details(id).filter(d => log(id).includes(key(id, d))).length;
   // which object stands for a clue right now
   const form = id => { const done = G().done[id]; return { augusto: ['local', 'f_augusto'], bandeja: ['local', 'f_bandeja'], relogio: ['local', done ? 'f_relogio2' : 'f_relogio'], quadro: ['local', done ? 'f_quadro2' : 'f_quadro'], vaso: done ? ['joia'] : ['local', 'f_vaso'], gaveta: done ? ['recibo'] : ['local', 'f_gaveta'] }[id] || [id]; };
-  const VIEW = { xicara: [.45, .5], joias: [.5, .5], sonifero: [.35, .6], pratinho: [.3, .75], joia: [.35, .5], luvas: [0, .05], brinco: [.25, .15], local: [.18, 0] };
+  const VIEW = { santo: [.45, .12],  xicara: [.45, .5], joias: [.5, .5], sonifero: [.35, .6], pratinho: [.3, .75], joia: [.35, .5], luvas: [0, .05], brinco: [.25, .15], local: [.18, 0] };
   const thumb = id => C.notes[id] ? pic('people', C.notes[id].who) : pic('items', { vaso: G().done.vaso ? 'joia' : 'f_vaso', gaveta: G().done.gaveta ? 'recibo' : 'f_gaveta', joias: G().done.joias ? 'joias2' : 'joias', sonifero: G().done.sonifero ? 'sonifero2' : 'sonifero' }[id] || (form(id)[0] === 'local' ? form(id)[1] : id), 'cut');
-  const text = id => { const c = X.entry(id); return G().done[id] && c.after ? c.after : c.text; };
-  const isNew = id => !(G().seen ||= []).includes(id), seen = id => { if (isNew(id)) { G().seen.push(id); X.save(); } };
+  const text = id => { const c = X.entry(id) || loose(id); return G().done[id] && c.after ? c.after : c.text; };
+  const isNew = id => !(G().seen ||= []).includes(id), seen = id => { if (!loose(id) && isNew(id)) { G().seen.push(id); X.save(); } };
   const fresh = () => [...G().clues, ...G().notes].filter(isNew).length;
 
   // ---------- opening and closing ----------
@@ -112,21 +112,21 @@ export function createCoat(X) {
   const plain = id => form(id)[0] === 'local' && !PLACE.includes(id);
   async function put(id) {
     cur = id; note = null; brush = false; say = ''; spots = []; D.replaceChildren(); seen(id); const [model, photo] = form(id); sheet();
-    try { const it = await X.W.studio.show({ model, photo, view: VIEW[model] || [.22, .04], open: !!G().done[id], details: plain(id) ? [] : details(id), known: d => G().found.includes(key(id, d)) }); if (cur !== id || !open) return; X.W.table = true; X.W.studio.powder(false); layout();
+    try { const it = await X.W.studio.show({ model, photo, view: VIEW[model] || [.22, .04], open: !!G().done[id], details: plain(id) ? [] : details(id), known: d => log(id).includes(key(id, d)) }); if (cur !== id || !open) return; X.W.table = true; X.W.studio.powder(false); layout();
       // only what has already been found gets a mark
       spots = it.marks.map(m => { const b = el('button', 'spot', icon('check')); b.type = 'button'; b.hidden = true; b.setAttribute('aria-label', m.title); b.addEventListener('click', () => find(m)); D.append(b); return { m, b }; });
     } catch (e) { console.error(e); X.toast('Não consegui abrir este item. Tente de novo.'); }
   }
-  function find(m) { const k = key(cur, m), T = X.W.studio, p = T.spot(m), fresh = !G().found.includes(k); T.focus(m); note = m; say = ''; if (fresh) { G().found.push(k); X.save(); S.detail(); X.motes.spark(p.x, p.y); } else S.tap(); sheet(); }
+  function find(m) { const k = key(cur, m), T = X.W.studio, p = T.spot(m), fresh = !log(cur).includes(k); T.focus(m); note = m; say = ''; if (fresh) { log(cur).push(k); loose(cur) ? X.office.save() : X.save(); S.detail(); X.motes.spark(p.x, p.y); } else S.tap(); sheet(); }
   const unlid = () => { if (G().done[cur]) return; G().done[cur] = 1; X.save(); S.found(true); say = ''; sheet(); };
   function sheet() {
     const id = cur, c = clue(id), i = list.indexOf(id), n = plain(id) ? 0 : details(id).length, f = found(id), Sx = $('sheet'); $('examName').replaceChildren(X.name(id), el('small', '', C.rooms[c.room]));
     if (note) Sx.replaceChildren(el('div', 'lupa', icon('lens'), el('div', '', el('h3', '', note.title), el('p', '', note.text))), el('div', 'opts', btn('Continuar examinando', () => { note = null; X.W.studio.reset(); sheet(); }, 'half go', 'turn')));
     else {
       Sx.replaceChildren(el('p', '', say || text(id)), n ? el('div', 'prog', el('span', 'dots', ...details(id).map((_, k) => el('i', k < f ? 'on' : ''))), el('span', '', f === n ? 'Não há mais nada para descobrir aqui.' : f ? 'Ainda tem coisa aqui.' : 'Vire, aproxime e toque no que estranhar.')) : el('div', 'prog', el('span', '', `Uma foto não mostra tudo. O lugar continua lá: ${C.rooms[c.room]}.`)));
-      if (f) Sx.append(el('ul', 'done', ...details(id).filter(d => G().found.includes(key(id, d))).map(d => el('li', '', el('b', '', d.title + '. '), d.text))));
+      if (f) Sx.append(el('ul', 'done', ...details(id).filter(d => log(id).includes(key(id, d))).map(d => el('li', '', el('b', '', d.title + '. '), d.text))));
     }
-    $('brush').setAttribute('aria-pressed', brush); E.classList.toggle('dusting', brush); Sx.scrollTop = 0; E.querySelector('.prev').disabled = i <= 0; E.querySelector('.next').disabled = i >= list.length - 1; layout();
+    $('sewThis').hidden = !!loose(id); $('brush').setAttribute('aria-pressed', brush); E.classList.toggle('dusting', brush); Sx.scrollTop = 0; E.querySelector('.prev').disabled = i <= 0; E.querySelector('.next').disabled = i >= list.length - 1; layout();
   }
   function layout() { if (!open) { if (!B.hidden) threads(); return; } const w = innerWidth, h = innerHeight, r = $('sheet').parentElement.getBoundingClientRect(), wide = r.left > w * .4, top = $('examName').getBoundingClientRect().bottom + 6, k = $('kitbar').getBoundingClientRect(); X.W.studio.s.rect = wide ? [0, top, r.left, h - top - 90] : [0, top, w, Math.max(120, k.top - top - 4)]; }
   function close() { open = false; X.W.table = false; X.overlay(null, E, false); }
