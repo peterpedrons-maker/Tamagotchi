@@ -58,17 +58,17 @@ escolhe a marcha (deslize para cima/baixo ou setas ↑/↓). Ultrapassar rende u
 raspar em outro carro custa a lataria, e o frete de cada entrega vai para a carteira,
 que paga os enfeites da oficina.
 
-- Three.js, low-poly com sombras em tempo real e leve granulado de pixel
-- Texturas em pixel art no chão, nas casas, telhados, árvores, postes e viadutos, feitas a
-  partir de fotos CC0 do [ambientCG](https://ambientcg.com) (`tools/build_textures.py`,
-  créditos em `public/textures/CREDITS.txt`); tufos de grama, mar animado, marcas de pneu
-  no asfalto e cromado com reflexo do céu
-- O caminhão dekotora é feito por código, com texturas pintadas no estilo PS1 (cabine,
-  portas, murais, andon) e lanternas redondas com brilho
+- Three.js com materiais físicos (PBR), luz HDR, céu fotográfico, neblina, bloom e tom
+  de cinema (`src/game/post.ts`); quatro níveis de gráficos nas opções e resolução automática
+- Texturas de chão, paredes e telhados feitas de fotos CC0 do [ambientCG](https://ambientcg.com)
+  (`tools/build_surfaces.py`); árvores, grama e flores (`tools/build_nature.py`) e céus
+  (`tools/build_skies.py`) com material CC0 do [Poly Haven](https://polyhaven.com)
+- Seis caminhões (4 t, 10 t, clássico, teto alto, bicudo V8 e carreta articulada) com
+  potência, força na subida, velocidade, freio, dirigibilidade e frete diferentes (`src/game/trucks.ts`)
+- Oficina com 35 peças e mais de 300 formatos (`src/game/garage.ts`, `src/game/truck.ts`)
+- Trânsito com 19 veículos japoneses modelados para o jogo (`tools/build_traffic.py`)
 - Cidades com ruas laterais, calçadas, ruas transversais e muros de lote; sítios ligados à
   rodovia por estradas de terra
-- Fundo com fotos panorâmicas CC0 do [Poly Haven](https://polyhaven.com) (morros e
-  montanhas, `tools/build_backdrop.py`) e o Monte Fuji
 - Painel limpo: frete, barra da etapa e botão de pausa em cima; velocímetro com as marchas, placa de distância, câmera e buzina embaixo. A pausa (botão, Esc ou P, ou ao sair do app) tem som, filtro, reiniciar e menu
 - Interface no estilo dekotora: janelas com moldura cromada e lâmpadas que piscam em sequência, títulos em letreiro (andon) com kanji de pincel, ícones próprios, etapas como placas de rodovia nacional (国道) com carimbo hanko ao concluir, pausa como placa verde de área de descanso e resultado como recibo de entrega carimbado
 - Filtro PS1 opcional (nas opções, na pausa ou tecla F): imagem de 240 linhas, cor de 15 bits com
@@ -78,11 +78,9 @@ que paga os enfeites da oficina.
   estações, placa verde de rodovia e rádio com visor
 - Sete câmeras (botão CÂMERA ou tecla C): atrás, longe, aérea, lateral, frente, cinema e
   para-choque
-- A estrada e as casas japonesas são feitas por código; carros, caminhões,
-  árvores, casas e prédios das cidades são modelos CC0 (Kenney e Quaternius)
-- Rádio do caminhão com músicas japonesas do Maou-Damashii (音楽：魔王魂), com voz
-  (J-pop e anime) e instrumentais, e efeitos
-  sonoros gravados; créditos em `public/audio/CREDITS.txt`
+- Rádio com peças de koto, shakuhachi e shamisen de [PeriTune](https://peritune.com)
+  (CC BY 4.0) e músicas japonesas com voz do Maou-Damashii (音楽：魔王魂); créditos em
+  `public/audio/CREDITS.txt`
 
 ## Rodar localmente
 
@@ -97,17 +95,6 @@ npm run dev
 npm run build
 npm run preview
 ```
-
-## Créditos dos modelos 3D (CC0)
-
-- Carros: [Car Kit](https://opengameart.org/content/car-kit), de Kenney
-- Árvores, arbustos e pedras: [Ultimate Nature Pack](https://opengameart.org/content/low-poly-nature-pack-1), de Quaternius
-- Casas, prédios, fábricas e postes de luz: City Kit (Suburban, Commercial, Industrial, Roads), de [Kenney](https://kenney.nl)
-- Caminhões do trânsito: Retro Urban Kit, de [Kenney](https://kenney.nl)
-- Shinkansen e trem local no viaduto: Train Kit, de [Kenney](https://kenney.nl)
-- Barcos no mar: Watercraft Kit, de [Kenney](https://kenney.nl)
-
-Os modelos foram convertidos para GLB com as cores embutidas e simplificados (veja `public/models/CREDITS.txt`).
 
 ## Publicação
 

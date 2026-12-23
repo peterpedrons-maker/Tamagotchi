@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GeoBuilder } from "./geo";
-import { basic, canvasTexture, lambert } from "./materials";
-import { vertexMat } from "./models";
-import { Tile } from "./pixel";
+import { basic, canvasTexture, matte } from "./materials";
+import { vertexMat } from "./roadside";
+import { Tile } from "./surfaces";
 import { glowTex } from "./truck";
 
 /**
@@ -120,7 +120,7 @@ export function makeDepot(o: DepotOptions): THREE.Group {
     for (const s of [-1, 1]) b.box(hw + 0.3, 0.25, 0.25, STEEL, [s * hw * 0.5, h + 1.0, z], [0, 0, s * -0.28]);
   }
   // gable roof (ridge along the road)
-  b.tile(Tile.Siding).roof(l + 1.2, w + 1.4, 2.2, 0x8d9aa6, [0, h, 0]);
+  b.tile(Tile.Siding).roof(l + 1.2, w + 1.4, 2.2, 0x8d9aa6, [0, h, 0], [0, Math.PI / 2, 0]).ceiling(l + 1.2, w + 1.4, 2.2, 0xd6dce0, [0, h - 0.06, 0], [0, Math.PI / 2, 0]);
   // roll-up doors rolled up at both ends
   b.tile(-1);
   for (const z of [-hl, hl]) {
@@ -187,17 +187,17 @@ export function makeDepot(o: DepotOptions): THREE.Group {
   shed.castShadow = true;
   shed.receiveShadow = true;
   g.add(shed);
-  g.add(new THREE.Mesh(tube.build(), basic({ vertexColors: true })));
+  g.add(new THREE.Mesh(tube.build(), basic({ vertexColors: true, color: new THREE.Color(2.5, 2.5, 2.5) })));
 
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 2), o.night ? basic({ map: signTexture(o.branch, o.city), color: 0xd8dde2 }) : lambert({ map: signTexture(o.branch, o.city) }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 2), o.night ? basic({ map: signTexture(o.branch, o.city), color: 0xd8dde2 }) : matte({ map: signTexture(o.branch, o.city) }));
   sign.position.set(-hw - 1.4, 8.6, 0);
   sign.rotation.y = -Math.PI / 2;
   g.add(sign);
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(4, 1.5), lambert({ map: bannerTex }));
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(4, 1.5), matte({ map: bannerTex }));
   banner.position.set(hw - 0.12, 5.2, 0);
   banner.rotation.y = -Math.PI / 2;
   g.add(banner);
-  const vend = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.6), o.night ? basic({ map: vendTex }) : lambert({ map: vendTex }));
+  const vend = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.6), o.night ? basic({ map: vendTex }) : matte({ map: vendTex }));
   vend.position.set(ox + 0.9, 1.0, oz + 3.19);
   vend.rotation.y = Math.PI;
   g.add(vend);
@@ -214,4 +214,4 @@ export function makeDepot(o: DepotOptions): THREE.Group {
   return g;
 }
 
-const depotGlow = new THREE.PointsMaterial({ map: glowTex, size: 7, color: 0xfff0cc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+const depotGlow = new THREE.PointsMaterial({ map: glowTex, size: 2.6, opacity: 0.5, color: 0xfff0cc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });

@@ -2,6 +2,7 @@ import "./style.css";
 import "./install";
 import { loadAssets } from "./game/assets";
 import { Game } from "./game/Game";
+import { loadQuality } from "./game/post";
 
 // The installed game's service worker (network first, offline fallback).
 // Registering it also replaces any old worker left on this path.
@@ -19,7 +20,7 @@ const progress = (done: number, total: number) => {
   loading.textContent = `CARREGANDO… ${Math.round((done / total) * 100)}%`;
 };
 
-loadAssets(progress)
+loadAssets(loadQuality(), progress)
   .then(() => {
     loading.remove();
     const game = new Game(root);

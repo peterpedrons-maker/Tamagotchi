@@ -1,6 +1,6 @@
 /**
- * Audio: a truck "radio" that plays a playlist of Japanese tracks (OpenGameArt,
- * CC0 / CC-BY) streamed from MP3, plus recorded sound effects. Credits in
+ * Audio: a truck "radio" that plays a playlist of Japanese tracks (PeriTune,
+ * Maou-Damashii) streamed from MP3, plus recorded sound effects. Credits in
  * public/audio/CREDITS.txt.
  */
 
@@ -11,19 +11,32 @@ export interface Track {
 }
 
 /** Menu / arrival music. */
-const MENU: Track = { file: "shiroi-kiro.mp3", title: "Shiroi Kiro (白い帰路)", artist: "Maou-Damashii" };
-/** Radio playlist: Japanese songs (with vocals) and instrumentals by Maou-Damashii (music: 魔王魂). */
+const MENU: Track = { file: "hanagoyomi2.mp3", title: "Hanagoyomi 2 (花暦)", artist: "PeriTune" };
+/**
+ * Radio playlist: koto, shakuhachi and shamisen pieces by PeriTune (CC BY 4.0)
+ * alternating with Japanese songs, most with vocals, by Maou-Damashii (音楽：魔王魂).
+ */
 const PLAYLIST: Track[] = [
+  { file: "sakuya.mp3", title: "Sakuya (咲夜)", artist: "PeriTune" },
   { file: "yoake-no-highway.mp3", title: "Yoake no Highway (夜明けのHighway)", artist: "Maou-Damashii" },
-  { file: "hatsumode.mp3", title: "Hatsumōde (初詣)", artist: "Maou-Damashii" },
+  { file: "koi-wazurai.mp3", title: "Koi Wazurai (恋煩い)", artist: "PeriTune" },
   { file: "sakurabiyori.mp3", title: "Sakurabiyori (桜日和)", artist: "Maou-Damashii" },
-  { file: "wa-no-wa.mp3", title: "Wa no Wa (和の輪)", artist: "Maou-Damashii" },
+  { file: "michikusa2.mp3", title: "Michikusa 2 (道草)", artist: "PeriTune" },
   { file: "tsuki-to-okami.mp3", title: "Tsuki to Ōkami (月と狼)", artist: "Maou-Damashii" },
-  { file: "yuhi-no-oka.mp3", title: "Yūhi no Shizumu Oka e (夕日の沈む丘へ)", artist: "Maou-Damashii" },
+  { file: "minamo.mp3", title: "Minamo (水面)", artist: "PeriTune" },
+  { file: "hatsumode.mp3", title: "Hatsumōde (初詣)", artist: "Maou-Damashii" },
+  { file: "sakuya2.mp3", title: "Sakuya 2 (咲夜)", artist: "PeriTune" },
   { file: "shirogane-no-kobune.mp3", title: "Shirogane no Kobune (白銀の小舟)", artist: "Maou-Damashii" },
-  { file: "yureru-chochin.mp3", title: "Yureru Chōchin (揺れる提灯)", artist: "Maou-Damashii" },
+  { file: "hanagoyomi.mp3", title: "Hanagoyomi (花暦)", artist: "PeriTune" },
+  { file: "wa-no-wa.mp3", title: "Wa no Wa (和の輪)", artist: "Maou-Damashii" },
+  { file: "oboro.mp3", title: "Oboro (朧)", artist: "PeriTune" },
   { file: "shinkiro.mp3", title: "Sore wa Shinkirō Datta (それは蜃気楼だった)", artist: "Maou-Damashii" },
+  { file: "koharu.mp3", title: "Koharu (小春)", artist: "PeriTune" },
   { file: "karenai-hana.mp3", title: "Karenai Hana (枯れない花)", artist: "Maou-Damashii" },
+  { file: "sakuya3.mp3", title: "Sakuya 3 (咲夜)", artist: "PeriTune" },
+  { file: "yureru-chochin.mp3", title: "Yureru Chōchin (揺れる提灯)", artist: "Maou-Damashii" },
+  { file: "otogi2.mp3", title: "Otogi 2 (御伽)", artist: "PeriTune" },
+  { file: "awayuki.mp3", title: "Awayuki (淡雪)", artist: "PeriTune" },
   MENU,
 ];
 
@@ -234,10 +247,10 @@ export class Sfx {
   }
 
   /** speedRatio 0..1 — the recorded diesel loop is pitched up with speed. */
-  updateEngine(speedRatio: number): void {
+  updateEngine(speedRatio: number, pitch = 1): void {
     if (!this.ctx || !this.engine) return;
     const t = this.ctx.currentTime;
-    this.engine.src.playbackRate.setTargetAtTime(0.62 + speedRatio * 0.5, t, 0.25);
+    this.engine.src.playbackRate.setTargetAtTime((0.62 + speedRatio * 0.5) * pitch, t, 0.25);
     this.engine.gain.gain.setTargetAtTime(0.09 + speedRatio * 0.08, t, 0.25);
   }
 

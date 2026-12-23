@@ -1,2280 +1,827 @@
 import * as THREE from "three";
-import { GeoBuilder } from "./geo";
-import { basic, canvasTexture, lambert } from "./materials";
-import { blobShadow, vertexMat } from "./models";
+import { cabWrap, shell } from "./cab";
 import { type Colour, colourOf, DEFAULT_LOOK, type Slot, type TruckLook } from "./garage";
+import { GeoBuilder } from "./geo";
+import { basic, canvasTexture, matte } from "./materials";
+import { ANDON_TEXT, drawAndon, drawFlap, FLAP_TEXT, REARS, REAR_TEXT, setFrame, SIDES } from "./murals";
+import { blobShadow, vertexMat } from "./roadside";
+import { texturedMaterial, Tile } from "./surfaces";
+import { TRUCK, type TruckSpec } from "./trucks";
 
 /**
- * The player's dekotora: a Japanese cab-over truck with an aluminium wing box,
- * built from simple shapes but dressed PS1-style with painted textures (cab
- * face, doors, murals) plus lots of chrome and round marker lamps that glow.
- * Origin at ground centre, nose towards -Z.
+ * The player's dekotora. Every model in trucks.ts is dressed by the same parts:
+ * a part is modelled once at the size of the 10-ton cab-over ("canonical"
+ * metres) and a frame per section (face, visor, roof, skirts, rear…) fits it
+ * to the truck at hand. Origin at ground centre, nose towards -Z.
  */
 
 export interface TruckModel {
   group: THREE.Group;
-  /** materials and geometries made for this truck only (freed by disposeTruck) */
+  spec: TruckSpec;
+  /** materials made for this truck only (freed by disposeTruck) */
   own: THREE.Material[];
-  /** Three chasing lamp groups: body materials and their glow halos. */
+  /** Marker lamps in 3 chasing groups: lens materials and their faint halos. */
   lightMats: THREE.MeshBasicMaterial[];
   glowMats: THREE.PointsMaterial[];
   brakeMat: THREE.MeshBasicMaterial;
   brakeGlow: THREE.PointsMaterial;
+  headMat: THREE.MeshBasicMaterial;
+  /** always-on coloured light: LED strips, lanterns, beacons */
+  stripMat: THREE.MeshBasicMaterial;
+  signMats: THREE.MeshBasicMaterial[];
+  murals: { mat: THREE.MeshStandardMaterial; day: number; night: number }[];
+  cabin: { mat: THREE.MeshStandardMaterial; power: number };
+  /** rolling axles and their tyre radius */
+  wheels: THREE.Object3D[];
+  /** semi-trailer, turning about the kingpin */
+  trailer: THREE.Group | null;
   /** marker lamp pattern ("efeito das luzes") */
   effect: string;
   /** underglow neon: tube material, ground pools, colours and pattern */
   neon: { mode: string; hues: THREE.Color[]; tubes: THREE.MeshBasicMaterial | null; pools: THREE.MeshBasicMaterial[] };
 }
 
-// ---------------------------------------------------------------------------
-// Painted textures
-// ---------------------------------------------------------------------------
-
-type G = CanvasRenderingContext2D;
-
-function rays(g: G, cx: number, cy: number, r: number, n: number, a: string, b: string): void {
-  for (let i = 0; i < n; i++) {
-    const a0 = (i / n) * Math.PI * 2;
-    const a1 = ((i + 1) / n) * Math.PI * 2;
-    g.fillStyle = i % 2 ? a : b;
-    g.beginPath();
-    g.moveTo(cx, cy);
-    g.lineTo(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r);
-    g.lineTo(cx + Math.cos(a1) * r, cy + Math.sin(a1) * r);
-    g.closePath();
-    g.fill();
-  }
-}
-
-/** Hokusai-like breaking waves with foam claws along the bottom of a panel. */
-function waves(g: G, y: number, w: number, h: number, step: number, seed = 1): void {
-  let s = seed;
-  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-  const deep = g.createLinearGradient(0, y, 0, h);
-  deep.addColorStop(0, "#1f5fae");
-  deep.addColorStop(1, "#0d2c66");
-  g.fillStyle = deep;
-  g.fillRect(0, y, w, h - y);
-  for (let row = 0; row < 4; row++) {
-    const yy = y + row * step * 0.62;
-    for (let x = -step + (row % 2) * (step / 2); x < w + step; x += step) {
-      g.fillStyle = row % 2 ? "#2f74c4" : "#255fb0";
-      g.beginPath();
-      g.arc(x, yy + step * 0.55, step * 0.55, Math.PI, 0);
-      g.fill();
-      g.strokeStyle = "#f4f7fb";
-      g.lineWidth = 1.6;
-      g.beginPath();
-      g.arc(x, yy + step * 0.55, step * 0.55, Math.PI * 1.08, Math.PI * 1.75);
-      g.stroke();
-      // foam claws
-      g.fillStyle = "#ffffff";
-      for (let k = 0; k < 3; k++) {
-        const a = Math.PI * (1.2 + k * 0.17);
-        g.beginPath();
-        g.arc(x + Math.cos(a) * step * 0.55, yy + step * 0.55 + Math.sin(a) * step * 0.55, 1.1 + rnd() * 0.8, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-  }
-}
-
-function petals(g: G, w: number, h: number, n: number, seed: number): void {
-  let s = seed;
-  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-  for (let i = 0; i < n; i++) {
-    const x = rnd() * w;
-    const y = rnd() * h * 0.7;
-    const r = 1.6 + rnd() * 1.4;
-    g.fillStyle = i % 4 ? "#f8b4cd" : "#ffffff";
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2;
-      g.beginPath();
-      g.arc(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7, r * 0.6, 0, Math.PI * 2);
-      g.fill();
-    }
-    g.fillStyle = "#e04f86";
-    g.fillRect(x - 0.5, y - 0.5, 1, 1);
-  }
-}
-
-function goldCloud(g: G, x: number, y: number, s: number): void {
-  g.fillStyle = "#f3c53c";
-  g.strokeStyle = "#8a5a12";
-  g.lineWidth = 1;
-  for (const [dx, dy, r] of [
-    [0, 0, 1],
-    [1.1, -0.35, 0.8],
-    [2.0, 0.05, 0.9],
-    [-1.0, 0.1, 0.7],
-  ]) {
-    g.beginPath();
-    g.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-  }
-  g.fillRect(x - 1.3 * s, y, 4 * s, 0.9 * s);
-}
-
-/** Colour of the mural frames (set just before a mural is painted). */
-let frameCol = "#f6cf48";
-
-function shade(hex: string, k: number): string {
-  const c = new THREE.Color(hex);
-  if (k > 0) c.lerp(new THREE.Color(1, 1, 1), k);
-  else c.multiplyScalar(1 + k);
-  return `#${c.getHexString()}`;
-}
-
-function frame(g: G, w: number, h: number): void {
-  g.strokeStyle = shade(frameCol, -0.6);
-  g.lineWidth = 6;
-  g.strokeRect(3, 3, w - 6, h - 6);
-  g.strokeStyle = frameCol;
-  g.lineWidth = 3;
-  g.strokeRect(3, 3, w - 6, h - 6);
-  g.strokeStyle = shade(frameCol, 0.6);
-  g.lineWidth = 1;
-  g.strokeRect(5, 5, w - 10, h - 10);
-}
-
-function koi(g: G, x: number, y: number, s: number, body: string, spot: string, flip = 1): void {
-  g.save();
-  g.translate(x, y);
-  g.scale(flip * s, s);
-  g.rotate(-0.35);
-  g.fillStyle = body;
-  g.strokeStyle = "#1a1a1a";
-  g.lineWidth = 0.8;
-  g.beginPath();
-  g.ellipse(0, 0, 16, 7, 0, 0, Math.PI * 2);
-  g.fill();
-  g.stroke();
-  g.beginPath();
-  g.moveTo(-13, 0);
-  g.lineTo(-27, -9);
-  g.lineTo(-23, 0);
-  g.lineTo(-27, 9);
-  g.closePath();
-  g.fill();
-  g.stroke();
-  g.fillStyle = spot;
-  g.beginPath();
-  g.ellipse(2, -2, 6, 3.5, 0.2, 0, Math.PI * 2);
-  g.fill();
-  g.beginPath();
-  g.ellipse(-7, 1, 3.5, 2.5, 0, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "#111";
-  g.beginPath();
-  g.arc(11, -2, 1.2, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
-}
-
-/** Side panel of the wing box: dawn sky, Mt Fuji, rising sun, cranes, waves. */
-function drawSideFuji(g: G): void {
-  const sky = g.createLinearGradient(0, 0, 0, 84);
-  sky.addColorStop(0, "#14306e");
-  sky.addColorStop(0.45, "#3d6fc0");
-  sky.addColorStop(0.75, "#f2a24a");
-  sky.addColorStop(1, "#f6d27a");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 256, 84);
-  // rising sun with rays on the right third
-  g.save();
-  g.beginPath();
-  g.rect(160, 0, 96, 84);
-  g.clip();
-  rays(g, 212, 40, 130, 22, "rgba(200,32,42,0.9)", "rgba(255,236,200,0.9)");
-  g.restore();
-  g.fillStyle = "#d5141e";
-  g.beginPath();
-  g.arc(212, 40, 17, 0, Math.PI * 2);
-  g.fill();
-  // Mt Fuji
-  g.fillStyle = "#2a3c78";
-  g.beginPath();
-  g.moveTo(40, 66);
-  g.lineTo(98, 18);
-  g.lineTo(110, 18);
-  g.lineTo(172, 66);
-  g.closePath();
-  g.fill();
-  g.fillStyle = "#f4f6fb";
-  g.beginPath();
-  g.moveTo(82, 31);
-  g.lineTo(98, 18);
-  g.lineTo(110, 18);
-  g.lineTo(127, 31);
-  for (let x = 127; x >= 82; x -= 5) g.lineTo(x, 31 + ((x / 5) % 2 ? 4 : 0));
-  g.closePath();
-  g.fill();
-  goldCloud(g, 28, 20, 5);
-  goldCloud(g, 140, 46, 4);
-  goldCloud(g, 60, 52, 4);
-  // cranes
-  for (const [x, y, k] of [
-    [130, 16, 1],
-    [150, 24, 0.8],
-  ]) {
-    g.save();
-    g.translate(x, y);
-    g.scale(k, k);
-    g.strokeStyle = "#ffffff";
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(-9, -3);
-    g.quadraticCurveTo(-3, 2, 0, 0);
-    g.quadraticCurveTo(3, 2, 9, -3);
-    g.stroke();
-    g.fillStyle = "#d5141e";
-    g.fillRect(-1, -1, 2, 2);
-    g.restore();
-  }
-  waves(g, 62, 256, 84, 13, 7);
-  koi(g, 30, 64, 0.7, "#f07a1a", "#ffffff");
-  petals(g, 256, 84, 30, 11);
-  frame(g, 256, 84);
-  // kanji plate: Tōkaidō, the old Tokyo–Kyoto road
-  g.fillStyle = "#14141a";
-  g.fillRect(236, 10, 14, 50);
-  g.strokeStyle = "#f6cf48";
-  g.lineWidth = 1;
-  g.strokeRect(236.5, 10.5, 13, 49);
-  g.fillStyle = "#f6cf48";
-  g.font = "bold 11px 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  ["東", "海", "道"].forEach((c, i) => g.fillText(c, 243, 19 + i * 15));
-}
-
-/** Rear doors: red & white rays, leaping koi, waves and blossoms. */
-function drawRearKoi(g: G): void {
-  rays(g, 50, 54, 120, 24, "#c8202a", "#f6ead0");
-  g.fillStyle = "#d5141e";
-  g.beginPath();
-  g.arc(50, 54, 20, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = "#f6cf48";
-  g.lineWidth = 2;
-  g.beginPath();
-  g.arc(50, 54, 22, 0, Math.PI * 2);
-  g.stroke();
-  koi(g, 52, 56, 1.2, "#ffffff", "#e0381c");
-  goldCloud(g, 14, 18, 4);
-  goldCloud(g, 74, 24, 4);
-  waves(g, 86, 100, 116, 14, 3);
-  petals(g, 100, 116, 18, 5);
-  frame(g, 100, 116);
-  // centre seam of the two doors
-  g.fillStyle = "rgba(0,0,0,0.35)";
-  g.fillRect(49.5, 6, 1, 104);
-}
-
-/** The cab's stripe design, across the face and both doors (y = 56..112 of 120). */
-function stripes(g: G, w: number, P: Colour, design: string): void {
-  const s1 = P.s1 ?? "#1f4fa8";
-  const s2 = P.s2 ?? "#c8282b";
-  switch (design) {
-    case "double":
-      g.fillStyle = s1;
-      g.fillRect(0, 58, w, 5);
-      g.fillRect(0, 66, w, 5);
-      g.fillStyle = s2;
-      g.fillRect(0, 74, w, 2);
-      break;
-    case "wide":
-      g.fillStyle = s1;
-      g.fillRect(0, 56, w, 18);
-      g.fillStyle = s2;
-      g.fillRect(0, 63.5, w, 3);
-      break;
-    case "wave":
-      g.fillStyle = s1;
-      g.beginPath();
-      g.moveTo(0, 74);
-      for (let x = 0; x <= w; x += 2) g.lineTo(x, 61 + Math.sin(x / 7) * 3.5);
-      g.lineTo(w, 74);
-      g.closePath();
-      g.fill();
-      g.strokeStyle = s2;
-      g.lineWidth = 2;
-      g.beginPath();
-      for (let x = 0; x <= w; x += 2) g.lineTo(x, 76 + Math.sin(x / 7 + 1.2) * 2);
-      g.stroke();
-      break;
-    case "flames": {
-      g.fillStyle = s2;
-      g.fillRect(0, 104, w, 8);
-      for (const [col, k] of [
-        [s2, 1],
-        [s1, 0.62],
-      ] as const) {
-        g.fillStyle = col;
-        g.beginPath();
-        g.moveTo(0, 112);
-        for (let x = 0; x < w; x += 12) {
-          const h = (28 + ((x * 7) % 17)) * k;
-          g.quadraticCurveTo(x + 2, 112 - h * 0.5, x + 6, 112 - h);
-          g.quadraticCurveTo(x + 7, 112 - h * 0.45, x + 12, 112 - 4 * k);
-        }
-        g.lineTo(w, 112);
-        g.closePath();
-        g.fill();
-      }
-      break;
-    }
-    case "plain":
-      g.fillStyle = s2;
-      g.fillRect(0, 66, w, 2);
-      break;
-    case "sakura":
-      g.fillStyle = s1;
-      g.fillRect(0, 60, w, 11);
-      for (let x = 6; x < w; x += 15) {
-        for (let k = 0; k < 5; k++) {
-          const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
-          g.fillStyle = "#f8b4cd";
-          g.beginPath();
-          g.arc(x + Math.cos(a) * 2.6, 65.5 + Math.sin(a) * 2.6, 2.2, 0, Math.PI * 2);
-          g.fill();
-        }
-        g.fillStyle = "#f6cf48";
-        g.fillRect(x - 0.8, 64.7, 1.6, 1.6);
-      }
-      g.fillStyle = s2;
-      g.fillRect(0, 72, w, 2);
-      break;
-    case "seigaiha":
-      g.save();
-      g.beginPath();
-      g.rect(0, 57, w, 17);
-      g.clip();
-      g.fillStyle = s1;
-      g.fillRect(0, 57, w, 17);
-      for (let y = 60; y < 80; y += 4) {
-        for (let x = ((y - 60) / 4) % 2 ? 4 : 0; x < w + 8; x += 8) {
-          for (const [r, c] of [
-            [4, s2],
-            [2.8, s1],
-            [1.6, s2],
-          ] as const) {
-            g.fillStyle = c;
-            g.beginPath();
-            g.arc(x, y, r, Math.PI, 0);
-            g.fill();
-          }
-        }
-      }
-      g.restore();
-      g.fillStyle = s2;
-      g.fillRect(0, 74, w, 2);
-      break;
-    case "rays":
-      g.save();
-      g.beginPath();
-      g.rect(0, 56, w, 56);
-      g.clip();
-      for (const cx of [0, w]) {
-        for (let k = 0; k < 9; k++) {
-          const a0 = Math.PI + (k / 9) * Math.PI;
-          const a1 = a0 + Math.PI / 18;
-          g.fillStyle = k % 2 ? s1 : s2;
-          g.beginPath();
-          g.moveTo(cx, 112);
-          g.lineTo(cx + Math.cos(a0) * 90, 112 + Math.sin(a0) * 90);
-          g.lineTo(cx + Math.cos(a1) * 90, 112 + Math.sin(a1) * 90);
-          g.closePath();
-          g.fill();
-        }
-      }
-      g.restore();
-      break;
-    case "checker":
-      for (let y = 0; y < 2; y++) {
-        for (let x = 0; x < w; x += 6) {
-          g.fillStyle = (x / 6 + y) % 2 ? s1 : s2;
-          g.fillRect(x, 60 + y * 6, 6, 6);
-        }
-      }
-      g.fillStyle = s1;
-      g.fillRect(0, 73, w, 2);
-      break;
-    case "tiger":
-      for (let x = -10; x < w; x += 14) {
-        g.fillStyle = s2;
-        g.beginPath();
-        g.moveTo(x, 112);
-        g.lineTo(x + 9, 112);
-        g.lineTo(x + 14, 60);
-        g.closePath();
-        g.fill();
-        g.fillStyle = s1;
-        g.beginPath();
-        g.moveTo(x + 2, 112);
-        g.lineTo(x + 6, 112);
-        g.lineTo(x + 11, 78);
-        g.closePath();
-        g.fill();
-      }
-      break;
-    case "kumadori":
-      for (const [col, lw, dy] of [
-        [s1, 7, 0],
-        [s2, 3, 0],
-      ] as const) {
-        g.strokeStyle = col;
-        g.lineWidth = lw;
-        g.lineCap = "round";
-        g.beginPath();
-        g.moveTo(-4, 100 + dy);
-        g.bezierCurveTo(w * 0.25, 52, w * 0.45, 96, w * 0.6, 64);
-        g.bezierCurveTo(w * 0.7, 46, w * 0.85, 80, w + 4, 58);
-        g.stroke();
-        g.beginPath();
-        g.moveTo(-4, 76);
-        g.quadraticCurveTo(w * 0.3, 64, w * 0.42, 74);
-        g.stroke();
-      }
-      break;
-    default:
-      g.fillStyle = s1;
-      g.fillRect(0, 60, w, 9);
-      g.fillStyle = s2;
-      g.fillRect(0, 70, w, 3);
-  }
-}
-
-/** Cab face: tinted windscreen with sun strip, white cab, stripes, headlights. */
-function drawCabFront(g: G, P: Colour, stripe: string): void {
-  g.fillStyle = P.hex;
-  g.fillRect(0, 0, 120, 120);
-  // windscreen
-  const ws = g.createLinearGradient(0, 8, 0, 52);
-  ws.addColorStop(0, "#1b3d4f");
-  ws.addColorStop(0.5, "#3d6f86");
-  ws.addColorStop(1, "#1a2b38");
-  g.fillStyle = "#15171b";
-  g.fillRect(5, 6, 110, 50);
-  g.fillStyle = ws;
-  g.fillRect(8, 9, 104, 44);
-  // sun strip with kanji
-  g.fillStyle = "#0f4a3a";
-  g.fillRect(8, 9, 104, 9);
-  g.fillStyle = "#f6cf48";
-  g.font = "bold 7px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText("夢 街 道", 60, 13.8);
-  // reflections
-  g.fillStyle = "rgba(255,255,255,0.22)";
-  g.beginPath();
-  g.moveTo(20, 53);
-  g.lineTo(42, 19);
-  g.lineTo(54, 19);
-  g.lineTo(32, 53);
-  g.fill();
-  g.beginPath();
-  g.moveTo(64, 53);
-  g.lineTo(80, 19);
-  g.lineTo(85, 19);
-  g.lineTo(69, 53);
-  g.fill();
-  // centre pillar, wipers, dashboard figures
-  g.fillStyle = "#15171b";
-  g.fillRect(59, 9, 2, 44);
-  g.strokeStyle = "#111";
-  g.lineWidth = 1.4;
-  g.beginPath();
-  g.moveTo(22, 52);
-  g.lineTo(52, 44);
-  g.moveTo(68, 52);
-  g.lineTo(98, 44);
-  g.stroke();
-  stripes(g, 120, P, stripe);
-  // grille opening and headlight recesses (the parts themselves are separate meshes)
-  g.fillStyle = "#1a1c20";
-  g.fillRect(22, 74, 76, 30);
-  g.fillStyle = "#f59a1a";
-  g.fillRect(4, 104, 16, 6);
-  g.fillRect(100, 104, 16, 6);
-  // lower panel
-  g.fillStyle = "#2a2d33";
-  g.fillRect(0, 112, 120, 8);
-}
-
-/** Cab door: window and door on the left of the image (the front of the cab). */
-function drawCabSide(g: G, P: Colour, stripe: string): void {
-  g.fillStyle = P.hex;
-  g.fillRect(0, 0, 110, 120);
-  // door window and quarter glass
-  g.fillStyle = "#15171b";
-  g.fillRect(6, 6, 74, 46);
-  const ws = g.createLinearGradient(0, 8, 80, 52);
-  ws.addColorStop(0, "#3d6f86");
-  ws.addColorStop(1, "#162633");
-  g.fillStyle = ws;
-  g.fillRect(9, 9, 68, 40);
-  g.fillStyle = "rgba(255,255,255,0.2)";
-  g.beginPath();
-  g.moveTo(14, 49);
-  g.lineTo(34, 9);
-  g.lineTo(44, 9);
-  g.lineTo(24, 49);
-  g.fill();
-  g.fillStyle = "#15171b";
-  g.fillRect(84, 10, 20, 36);
-  g.fillStyle = "#33505f";
-  g.fillRect(86, 12, 16, 32);
-  // stripes, matching the face
-  stripes(g, 110, P, stripe);
-  // door shut lines, handle, little sakura crest
-  g.strokeStyle = P.line ?? "#8e8f8c";
-  g.lineWidth = 1;
-  g.strokeRect(4.5, 4.5, 78, 104);
-  g.fillStyle = "#9aa2aa";
-  g.fillRect(62, 78, 14, 4);
-  g.fillStyle = "#e05a8c";
-  for (let k = 0; k < 5; k++) {
-    const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
-    g.beginPath();
-    g.arc(30 + Math.cos(a) * 5, 90 + Math.sin(a) * 5, 4, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.fillStyle = "#f6cf48";
-  g.beginPath();
-  g.arc(30, 90, 2.5, 0, Math.PI * 2);
-  g.fill();
-  // steps
-  g.fillStyle = "#2a2d33";
-  g.fillRect(0, 110, 110, 10);
-  g.fillStyle = "#b9c0c7";
-  g.fillRect(10, 112, 40, 3);
-}
-
-/** Rear andon (light box) with the truck's name. */
-function drawAndon(g: G, text: string, c: Colour): void {
-  const bg = g.createLinearGradient(0, 0, 0, 26);
-  bg.addColorStop(0, c.hex);
-  bg.addColorStop(1, c.s1 ?? c.hex);
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 128, 26);
-  g.strokeStyle = "#f6cf48";
-  g.lineWidth = 2;
-  g.strokeRect(2, 2, 124, 22);
-  g.fillStyle = c.ink ?? "#fff1a8";
-  g.font = `bold ${text.length > 3 ? 15 : 17}px 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText(text, 64, 14);
-}
-
-/** Side mural: red and white rays from a huge rising sun. */
-function drawSideSun(g: G): void {
-  rays(g, 128, 100, 320, 40, "#c8202a", "#f6ead0");
-  g.fillStyle = "#d5141e";
-  g.beginPath();
-  g.arc(128, 100, 46, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = "#f6cf48";
-  g.lineWidth = 3;
-  g.beginPath();
-  g.arc(128, 100, 49, 0, Math.PI * 2);
-  g.stroke();
-  goldCloud(g, 22, 22, 6);
-  goldCloud(g, 210, 18, 5);
-  goldCloud(g, 62, 58, 4);
-  goldCloud(g, 186, 60, 4);
-  petals(g, 256, 84, 16, 21);
-  frame(g, 256, 84);
-  g.fillStyle = "#14141a";
-  g.fillRect(118, 8, 20, 30);
-  g.strokeStyle = "#f6cf48";
-  g.lineWidth = 1;
-  g.strokeRect(118.5, 8.5, 19, 29);
-  g.fillStyle = "#f6cf48";
-  g.font = "bold 12px 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText("日", 128, 16);
-  g.fillText("本", 128, 30);
-}
-
-/** Side mural: one giant curling wave with foam claws, boats and a small Fuji. */
-function drawSideWave(g: G): void {
-  const sky = g.createLinearGradient(0, 0, 0, 84);
-  sky.addColorStop(0, "#d9cfb0");
-  sky.addColorStop(1, "#f3ead2");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 256, 84);
-  // small Fuji in the trough
-  g.fillStyle = "#2a4a86";
-  g.beginPath();
-  g.moveTo(150, 70);
-  g.lineTo(176, 46);
-  g.lineTo(202, 70);
-  g.fill();
-  g.fillStyle = "#f4f6fb";
-  g.beginPath();
-  g.moveTo(170, 52);
-  g.lineTo(176, 46);
-  g.lineTo(182, 52);
-  g.lineTo(178, 54);
-  g.lineTo(174, 51);
-  g.closePath();
-  g.fill();
-  // the big wave, rising from the left and curling to the right
-  const body = (col: string, k: number) => {
-    g.fillStyle = col;
-    g.beginPath();
-    g.moveTo(0, 84);
-    g.lineTo(0, 46 + k * 6);
-    g.quadraticCurveTo(30 + k * 6, 2 + k * 8, 92 - k * 6, 10 + k * 8);
-    g.quadraticCurveTo(122 - k * 8, 16 + k * 6, 118 - k * 8, 34 + k * 4);
-    g.quadraticCurveTo(104 - k * 6, 24 + k * 4, 92 - k * 6, 36 + k * 4);
-    g.quadraticCurveTo(76, 62, 150, 84);
-    g.closePath();
-    g.fill();
-  };
-  body("#163a72", 0);
-  body("#2a5c9e", 1);
-  body("#163a72", 2);
-  // foam claws along the crest
-  g.fillStyle = "#ffffff";
-  for (let t = 0; t <= 1; t += 0.05) {
-    const x = 30 + t * 88;
-    const y = 8 + Math.sin(t * Math.PI) * -2 + t * t * 26;
-    for (let k = 0; k < 3; k++) {
-      g.beginPath();
-      g.arc(x + k * 1.8, y - k * 1.6 + (t > 0.8 ? k * 3 : 0), 1.6 - k * 0.3, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-  g.strokeStyle = "#e8f0fa";
-  g.lineWidth = 1.2;
-  for (let k = 0; k < 4; k++) {
-    g.beginPath();
-    g.moveTo(4, 60 + k * 6);
-    g.quadraticCurveTo(36 + k * 4, 22 + k * 8, 84 - k * 4, 22 + k * 7);
-    g.stroke();
-  }
-  // boats with rowers
-  for (const [x, y, r] of [
-    [140, 72, -0.15],
-    [214, 66, 0.12],
-  ]) {
-    g.save();
-    g.translate(x, y);
-    g.rotate(r);
-    g.fillStyle = "#e8d6a6";
-    g.beginPath();
-    g.moveTo(-18, 0);
-    g.lineTo(18, -3);
-    g.lineTo(14, 3);
-    g.lineTo(-14, 4);
-    g.closePath();
-    g.fill();
-    g.fillStyle = "#2a2a30";
-    for (let k = -12; k <= 10; k += 4) g.fillRect(k, -4, 2, 3);
-    g.restore();
-  }
-  waves(g, 70, 256, 84, 12, 9);
-  frame(g, 256, 84);
-}
-
-/** Side mural: a koi pond with lotus pads and flowers. */
-function drawSideKoi(g: G): void {
-  const water = g.createLinearGradient(0, 0, 0, 84);
-  water.addColorStop(0, "#1d7470");
-  water.addColorStop(1, "#0c3a40");
-  g.fillStyle = water;
-  g.fillRect(0, 0, 256, 84);
-  g.strokeStyle = "rgba(200,240,235,0.35)";
-  g.lineWidth = 1;
-  for (const [x, y, r] of [
-    [40, 20, 10],
-    [120, 60, 14],
-    [200, 26, 12],
-    [236, 66, 8],
-    [80, 44, 8],
-  ]) {
-    for (let k = 0; k < 2; k++) {
-      g.beginPath();
-      g.ellipse(x, y, r + k * 6, (r + k * 6) * 0.4, 0, 0, Math.PI * 2);
-      g.stroke();
-    }
-  }
-  // lotus pads and flowers
-  for (const [x, y, r] of [
-    [24, 66, 11],
-    [96, 16, 9],
-    [168, 70, 12],
-    [226, 14, 9],
-    [140, 34, 7],
-  ]) {
-    g.fillStyle = "#3f8f3a";
-    g.beginPath();
-    g.arc(x, y, r, 0.3, Math.PI * 2 - 0.1);
-    g.lineTo(x, y);
-    g.fill();
-    g.strokeStyle = "#2a6a2a";
-    g.stroke();
-  }
-  for (const [x, y] of [
-    [30, 60],
-    [174, 62],
-    [100, 12],
-  ]) {
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI - Math.PI;
-      g.fillStyle = k % 2 ? "#f6a6c6" : "#fbd3e2";
-      g.beginPath();
-      g.ellipse(x + Math.cos(a) * 3, y + Math.sin(a) * 3, 2.2, 4.5, a + Math.PI / 2, 0, Math.PI * 2);
-      g.fill();
-    }
-    g.fillStyle = "#f6cf48";
-    g.fillRect(x - 1, y - 2, 2, 2);
-  }
-  koi(g, 60, 34, 0.9, "#f07a1a", "#ffffff");
-  koi(g, 130, 52, 1.0, "#ffffff", "#e0381c", -1);
-  koi(g, 196, 44, 0.85, "#f6cf48", "#1a1a1a");
-  koi(g, 236, 36, 0.6, "#e0381c", "#ffffff", -1);
-  koi(g, 92, 70, 0.6, "#ffffff", "#1a1a1a");
-  petals(g, 256, 84, 14, 31);
-  frame(g, 256, 84);
-}
-
-/** Side mural: blue night, full moon, cherry branches and a pagoda. */
-function drawSideMoon(g: G): void {
-  const sky = g.createLinearGradient(0, 0, 0, 84);
-  sky.addColorStop(0, "#0b0f2e");
-  sky.addColorStop(1, "#2a3478");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 256, 84);
-  let s = 7;
-  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-  g.fillStyle = "#ffffff";
-  for (let i = 0; i < 40; i++) g.fillRect(rnd() * 256, rnd() * 60, 1, 1);
-  const glow = g.createRadialGradient(176, 30, 10, 176, 30, 40);
-  glow.addColorStop(0, "rgba(255,240,190,0.55)");
-  glow.addColorStop(1, "rgba(255,240,190,0)");
-  g.fillStyle = glow;
-  g.fillRect(120, 0, 120, 84);
-  g.fillStyle = "#f6ecc0";
-  g.beginPath();
-  g.arc(176, 30, 19, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "rgba(200,180,120,0.35)";
-  g.beginPath();
-  g.arc(170, 26, 4, 0, Math.PI * 2);
-  g.arc(182, 36, 3, 0, Math.PI * 2);
-  g.fill();
-  // pagoda silhouette
-  g.fillStyle = "#0a0c1e";
-  for (let k = 0; k < 4; k++) {
-    const y = 80 - k * 11;
-    const w = 26 - k * 4;
-    g.beginPath();
-    g.moveTo(86 - w, y);
-    g.quadraticCurveTo(86, y - 6, 86 + w, y);
-    g.lineTo(86 + w * 0.6, y - 4);
-    g.lineTo(86 - w * 0.6, y - 4);
-    g.closePath();
-    g.fill();
-    g.fillRect(86 - w * 0.45, y - 1, w * 0.9, 4);
-  }
-  g.fillRect(85, 26, 2, 12);
-  // cherry branches from the corners
-  const branch = (x0: number, y0: number, pts: number[][]) => {
-    g.strokeStyle = "#2a1410";
-    g.lineCap = "round";
-    let px = x0;
-    let py = y0;
-    pts.forEach(([x, y], i) => {
-      g.lineWidth = 4 - i * 0.8;
-      g.beginPath();
-      g.moveTo(px, py);
-      g.lineTo(x, y);
-      g.stroke();
-      for (let k = 0; k < 7; k++) {
-        const bx = x + (rnd() - 0.5) * 16;
-        const by = y + (rnd() - 0.5) * 10;
-        g.fillStyle = k % 3 ? "#f2a0c0" : "#fde0ea";
-        g.beginPath();
-        g.arc(bx, by, 2 + rnd() * 1.5, 0, Math.PI * 2);
-        g.fill();
-      }
-      px = x;
-      py = y;
-    });
-  };
-  branch(0, 4, [
-    [26, 14],
-    [50, 12],
-    [70, 24],
-    [84, 20],
-  ]);
-  branch(256, 70, [
-    [232, 60],
-    [214, 66],
-    [200, 56],
-  ]);
-  petals(g, 256, 84, 22, 41);
-  frame(g, 256, 84);
-}
-
-/** Rear doors: a red Fuji at the end of summer, with golden clouds. */
-function drawRearFuji(g: G): void {
-  const sky = g.createLinearGradient(0, 0, 0, 116);
-  sky.addColorStop(0, "#f2b45a");
-  sky.addColorStop(0.6, "#f6dc9a");
-  sky.addColorStop(1, "#7fa6c9");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 100, 116);
-  g.fillStyle = "#b8321e";
-  g.beginPath();
-  g.moveTo(-6, 96);
-  g.quadraticCurveTo(30, 60, 44, 28);
-  g.lineTo(56, 28);
-  g.quadraticCurveTo(70, 60, 106, 96);
-  g.closePath();
-  g.fill();
-  g.fillStyle = "#7a1c12";
-  for (let k = 0; k < 5; k++) {
-    g.beginPath();
-    g.moveTo(46 + k * 2, 32);
-    g.lineTo(30 + k * 9, 92);
-    g.lineTo(33 + k * 9, 92);
-    g.closePath();
-    g.fill();
-  }
-  g.fillStyle = "#f4f6fb";
-  g.beginPath();
-  g.moveTo(44, 28);
-  g.lineTo(56, 28);
-  g.lineTo(60, 36);
-  g.lineTo(55, 33);
-  g.lineTo(50, 38);
-  g.lineTo(45, 33);
-  g.lineTo(40, 36);
-  g.closePath();
-  g.fill();
-  goldCloud(g, 14, 20, 4);
-  goldCloud(g, 70, 14, 5);
-  goldCloud(g, 22, 70, 4);
-  waves(g, 92, 100, 116, 12, 5);
-  frame(g, 100, 116);
-  g.fillStyle = "rgba(0,0,0,0.35)";
-  g.fillRect(49.5, 6, 1, 104);
-}
-
-/** Rear doors: tiger stripes and a pair of glaring eyes. */
-function drawRearTiger(g: G): void {
-  g.fillStyle = "#f0a020";
-  g.fillRect(0, 0, 100, 116);
-  g.fillStyle = "#f6d070";
-  g.beginPath();
-  g.ellipse(50, 66, 30, 40, 0, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "#18181c";
-  for (let k = 0; k < 7; k++) {
-    const y = 8 + k * 15;
-    for (const side of [-1, 1]) {
-      const x0 = side < 0 ? 0 : 100;
-      g.beginPath();
-      g.moveTo(x0, y);
-      g.lineTo(50 + side * (14 + (k % 2) * 6), y + 5);
-      g.lineTo(x0, y + 9);
-      g.closePath();
-      g.fill();
-    }
-  }
-  g.fillStyle = "#f4f3ee";
-  g.beginPath();
-  g.ellipse(50, 86, 18, 12, 0, 0, Math.PI * 2);
-  g.fill();
-  for (const x of [32, 68]) {
-    g.fillStyle = "#d8f04a";
-    g.beginPath();
-    g.ellipse(x, 48, 10, 6, x < 50 ? 0.25 : -0.25, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = "#18181c";
-    g.lineWidth = 2;
-    g.stroke();
-    g.fillStyle = "#18181c";
-    g.fillRect(x - 1.5, 42, 3, 12);
-  }
-  g.fillStyle = "#c8202a";
-  g.beginPath();
-  g.moveTo(44, 76);
-  g.lineTo(56, 76);
-  g.lineTo(50, 82);
-  g.closePath();
-  g.fill();
-  g.fillStyle = "#18181c";
-  g.font = "bold 16px 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText("虎", 50, 104);
-  frame(g, 100, 116);
-  g.fillStyle = "rgba(0,0,0,0.35)";
-  g.fillRect(49.5, 6, 1, 104);
-}
-
-/** Side mural: golden folding fans over a red ground with waves. */
-function drawSideFans(g: G): void {
-  const bg = g.createLinearGradient(0, 0, 0, 84);
-  bg.addColorStop(0, "#9a1018");
-  bg.addColorStop(1, "#d42a2a");
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 256, 84);
-  // seigaiha (wave scales) pattern, faint
-  g.strokeStyle = "rgba(255,210,120,0.25)";
-  g.lineWidth = 1;
-  for (let y = 0; y < 90; y += 8) {
-    for (let x = (y / 8) % 2 ? 8 : 0; x < 270; x += 16) {
-      for (const r of [7, 4.5, 2]) {
-        g.beginPath();
-        g.arc(x, y, r, Math.PI, 0);
-        g.stroke();
-      }
-    }
-  }
-  const fan = (cx: number, cy: number, r: number, a: number, face: string) => {
-    g.save();
-    g.translate(cx, cy);
-    g.rotate(a);
-    const n = 12;
-    for (let k = 0; k < n; k++) {
-      const a0 = Math.PI * (1.1 + (k / n) * 0.8);
-      const a1 = Math.PI * (1.1 + ((k + 1) / n) * 0.8);
-      g.fillStyle = k % 2 ? face : shade(face, -0.18);
-      g.beginPath();
-      g.moveTo(Math.cos(a0) * r * 0.3, Math.sin(a0) * r * 0.3);
-      g.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
-      g.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
-      g.lineTo(Math.cos(a1) * r * 0.3, Math.sin(a1) * r * 0.3);
-      g.closePath();
-      g.fill();
-    }
-    g.strokeStyle = "#5a3208";
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.arc(0, 0, r, Math.PI * 1.1, Math.PI * 1.9);
-    g.stroke();
-    g.fillStyle = "#d5141e";
-    g.beginPath();
-    g.arc(0, -r * 0.62, r * 0.16, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "#3a2008";
-    for (let k = 0; k <= n; k++) {
-      const a0 = Math.PI * (1.1 + (k / n) * 0.8);
-      g.fillRect(Math.cos(a0) * r * 0.28 - 0.5, Math.sin(a0) * r * 0.28 - 0.5, 1, 1);
-    }
-    g.restore();
-  };
-  fan(48, 66, 44, -0.25, "#f3c53c");
-  fan(128, 58, 38, 0.1, "#f4f0e0");
-  fan(206, 70, 46, 0.3, "#f3c53c");
-  fan(90, 84, 30, 0.6, "#f2a0c0");
-  fan(168, 86, 30, -0.5, "#f2a0c0");
-  petals(g, 256, 84, 18, 41);
-  frame(g, 256, 84);
-}
-
-/** Side mural: Raijin's storm, black clouds and golden lightning. */
-function drawSideThunder(g: G): void {
-  const bg = g.createLinearGradient(0, 0, 0, 84);
-  bg.addColorStop(0, "#140f2e");
-  bg.addColorStop(1, "#3a1f6a");
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 256, 84);
-  let sd = 9;
-  const rnd = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);
-  // swirling clouds
-  for (let k = 0; k < 14; k++) {
-    const x = rnd() * 256;
-    const y = 8 + rnd() * 40;
-    const r = 8 + rnd() * 12;
-    g.fillStyle = k % 2 ? "#2c2650" : "#463c78";
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = "#7a6ab8";
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.arc(x, y, r * 0.6, 0.4, Math.PI * 1.6);
-    g.stroke();
-  }
-  const bolt = (x: number, y: number, len: number) => {
-    g.strokeStyle = "#fff6b0";
-    g.lineWidth = 3.4;
-    g.shadowColor = "#ffd23a";
-    g.shadowBlur = 6;
-    g.beginPath();
-    g.moveTo(x, y);
-    let cx = x;
-    let cy = y;
-    while (cy < y + len) {
-      cx += (rnd() - 0.5) * 18;
-      cy += 6 + rnd() * 6;
-      g.lineTo(cx, cy);
-    }
-    g.stroke();
-    g.shadowBlur = 0;
-    g.strokeStyle = "#f3c53c";
-    g.lineWidth = 1.2;
-    g.stroke();
-  };
-  bolt(40, 20, 64);
-  bolt(120, 30, 56);
-  bolt(200, 16, 70);
-  bolt(160, 40, 40);
-  // taiko drums ring of Raijin
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2;
-    const x = 84 + Math.cos(a) * 22;
-    const y = 34 + Math.sin(a) * 16;
-    g.fillStyle = "#c8202a";
-    g.beginPath();
-    g.arc(x, y, 5, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "#f3c53c";
-    g.beginPath();
-    g.arc(x, y, 2.4, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.fillStyle = "#f3c53c";
-  g.font = "bold 20px 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText("雷神", 226, 66);
-  frame(g, 256, 84);
-}
-
-/** Rear doors: rising sun rays. */
-function drawRearSun(g: G): void {
-  rays(g, 50, 70, 140, 28, "#c8202a", "#f6ead0");
-  g.fillStyle = "#d5141e";
-  g.beginPath();
-  g.arc(50, 70, 24, 0, Math.PI * 2);
-  g.fill();
-  goldCloud(g, 16, 22, 5);
-  goldCloud(g, 70, 30, 4);
-  g.fillStyle = "#14141a";
-  g.fillRect(40, 92, 20, 18);
-  g.fillStyle = "#f6cf48";
-  g.font = "bold 13px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText("旭", 50, 101);
-  frame(g, 100, 116);
-  g.fillStyle = "rgba(0,0,0,0.35)";
-  g.fillRect(49.5, 6, 1, 104);
-}
-
-/** Rear doors: a rough sea climbing the doors. */
-function drawRearWaves(g: G): void {
-  const sky = g.createLinearGradient(0, 0, 0, 116);
-  sky.addColorStop(0, "#f2e6c0");
-  sky.addColorStop(1, "#c9d8e0");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 100, 116);
-  g.fillStyle = "#d5141e";
-  g.beginPath();
-  g.arc(72, 24, 12, 0, Math.PI * 2);
-  g.fill();
-  waves(g, 40, 100, 116, 16, 13);
-  goldCloud(g, 16, 18, 4);
-  frame(g, 100, 116);
-  g.fillStyle = "rgba(0,0,0,0.35)";
-  g.fillRect(49.5, 6, 1, 104);
-}
-
-/** Front grille in the chosen plating (one texture per design and colour). */
-function drawGrille(g: G, design: string, metal: string): void {
-  const W = 96;
-  const H = 36;
-  const hi = shade(metal, 0.55);
-  const lo = shade(metal, -0.45);
-  const gr = g.createLinearGradient(0, 0, 0, H);
-  gr.addColorStop(0, hi);
-  gr.addColorStop(0.5, lo);
-  gr.addColorStop(1, hi);
-  g.fillStyle = gr;
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = "#16181c";
-  switch (design) {
-    case "honeycomb":
-      g.fillRect(4, 4, W - 8, H - 8);
-      g.fillStyle = gr;
-      for (let y = 5; y < H - 4; y += 5) {
-        for (let x = 5 + ((y / 5) % 2) * 3; x < W - 5; x += 6) {
-          g.beginPath();
-          for (let k = 0; k < 6; k++) {
-            const a = (k / 6) * Math.PI * 2;
-            g.lineTo(x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6);
-          }
-          g.closePath();
-          g.fill();
-        }
-      }
-      g.fillStyle = "#16181c";
-      for (let y = 5; y < H - 4; y += 5) for (let x = 5 + ((y / 5) % 2) * 3; x < W - 5; x += 6) g.fillRect(x - 1, y - 1, 2, 2);
-      break;
-    case "vertical":
-      for (let x = 6; x < W - 6; x += 7) g.fillRect(x, 4, 3, H - 8);
-      break;
-    case "mesh":
-      g.fillRect(4, 4, W - 8, H - 8);
-      g.strokeStyle = hi;
-      g.lineWidth = 1.4;
-      for (let k = -H; k < W; k += 6) {
-        g.beginPath();
-        g.moveTo(k, 4);
-        g.lineTo(k + H, H - 4);
-        g.moveTo(k + H, 4);
-        g.lineTo(k, H - 4);
-        g.stroke();
-      }
-      g.strokeStyle = metal;
-      g.lineWidth = 4;
-      g.strokeRect(2, 2, W - 4, H - 4);
-      break;
-    case "emblem":
-      for (let y = 5; y < H - 4; y += 4) g.fillRect(4, y, W - 8, 2);
-      rays(g, W / 2, H / 2, 40, 16, "rgba(200,32,42,0.85)", "rgba(246,207,72,0.85)");
-      g.fillStyle = metal;
-      g.fillRect(0, 0, W, 3);
-      g.fillRect(0, H - 3, W, 3);
-      g.fillStyle = "#f6cf48";
-      g.beginPath();
-      g.arc(W / 2, H / 2, 11, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = "#c8202a";
-      g.beginPath();
-      g.arc(W / 2, H / 2, 8, 0, Math.PI * 2);
-      g.fill();
-      break;
-    case "twin":
-      for (let y = 4; y < H - 3; y += 4.5) g.fillRect(4, y, W - 8, 2);
-      g.fillStyle = gr;
-      g.fillRect(0, H / 2 - 3, W, 6);
-      g.fillStyle = "#f6cf48";
-      g.fillRect(W / 2 - 14, H / 2 - 1.5, 28, 3);
-      break;
-    case "kanji":
-      for (let y = 4; y < H - 3; y += 5) g.fillRect(4, y, W - 8, 2.5);
-      g.fillStyle = "#15161a";
-      g.fillRect(W / 2 - 22, 6, 44, H - 12);
-      g.fillStyle = "#f6cf48";
-      g.font = "bold 20px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("一番", W / 2, H / 2 + 1);
-      break;
-    case "dots":
-      for (let y = 6; y < H - 4; y += 5) for (let x = 6 + ((y / 5) % 2) * 2.5; x < W - 5; x += 5) {
-        g.beginPath();
-        g.arc(x, y, 1.7, 0, Math.PI * 2);
-        g.fill();
-      }
-      break;
-    default:
-      // horizontal slats (also under the lamp row of the "lamps" grille)
-      for (let y = 4; y < H - 3; y += 5) g.fillRect(4, y, W - 8, 2.5);
-      if (design === "slats") {
-        g.fillStyle = "#f6cf48";
-        g.beginPath();
-        g.arc(W / 2, H / 2, 6, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = "#c8202a";
-        g.beginPath();
-        g.arc(W / 2, H / 2, 3.6, 0, Math.PI * 2);
-        g.fill();
-      }
-  }
-}
-
-/** One headlight cluster (left side; mirrored for the right), on a transparent ground. */
-function drawHeadlight(g: G, design: string, lens: string): void {
-  const W = 32;
-  const H = 44;
-  g.clearRect(0, 0, W, H);
-  const chromeRim = (draw: () => void) => {
-    g.fillStyle = "#c9ced4";
-    draw();
-  };
-  const glass = (x: number, y: number, w: number, h: number) => {
-    g.fillStyle = lens;
-    g.fillRect(x, y, w, h);
-    g.fillStyle = "rgba(255,255,255,0.55)";
-    g.fillRect(x + 1, y + 1, Math.max(2, w * 0.3), Math.max(2, h * 0.3));
-  };
-  const disc = (x: number, y: number, r: number) => {
-    g.fillStyle = "#c9ced4";
-    g.beginPath();
-    g.arc(x, y, r + 2, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = lens;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "rgba(255,255,255,0.6)";
-    g.beginPath();
-    g.arc(x - r * 0.35, y - r * 0.35, r * 0.35, 0, Math.PI * 2);
-    g.fill();
-  };
-  switch (design) {
-    case "round4":
-      disc(9, 15, 6.5);
-      disc(23, 15, 6.5);
-      g.fillStyle = "#f59a1a";
-      g.fillRect(4, 30, 24, 6);
-      break;
-    case "rect":
-      chromeRim(() => g.fillRect(1, 8, 30, 22));
-      glass(3, 10, 26, 18);
-      g.fillStyle = "#f59a1a";
-      g.fillRect(4, 33, 24, 5);
-      break;
-    case "tiger":
-      g.fillStyle = "#c9ced4";
-      g.beginPath();
-      g.moveTo(1, 10);
-      g.lineTo(31, 18);
-      g.lineTo(31, 32);
-      g.lineTo(1, 28);
-      g.closePath();
-      g.fill();
-      g.fillStyle = lens;
-      g.beginPath();
-      g.moveTo(3, 13);
-      g.lineTo(29, 20);
-      g.lineTo(29, 30);
-      g.lineTo(3, 26);
-      g.closePath();
-      g.fill();
-      g.fillStyle = "rgba(255,255,255,0.55)";
-      g.fillRect(5, 15, 8, 3);
-      g.fillStyle = "#f59a1a";
-      g.fillRect(4, 34, 24, 5);
-      break;
-    case "six":
-      for (const y of [11, 25]) for (const x of [6, 16, 26]) disc(x, y, 4);
-      g.fillStyle = "#f59a1a";
-      g.fillRect(4, 35, 24, 5);
-      break;
-    case "oval":
-      g.fillStyle = "#c9ced4";
-      g.beginPath();
-      g.ellipse(16, 19, 15, 10, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = lens;
-      g.beginPath();
-      g.ellipse(16, 19, 13, 8, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = "rgba(255,255,255,0.6)";
-      g.beginPath();
-      g.ellipse(11, 16, 4, 2.5, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = "#f59a1a";
-      g.fillRect(4, 34, 24, 5);
-      break;
-    case "guard":
-      chromeRim(() => g.fillRect(1, 2, 30, 34));
-      glass(4, 5, 24, 13);
-      glass(4, 21, 24, 13);
-      g.fillStyle = "#e8ecf0";
-      for (let x = 5; x < 30; x += 5) g.fillRect(x, 3, 1.6, 32);
-      g.fillStyle = "#f59a1a";
-      g.fillRect(4, 38, 24, 5);
-      break;
-    case "biground":
-      disc(16, 18, 12);
-      g.fillStyle = "#f59a1a";
-      g.fillRect(6, 35, 20, 5);
-      break;
-    default:
-      chromeRim(() => g.fillRect(1, 2, 30, 34));
-      glass(4, 5, 24, 13);
-      glass(4, 21, 24, 13);
-      g.fillStyle = "#f59a1a";
-      g.fillRect(4, 38, 24, 5);
-  }
-}
-
-/** Mud flap with a kanji. */
-function drawFlap(g: G, kanji: string, c: Colour): void {
-  g.fillStyle = c.hex;
-  g.fillRect(0, 0, 32, 36);
-  g.fillStyle = c.ink ?? "#ffffff";
-  g.font = "bold 15px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText(kanji, 16, 18);
-  g.strokeStyle = "#f6cf48";
-  g.lineWidth = 1.5;
-  g.strokeRect(2, 2, 28, 32);
-}
-
-// ---------------------------------------------------------------------------
-// More murals (v0.15)
-// ---------------------------------------------------------------------------
-
-const JP = "'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif";
-
-function seeded(seed: number): () => number {
-  let s = seed;
-  return () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-}
-
-function vplate(g: G, x: number, y: number, chars: string[], size = 11): void {
-  const h = chars.length * (size + 4) + 6;
-  g.fillStyle = "#14141a";
-  g.fillRect(x, y, size + 4, h);
-  g.strokeStyle = "#f6cf48";
-  g.lineWidth = 1;
-  g.strokeRect(x + 0.5, y + 0.5, size + 3, h - 1);
-  g.fillStyle = "#f6cf48";
-  g.font = `bold ${size}px ${JP}`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  chars.forEach((c, i) => g.fillText(c, x + (size + 4) / 2, y + 3 + (size + 4) * (i + 0.5)));
-}
-
-function sakuraFlower(g: G, x: number, y: number, r: number, col = "#f8b4cd"): void {
-  g.fillStyle = col;
-  for (let k = 0; k < 5; k++) {
-    const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
-    g.beginPath();
-    g.arc(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.5, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.fillStyle = "#e04f86";
-  g.beginPath();
-  g.arc(x, y, r * 0.22, 0, Math.PI * 2);
-  g.fill();
-}
-
-function stars(g: G, w: number, h: number, n: number, seed: number): void {
-  const rnd = seeded(seed);
-  for (let i = 0; i < n; i++) {
-    g.fillStyle = i % 5 ? "rgba(255,255,255,0.8)" : "#fff6c0";
-    const s = rnd() < 0.15 ? 2 : 1;
-    g.fillRect(rnd() * w, rnd() * h, s, s);
-  }
-}
-
-function seam(g: G): void {
-  g.fillStyle = "rgba(0,0,0,0.35)";
-  g.fillRect(49.5, 6, 1, 104);
-}
-
-/** A dragon following a path of points (body tapers to the tail at the start). */
-function dragon(g: G, pts: [number, number][], r: number, body: string, belly: string, headScale = 1): void {
-  const n = pts.length;
-  for (let i = 0; i < n; i++) {
-    const [x, y] = pts[i];
-    const k = 0.35 + 0.65 * (i / (n - 1));
-    g.fillStyle = body;
-    g.beginPath();
-    g.arc(x, y, r * k, 0, Math.PI * 2);
-    g.fill();
-  }
-  // scales and the spine fringe
-  for (let i = 1; i < n - 1; i += 2) {
-    const [x, y] = pts[i];
-    const k = 0.35 + 0.65 * (i / (n - 1));
-    g.strokeStyle = belly;
-    g.lineWidth = 1;
-    g.beginPath();
-    g.arc(x, y + r * k * 0.2, r * k * 0.55, 0.15 * Math.PI, 0.85 * Math.PI);
-    g.stroke();
-    const [px, py] = pts[i - 1];
-    const ang = Math.atan2(y - py, x - px) - Math.PI / 2;
-    g.fillStyle = "#e0381c";
-    g.beginPath();
-    g.moveTo(x + Math.cos(ang) * r * k * 0.8, y + Math.sin(ang) * r * k * 0.8);
-    g.lineTo(x + Math.cos(ang) * r * k * 1.5, y + Math.sin(ang) * r * k * 1.5);
-    g.lineTo(px + Math.cos(ang) * r * k * 0.8, py + Math.sin(ang) * r * k * 0.8);
-    g.closePath();
-    g.fill();
-  }
-  // head
-  const [hx, hy] = pts[n - 1];
-  const [qx, qy] = pts[n - 2];
-  g.save();
-  g.translate(hx, hy);
-  g.rotate(Math.atan2(hy - qy, hx - qx));
-  g.scale(headScale, headScale);
-  g.fillStyle = body;
-  g.beginPath();
-  g.ellipse(r * 0.6, 0, r * 1.5, r * 0.9, 0, 0, Math.PI * 2);
-  g.fill();
-  // snout and open jaw
-  g.fillStyle = belly;
-  g.beginPath();
-  g.moveTo(r * 1.4, r * 0.1);
-  g.lineTo(r * 2.6, r * 0.5);
-  g.lineTo(r * 1.2, r * 0.8);
-  g.closePath();
-  g.fill();
-  g.fillStyle = "#8a1010";
-  g.beginPath();
-  g.moveTo(r * 1.4, r * 0.15);
-  g.lineTo(r * 2.3, r * 0.45);
-  g.lineTo(r * 1.4, r * 0.55);
-  g.closePath();
-  g.fill();
-  // horns and whiskers
-  g.strokeStyle = "#f6cf48";
-  g.lineWidth = 1.5;
-  g.beginPath();
-  g.moveTo(r * 0.2, -r * 0.6);
-  g.quadraticCurveTo(-r * 0.8, -r * 1.6, -r * 1.6, -r * 1.3);
-  g.moveTo(r * 0.6, -r * 0.7);
-  g.quadraticCurveTo(-r * 0.2, -r * 1.9, -r * 1.0, -r * 1.9);
-  g.stroke();
-  g.strokeStyle = "#ffffff";
-  g.lineWidth = 1;
-  g.beginPath();
-  g.moveTo(r * 2.0, r * 0.1);
-  g.bezierCurveTo(r * 2.8, -r * 0.6, r * 3.2, r * 0.4, r * 3.8, -r * 0.3);
-  g.moveTo(r * 2.0, r * 0.6);
-  g.bezierCurveTo(r * 2.8, r * 1.4, r * 3.2, r * 0.8, r * 3.8, r * 1.5);
-  g.stroke();
-  // eye and mane
-  g.fillStyle = "#f6f040";
-  g.beginPath();
-  g.arc(r * 0.9, -r * 0.3, r * 0.28, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "#111";
-  g.fillRect(r * 0.85, -r * 0.5, r * 0.12, r * 0.4);
-  g.fillStyle = "#e0381c";
-  for (let k = 0; k < 4; k++) {
-    g.beginPath();
-    g.moveTo(-r * 0.4, -r * 0.3 + k * r * 0.35);
-    g.lineTo(-r * 1.6, -r * 0.6 + k * r * 0.5);
-    g.lineTo(-r * 0.2, k * r * 0.35);
-    g.closePath();
-    g.fill();
-  }
-  g.restore();
-}
-
-function pearl(g: G, x: number, y: number, r: number): void {
-  g.fillStyle = "rgba(255,120,40,0.85)";
-  for (let k = 0; k < 7; k++) {
-    const a = (k / 7) * Math.PI * 2;
-    g.beginPath();
-    g.moveTo(x + Math.cos(a - 0.3) * r, y + Math.sin(a - 0.3) * r);
-    g.quadraticCurveTo(x + Math.cos(a) * r * 2.4, y + Math.sin(a) * r * 2.4 - r, x + Math.cos(a + 0.3) * r, y + Math.sin(a + 0.3) * r);
-    g.fill();
-  }
-  const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r);
-  gr.addColorStop(0, "#ffffff");
-  gr.addColorStop(0.5, "#f6e07a");
-  gr.addColorStop(1, "#d89a1a");
-  g.fillStyle = gr;
-  g.beginPath();
-  g.arc(x, y, r, 0, Math.PI * 2);
-  g.fill();
-}
-
-function drawSideDragon(g: G): void {
-  const sky = g.createLinearGradient(0, 0, 0, 84);
-  sky.addColorStop(0, "#14102a");
-  sky.addColorStop(0.6, "#3a1f4a");
-  sky.addColorStop(1, "#6a2a3a");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 256, 84);
-  // lightning-lit clouds
-  g.fillStyle = "rgba(200,190,230,0.25)";
-  const rnd = seeded(41);
-  for (let i = 0; i < 26; i++) {
-    g.beginPath();
-    g.arc(rnd() * 256, 50 + rnd() * 40, 8 + rnd() * 10, 0, Math.PI * 2);
-    g.fill();
-  }
-  goldCloud(g, 30, 18, 5);
-  goldCloud(g, 120, 70, 5);
-  goldCloud(g, 200, 18, 4);
-  const pts: [number, number][] = [];
-  for (let x = 16; x <= 192; x += 4) pts.push([x, 46 + Math.sin(x * 0.055 + 1.2) * 16]);
-  dragon(g, pts, 8, "#2f8a3a", "#c8e070");
-  pearl(g, 222, 30, 7);
-  frame(g, 256, 84);
-  vplate(g, 238, 40, ["龍"]);
-}
-
-function drawSideTiger(g: G): void {
-  g.fillStyle = "#e9e3b8";
-  g.fillRect(0, 0, 256, 84);
-  // bamboo grove
-  const rnd = seeded(17);
-  for (let i = 0; i < 14; i++) {
-    const x = 6 + i * 18 + rnd() * 8;
-    const w = 4 + rnd() * 3;
-    g.fillStyle = i % 2 ? "#6fa24a" : "#4f8a36";
-    g.fillRect(x, 0, w, 84);
-    g.fillStyle = "#2f5a22";
-    for (let y = 8 + rnd() * 10; y < 84; y += 16) g.fillRect(x - 1, y, w + 2, 1.5);
-    g.fillStyle = "#5e9a3a";
-    g.beginPath();
-    g.ellipse(x + w + 6, 14 + rnd() * 30, 8, 2.2, -0.4, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.fillStyle = "#8a7a4a";
-  g.fillRect(0, 72, 256, 12);
-  // tiger crouching, facing right
-  g.fillStyle = "#e88a1a";
-  g.beginPath();
-  g.ellipse(112, 54, 52, 16, -0.05, 0, Math.PI * 2);
-  g.fill();
-  for (const [x, f] of [
-    [72, 0],
-    [92, 1],
-    [140, 0],
-    [154, 1],
-  ]) {
-    g.fillStyle = f ? "#d07812" : "#e88a1a";
-    g.fillRect(x, 58, 10, 16);
-    g.fillStyle = "#f4f0e4";
-    g.fillRect(x - 1, 72, 12, 4);
-  }
-  // tail curling up
-  g.strokeStyle = "#e88a1a";
-  g.lineWidth = 5;
-  g.lineCap = "round";
-  g.beginPath();
-  g.moveTo(62, 52);
-  g.bezierCurveTo(40, 46, 44, 18, 30, 20);
-  g.stroke();
-  // head
-  g.fillStyle = "#e88a1a";
-  g.beginPath();
-  g.arc(172, 40, 17, 0, Math.PI * 2);
-  g.fill();
-  for (const ex of [162, 182]) {
-    g.beginPath();
-    g.arc(ex, 25, 5, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.fillStyle = "#f4f0e4";
-  g.beginPath();
-  g.ellipse(176, 48, 10, 7, 0, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "#18181c";
-  // stripes over the body and face
-  for (let x = 74; x < 160; x += 10) {
-    g.beginPath();
-    g.moveTo(x, 39);
-    g.quadraticCurveTo(x + 5, 50, x - 1, 62);
-    g.lineTo(x + 3, 62);
-    g.quadraticCurveTo(x + 8, 50, x + 4, 39);
-    g.closePath();
-    g.fill();
-  }
-  for (const [x, y] of [
-    [160, 36],
-    [160, 44],
-    [184, 36],
-    [184, 44],
-  ]) g.fillRect(x - 3, y, 7, 2);
-  for (const ex of [166, 180]) {
-    g.fillStyle = "#d8f04a";
-    g.beginPath();
-    g.ellipse(ex, 38, 4, 2.6, 0, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "#111";
-    g.fillRect(ex - 0.6, 35.5, 1.2, 5);
-  }
-  g.fillStyle = "#c8202a";
-  g.beginPath();
-  g.moveTo(172, 45);
-  g.lineTo(180, 45);
-  g.lineTo(176, 49);
-  g.closePath();
-  g.fill();
-  frame(g, 256, 84);
-  vplate(g, 236, 12, ["猛", "虎"]);
-}
-
-function drawSideCastle(g: G): void {
-  const sky = g.createLinearGradient(0, 0, 0, 84);
-  sky.addColorStop(0, "#5a3a8a");
-  sky.addColorStop(0.5, "#e8705a");
-  sky.addColorStop(1, "#f6c86a");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 256, 84);
-  g.fillStyle = "#f6e070";
-  g.beginPath();
-  g.arc(190, 52, 14, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "#7a4a7a";
-  g.beginPath();
-  g.moveTo(0, 62);
-  for (let x = 0; x <= 256; x += 16) g.lineTo(x, 52 + Math.sin(x * 0.07) * 6);
-  g.lineTo(256, 84);
-  g.lineTo(0, 84);
-  g.fill();
-  // castle: stone base, white walls, three roofs with gold ornaments
-  const cx = 100;
-  g.fillStyle = "#5a5a62";
-  g.beginPath();
-  g.moveTo(cx - 34, 70);
-  g.lineTo(cx - 26, 54);
-  g.lineTo(cx + 26, 54);
-  g.lineTo(cx + 34, 70);
-  g.fill();
-  const tiers: [number, number, number][] = [
-    [54, 26, 10],
-    [42, 20, 9],
-    [31, 14, 8],
-  ];
-  for (const [y, hw, h] of tiers) {
-    g.fillStyle = "#f4f2ea";
-    g.fillRect(cx - hw + 4, y - h, (hw - 4) * 2, h);
-    g.fillStyle = "#18181c";
-    for (let x = cx - hw + 8; x < cx + hw - 6; x += 6) g.fillRect(x, y - h + 3, 2, 3);
-    g.fillStyle = "#2a3a3e";
-    g.beginPath();
-    g.moveTo(cx - hw - 4, y - h + 1);
-    g.quadraticCurveTo(cx - hw + 2, y - h - 2, cx - hw + 6, y - h - 5);
-    g.lineTo(cx + hw - 6, y - h - 5);
-    g.quadraticCurveTo(cx + hw - 2, y - h - 2, cx + hw + 4, y - h + 1);
-    g.fill();
-  }
-  g.fillStyle = "#2a3a3e";
-  g.beginPath();
-  g.moveTo(cx - 10, 18);
-  g.lineTo(cx, 10);
-  g.lineTo(cx + 10, 18);
-  g.fill();
-  g.fillStyle = "#f6cf48";
-  g.fillRect(cx - 12, 15, 3, 3);
-  g.fillRect(cx + 9, 15, 3, 3);
-  // sakura trees in front
-  const rnd = seeded(23);
-  for (const tx of [26, 52, 150, 176, 216]) {
-    g.fillStyle = "#4a2a22";
-    g.fillRect(tx - 1.5, 66, 3, 14);
-    for (let k = 0; k < 14; k++) {
-      g.fillStyle = k % 3 ? "#f8b4cd" : "#f6d6e2";
-      g.beginPath();
-      g.arc(tx + (rnd() - 0.5) * 26, 62 + (rnd() - 0.5) * 12, 4 + rnd() * 3, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-  petals(g, 256, 84, 26, 29);
-  frame(g, 256, 84);
-  vplate(g, 236, 12, ["天", "守"]);
-}
-
-function burst(g: G, x: number, y: number, r: number, col: string, n = 16): void {
-  for (let k = 0; k < n; k++) {
-    const a = (k / n) * Math.PI * 2;
-    for (let d = 0.3; d <= 1; d += 0.18) {
-      g.fillStyle = d > 0.85 ? "#ffffff" : col;
-      const s = d > 0.85 ? 1.6 : 1.2;
-      g.fillRect(x + Math.cos(a) * r * d - s / 2, y + Math.sin(a) * r * d - s / 2, s, s);
-    }
-  }
-  g.fillStyle = "#fff6c0";
-  g.fillRect(x - 1, y - 1, 2, 2);
-}
-
-function drawSideHanabi(g: G): void {
-  const sky = g.createLinearGradient(0, 0, 0, 84);
-  sky.addColorStop(0, "#060a20");
-  sky.addColorStop(1, "#1a2050");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 256, 84);
-  stars(g, 256, 50, 40, 5);
-  const shots: [number, number, number, string][] = [
-    [40, 24, 16, "#ff5a6a"],
-    [96, 16, 13, "#5ad0ff"],
-    [150, 26, 18, "#f6cf48"],
-    [205, 18, 12, "#9aff6a"],
-    [70, 40, 9, "#ff9a2a"],
-    [180, 42, 8, "#e07aff"],
-  ];
-  for (const [x, y, r, c] of shots) burst(g, x, y, r, c, 18);
-  // river and reflections
-  g.fillStyle = "#0c1640";
-  g.fillRect(0, 62, 256, 22);
-  for (const [x, , , c] of shots) {
-    g.fillStyle = c;
-    for (let y = 66; y < 82; y += 3) g.fillRect(x - 4 + ((y * 7) % 5), y, 8 - ((y * 3) % 4), 1);
-  }
-  // arched bridge with lanterns
-  g.strokeStyle = "#2a1a12";
-  g.lineWidth = 4;
-  g.beginPath();
-  g.moveTo(110, 64);
-  g.quadraticCurveTo(150, 46, 190, 64);
-  g.stroke();
-  g.lineWidth = 1.5;
-  for (let x = 116; x <= 184; x += 8) {
-    const y = 64 - (1 - ((x - 150) / 40) ** 2) * 9;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x, y - 5);
-    g.stroke();
-  }
-  for (let x = 6; x < 100; x += 10) {
-    g.fillStyle = "#ff6a2a";
-    g.beginPath();
-    g.ellipse(x, 60, 2.5, 3.2, 0, 0, Math.PI * 2);
-    g.fill();
-  }
-  frame(g, 256, 84);
-  vplate(g, 236, 12, ["花", "火"]);
-}
-
-function drawSideGalaxy(g: G): void {
-  const sky = g.createLinearGradient(0, 0, 256, 84);
-  sky.addColorStop(0, "#050818");
-  sky.addColorStop(0.5, "#1a1048");
-  sky.addColorStop(1, "#070a22");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 256, 84);
-  const rnd = seeded(77);
-  // the Milky Way band, diagonal
-  for (let i = 0; i < 160; i++) {
-    const t = rnd();
-    const x = t * 256;
-    const y = 74 - t * 64 + (rnd() - 0.5) * 22;
-    const c = ["rgba(170,140,255,0.10)", "rgba(255,170,220,0.09)", "rgba(200,230,255,0.12)"][i % 3];
-    g.fillStyle = c;
-    g.beginPath();
-    g.arc(x, y, 3 + rnd() * 7, 0, Math.PI * 2);
-    g.fill();
-  }
-  stars(g, 256, 84, 130, 9);
-  for (let i = 0; i < 6; i++) {
-    const x = 20 + rnd() * 210;
-    const y = 8 + rnd() * 68;
-    g.fillStyle = "#ffffff";
-    g.fillRect(x - 3, y - 0.5, 6, 1);
-    g.fillRect(x - 0.5, y - 3, 1, 6);
-  }
-  // shooting star
-  const sg = g.createLinearGradient(150, 12, 200, 30);
-  sg.addColorStop(0, "rgba(255,255,255,0)");
-  sg.addColorStop(1, "#ffffff");
-  g.strokeStyle = sg;
-  g.lineWidth = 1.5;
-  g.beginPath();
-  g.moveTo(150, 12);
-  g.lineTo(200, 30);
-  g.stroke();
-  // ringed planet
-  g.fillStyle = "#e88a5a";
-  g.beginPath();
-  g.arc(60, 30, 9, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = "#f6d6a0";
-  g.lineWidth = 1.5;
-  g.beginPath();
-  g.ellipse(60, 30, 16, 4, -0.3, 0, Math.PI * 2);
-  g.stroke();
-  frame(g, 256, 84);
-  vplate(g, 236, 12, ["銀", "河"]);
-}
-
-function torii(g: G, x: number, y: number, s: number): void {
-  g.fillStyle = "#d42a1a";
-  g.fillRect(x - 13 * s, y - 30 * s, 3.5 * s, 30 * s);
-  g.fillRect(x + 9.5 * s, y - 30 * s, 3.5 * s, 30 * s);
-  g.fillRect(x - 15 * s, y - 25 * s, 30 * s, 2.5 * s);
-  g.fillStyle = "#18181c";
-  g.beginPath();
-  g.moveTo(x - 20 * s, y - 33 * s);
-  g.quadraticCurveTo(x, y - 30 * s, x + 20 * s, y - 33 * s);
-  g.lineTo(x + 19 * s, y - 30 * s);
-  g.lineTo(x - 19 * s, y - 30 * s);
-  g.closePath();
-  g.fill();
-  g.fillStyle = "#d42a1a";
-  g.fillRect(x - 17 * s, y - 30 * s, 34 * s, 2.5 * s);
-  g.fillRect(x - 1.5 * s, y - 28 * s, 3 * s, 4 * s);
-}
-
-function drawSideTorii(g: G): void {
-  const sky = g.createLinearGradient(0, 0, 0, 60);
-  sky.addColorStop(0, "#f07a5a");
-  sky.addColorStop(0.7, "#f6c06a");
-  sky.addColorStop(1, "#f6e0a0");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 256, 60);
-  g.fillStyle = "#fff0b0";
-  g.beginPath();
-  g.arc(84, 52, 18, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "#8a4a6a";
-  g.beginPath();
-  g.moveTo(0, 56);
-  g.lineTo(30, 44);
-  g.lineTo(60, 54);
-  g.lineTo(120, 46);
-  g.lineTo(160, 56);
-  g.lineTo(0, 60);
-  g.fill();
-  const sea = g.createLinearGradient(0, 56, 0, 84);
-  sea.addColorStop(0, "#3a5aa0");
-  sea.addColorStop(1, "#14285a");
-  g.fillStyle = sea;
-  g.fillRect(0, 56, 256, 28);
-  for (let y = 58; y < 84; y += 2.5) {
-    g.fillStyle = "rgba(255,230,150,0.8)";
-    const w = 30 - (y - 58) * 0.4;
-    g.fillRect(84 - w / 2 + ((y * 13) % 7) - 3, y, w * (0.5 + ((y * 7) % 5) / 10), 1);
-  }
-  torii(g, 168, 74, 1.25);
-  g.fillStyle = "rgba(212,42,26,0.35)";
-  g.fillRect(152, 74, 5, 8);
-  g.fillRect(180, 74, 5, 8);
-  for (const [x, y] of [
-    [40, 18],
-    [52, 24],
-    [210, 14],
-  ]) {
-    g.strokeStyle = "#3a2030";
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.moveTo(x - 4, y - 1.5);
-    g.quadraticCurveTo(x - 1.5, y + 1, x, y);
-    g.quadraticCurveTo(x + 1.5, y + 1, x + 4, y - 1.5);
-    g.stroke();
-  }
-  frame(g, 256, 84);
-  vplate(g, 236, 12, ["厳", "島"]);
-}
-
-function drawRearDragon(g: G): void {
-  const bg = g.createLinearGradient(0, 0, 0, 116);
-  bg.addColorStop(0, "#1a1030");
-  bg.addColorStop(1, "#5a1a2a");
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 100, 116);
-  goldCloud(g, 18, 20, 4);
-  goldCloud(g, 70, 96, 5);
-  goldCloud(g, 24, 80, 4);
-  const pts: [number, number][] = [];
-  for (let t = 0; t <= 1; t += 0.025) {
-    const y = 108 - t * 82;
-    pts.push([50 + Math.sin(t * Math.PI * 3.2) * 28, y]);
-  }
-  dragon(g, pts, 6.5, "#2f8a3a", "#c8e070", 1.1);
-  pearl(g, 78, 14, 6);
-  frame(g, 100, 116);
-  seam(g);
-}
-
-function drawRearHanabi(g: G): void {
-  const sky = g.createLinearGradient(0, 0, 0, 116);
-  sky.addColorStop(0, "#060a20");
-  sky.addColorStop(1, "#22205a");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 100, 116);
-  stars(g, 100, 80, 30, 3);
-  burst(g, 34, 30, 20, "#ff5a6a", 20);
-  burst(g, 72, 46, 16, "#5ad0ff", 18);
-  burst(g, 30, 70, 10, "#f6cf48", 14);
-  burst(g, 76, 16, 9, "#9aff6a", 12);
-  g.fillStyle = "#0c1640";
-  g.fillRect(0, 92, 100, 24);
-  for (let x = 8; x < 100; x += 12) {
-    g.fillStyle = "#ff6a2a";
-    g.beginPath();
-    g.ellipse(x, 92, 3, 4, 0, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "rgba(255,106,42,0.4)";
-    g.fillRect(x - 2, 98, 4, 10);
-  }
-  frame(g, 100, 116);
-  seam(g);
-}
-
-function drawRearSakura(g: G): void {
-  const bg = g.createLinearGradient(0, 0, 0, 116);
-  bg.addColorStop(0, "#f6d6e2");
-  bg.addColorStop(1, "#e88aae");
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 100, 116);
-  g.fillStyle = "#f6f2f4";
-  g.beginPath();
-  g.arc(64, 40, 22, 0, Math.PI * 2);
-  g.fill();
-  // branches
-  g.strokeStyle = "#3a2420";
-  g.lineCap = "round";
-  for (const [w, pts] of [
-    [6, [0, 96, 30, 78, 52, 70, 96, 30]],
-    [3, [30, 78, 22, 52, 34, 26]],
-    [3, [52, 70, 70, 88, 92, 92]],
-    [2, [70, 52, 84, 60]],
-  ] as [number, number[]][]) {
-    g.lineWidth = w;
-    g.beginPath();
-    g.moveTo(pts[0], pts[1]);
-    for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
-    g.stroke();
-  }
-  const rnd = seeded(31);
-  for (const [x, y] of [
-    [30, 78],
-    [52, 70],
-    [74, 50],
-    [90, 34],
-    [22, 52],
-    [34, 26],
-    [70, 88],
-    [92, 92],
-    [84, 60],
-    [10, 90],
-  ]) {
-    for (let k = 0; k < 4; k++) sakuraFlower(g, x + (rnd() - 0.5) * 14, y + (rnd() - 0.5) * 12, 3.5 + rnd() * 2, k % 2 ? "#ffffff" : "#f8b4cd");
-  }
-  petals(g, 100, 116, 16, 7);
-  g.fillStyle = "#c8202a";
-  g.fillRect(8, 8, 14, 30);
-  g.fillStyle = "#ffffff";
-  g.font = `bold 11px ${JP}`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText("夜", 15, 16);
-  g.fillText("桜", 15, 30);
-  frame(g, 100, 116);
-  seam(g);
-}
-
-function drawRearTorii(g: G): void {
-  const sky = g.createLinearGradient(0, 0, 0, 80);
-  sky.addColorStop(0, "#f07a5a");
-  sky.addColorStop(1, "#f6e0a0");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 100, 80);
-  g.fillStyle = "#fff0b0";
-  g.beginPath();
-  g.arc(50, 70, 20, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "#24407a";
-  g.fillRect(0, 78, 100, 38);
-  for (let y = 80; y < 112; y += 3) {
-    g.fillStyle = "rgba(255,230,150,0.7)";
-    g.fillRect(50 - (30 - (y - 80) * 0.5) / 2, y, 30 - (y - 80) * 0.5, 1);
-  }
-  torii(g, 50, 96, 1.9);
-  frame(g, 100, 116);
-  seam(g);
-}
-
-function drawRearKanji(g: G): void {
-  g.fillStyle = "#14141a";
-  g.fillRect(0, 0, 100, 116);
-  // flames rising from the bottom
-  const rnd = seeded(53);
-  for (const [col, hk] of [
-    ["#c8202a", 1],
-    ["#f07a1a", 0.7],
-    ["#f6cf48", 0.4],
-  ] as [string, number][]) {
-    g.fillStyle = col;
-    g.beginPath();
-    g.moveTo(0, 116);
-    for (let x = 0; x <= 100; x += 10) {
-      g.lineTo(x + 5, 116 - (30 + rnd() * 40) * hk);
-      g.lineTo(x + 10, 116 - 8 * hk);
-    }
-    g.lineTo(100, 116);
-    g.fill();
-  }
-  g.font = `900 34px ${JP}`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.lineWidth = 5;
-  g.strokeStyle = "#f6cf48";
-  g.fillStyle = "#c8202a";
-  for (const [c, y] of [
-    ["男", 30],
-    ["道", 66],
-  ] as [string, number][]) {
-    g.strokeText(c, 50, y);
-    g.fillText(c, 50, y);
-  }
-  frame(g, 100, 116);
-  seam(g);
-}
-
-const SIDES: Record<string, (g: G) => void> = {
-  fuji: drawSideFuji,
-  sun: drawSideSun,
-  wave: drawSideWave,
-  koi: drawSideKoi,
-  moon: drawSideMoon,
-  fans: drawSideFans,
-  thunder: drawSideThunder,
-  dragon: drawSideDragon,
-  tiger: drawSideTiger,
-  castle: drawSideCastle,
-  hanabi: drawSideHanabi,
-  galaxy: drawSideGalaxy,
-  torii: drawSideTorii,
-};
-
-const REARS: Record<string, (g: G) => void> = {
-  koi: drawRearKoi,
-  fuji: drawRearFuji,
-  tiger: drawRearTiger,
-  sun: drawRearSun,
-  waves: drawRearWaves,
-  dragon: drawRearDragon,
-  hanabi: drawRearHanabi,
-  sakura: drawRearSakura,
-  torii: drawRearTorii,
-  kanji: drawRearKanji,
-};
-
-const ANDON_TEXT: Record<string, string> = {
-  tokaido: "東海道 丸",
-  ichiban: "一番星",
-  yume: "夢街道",
-  otoko: "男一匹",
-  hokuto: "北斗星",
-  bakuso: "爆走一番",
-  aishu: "哀愁",
-  tenka: "天下御免",
-  ippiki: "一匹狼",
-  naniwa: "浪花丸",
-  inazuma: "稲妻",
-  ryuko: "竜虎",
-  yozakura: "夜桜",
-  fujin: "風神",
-};
-
-const FLAP_TEXT: Record<string, string> = { yume: "夢", otoko: "男", ryu: "龍", samurai: "侍", matsuri: "祭", hana: "華", oni: "鬼", tora: "虎", sakura: "桜", honoo: "炎", tamashii: "魂", iki: "粋" };
-
 /** Painted textures are made once per variant and shared between rebuilds. */
-const texCache = new Map<string, THREE.CanvasTexture>();
-function cachedTex(key: string, w: number, h: number, draw: (g: G) => void): THREE.CanvasTexture {
+const texCache = new Map<string, THREE.Texture>();
+function cached<T extends THREE.Texture>(key: string, make: () => T): T {
   let t = texCache.get(key);
   if (!t) {
-    t = canvasTexture(w, h, draw);
+    t = make();
     texCache.set(key, t);
   }
-  return t;
+  return t as T;
 }
 
-export const glowTex = canvasTexture(
-  32,
-  32,
-  (g) => {
-    const grd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    grd.addColorStop(0, "rgba(255,255,255,1)");
-    grd.addColorStop(0.25, "rgba(255,255,255,0.55)");
-    grd.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 32, 32);
-  },
-  1,
-);
-
+const softDot = (mid: number, midA: number) =>
+  canvasTexture(
+    32,
+    32,
+    (g) => {
+      const grd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      grd.addColorStop(0, "rgba(255,255,255,1)");
+      grd.addColorStop(mid, `rgba(255,255,255,${midA})`);
+      grd.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 32, 32);
+    },
+    2,
+  );
+export const glowTex = softDot(0.25, 0.45);
 /** Soft pool of light on the ground under the underglow neon. */
-const poolTex = canvasTexture(
-  32,
-  32,
-  (g) => {
-    const grd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    grd.addColorStop(0, "rgba(255,255,255,1)");
-    grd.addColorStop(0.55, "rgba(255,255,255,0.7)");
-    grd.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 32, 32);
-  },
-  1,
-);
+const poolTex = softDot(0.55, 0.7);
 
-// chrome and glass reflect a soft environment (set by setEnvironment); every
-// plating (chrome, gold, black chrome, anodised colours) is a vertex tint
-let envTex: THREE.Texture | null = null;
-let chromeMaterial: THREE.MeshStandardMaterial | null = null;
-function chromeMat(): THREE.MeshStandardMaterial {
-  chromeMaterial ??= new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.92, roughness: 0.22, flatShading: true, envMapIntensity: 1.05, envMap: envTex });
-  return chromeMaterial;
-}
-
-export function setEnvironment(env: THREE.Texture): void {
-  envTex = env;
-  if (chromeMaterial) {
-    chromeMaterial.envMap = env;
-    chromeMaterial.needsUpdate = true;
-  }
-}
-
-function plane(w: number, h: number, mat: THREE.Material, x: number, y: number, z: number, ry = 0, mirror = false): THREE.Mesh {
-  const geo = new THREE.PlaneGeometry(w, h);
-  if (mirror) {
-    // flip the image, not the geometry (scaling by -1 turns the face inwards)
-    const uv = geo.getAttribute("uv") as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
-  }
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(x, y, z);
-  m.rotation.y = ry;
-  return m;
-}
+// --- shared materials ----------------------------------------------------------
+// every plating (chrome, gold, black chrome, anodised colours) is a vertex tint
+const chromeMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.13, envMapIntensity: 1.2 });
+/** brushed and chequered stainless steel */
+const steelPlate = texturedMaterial({ metalness: 1, roughness: 0.3 });
+const glossMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.05 });
+const glassMat = new THREE.MeshStandardMaterial({ color: 0x0e1a18, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.34, envMapIntensity: 1.6, depthWrite: false });
+const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xdfe6ea, metalness: 1, roughness: 0.02 });
 
 const hexNum = (h: string) => new THREE.Color(h).getHex();
 
 type V3 = [number, number, number];
 type LampDir = "x" | "z" | "y";
-type LampSpot = [x: number, y: number, z: number, dir: LampDir, r: number];
+type P2 = [number, number];
 
-export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
+/** Flat ornament cut from a sheet: an x/y outline, `depth` thick, bevelled, centred on z = 0. */
+function slab(pts: P2[], depth: number, bevel = 0.014): THREE.BufferGeometry {
+  const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+  const g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.01, depth - bevel * 2), bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 10 });
+  g.translate(0, 0, -depth / 2 + bevel);
+  return g;
+}
+
+/** Mirrors the right half of an outline (x ≥ 0, listed from the top middle down). */
+const bothSides = (half: P2[]): P2[] => [...half, ...half.map(([x, y]): P2 => [-x, y]).reverse()];
+
+/** Arch over a wheel: outline in the z/y plane, `w` wide along x. */
+function arch(r0: number, r1: number, a0: number, a1: number, w: number): THREE.BufferGeometry {
+  const s = new THREE.Shape();
+  s.absarc(0, 0, r1, a0, a1, false);
+  s.absarc(0, 0, r0, a1, a0, true);
+  const g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false, curveSegments: 20 });
+  g.translate(0, 0, -w / 2).rotateY(Math.PI / 2);
+  return g;
+}
+
+const ball = (r: number, sx = 1, sy = 1, sz = 1) => new THREE.SphereGeometry(r, 14, 10).scale(sx, sy, sz);
+
+/** One wing of feathers opening to the right from the origin. */
+function wing(n: number, len: number, a0: number, a1: number, wide = 0.16): THREE.BufferGeometry[] {
+  return Array.from({ length: n }, (_, k) => {
+    const t = k / Math.max(1, n - 1);
+    const l = len * (0.55 + 0.45 * Math.sin((0.25 + t * 0.75) * Math.PI * 0.75));
+    const g = slab(
+      [
+        [0, -wide * 0.3],
+        [l * 0.7, -wide * 0.55],
+        [l, 0],
+        [l * 0.72, wide * 0.45],
+        [0, wide * 0.3],
+      ],
+      0.05,
+      0.01,
+    );
+    g.rotateZ(a0 + (a1 - a0) * t);
+    g.translate(0, 0, -k * 0.012);
+    return g;
+  });
+}
+
+// --- body panels -----------------------------------------------------------------
+
+/** Normal map from a height picture (white = high). */
+function normalFrom(src: HTMLCanvasElement, power: number): THREE.CanvasTexture {
+  const { width: w, height: h } = src;
+  const s = src.getContext("2d")!.getImageData(0, 0, w, h).data;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d")!;
+  const out = g.createImageData(w, h);
+  const at = (x: number, y: number) => s[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (at(x - 1, y) - at(x + 1, y)) * power;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * power;
+      const l = Math.hypot(dx, dy, 1);
+      const o = (y * w + x) * 4;
+      out.data[o] = (dx / l) * 127.5 + 127.5;
+      out.data[o + 1] = (dy / l) * 127.5 + 127.5;
+      out.data[o + 2] = (1 / l) * 127.5 + 127.5;
+      out.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(out, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** Height picture of one repeat of a box skin; `size` = metres covered. */
+const SKINS: Record<string, { size: [number, number]; power: number; draw: (g: CanvasRenderingContext2D) => void }> = {
+  panel: {
+    size: [1.22, 2.44],
+    power: 3,
+    draw: (g) => {
+      g.fillStyle = "#808080";
+      g.fillRect(0, 0, 256, 256);
+      g.fillStyle = "#e0e0e0";
+      g.fillRect(0, 0, 10, 256);
+      g.fillStyle = "#303030";
+      g.fillRect(10, 0, 2, 256);
+      for (let y = 6; y < 256; y += 13) {
+        g.fillStyle = "#ffffff";
+        g.beginPath();
+        g.arc(5, y, 1.8, 0, 7);
+        g.fill();
+      }
+    },
+  },
+  uroko: {
+    size: [0.62, 0.62],
+    power: 2.4,
+    draw: (g) => {
+      const r = 32;
+      for (let row = -1; row < 10; row++) {
+        for (let k = -1; k < 6; k++) {
+          const x = k * r * 2 + (row % 2 ? r : 0);
+          const y = row * r;
+          const gr = g.createRadialGradient(x, y - r * 0.4, 2, x, y, r * 1.05);
+          gr.addColorStop(0, "#303030");
+          gr.addColorStop(0.9, "#f0f0f0");
+          gr.addColorStop(1, "#101010");
+          g.fillStyle = gr;
+          g.beginPath();
+          g.arc(x, y, r * 1.04, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    },
+  },
+  ribbed: {
+    size: [0.64, 0.64],
+    power: 5,
+    draw: (g) => {
+      for (let x = 0; x < 256; x++) {
+        const v = Math.round(128 + 110 * Math.tanh(2.2 * Math.sin((x / 64) * Math.PI * 2)));
+        g.fillStyle = `rgb(${v},${v},${v})`;
+        g.fillRect(x, 0, 1, 256);
+      }
+    },
+  },
+  mirror: {
+    size: [2.4, 2.4],
+    power: 1.5,
+    draw: (g) => {
+      g.fillStyle = "#808080";
+      g.fillRect(0, 0, 256, 256);
+      g.fillStyle = "#404040";
+      g.fillRect(0, 0, 2, 256);
+    },
+  },
+  wood: {
+    size: [1.2, 0.9],
+    power: 3,
+    draw: (g) => {
+      let s = 9;
+      const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+      for (let k = 0; k < 8; k++) {
+        g.fillStyle = "#9a9a9a";
+        g.fillRect(0, k * 32, 256, 32);
+        for (let q = 0; q < 26; q++) {
+          g.fillStyle = `rgba(0,0,0,${rnd() * 0.22})`;
+          g.fillRect(0, k * 32 + rnd() * 30, 256, 0.6 + rnd() * 1.6);
+        }
+        g.fillStyle = "#000000";
+        g.fillRect(0, k * 32, 256, 2.5);
+      }
+    },
+  },
+  rivet: {
+    size: [0.8, 0.8],
+    power: 3.4,
+    draw: (g) => {
+      g.fillStyle = "#808080";
+      g.fillRect(0, 0, 256, 256);
+      g.fillStyle = "#282828";
+      g.fillRect(0, 0, 2, 256);
+      g.fillRect(0, 0, 256, 2);
+      for (let k = 0; k < 8; k++) {
+        for (const [x, y] of [
+          [12, k * 32 + 16],
+          [k * 32 + 16, 12],
+        ]) {
+          const gr = g.createRadialGradient(x, y, 0, x, y, 5);
+          gr.addColorStop(0, "#ffffff");
+          gr.addColorStop(1, "#808080");
+          g.fillStyle = gr;
+          g.beginPath();
+          g.arc(x, y, 5, 0, 7);
+          g.fill();
+        }
+      }
+    },
+  },
+};
+
+function skinMaterial(kind: string, c: Colour): THREE.MeshStandardMaterial {
+  const def = SKINS[kind] ?? SKINS.panel;
+  const normalMap = cached(`skin-n-${kind}`, () => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 256;
+    def.draw(cv.getContext("2d")!);
+    return normalFrom(cv, def.power);
+  });
+  normalMap.repeat.set(1 / def.size[0], 1 / def.size[1]);
+  const metal = c.id === "alu" || c.id === "chrome" || c.id === "gold";
+  if (metal && kind !== "wood") {
+    const rough = c.id === "alu" ? 0.36 : 0.12;
+    return new THREE.MeshStandardMaterial({ color: c.hex, metalness: 1, roughness: kind === "mirror" ? 0.04 : rough, normalMap });
+  }
+  return new THREE.MeshPhysicalMaterial({ color: kind === "wood" && metal ? 0x7a4a26 : c.hex, metalness: 0, roughness: 0.45, clearcoat: kind === "wood" ? 0.4 : 1, clearcoatRoughness: kind === "wood" ? 0.3 : 0.05, normalMap });
+}
+
+/** A box whose uv runs in metres (for repeating skins). */
+function metreBox(w: number, h: number, l: number): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(w, h, l).toNonIndexed();
+  const p = g.getAttribute("position");
+  const n = g.getAttribute("normal");
+  const uv = g.getAttribute("uv");
+  for (let i = 0; i < p.count; i++) {
+    if (Math.abs(n.getX(i)) > 0.5) uv.setXY(i, p.getZ(i), p.getY(i));
+    else if (Math.abs(n.getY(i)) > 0.5) uv.setXY(i, p.getZ(i), p.getX(i));
+    else uv.setXY(i, p.getX(i), p.getY(i));
+  }
+  return g;
+}
+
+// --- frames ------------------------------------------------------------------------
+
+/** Fits canonical parts to a truck: x' = x·sx, y' = (y - cy)·sy + ty, z' = (z - cz)·sz + tz. */
+const fit = (sx: number, sy: number, cy: number, ty: number, cz: number, tz: number, sz = 1) =>
+  new THREE.Matrix4().set(sx, 0, 0, 0, 0, sy, 0, ty - cy * sy, 0, 0, sz, tz - cz * sz, 0, 0, 0, 1);
+
+export type FrameId = "bumper" | "grille" | "head" | "cab" | "visor" | "roof" | "mirror" | "stack" | "guard" | "tank" | "rear" | "crown" | "boxtop" | "boxfront";
+
+/** Where the free side between the wheels starts and ends: tank first, then the skirt. */
+function sideZone(t: TruckSpec): { tank: number; a: number; b: number } {
+  const T = t.tyre;
+  const start = t.axles[0][0] + T + 0.26;
+  if (t.pin !== undefined) return { tank: start + 0.6, a: t.pin + 1.5, b: t.axles[3][0] - T - 0.16 };
+  return { tank: start + 0.55, a: start + 1.2, b: t.axles[1][0] - T - 0.16 };
+}
+
+const frameCache = new Map<string, Record<FrameId, THREE.Matrix4>>();
+export function framesOf(t: TruckSpec): Record<FrameId, THREE.Matrix4> {
+  let f = frameCache.get(t.id);
+  if (f) return f;
+  const c = t.cab;
+  const sx = c.w / 2.46;
+  const sy = c.h / 2.5;
+  const top = c.y + c.h;
+  const nz = t.nose?.z ?? c.z;
+  const lean = c.rake * 0.85;
+  const bx = t.box.w / 2.5;
+  const zone = sideZone(t);
+  const low = t.tyre / 0.52;
+  f = {
+    bumper: fit(t.nose ? 1 : sx, Math.min(1, sy + 0.05), 0.3, 0.3 * low, -5.55, nz),
+    grille: t.nose ? fit(0.86, 1.75, 1.835, 1.86, -5.55, nz + 0.02) : fit(sx, sy, 1.17, c.y, -5.55, c.z),
+    head: t.nose ? fit(1.02, 1, 1.86, 1.62, -5.55, nz + 0.16) : fit(sx, sy, 1.17, c.y, -5.55, c.z + c.bow * 0.55),
+    cab: fit(sx, sy, 1.17, c.y, -5.55, c.z),
+    visor: fit(sx, 1, 3.67, top - 0.02, -5.55, c.z + lean),
+    roof: fit(sx, 1, 3.67, top + c.hi, -5.55, c.z + lean + (c.hi ? 0.3 : 0)),
+    mirror: t.nose ? fit(1, 1, 1.5, 1.72, -5.6, nz + 0.75) : fit(sx * 1.02, sy, 1.17, c.y, -5.55, c.z),
+    stack: fit(c.w / 2.42, 1, 3.67, top, -3.12, (c.z + c.l + t.box.z0) / 2),
+    guard: fit(bx, low, 0.55, 0.55 * low, -2.85, zone.a, (zone.b - zone.a) / 4.6),
+    tank: fit(bx, low, 0.55, 0.55 * low, -1.7, zone.tank),
+    rear: fit(bx, Math.min(1, low), 0.3, 0.3 * low, 5.5, t.box.z1),
+    crown: fit(bx, 1, 4.25, t.box.y1, 5.5, t.box.z1),
+    boxtop: fit(bx, 1, 4.25, t.box.y1, 0, 0),
+    boxfront: fit(bx, 1, 4.25, t.box.y1, -2.6, t.box.z0),
+  };
+  frameCache.set(t.id, f);
+  return f;
+}
+
+/** Section every slot belongs to, for the shop camera. */
+const SLOT_FRAME: Partial<Record<Slot, FrameId>> = {
+  grille: "grille", crest: "grille", headlights: "head", fbumper: "bumper", fog: "bumper", poles: "bumper", visor: "visor", roof: "roof", andon: "roof",
+  mirrors: "mirror", interior: "cab", cabinlight: "cab", stacks: "stack", guard: "guard", tank: "tank", rear: "rear", rbumper: "rear", tail: "rear", flaps: "rear",
+  ladder: "rear", rearsign: "crown", rearcrown: "crown", rail: "boxtop", headboard: "boxfront",
+};
+
+/** Moves a canonical point of interest (y, z) to where that part sits on this truck. */
+export function partPoint(slot: Slot, y: number, z: number, t: TruckSpec, out: THREE.Vector3): THREE.Vector3 {
+  if (slot === "wheels" || slot === "hubs" || slot === "fender") return out.set(0, t.tyre + (y - 0.55), (slot === "fender" ? t.axles[t.axles.length - 1] : t.axles[0])[0]);
+  const f = SLOT_FRAME[slot];
+  out.set(0, y, z);
+  return f ? out.applyMatrix4(framesOf(t)[f]) : out;
+}
+
+/** One rigid body (the truck, or a tractor and its trailer apart) under construction. */
+class Unit {
+  readonly group = new THREE.Group();
+  readonly body = new GeoBuilder(2);
+  readonly shiny = new GeoBuilder(2);
+  readonly gloss = new GeoBuilder(2);
+  readonly plate = new GeoBuilder(2);
+  readonly head = new GeoBuilder(2);
+  readonly strip = new GeoBuilder(2);
+  readonly tail = new GeoBuilder(2);
+  readonly cabin = new GeoBuilder(1.5);
+  readonly spots: { p: THREE.Vector3; dir: LampDir; r: number }[] = [];
+  readonly tailPts: number[] = [];
+  private m: THREE.Matrix4 | null = null;
+
+  frame(m: THREE.Matrix4 | null): void {
+    this.m = m;
+    for (const b of [this.body, this.shiny, this.gloss, this.plate, this.head, this.strip, this.tail, this.cabin]) b.frame(m);
+  }
+
+  spot(x: number, y: number, z: number, dir: LampDir, r = 0.08): void {
+    const p = new THREE.Vector3(x, y, z);
+    if (this.m) p.applyMatrix4(this.m);
+    this.spots.push({ p, dir, r });
+  }
+
+  tailAt(x: number, y: number, z: number): void {
+    const p = new THREE.Vector3(x, y, z);
+    if (this.m) p.applyMatrix4(this.m);
+    this.tailPts.push(p.x, p.y, p.z);
+  }
+
+  /** A picture panel facing `ry` (0 = backwards, π = forwards, ±π/2 = sideways). */
+  panel(w: number, h: number, mat: THREE.Material, x: number, y: number, z: number, ry = 0): THREE.Mesh {
+    const g = new THREE.PlaneGeometry(w, h).rotateY(ry).translate(x, y, z);
+    if (this.m) g.applyMatrix4(this.m);
+    const mesh = new THREE.Mesh(g, mat);
+    this.group.add(mesh);
+    return mesh;
+  }
+}
+
+export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUCK.hayate): TruckModel {
   const group = new THREE.Group();
   const own: THREE.Material[] = [];
+  const keep = <T extends THREE.Material>(m: T): T => {
+    own.push(m);
+    return m;
+  };
+  const F = framesOf(spec);
+  const { cab, box, nose, tyre: T } = spec;
+  const front = new Unit();
+  const semi = spec.pin !== undefined;
+  const back = semi ? new Unit() : front;
+  let U = front;
+  let { body, shiny, gloss, plate, head, strip } = U;
+  const use = (u: Unit, f: FrameId | null) => {
+    U = u;
+    ({ body, shiny, gloss, plate, head, strip } = u);
+    u.frame(f ? F[f] : null);
+  };
   const col = (s: Slot) => colourOf(s, look[s].c);
   const key = (s: Slot) => look[s].s;
   const paint = col("cab");
-  const body = new GeoBuilder();
-  const shiny = new GeoBuilder();
-  /** always-lit bits (lenses of light bars) */
-  const bright = new GeoBuilder();
+  const paintHex = hexNum(paint.hex);
   const C = 0xc9cfd6; // chrome tint
   const CH = 0xf2f4f7;
   const GOLD = 0xf0c23a;
-  const TIRE = 0x1a1a1d;
+  const DARK = 0x17181b;
   const AX: V3 = [0, 0, Math.PI / 2];
   const AZ: V3 = [Math.PI / 2, 0, 0];
-  /** Plating of a part: metals go on the reflective builder, white paint on the body. */
+  /** Plating of a part: metals go on the reflective builder, white paint on the lacquered one. */
   const metal = (s: Slot) => {
     const c = col(s);
     const m = hexNum(c.hex);
     const hi = new THREE.Color(m).lerp(new THREE.Color(1, 1, 1), 0.3).getHex();
-    const b = c.id === "white" ? body : shiny;
+    const b = c.id === "white" ? gloss : shiny;
     /** accent for tips and trims: gold, or chrome on gold parts */
     const accent = c.id === "gold" ? CH : GOLD;
     return { b, m, hi, accent };
   };
-  const lampSpots: LampSpot[] = [];
-  const spot = (x: number, y: number, z: number, dir: LampDir, r = 0.08) => lampSpots.push([x, y, z, dir, r]);
+  const spot = (x: number, y: number, z: number, dir: LampDir, r = 0.08) => U.spot(x, y, z, dir, r);
   const row = (x0: number, x1: number, step: number, y: number, z: number, dir: LampDir, r = 0.08) => {
     for (let x = x0; x <= x1 + 1e-6; x += step) spot(x, y, z, dir, r);
   };
+  const lampHues = (col("lamps").hues ?? [col("lamps").hex]).map(hexNum);
+  /** a continuous line of light, in the colour of the marker lamps */
+  const led = (w: number, h: number, d: number, x: number, y: number, z: number, rot?: V3) => strip.box(w, h, d, lampHues[0], [x, y, z], rot);
+
 
   // ------------------------------------------------------------------------
-  // chassis, cab shell, wing box (not customisable)
+  // chassis, running gear
   // ------------------------------------------------------------------------
-  body.box(2.0, 0.45, 10.4, 0x1f2023, [0, 0.95, 0]);
-  shiny.cyl(0.33, 0.33, 1.5, 14, CH, [-1.0, 1.0, -1.7], AZ);
-  shiny.cyl(0.2, 0.2, 0.9, 10, C, [1.0, 1.0, -1.4], AZ);
-  body.rbox(2.46, 2.5, 2.25, 0.16, hexNum(paint.hex), [0, 2.42, -4.42]);
-  shiny.rbox(2.5, 2.95, 8.1, 0.1, 0xa9b1ba, [0, 2.78, 1.45]);
-  for (const x of [-1.27, 1.27]) {
-    shiny.rbox(0.1, 0.16, 8.15, 0.04, CH, [x, 4.24, 1.45]);
-    shiny.rbox(0.1, 0.16, 8.15, 0.04, CH, [x, 1.32, 1.45]);
-    for (const z of [-2.58, 5.48]) shiny.rbox(0.14, 3.0, 0.14, 0.04, CH, [x, 2.78, z]);
-  }
-  // roof crown at the front of the box (seen over the cab from behind)
-  shiny.rbox(2.7, 0.8, 0.32, 0.1, C, [0, 4.62, -2.45]);
-  shiny.rbox(2.95, 0.12, 0.36, 0.05, CH, [0, 5.04, -2.45]);
-  for (const x of [-1.42, 1.42]) shiny.rbox(0.1, 1.0, 0.3, 0.04, CH, [x, 4.5, -2.45], [0, 0, x > 0 ? -0.35 : 0.35]);
-  // rear: frame, locking bars, ladder, andon box
-  shiny.rbox(2.7, 0.2, 0.18, 0.06, CH, [0, 4.28, 5.52]);
-  for (const x of [-0.78, -0.3, 0.3, 0.78]) {
-    shiny.cyl(0.035, 0.035, 2.55, 6, CH, [x, 2.75, 5.58]);
-    shiny.box(0.09, 0.34, 0.09, C, [x + 0.08, 2.2, 5.63]);
-  }
-  for (const x of [1.02, 1.32]) shiny.cyl(0.03, 0.03, 2.9, 6, CH, [x, 2.6, 5.66]);
-  for (let y = 1.3; y < 4.0; y += 0.35) shiny.cyl(0.022, 0.022, 0.32, 5, CH, [1.17, y, 5.66], AX);
-  shiny.rbox(2.55, 0.68, 0.34, 0.1, C, [0, 4.76, 5.36]);
-
-  // ------------------------------------------------------------------------
-  // wheels
-  // ------------------------------------------------------------------------
+  const cabBack = cab.z + cab.l;
+  const railY = T + 0.36;
+  use(front, null);
   {
-    const w = metal("wheels");
-    const design = key("wheels");
-    const wheel = (x: number, z: number, dual: boolean) => {
-      const out = Math.sign(x);
-      const face = x + out * (dual ? 0.33 : 0.22);
-      body.cyl(0.55, 0.55, dual ? 0.64 : 0.42, 18, TIRE, [x, 0.55, z], AX);
-      body.cyl(0.42, 0.42, dual ? 0.66 : 0.44, 18, 0x2a2a2e, [x, 0.55, z], AX);
-      const nuts = (rad: number) => {
-        for (let k = 0; k < 8; k++) {
-          const a = (k / 8) * Math.PI * 2;
-          w.b.box(0.05, 0.05, 0.05, w.hi, [face + out * 0.04, 0.55 + Math.sin(a) * rad, z + Math.cos(a) * rad]);
-        }
-      };
-      switch (design) {
-        case "spokes":
-        case "star": {
-          const n = design === "star" ? 5 : 6;
-          body.cyl(0.36, 0.36, 0.04, 16, 0x15161a, [face, 0.55, z], AX);
-          w.b.cyl(0.38, 0.38, 0.05, 16, w.m, [face - out * 0.01, 0.55, z], AX);
-          for (let k = 0; k < n; k++) {
-            const a = (k / n) * Math.PI * 2;
-            w.b.box(0.06, design === "star" ? 0.16 : 0.07, 0.34, w.hi, [face + out * 0.03, 0.55 + Math.sin(a) * 0.17, z + Math.cos(a) * 0.17], [-a, 0, 0]);
-          }
-          w.b.cyl(0.1, 0.13, 0.14, 10, w.hi, [face + out * 0.06, 0.55, z], AX);
-          break;
-        }
-        case "vented":
-          w.b.cyl(0.36, 0.36, 0.05, 16, w.m, [face, 0.55, z], AX);
-          for (let k = 0; k < 8; k++) {
-            const a = (k / 8) * Math.PI * 2 + 0.2;
-            body.cyl(0.06, 0.06, 0.06, 8, 0x111114, [face + out * 0.01, 0.55 + Math.sin(a) * 0.24, z + Math.cos(a) * 0.24], AX);
-          }
-          w.b.cyl(0.12, 0.16, 0.12, 10, w.hi, [face + out * 0.05, 0.55, z], AX);
-          break;
-        case "turbine":
-          body.cyl(0.36, 0.36, 0.04, 16, 0x15161a, [face, 0.55, z], AX);
-          w.b.cyl(0.4, 0.4, 0.05, 18, w.m, [face - out * 0.01, 0.55, z], AX);
-          for (let k = 0; k < 12; k++) {
-            const a = (k / 12) * Math.PI * 2;
-            w.b.box(0.05, 0.05, 0.22, w.hi, [face + out * 0.03, 0.55 + Math.sin(a) * 0.22, z + Math.cos(a) * 0.22], [-a + 0.9, 0, 0]);
-          }
-          w.b.cyl(0.11, 0.11, 0.12, 10, w.accent, [face + out * 0.05, 0.55, z], AX);
-          break;
-        case "mesh":
-          body.cyl(0.36, 0.36, 0.04, 16, 0x15161a, [face, 0.55, z], AX);
-          w.b.cyl(0.39, 0.39, 0.05, 18, w.m, [face - out * 0.01, 0.55, z], AX);
-          for (let k = 0; k < 12; k++) {
-            const a = (k / 12) * Math.PI * 2;
-            w.b.box(0.035, 0.035, 0.36, w.hi, [face + out * 0.03, 0.55 + Math.sin(a) * 0.16, z + Math.cos(a) * 0.16], [-a + (k % 2 ? 0.35 : -0.35), 0, 0]);
-          }
-          w.b.cyl(0.09, 0.12, 0.12, 10, w.hi, [face + out * 0.05, 0.55, z], AX);
-          break;
-        case "deep":
-          w.b.cyl(0.45, 0.45, 0.06, 20, w.hi, [face + out * 0.02, 0.55, z], AX);
-          body.cyl(0.33, 0.33, 0.07, 16, 0x101013, [face + out * 0.03, 0.55, z], AX);
-          w.b.cyl(0.15, 0.2, 0.1, 10, w.m, [face + out * 0.05, 0.55, z], AX);
-          w.b.cyl(0.06, 0.06, 0.06, 8, w.accent, [face + out * 0.11, 0.55, z], AX);
-          break;
-        case "dome":
-          w.b.ico(0.38, w.m, [face, 0.55, z], [0.32, 1, 1]);
-          w.b.cyl(0.06, 0.08, 0.06, 8, w.accent, [face + out * 0.12, 0.55, z], AX);
-          break;
-        default:
-          w.b.cyl(0.36, 0.36, 0.05, 16, w.hi, [face, 0.55, z], AX);
-          w.b.cyl(0.14, 0.2, 0.16, 10, w.m, [face + out * 0.05, 0.55, z], AX);
-          nuts(0.25);
+    const z0 = nose ? nose.z + 0.4 : cab.z + 0.5;
+    const z1 = semi ? spec.axles[2][0] + 0.9 : box.z1 - 0.1;
+    for (const x of [-0.43, 0.43]) body.box(0.09, 0.26, z1 - z0, DARK, [x, railY, (z0 + z1) / 2]);
+    for (let z = z0 + 0.8; z < z1; z += 1.1) body.box(0.8, 0.12, 0.1, DARK, [0, railY, z]);
+    // engine and gearbox under the cab, propeller shaft
+    body.rbox(0.8, 0.7, 1.7, 0.1, 0x24262a, [0, railY - 0.05, cab.z + cab.l * 0.65]);
+    body.cyl(0.06, 0.06, Math.max(1, spec.axles[1][0] - cabBack - 0.6), 10, 0x35383d, [0, railY - 0.2, (cabBack + spec.axles[1][0]) / 2 + 0.2], AZ);
+    if (semi) {
+      // fifth wheel, air lines and the deck behind the cab
+      plate.tile(Tile.Diamond).box(1.7, 0.03, 1.0, 0xb9c0c7, [0, railY + 0.15, cabBack + 0.45]);
+      body.cyl(0.5, 0.5, 0.1, 18, 0x2b2d31, [0, railY + 0.2, spec.pin!]);
+      for (const [x, c] of [
+        [-0.25, 0xc8202a],
+        [0, 0x1f4fa8],
+        [0.25, 0xe8b81e],
+      ] as const) strip.cyl(0.018, 0.018, 0.6, 8, new THREE.Color(c).multiplyScalar(0.25).getHex(), [x, 2.1, cabBack + 0.15], [0.9, 0, 0]);
+      use(back, null);
+      const a = box.z0 + 0.3;
+      const b = box.z1 - 0.1;
+      for (const x of [-0.5, 0.5]) body.box(0.12, 0.3, b - a, DARK, [x, box.y0 - 0.16, (a + b) / 2]);
+      // landing legs
+      for (const x of [-0.8, 0.8]) {
+        body.box(0.14, 0.85, 0.14, 0x2b2d31, [x, 0.85, spec.pin! + 1.15]);
+        body.box(0.3, 0.05, 0.3, 0x2b2d31, [x, 0.42, spec.pin! + 1.15]);
       }
-    };
-    for (const x of [-1.03, 1.03]) {
-      wheel(x, -3.75, false);
-      wheel(x * 0.98, 2.45, true);
-      wheel(x * 0.98, 3.75, true);
+      use(front, null);
+    }
+    for (const [i, [z, dual]] of spec.axles.entries()) {
+      use(semi && i > 2 ? back : front, null);
+      body.cyl(0.09, 0.09, box.w - 0.7, 10, 0x2b2d31, [0, T, z], AX);
+      if (dual) body.add(ball(0.24, 1, 1, 1.1), 0x2b2d31, [0, T, z]);
+      for (const x of [-0.62, 0.62]) body.box(0.1, 0.07, 1.1, 0x26282c, [x, T + 0.14, z]);
     }
   }
 
+  // side steps, wheel arch and valance under the cab
+  use(front, null);
+  {
+    const ax = spec.axles[0][0];
+    const zf = nose ? nose.z : cab.z;
+    const hw = (nose ? spec.width : cab.w) / 2;
+    for (const s of [-1, 1]) {
+      if (nose) {
+        // separate swept fender over the front wheel
+        gloss.add(arch(T + 0.14, T + 0.2, 0.12, Math.PI - 0.25, 0.62), paintHex, [s * (hw - 0.3), T, ax]);
+        gloss.rbox(0.62, 0.42, 0.5, 0.12, paintHex, [s * (hw - 0.3), T + 0.36, zf + 0.42]);
+        plate.tile(Tile.Diamond).box(0.5, 0.05, 1.3, 0xc4cad0, [s * (hw - 0.26), 0.62, ax + T + 0.95]);
+        plate.box(0.5, 0.05, 1.1, 0xc4cad0, [s * (hw - 0.3), 0.98, ax + T + 1.0]);
+        body.box(0.1, 0.5, 1.2, DARK, [s * (hw - 0.5), 0.8, ax + T + 0.95]);
+      } else {
+        const len = ax - T - 0.12 - (zf + 0.12);
+        const mid = zf + 0.12 + len / 2;
+        gloss.rbox(0.16, cab.y - 0.42, Math.max(0.3, len), 0.05, paintHex, [s * (hw - 0.09), 0.42 + (cab.y - 0.42) / 2, mid]);
+        plate.tile(Tile.Diamond).box(0.22, 0.035, Math.max(0.24, len - 0.1), 0xc4cad0, [s * (hw - 0.08), 0.52, mid]);
+        plate.box(0.2, 0.035, Math.max(0.24, len - 0.1), 0xc4cad0, [s * (hw - 0.07), 0.84, mid]);
+        body.add(arch(T + 0.1, T + 0.15, -0.1, Math.PI * 0.93, 0.42), DARK, [s * (hw - 0.2), T, ax]);
+      }
+      // grab handle and door handle
+      const hz = cab.z + cab.l * 0.78;
+      shiny.cyl(0.018, 0.018, 0.9, 8, CH, [s * (cab.w / 2 + 0.045), cab.y + cab.h * 0.45, cabBack - 0.1]);
+      body.rbox(0.05, 0.05, 0.2, 0.02, 0x101114, [s * (cab.w / 2 + 0.012), cab.y + cab.h * 0.36, hz - 0.12]);
+      // orange side marker and wind deflector
+      strip.rbox(0.03, 0.06, 0.12, 0.015, 0xff8a10, [s * (cab.w / 2 + 0.005), cab.y + cab.h * 0.33, cab.z + 0.35]);
+    }
+    if (!nose) body.box(cab.w - 0.2, 0.3, 0.2, DARK, [0, 0.72, cab.z + 0.3]);
+  }
+
   // ------------------------------------------------------------------------
-  // front bumper
+  // cab: skin, glass, liner, cabin
   // ------------------------------------------------------------------------
+  {
+    const wrap = cached(`wrap-${spec.id}-${paint.id}-${key("cab")}`, () => cabWrap(cab, paint, key("cab")));
+    const skin = keep(new THREE.MeshPhysicalMaterial({ map: wrap, alphaTest: 0.5, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.04 }));
+    const geo = shell(cab);
+    front.group.add(new THREE.Mesh(geo, skin));
+    const liner = new THREE.Mesh(geo, keep(matte({ map: wrap, alphaTest: 0.5, color: 0x16171a, side: THREE.BackSide, roughness: 0.9 })));
+    liner.userData.noShadow = true;
+    front.group.add(liner);
+    const glass = new THREE.Mesh(shell(cab, 0.022, false), glassMat);
+    glass.renderOrder = 1;
+    front.group.add(glass);
+    if (cab.hi) {
+      const hi = { ...cab, y: cab.y + cab.h - 0.05, h: cab.hi + 0.05, z: cab.z + cab.rake + 0.02, l: cab.l - cab.rake - 0.02, w: cab.w * 0.955, rake: 0.35 };
+      const g = shell(hi);
+      gloss.add(g, paintHex);
+      g.dispose();
+    }
+    // roof gutter and rubber seal at the back
+    if (nose) {
+      // the bonnet: a rounded block that narrows and drops towards the grille
+      const l = cab.z - nose.z + 0.25;
+      const g = new THREE.BoxGeometry(nose.w, nose.h, l, 12, 10, 8);
+      const p = g.getAttribute("position") as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        let x = p.getX(i) / (nose.w / 2);
+        let y = p.getY(i) / (nose.h / 2);
+        const k = Math.min(1, Math.max(0, 0.5 - p.getZ(i) / l)); // 0 at the cab, 1 at the nose
+        // superellipse section
+        const m = Math.max(Math.abs(x), Math.abs(y));
+        const q = m > 0 ? m / (Math.abs(x) ** 5 + Math.abs(y) ** 5) ** 0.2 : 1;
+        x *= q;
+        y *= q;
+        const w = nose.w * (1 - 0.2 * k ** 1.4);
+        const end = Math.max(0, k - 0.93) / 0.07;
+        p.setXYZ(i, (x * w * (1 - 0.05 * end)) / 2, (y * nose.h) / 2 - (y > 0 ? 0.2 * k * y : 0) - (y > 0 ? 0.05 * end * y : 0), p.getZ(i));
+      }
+      g.computeVertexNormals();
+      gloss.add(g, paintHex, [0, cab.y + nose.h / 2 - 0.05, nose.z + l / 2]);
+      shiny.rbox(0.07, 0.05, l - 0.2, 0.02, CH, [0, cab.y + nose.h - 0.1, nose.z + l / 2], [0.1, 0, 0]);
+      for (const s of [-1, 1]) {
+        for (let k = 0; k < 5; k++) body.box(0.02, 0.3, 0.05, DARK, [s * (nose.w / 2 - 0.02), 1.95, cab.z - 0.45 - k * 0.12], [0.2, 0, 0]);
+      }
+    }
+  }
+  use(front, "cab");
+  {
+    // dashboard, right-hand steering wheel, seats and the driver
+    const c = front.cabin;
+    const cl = col("interior");
+    const lux = key("interior");
+    const cloth = hexNum(cl.hex);
+    const trim = hexNum(cl.s1 ?? "#e8b838");
+    const rich = lux === "kinkazan" || lux === "chandelier";
+    c.rbox(2.2, 0.32, 0.55, 0.1, rich ? cloth : 0x1c1d20, [0, 2.34, -5.05]);
+    if (rich) {
+      c.box(2.2, 0.03, 0.56, trim, [0, 2.5, -5.05]);
+      for (let x = -1; x <= 1; x += 0.2) c.box(0.1, 0.1, 0.02, trim, [x, 2.38, -4.77], [0, 0, Math.PI / 4]);
+    }
+    c.box(2.2, 1.7, 0.06, rich ? cloth : 0x2a2b2e, [0, 2.4, -3.42]);
+    c.box(2.1, 0.08, 1.9, 0x121214, [0, 1.35, -4.4]);
+    for (const x of [-0.55, 0.55]) {
+      c.rbox(0.62, 0.2, 0.6, 0.08, rich ? cloth : 0x33353a, [x, 2.02, -4.05]);
+      c.rbox(0.62, 0.95, 0.18, 0.08, rich ? cloth : 0x33353a, [x, 2.5, -3.7], [-0.12, 0, 0]);
+      c.rbox(0.34, 0.24, 0.12, 0.05, rich ? trim : 0x3a3c41, [x, 3.08, -3.66]);
+    }
+    c.add(new THREE.TorusGeometry(0.24, 0.022, 8, 28), 0x101012, [0.55, 2.62, -4.68], [-0.95, 0, 0]);
+    c.cyl(0.03, 0.03, 0.35, 8, 0x101012, [0.55, 2.48, -4.82], [0.6, 0, 0]);
+    // driver: uniform jacket, white gloves, cap
+    c.add(new THREE.CapsuleGeometry(0.2, 0.36, 4, 12), 0x2a3c62, [0.55, 2.42, -3.95], [-0.08, 0, 0]);
+    for (const s of [-1, 1]) {
+      c.add(new THREE.CapsuleGeometry(0.062, 0.44, 3, 8), 0x2a3c62, [0.55 + s * 0.23, 2.52, -4.3], [1.15, 0, s * 0.12]);
+      c.add(ball(0.055), 0xf0f0ec, [0.55 + s * 0.19, 2.65, -4.6]);
+    }
+    c.add(ball(0.125, 0.92, 1.12, 1), 0xc99572, [0.55, 2.92, -4.0]);
+    c.add(ball(0.137, 0.95, 0.72, 1.05), 0x1a2440, [0.55, 3.0, -3.98]);
+    c.box(0.2, 0.015, 0.12, 0x1a2440, [0.55, 2.97, -4.15], [0.15, 0, 0]);
+    if (lux === "curtain" || lux === "lantern" || rich) {
+      // pelmet and fringe round the windscreen, gathered curtains at the doors
+      c.box(2.16, 0.13, 0.03, cloth, [0, 3.42, -5.2]);
+      for (let x = -1.05; x <= 1.06; x += 0.05) c.box(0.024, 0.1, 0.02, trim, [x, 3.31, -5.2]);
+      for (const s of [-1, 1]) for (let k = 0; k < 5; k++) c.cyl(0.035, 0.05, 0.95, 8, k % 2 ? cloth : new THREE.Color(cloth).multiplyScalar(0.6).getHex(), [s * 1.1, 3.0, -3.6 - k * 0.07]);
+    }
+    if (lux === "chandelier") {
+      c.cyl(0.012, 0.012, 0.12, 6, trim, [-0.1, 3.5, -4.7]);
+      for (let r = 0; r < 3; r++)
+        for (let k = 0; k < 10; k++) {
+          const a = (k / 10) * Math.PI * 2 + r * 0.3;
+          const q = 0.2 - r * 0.06;
+          strip.add(new THREE.OctahedronGeometry(0.022).scale(1, 1.7, 1), 0xffe2a8, [-0.1 + Math.cos(a) * q, 3.42 - r * 0.07, -4.7 + Math.sin(a) * q]);
+        }
+      c.add(new THREE.TorusGeometry(0.2, 0.012, 6, 24), trim, [-0.1, 3.44, -4.7], AZ);
+    }
+    if (lux === "lantern") {
+      for (const x of [-0.75, -0.35, 0.05]) {
+        strip.add(ball(0.085, 1, 1.25, 1), 0xd02a18, [x, 3.14, -5.0]);
+        c.cyl(0.05, 0.05, 0.03, 8, 0x111111, [x, 3.25, -5.0]);
+      }
+    }
+    if (lux === "omamori") {
+      const cs = [0xc8202a, 0x2a4aa0, 0xe8b838, 0x8a2ab0, 0x1f8a4a];
+      for (let k = 0; k < 5; k++) c.box(0.07, 0.11, 0.02, cs[k], [-0.85 + k * 0.16, 3.2 - (k % 2) * 0.05, -5.15], [0, 0, (k - 2) * 0.06]);
+      for (let k = 0; k < 6; k++) c.add(ball(0.045), k % 2 ? 0xffffff : 0xf08cb0, [-0.9 + k * 0.17, 2.55, -5.15]);
+    }
+    // wipers
+    for (const x of [-0.75, 0.15]) {
+      body.box(0.62, 0.016, 0.02, 0x0c0c0e, [x + 0.3, 2.62, -5.575 - cab.bow * 0.2], [0, 0, 0.12]);
+      body.box(0.016, 0.05, 0.05, 0x0c0c0e, [x, 2.57, -5.57]);
+    }
+  }
+
+
+  // ------------------------------------------------------------------------
+  // wheels: one rolling object per axle
+  // ------------------------------------------------------------------------
+  const axles: THREE.Object3D[] = [];
+  {
+    const w = metal("wheels");
+    const wc = col("wheels");
+    const h = metal("hubs");
+    const design = key("wheels");
+    const hub = key("hubs");
+    const K = T / 0.55;
+    const tread = (halfW: number) => {
+      const p: P2[] = [
+        [0.62, -halfW * 0.86],
+        [0.72, -halfW],
+        [0.9, -halfW * 1.02],
+        [0.975, -halfW * 0.9],
+      ];
+      // circumferential grooves
+      for (const g of [-0.5, 0, 0.5]) p.push([1, (g - 0.17) * halfW * 1.6], [1, (g - 0.05) * halfW * 1.6], [0.965, (g - 0.045) * halfW * 1.6], [0.965, (g + 0.045) * halfW * 1.6], [1, (g + 0.05) * halfW * 1.6]);
+      p.push([1, halfW * 0.82], [0.975, halfW * 0.9], [0.9, halfW * 1.02], [0.72, halfW], [0.62, halfW * 0.86]);
+      return new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r * T, y)), 40);
+    };
+    const tyreGeo = tread(0.145);
+    for (const [i, [z, dual]] of spec.axles.entries()) {
+      const u = semi && i > 2 ? back : front;
+      const rb = new GeoBuilder(1.6);
+      const rs = new GeoBuilder(1.6);
+      const rg = new GeoBuilder(1.6);
+      const rl = new GeoBuilder(1.6);
+      const m = wc.id === "white" ? rg : rs;
+      const outer = box.w / 2 - 0.03;
+      for (const out of [-1, 1]) {
+        const x1 = out * (outer - 0.145);
+        rb.add(tyreGeo, 0x17171a, [x1, 0, 0], AX);
+        if (dual) rb.add(tyreGeo, 0x17171a, [x1 - out * 0.33, 0, 0], AX);
+        // barrel and polished lip
+        const lip = (r: number, dx: number, len: number, b: GeoBuilder, c: number) => b.add(new THREE.CylinderGeometry(r, r, len, 32, 1, true), c, [x1 + out * dx, 0, 0], AX);
+        lip(T * 0.64, 0.0, 0.27, rb, 0x26272b);
+        m.add(new THREE.TorusGeometry(T * 0.655, 0.018, 8, 40), w.hi, [x1 + out * 0.135, 0, 0], [0, Math.PI / 2, 0]);
+        const inset = dual && design !== "dome" ? 0.03 : 0.1;
+        const f = x1 + out * inset; // face of the disc
+        const inner = new THREE.CylinderGeometry(T * 0.645, T * 0.6, 0.135 - inset + 0.02, 32, 1, true).scale(-1, 1, 1);
+        m.add(inner, w.m, [x1 + out * ((0.135 + inset) / 2), 0, 0], [0, 0, out > 0 ? -Math.PI / 2 : Math.PI / 2]);
+        const disc = (r: number, t: number, dx: number, c: number, b: GeoBuilder = m, r2 = r) => b.cyl(out > 0 ? r2 * K : r * K, out > 0 ? r * K : r2 * K, t, 20, c, [f + out * dx, 0, 0], [0, 0, -Math.PI / 2]);
+        const ringAt = (n: number, r: number, a0: number, draw: (y: number, z: number, a: number, k: number) => void) => {
+          for (let k = 0; k < n; k++) {
+            const a = (k / n) * Math.PI * 2 + a0;
+            draw(Math.sin(a) * r * K, Math.cos(a) * r * K, a, k);
+          }
+        };
+        const holes = (n: number, r: number, size: number) => ringAt(n, r, 0.2, (y, zz) => rb.cyl(size * K, size * K, 0.03, 10, 0x0b0b0d, [f + out * 0.018, y, zz], AX));
+        let nuts = 0.2;
+        switch (design) {
+          case "spokes":
+          case "star": {
+            const n = design === "star" ? 5 : 6;
+            disc(0.35, 0.03, -0.03, 0x101114, rb);
+            ringAt(n, 0.19, 0, (y, zz, a) => m.rbox(0.07, (design === "star" ? 0.17 : 0.08) * K, 0.32 * K, 0.025, w.hi, [f + out * 0.01, y, zz], [-a, 0, 0]));
+            disc(0.13, 0.1, 0.03, w.m, m, 0.1);
+            nuts = 0.09;
+            break;
+          }
+          case "forged":
+            disc(0.355, 0.04, -0.005, w.m);
+            holes(10, 0.275, 0.045);
+            disc(0.13, 0.09, 0.05, w.hi, m, 0.1);
+            break;
+          case "vented":
+          case "steel":
+            disc(0.355, 0.04, -0.005, design === "steel" ? 0xb9bcc0 : w.m, design === "steel" ? rg : m);
+            holes(8, 0.26, 0.055);
+            disc(0.13, 0.1, 0.05, design === "steel" ? 0x9a9da2 : w.hi, design === "steel" ? rg : m, 0.1);
+            break;
+          case "turbine":
+            disc(0.35, 0.03, -0.03, 0x101114, rb);
+            ringAt(14, 0.21, 0, (y, zz, a) => m.box(0.05, 0.045 * K, 0.26 * K, w.hi, [f, y, zz], [-a + 0.7, 0, 0]));
+            disc(0.13, 0.09, 0.02, w.accent, m, 0.1);
+            break;
+          case "mesh":
+            disc(0.35, 0.03, -0.03, 0x101114, rb);
+            ringAt(16, 0.2, 0, (y, zz, a, k) => m.box(0.03, 0.028 * K, 0.36 * K, w.hi, [f + out * (k % 2 ? 0.005 : -0.01), y, zz], [-a + (k % 2 ? 0.45 : -0.45), 0, 0]));
+            disc(0.11, 0.09, 0.02, w.m, m, 0.08);
+            nuts = 0.08;
+            break;
+          case "concave":
+            disc(0.35, 0.03, -0.05, 0x101114, rb);
+            ringAt(10, 0.2, 0, (y, zz, a) => m.box(0.03, 0.05 * K, 0.3 * K, w.hi, [f + out * 0.005, y, zz], [-a, 0, 0]));
+            disc(0.1, 0.05, -0.02, w.m, m, 0.08);
+            nuts = 0.07;
+            break;
+          case "deep":
+            disc(0.34, 0.03, -0.05, w.m);
+            disc(0.16, 0.1, 0, w.hi, m, 0.12);
+            disc(0.06, 0.06, 0.07, w.accent);
+            nuts = 0.24;
+            break;
+          case "dome":
+            m.add(ball(0.355 * K, 0.36, 1, 1), w.m, [f, 0, 0]);
+            nuts = 0;
+            break;
+          case "lit":
+            disc(0.355, 0.04, -0.005, w.m);
+            rl.add(new THREE.TorusGeometry(0.27 * K, 0.016, 8, 36), lampHues[0], [f + out * 0.022, 0, 0], [0, Math.PI / 2, 0]);
+            disc(0.14, 0.12, 0.05, w.hi, m, 0.1);
+            break;
+          default:
+            disc(0.355, 0.04, -0.005, w.hi);
+            m.add(new THREE.TorusGeometry(0.29 * K, 0.012, 8, 32), w.hi, [f + out * 0.016, 0, 0], [0, Math.PI / 2, 0]);
+            disc(0.17, 0.13, 0.05, w.m, m, 0.12);
+        }
+        if (nuts) ringAt(8, nuts + 0.0, 0.2, (y, zz) => (hub === "caps" ? h.b === shiny ? rs : rg : rs).cyl(out > 0 ? 0.002 : 0.018, out > 0 ? 0.018 : 0.002, hub === "caps" ? 0.11 : 0.035, 8, hub === "caps" ? h.hi : 0xc9cfd6, [f + out * (hub === "caps" ? 0.06 : 0.03), y, zz], [0, 0, -Math.PI / 2]));
+        const hx = f + out * 0.11;
+        const hb = h.b === shiny ? rs : rg;
+        const point = (r: number, l: number, dx: number, c: number) => hb.cyl(out > 0 ? 0.004 : r, out > 0 ? r : 0.004, l, 16, c, [hx + out * (dx + l / 2), 0, 0], [0, 0, -Math.PI / 2]);
+        if (hub === "cone") point(0.11, 0.13, -0.02, h.m);
+        else if (hub === "spike") {
+          point(0.1, 0.24, -0.02, h.m);
+          hb.add(new THREE.TorusGeometry(0.1, 0.014, 8, 24), h.accent, [hx - out * 0.01, 0, 0], [0, Math.PI / 2, 0]);
+        } else if (hub === "bar") {
+          hb.rbox(0.03, 0.06, 0.44 * K, 0.014, h.hi, [hx + out * 0.03, 0, 0]);
+          for (const q of [-1, 1]) hb.add(ball(0.04), h.accent, [hx + out * 0.03, q * 0.05, q * 0.22 * K]);
+        } else if (hub === "led") rl.add(new THREE.TorusGeometry(0.15 * K, 0.014, 8, 30), hexNum(h.accent === CH ? "#ffcf80" : "#8ac8ff"), [hx - out * 0.03, 0, 0], [0, Math.PI / 2, 0]);
+      }
+      const ax = new THREE.Group();
+      ax.position.set(0, T, z);
+      for (const [b, mt] of [
+        [rb, vertexMat],
+        [rs, chromeMat],
+        [rg, glossMat],
+      ] as const) if (!b.empty) ax.add(new THREE.Mesh(b.build(), mt));
+      if (!rl.empty) {
+        const mesh = new THREE.Mesh(rl.build(), glossMat);
+        mesh.userData.strip = true;
+        ax.add(mesh);
+      }
+      ax.userData.radius = T;
+      u.group.add(ax);
+      axles.push(ax);
+      // mudguard over the wheel, and the light that shines on it
+      use(u, null);
+      if (i > 0) {
+        const fd = metal("fender");
+        const fk = key("fender");
+        const fw = 0.66;
+        for (const s of [-1, 1]) {
+          const fx = s * (box.w / 2 - fw / 2 - 0.01);
+          if (fk === "none" || fk === "half") body.add(arch(T + 0.07, T + 0.1, 0.15, Math.PI - 0.15, fw - 0.04), DARK, [fx, T, z]);
+          if (fk === "round" || fk === "lamps") {
+            fd.b.add(arch(T + 0.07, T + 0.1, 0.1, Math.PI - 0.1, fw), fd.m, [fx, T, z]);
+            fd.b.add(arch(T + 0.055, T + 0.115, 0.1, Math.PI - 0.1, 0.05), fd.accent, [s * (box.w / 2 - 0.01), T, z]);
+          }
+          if (fk === "half") fd.b.add(arch(T + 0.1, T + 0.125, -0.15, 1.5, fw), fd.m, [fx, T, z], [0, 0, 0]);
+          if (fk === "full") {
+            fd.b.add(arch(T + 0.07, T + 0.1, 0.1, Math.PI - 0.1, fw), fd.m, [fx, T, z]);
+            fd.b.rbox(0.03, 0.2, Math.min(1.32, T * 2 + 0.3), 0.012, fd.hi, [s * (box.w / 2 - 0.0), T * 2 + 0.17, z]);
+          }
+          if (fk === "lamps") for (let a = 0.35; a < Math.PI - 0.2; a += 0.35) spot(s * (box.w / 2 + 0.02), T + Math.sin(a) * (T + 0.15), z + Math.cos(a) * (T + 0.15), "x", 0.05);
+        }
+      }
+      if (key("marker") !== "none") {
+        const mc = hexNum(col("marker").hex);
+        for (const s of [-1, 1]) strip.rbox(0.05, 0.05, 0.2, 0.02, mc, [s * (box.w / 2 - 0.02), Math.min(box.y0 - 0.06, T * 2 + 0.24), z]);
+      }
+    }
+    tyreGeo.dispose();
+  }
+
+
+  const andonC = col("andon");
+  const signMats: THREE.MeshBasicMaterial[] = [];
+  const signOf = (text: string, c: Colour) => {
+    const t = cached(`andon-${text}-${c.id}`, () => canvasTexture(128, 26, (g) => drawAndon(g, text, c), 6));
+    const m = keep(basic({ map: t }));
+    signMats.push(m);
+    return m;
+  };
+  const andon = signOf(ANDON_TEXT[key("andon")] ?? "東海道 丸", andonC);
+
+  // --- front bumper ---
+  use(front, "bumper");
   {
     const m = metal("fbumper");
     switch (key("fbumper")) {
@@ -2317,7 +864,7 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
         for (const x of [-1.25, 1.25]) m.b.cyl(0.04, 0.04, 0.45, 6, m.m, [x, 0.8, -5.92], AZ);
         for (const x of [-0.85, 0.85]) {
           m.b.cyl(0.13, 0.13, 0.12, 12, m.hi, [x, 1.56, -6.12], AZ);
-          bright.cyl(0.1, 0.1, 0.06, 12, 0xfff4cf, [x, 1.56, -6.2], AZ);
+          head.cyl(0.1, 0.1, 0.06, 12, 0xfff4cf, [x, 1.56, -6.2], AZ);
         }
         row(-1.0, 1.0, 0.25, 0.75, -6.19, "z", 0.06);
         break;
@@ -2326,6 +873,35 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
         m.b.rbox(3.0, 0.06, 0.9, 0.02, m.hi, [0, 0.62, -5.85]);
         row(-1.2, 1.2, 0.3, 0.92, -5.96, "z", 0.07);
         break;
+      case "tall":
+        plate.tile(Tile.Brushed).rbox(2.95, 1.05, 0.42, 0.06, m.m, [0, 0.98, -5.74]);
+        m.b.rbox(3.0, 0.07, 0.48, 0.03, m.accent, [0, 1.5, -5.74]);
+        m.b.rbox(3.0, 0.07, 0.48, 0.03, m.accent, [0, 0.46, -5.74]);
+        row(-1.3, 1.3, 0.2, 0.66, -5.97, "z", 0.055);
+        row(-1.3, 1.3, 0.2, 1.3, -5.97, "z", 0.055);
+        break;
+      case "mikado": {
+        const p = bothSides([[0, 1.02], [0.8, 1.04], [1.35, 1.24], [1.72, 1.62], [1.62, 1.12], [1.4, 0.78], [0.9, 0.58], [0, 0.52]]);
+        m.b.add(slab(p, 0.5, 0.05), m.m, [0, 0, -5.8]);
+        m.b.add(slab(p.map(([x, y]): P2 => [x * 0.86, 0.66 + (y - 0.52) * 0.55]), 0.1, 0.03), m.hi, [0, 0, -6.1]);
+        led(1.7, 0.03, 0.03, 0, 0.5, -6.0);
+        for (const s of [-1, 1]) led(0.62, 0.03, 0.03, s * 1.13, 0.62, -6.0, [0, 0, s * 0.42]);
+        row(-1.05, 1.05, 0.21, 0.9, -6.17, "z", 0.055);
+        break;
+      }
+      case "stepped":
+        for (let k = 0; k < 5; k++) {
+          m.b.rbox(2.72 + k * 0.08, 0.14, 0.42 + k * 0.13, 0.035, k % 2 ? m.hi : m.m, [0, 1.34 - k * 0.2, -5.66 - k * 0.065]);
+          led(2.55 + k * 0.08, 0.022, 0.02, 0, 1.25 - k * 0.2, -5.86 - k * 0.125);
+        }
+        break;
+      case "aero": {
+        (m.b === shiny ? gloss : m.b).rbox(2.72, 0.86, 0.6, 0.22, m.m, [0, 0.86, -5.62]);
+        body.rbox(1.9, 0.26, 0.1, 0.05, 0x0f1012, [0, 0.68, -5.9]);
+        for (const s of [-1, 1]) body.rbox(0.36, 0.2, 0.06, 0.05, 0x0f1012, [s * 1.12, 0.72, -5.91]);
+        m.b.rbox(2.4, 0.03, 0.05, 0.012, CH, [0, 1.12, -5.92]);
+        break;
+      }
       default:
         m.b.rbox(2.8, 0.55, 0.5, 0.16, m.m, [0, 0.86, -5.7]);
         m.b.rbox(2.9, 0.12, 0.56, 0.05, m.hi, [0, 1.17, -5.7]);
@@ -2342,33 +918,275 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
     }
   }
 
-  // ------------------------------------------------------------------------
-  // grille and headlights (over the painted cab face)
-  // ------------------------------------------------------------------------
+  // --- grille and emblem ---
+  use(front, "grille");
   {
     const m = metal("grille");
-    const design = key("grille");
-    const big = design === "emblem";
-    const gw = big ? 1.5 : 1.42;
-    const gh = big ? 0.62 : 0.52;
-    m.b.rbox(gw + 0.1, gh + 0.1, 0.07, 0.03, m.m, [0, 1.835, -5.575]);
-    const gTex = cachedTex(`grille-${design}-${col("grille").id}`, 96, 36, (g) => drawGrille(g, design, col("grille").hex));
-    const gMat = lambert({ map: gTex, flatShading: false });
-    own.push(gMat);
-    group.add(plane(gw, gh, gMat, 0, 1.835, -5.615, Math.PI));
-    if (design === "lamps") row(-0.6, 0.6, 0.15, 1.835, -5.63, "z", 0.045);
-    const lens = col("headlights");
-    const hTex = cachedTex(`head-${key("headlights")}-${lens.id}`, 32, 44, (g) => drawHeadlight(g, key("headlights"), lens.hex));
-    const hMat = lambert({ map: hTex, flatShading: false, transparent: true, alphaTest: 0.5 });
-    own.push(hMat);
-    // seen from the front the truck's left (-x) is on the right of the picture
-    group.add(plane(0.34, 0.46, hMat, 0.944, 1.86, -5.558, Math.PI));
-    group.add(plane(0.34, 0.46, hMat, -0.944, 1.86, -5.558, Math.PI, true));
+    const d = key("grille");
+    const w = 1.42;
+    const h = 0.56;
+    const y0 = 1.835;
+    const z = -5.6;
+    // dark opening behind a bevelled frame
+    body.rbox(w, h, 0.05, 0.02, 0x0a0a0c, [0, y0, -5.575]);
+    const bar = (x: number, y: number, bw: number, bh: number, hi = true, dz = 0, rot?: V3) => m.b.rbox(bw, bh, 0.05, 0.014, hi ? m.hi : m.m, [x, y, z - 0.02 - dz], rot);
+    for (const s of [-1, 1]) {
+      bar(0, y0 + s * (h / 2), w + 0.12, 0.055, true, 0.015);
+      bar(s * (w / 2 + 0.03), y0, 0.055, h + 0.06, true, 0.015);
+    }
+    const slats = (n: number, th = 0.035) => {
+      for (let k = 1; k < n; k++) bar(0, y0 - h / 2 + (h * k) / n, w, th, k % 2 === 0, 0, [0.35, 0, 0]);
+    };
+    switch (d) {
+      case "honeycomb": {
+        const hex = new THREE.TorusGeometry(0.052, 0.008, 4, 6);
+        for (let r = 0; r < 6; r++) for (let k = 0; k < 15; k++) m.b.add(hex, m.hi, [-0.66 + k * 0.092 + (r % 2) * 0.046, y0 - 0.21 + r * 0.082, z - 0.01], [0, 0, Math.PI / 6]);
+        break;
+      }
+      case "vertical":
+        for (let x = -0.62; x <= 0.63; x += 0.112) bar(x, y0, 0.045, h, true, 0.01);
+        break;
+      case "mesh":
+        for (let k = -9; k <= 9; k++) for (const s of [-1, 1]) {
+          const x = k * 0.1;
+          if (Math.abs(x) < w / 2 - 0.18) bar(x, y0, 0.014, h * 1.3, s > 0, s * 0.004, [0, 0, s * 0.72]);
+        }
+        break;
+      case "lamps":
+        slats(6);
+        row(-0.6, 0.6, 0.15, y0, z - 0.05, "z", 0.045);
+        break;
+      case "twin":
+        slats(8, 0.024);
+        bar(0, y0, w, 0.11, true, 0.02);
+        break;
+      case "bars3":
+        for (const k of [-1, 0, 1]) bar(0, y0 + k * 0.17, w - 0.04, 0.1, true, 0.02);
+        break;
+      case "chrys":
+        slats(9, 0.02);
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2;
+          m.b.add(ball(0.12, 1, 0.3, 0.16), k % 2 ? m.accent : m.hi, [Math.cos(a) * 0.14, y0 + Math.sin(a) * 0.14, z - 0.055], [0, 0, a]);
+        }
+        m.b.add(ball(0.06, 1, 1, 0.5), m.accent, [0, y0, z - 0.08]);
+        break;
+      case "tusk":
+        for (let k = -6; k <= 6; k++) {
+          const l = h * (1.0 - Math.abs(k) * 0.02);
+          m.b.cyl(0.036, 0.004, l + 0.16, 8, k % 2 ? m.m : m.hi, [k * 0.108, y0 - 0.06, z - 0.05]);
+        }
+        break;
+      case "kanji":
+      case "emblem": {
+        slats(8, 0.024);
+        if (d === "emblem") {
+          for (let k = 0; k < 16; k++) {
+            const a = (k / 16) * Math.PI * 2;
+            m.b.cyl(0.004, 0.032, 0.17, 6, m.accent, [Math.cos(a) * 0.27, y0 + Math.sin(a) * 0.27, z - 0.05], [0, 0, a - Math.PI / 2]);
+          }
+          m.b.add(ball(0.19, 1, 1, 0.28), GOLD, [0, y0, z - 0.05]);
+        } else {
+          m.b.rbox(0.98, 0.44, 0.04, 0.02, m.m, [0, y0, z - 0.03]);
+          const t = cached("grille-kanji", () => canvasTexture(98, 44, (g) => {
+            g.font = "900 36px 'Noto Sans JP', sans-serif";
+            g.textAlign = "center";
+            g.textBaseline = "middle";
+            g.lineWidth = 3;
+            g.strokeStyle = "#5a0a10";
+            g.strokeText("一番", 49, 24);
+            g.fillStyle = "#f0c23a";
+            g.fillText("一番", 49, 24);
+          }));
+          U.panel(0.98, 0.44, keep(new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.4, metalness: 0.7, roughness: 0.25 })), 0, y0, z - 0.056, Math.PI);
+        }
+        break;
+      }
+      case "dots":
+        m.b.rbox(w, h, 0.03, 0.01, m.m, [0, y0, z - 0.01]);
+        for (let r = 0; r < 5; r++) for (let k = 0; k < 13; k++) body.cyl(0.03, 0.03, 0.012, 8, 0x09090b, [-0.62 + k * 0.103, y0 - 0.2 + r * 0.1, z - 0.028], AZ);
+        break;
+      default:
+        slats(6);
+    }
+    // emblem in front of the grille
+    const cr = metal("crest");
+    const e = key("crest");
+    const ez = z - 0.09;
+    const ey = y0 + (nose ? 0.1 : 0.02);
+    const petal = (n: number, r: number, l: number, wd: number, c: number) => {
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2 + Math.PI / 2;
+        cr.b.add(ball(l, 1, wd, 0.22), c, [Math.cos(a) * r, ey + Math.sin(a) * r, ez], [0, 0, a]);
+      }
+    };
+    if (e !== "none") {
+      cr.b.add(new THREE.TorusGeometry(0.21, 0.018, 8, 36), cr.hi, [0, ey, ez + 0.01]);
+      body.cyl(0.2, 0.2, 0.015, 20, e === "tsuru" || e === "tomoe" ? 0x9a0f18 : 0x15161a, [0, ey, ez + 0.02], AZ);
+    }
+    if (e === "sakura") petal(5, 0.1, 0.085, 0.62, cr.m);
+    if (e === "kiku") petal(16, 0.115, 0.07, 0.28, cr.m);
+    if (e === "sakura" || e === "kiku") cr.b.add(ball(0.035, 1, 1, 0.6), cr.accent, [0, ey, ez - 0.02]);
+    if (e === "sun" || e === "star") {
+      const n = e === "sun" ? 24 : 10;
+      cr.b.add(slab(Array.from({ length: n }, (_, k): P2 => { const a = (k / n) * Math.PI * 2 + Math.PI / 2; const r = k % 2 ? (e === "sun" ? 0.12 : 0.075) : 0.18; return [Math.cos(a) * r, Math.sin(a) * r]; }), 0.05), cr.m, [0, ey, ez]);
+    }
+    if (e === "fuji") {
+      cr.b.add(slab([[-0.17, -0.1], [-0.05, 0.1], [0.05, 0.1], [0.17, -0.1]], 0.04), hexNum("#2a4a9a"), [0, ey, ez]);
+      cr.b.add(slab([[-0.075, 0.055], [-0.045, 0.11], [0.045, 0.11], [0.075, 0.055], [0.03, 0.03], [0, 0.06], [-0.03, 0.03]], 0.06), 0xffffff, [0, ey, ez]);
+    }
+    if (e === "tomoe") for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2;
+      cr.b.add(ball(0.06, 1, 1, 0.35), cr.m, [Math.cos(a) * 0.085, ey + Math.sin(a) * 0.085, ez]);
+      cr.b.add(new THREE.TorusGeometry(0.11, 0.022, 6, 14, 1.5), cr.m, [0, ey, ez], [0, 0, a + 0.4]);
+    }
+    if (e === "tsuru") {
+      cr.b.add(slab(bothSides([[0, 0.02], [0.08, 0.05], [0.16, 0.12], [0.17, 0.02], [0.13, -0.08], [0.05, -0.15], [0, -0.17]]), 0.04), 0xf6f4ee, [0, ey, ez]);
+      cr.b.add(slab([[-0.02, 0], [0.02, 0], [0.03, 0.15], [-0.05, 0.13]], 0.05), cr.m, [0, ey, ez - 0.01]);
+    }
+    if (e === "oni") {
+      cr.b.add(ball(0.13, 1, 1.05, 0.5), cr.m, [0, ey, ez]);
+      for (const s of [-1, 1]) {
+        cr.b.cyl(0.004, 0.035, 0.18, 8, cr.accent, [s * 0.1, ey + 0.17, ez - 0.02], [0, 0, s * -0.4]);
+        body.add(ball(0.028, 1.3, 0.8, 0.6), 0x120404, [s * 0.05, ey + 0.025, ez - 0.062], [0, 0, s * 0.35]);
+        cr.b.cyl(0.013, 0.002, 0.06, 6, 0xffffff, [s * 0.045, ey - 0.085, ez - 0.055]);
+      }
+      body.box(0.12, 0.02, 0.02, 0x120404, [0, ey - 0.06, ez - 0.055]);
+    }
   }
 
-  // ------------------------------------------------------------------------
-  // sun visor
-  // ------------------------------------------------------------------------
+  // --- headlights ---
+  use(front, "head");
+  {
+    const lens = hexNum(col("headlights").hex);
+    const d = key("headlights");
+    const y0 = 1.86;
+    const z = -5.58;
+    for (const s of [-1, 1]) {
+      const x0 = s * 0.944;
+      /** a round projector: chrome ring, dark bowl, lit lens */
+      const eye = (x: number, y: number, r: number, ring = true) => {
+        if (ring) shiny.add(new THREE.TorusGeometry(r, r * 0.14, 8, 28), CH, [x0 + s * x, y0 + y, z - 0.045]);
+        shiny.cyl(r, r * 0.6, 0.06, 16, 0x9aa0a6, [x0 + s * x, y0 + y, z - 0.015], AZ);
+        head.add(ball(r * 0.88, 1, 1, 0.3), lens, [x0 + s * x, y0 + y, z - 0.03]);
+      };
+      const pane = (x: number, y: number, w: number, h: number, rot = 0) => {
+        shiny.rbox(w + 0.03, h + 0.03, 0.05, 0.02, CH, [x0 + s * x, y0 + y, z - 0.02], [0, 0, s * rot]);
+        body.rbox(w, h, 0.05, 0.02, 0x22252a, [x0 + s * x, y0 + y, z - 0.026], [0, 0, s * rot]);
+        head.rbox(w * 0.78, h * 0.72, 0.05, 0.03, lens, [x0 + s * x, y0 + y, z - 0.033], [0, 0, s * rot]);
+      };
+      const bezel = (w: number, h: number, dark = true) => (dark ? body : shiny).rbox(w, h, 0.07, 0.05, dark ? 0x141518 : C, [x0, y0, z + 0.015]);
+      switch (d) {
+        case "round4":
+          bezel(0.4, 0.24, false);
+          eye(-0.1, 0, 0.085);
+          eye(0.1, 0, 0.085);
+          break;
+        case "rect":
+          bezel(0.42, 0.26);
+          pane(0, 0, 0.36, 0.19);
+          break;
+        case "tiger":
+          bezel(0.42, 0.26);
+          pane(0, 0.01, 0.36, 0.12, 0.32);
+          break;
+        case "biground":
+          bezel(0.4, 0.4, false);
+          eye(0, 0, 0.16);
+          break;
+        case "six":
+          bezel(0.42, 0.32, false);
+          for (const y of [-0.07, 0.07]) for (const x of [-0.13, 0, 0.13]) eye(x, y, 0.055);
+          break;
+        case "oval":
+          bezel(0.42, 0.24, false);
+          head.add(ball(0.17, 1, 0.52, 0.3), lens, [x0, y0, z - 0.03]);
+          break;
+        case "led":
+          bezel(0.42, 0.26);
+          for (const x of [-0.13, -0.04, 0.05, 0.14]) head.rbox(0.07, 0.06, 0.04, 0.012, lens, [x0 + s * x, y0 + 0.03, z - 0.03]);
+          head.rbox(0.38, 0.02, 0.04, 0.008, 0xffffff, [x0, y0 - 0.08, z - 0.03]);
+          break;
+        case "quadled":
+          bezel(0.42, 0.32);
+          for (const y of [-0.075, 0.075]) for (const x of [-0.1, 0.1]) {
+            eye(x, y, 0.05, false);
+            head.add(new THREE.TorusGeometry(0.064, 0.008, 6, 24), 0xffffff, [x0 + s * x, y0 + y, z - 0.03]);
+          }
+          break;
+        case "stack":
+          bezel(0.26, 0.46, false);
+          eye(0, 0.11, 0.09);
+          eye(0, -0.11, 0.09);
+          break;
+        default:
+          bezel(0.42, 0.24);
+          pane(-0.1, 0, 0.16, 0.16);
+          pane(0.1, 0, 0.16, 0.16);
+          if (d === "guard") for (const y of [-0.06, 0, 0.06]) shiny.cyl(0.009, 0.009, 0.42, 8, CH, [x0, y0 + y, z - 0.08], AX);
+      }
+      // amber indicator beside it
+      strip.rbox(0.07, 0.17, 0.05, 0.02, 0xff7a08, [x0 + s * 0.24, y0, z + 0.03], [0, s * -0.5, 0]);
+    }
+  }
+
+  // --- fog lamps and corner poles ---
+  use(front, "bumper");
+  {
+    const lens = hexNum(col("fog").hex);
+    const d = key("fog");
+    const y = 0.42;
+    const z = -6.28;
+    const lamp = (x: number, r: number, cross = false) => {
+      shiny.cyl(r * 1.12, r * 0.7, 0.12, 16, CH, [x, y, z + 0.05], AZ);
+      shiny.cyl(0.02, 0.02, 0.2, 8, C, [x, y + r, z + 0.08]);
+      head.add(ball(r, 1, 1, 0.3), lens, [x, y, z - 0.005]);
+      if (cross) for (const a of [-1, 1]) body.box(r * 2, 0.02, 0.012, 0x0c0c0e, [x, y, z - r * 0.3 - 0.01], [0, 0, a * 0.78]);
+    };
+    // brackets carrying the lamps from the chassis
+    if (d !== "none") for (const x of [-0.6, 0.6]) body.box(0.06, 0.05, 0.95, 0x17181b, [x, y - 0.03, z + 0.56]);
+    if (d === "pair") for (const x of [-0.72, 0.72]) lamp(x, 0.11);
+    if (d === "four") for (const x of [-0.8, -0.5, 0.5, 0.8]) lamp(x, 0.1);
+    if (d === "six") for (const x of [-0.95, -0.57, -0.19, 0.19, 0.57, 0.95]) lamp(x, 0.11);
+    if (d === "marchal") for (const x of [-0.7, 0.7]) lamp(x, 0.15, true);
+    if (d === "square") for (const x of [-0.72, 0.72]) {
+      shiny.rbox(0.32, 0.17, 0.1, 0.03, CH, [x, y, z + 0.05]);
+      head.rbox(0.27, 0.12, 0.04, 0.02, lens, [x, y, z]);
+    }
+    if (d === "bar") {
+      body.rbox(1.5, 0.1, 0.08, 0.02, 0x101114, [0, y, z + 0.05]);
+      for (let x = -0.7; x <= 0.71; x += 0.07) head.rbox(0.05, 0.06, 0.03, 0.01, lens, [x, y, z]);
+    }
+    const p = metal("poles");
+    const k = key("poles");
+    const pole = (x: number, h: number, zz = -5.75, y0 = 1.25) => {
+      p.b.cyl(0.012, 0.018, h, 8, p.m, [x, y0 + h / 2, zz]);
+      return y0 + h;
+    };
+    if (k === "corner" || k === "pair") for (const x of k === "pair" ? [-1.3, 1.3] : [-1.3]) {
+      const t = pole(x, 1.05);
+      strip.add(ball(0.045, 1, 1.4, 1), 0x20e070, [x, t + 0.04, -5.75]);
+    }
+    if (k === "flags") for (const x of [-1.32, 1.32]) {
+      const t = pole(x, 1.5);
+      for (const [q, c] of [[0, 0xc8202a], [1, 0xf4f3ee], [2, 0x1f4fa8]] as const) gloss.box(0.02, 0.2, 0.36, c, [x, t - 0.12 - q * 0.22, -5.55]);
+    }
+    if (k === "feather") for (const x of [-1.32, 1.32]) {
+      const t = pole(x, 1.35);
+      p.b.add(ball(0.06), p.accent, [x, t, -5.75]);
+      for (let a = 0; a < 12; a++) gloss.box(0.02, 0.42, 0.02, a % 2 ? GOLD : 0xc8202a, [x + Math.cos((a / 12) * 6.283) * 0.07, t - 0.24, -5.75 + Math.sin((a / 12) * 6.283) * 0.07], [Math.sin((a / 12) * 6.283) * -0.2, 0, Math.cos((a / 12) * 6.283) * 0.2]);
+    }
+    if (k === "antenna") {
+      use(front, "roof");
+      for (const x of [-1.05, 1.05]) {
+        p.b.cyl(0.006, 0.014, 2.3, 8, p.m, [x, 4.8, -3.75], [-0.18, 0, x > 0 ? -0.08 : 0.08]);
+        p.b.cyl(0.035, 0.035, 0.2, 10, p.accent, [x, 3.95, -3.6]);
+      }
+    }
+  }
+
+  // --- sun visor ---
+  use(front, "visor");
   {
     const m = metal("visor");
     switch (key("visor")) {
@@ -2403,6 +1221,22 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
         break;
       case "none":
         break;
+      case "comb":
+        m.b.rbox(2.72, 0.12, 0.85, 0.05, m.m, [0, 3.78, -5.42], [0.28, 0, 0]);
+        for (let x = -1.32; x <= 1.33; x += 0.12) m.b.rbox(0.025, 0.3, 0.5, 0.01, m.hi, [x, 3.72, -5.62], [0.28, 0, 0]);
+        row(-1.2, 1.2, 0.24, 3.92, -5.84, "z", 0.055);
+        break;
+      case "lantern":
+        m.b.rbox(2.72, 0.14, 0.85, 0.06, m.m, [0, 3.76, -5.42], [0.3, 0, 0]);
+        for (let x = -1.2; x <= 1.21; x += 0.3) {
+          strip.add(ball(0.085, 1, 1.2, 1), 0xd82a16, [x, 3.52, -5.86]);
+          body.cyl(0.045, 0.045, 0.03, 10, 0x111111, [x, 3.63, -5.86]);
+        }
+        break;
+      case "aero":
+        gloss.rbox(2.6, 0.1, 0.62, 0.05, 0x121316, [0, 3.62, -5.55], [0.42, 0, 0]);
+        shiny.rbox(2.56, 0.02, 0.03, 0.01, m.m, [0, 3.53, -5.84]);
+        break;
       default:
         m.b.rbox(2.7, 0.18, 0.8, 0.07, m.m, [0, 3.72, -5.4], [0.32, 0, 0]);
         row(-1.15, 1.15, 0.23, 3.83, -5.78, "z", 0.07);
@@ -2410,19 +1244,14 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
     }
   }
 
-  // ------------------------------------------------------------------------
-  // cab roof
-  // ------------------------------------------------------------------------
-  const andonC = col("andon");
-  const andonTex = cachedTex(`andon-${key("andon")}-${andonC.id}`, 128, 26, (g) => drawAndon(g, ANDON_TEXT[key("andon")] ?? "東海道 丸", andonC));
-  const andon = basic({ map: andonTex });
-  own.push(andon);
+  // --- cab roof ---
+  use(front, "roof");
   {
     const m = metal("roof");
     const design = key("roof");
     m.b.rbox(2.36, 0.5, 0.9, 0.1, m.m, [0, 3.98, -4.75]);
     m.b.rbox(2.5, 0.08, 1.0, 0.03, m.hi, [0, 4.25, -4.75]);
-    group.add(plane(2.2, 0.42, andon, 0, 3.98, -5.21, Math.PI));
+    front.panel(2.2, 0.42, andon, 0, 3.98, -5.212, Math.PI);
     row(-1.1, 1.1, 0.22, 4.31, -5.22, "z", 0.06);
     if (design === "crown") {
       m.b.rbox(2.6, 1.0, 0.36, 0.1, m.m, [0, 4.72, -5.02]);
@@ -2444,7 +1273,7 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
     } else if (design === "double") {
       m.b.rbox(2.3, 0.5, 0.55, 0.08, m.m, [0, 4.56, -4.9]);
       m.b.rbox(2.42, 0.07, 0.6, 0.03, m.hi, [0, 4.84, -4.9]);
-      group.add(plane(2.1, 0.4, andon, 0, 4.56, -5.185, Math.PI));
+      front.panel(2.1, 0.4, andon, 0, 4.56, -5.187, Math.PI);
       row(-1.05, 1.05, 0.21, 4.88, -5.2, "z", 0.06);
     } else if (design === "star") {
       m.b.rbox(0.12, 0.5, 0.12, 0.03, m.m, [0, 4.55, -4.9]);
@@ -2483,14 +1312,49 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
       m.b.rbox(2.4, 0.32, 0.3, 0.08, m.m, [0, 4.46, -4.85]);
       for (const x of [-0.9, -0.3, 0.3, 0.9]) {
         m.b.cyl(0.16, 0.16, 0.1, 14, m.hi, [x, 4.46, -5.02], AZ);
-        bright.cyl(0.12, 0.12, 0.1, 14, 0xfff4cf, [x, 4.46, -5.06], AZ);
+        head.cyl(0.12, 0.12, 0.1, 14, 0xfff4cf, [x, 4.46, -5.06], AZ);
       }
+    } else if (design === "shachi") {
+      m.b.rbox(2.5, 0.16, 0.5, 0.05, m.m, [0, 4.33, -4.8]);
+      for (const s of [-1, 1]) {
+        // tiger-fish: head down on the ridge, body arching up to a fanned tail
+        const path = new THREE.CatmullRomCurve3([[0.72, 4.5], [0.98, 4.62], [1.06, 4.92], [0.9, 5.22], [0.86, 5.5]].map(([x, y]) => new THREE.Vector3(s * x, y, -4.85)));
+        for (let k = 0; k <= 16; k++) {
+          const t = k / 16;
+          const p = path.getPoint(t);
+          m.b.add(ball(0.17 * (1 - t * 0.72), 1, 1, 0.8), k % 2 ? m.hi : GOLD, [p.x, p.y, p.z]);
+        }
+        for (const a of [-0.7, -0.25, 0.2, 0.65]) m.b.add(slab([[0, 0], [0.08, 0.16], [0.03, 0.42], [-0.06, 0.16]], 0.04, 0.01), GOLD, [s * 0.86, 5.46, -4.85], [0, 0, a]);
+        for (let k = 0; k < 5; k++) m.b.cyl(0.003, 0.035, 0.2, 6, m.hi, [s * (1.16 + Math.sin(k * 0.8) * 0.04), 4.62 + k * 0.17, -4.85], [0, 0, s * -1.1]);
+        body.add(ball(0.03), 0x101010, [s * 0.66, 4.58, -4.97]);
+      }
+      row(-1.1, 1.1, 0.22, 4.33, -5.07, "z", 0.05);
+    } else if (design === "wingcrown") {
+      for (const s of [-1, 1]) for (const g of wing(8, 1.25, 0.12, 1.35)) {
+        if (s < 0) g.rotateY(Math.PI).translate(0, 0, 0);
+        m.b.add(g, s < 0 ? m.m : m.m, [s * 0.35, 4.35, -4.9]);
+      }
+      m.b.add(ball(0.24, 1, 1, 0.5), m.accent, [0, 4.55, -4.98]);
+      for (const s of [-1, 1]) for (let k = 0; k < 6; k++) spot(s * (0.7 + Math.cos(0.12 + k * 0.24) * 0.62), 4.4 + Math.sin(0.12 + k * 0.24) * 0.9, -4.98, "z", 0.05);
+    } else if (design === "beacons") {
+      for (const x of [-0.95, 0.95]) {
+        m.b.cyl(0.13, 0.15, 0.08, 14, m.hi, [x, 4.33, -4.75]);
+        strip.cyl(0.1, 0.11, 0.2, 14, 0xff8a10, [x, 4.47, -4.75]);
+        strip.add(ball(0.1, 1, 0.5, 1), 0xff8a10, [x, 4.57, -4.75]);
+      }
+    } else if (design === "fan") {
+      const n = 11;
+      for (let k = 0; k < n; k++) {
+        const a = Math.PI * (0.1 + (0.8 * k) / (n - 1));
+        m.b.add(slab([[-0.03, 0.1], [-0.15, 1.08], [0, 1.16], [0.15, 1.08], [0.03, 0.1]], 0.05, 0.012), k % 2 ? m.accent : m.m, [0, 4.25, -4.92 - (k % 2) * 0.03], [0, 0, a - Math.PI / 2]);
+        spot(Math.cos(a) * 1.13, 4.25 + Math.sin(a) * 1.13, -5.0, "z", 0.055);
+      }
+      m.b.add(ball(0.13, 1, 1, 0.6), m.hi, [0, 4.34, -5.0]);
     }
   }
 
-  // ------------------------------------------------------------------------
-  // fender mirrors
-  // ------------------------------------------------------------------------
+  // --- mirrors ---
+  use(front, "mirror");
   {
     const m = metal("mirrors");
     const design = key("mirrors");
@@ -2502,7 +1366,20 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
         m.b.cyl(0.24, 0.24, 0.04, 14, m.hi, [x * 1.05, 2.6, -6.34], AZ);
         continue;
       }
-      m.b.cyl(0.025, 0.025, 1.0, 6, m.m, [x, 2.0, -5.6], [0.62, 0, 0]);
+      if (design === "modern") {
+        m.b.rbox(0.24, 0.62, 0.16, 0.07, m.m, [x * 1.06, 2.75, -5.62]);
+        for (const y of [2.5, 3.0]) body.cyl(0.02, 0.02, 0.26, 8, 0x111214, [x * 0.97, y, -5.52], AX);
+        front.panel(0.18, 0.5, mirrorMat, x * 1.06, 2.75, -5.535);
+        strip.rbox(0.03, 0.03, 0.12, 0.01, 0xff7a08, [x * 1.15, 2.6, -5.66]);
+        continue;
+      }
+      m.b.cyl(0.018, 0.018, 1.0, 8, m.m, [x, 2.0, -5.6], [0.62, 0, 0]);
+      if (design === "round") {
+        m.b.add(ball(0.17, 1, 1, 0.5), m.hi, [x, 2.5, -5.92]);
+        front.panel(0.24, 0.24, mirrorMat, x, 2.5, -5.83);
+        continue;
+      }
+      front.panel(design === "big" ? 0.24 : 0.15, design === "big" ? 0.56 : 0.3, mirrorMat, x, design === "big" ? 2.55 : design === "double" ? 2.5 : 2.45, design === "big" ? -5.862 : design === "double" ? -5.867 : -5.847);
       if (design === "big") {
         body.rbox(0.26, 0.6, 0.08, 0.03, 0x1b1c1f, [x, 2.55, -5.94]);
         m.b.rbox(0.32, 0.66, 0.05, 0.03, m.hi, [x, 2.55, -5.89]);
@@ -2530,9 +1407,8 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
     }
   }
 
-  // ------------------------------------------------------------------------
-  // exhaust stacks
-  // ------------------------------------------------------------------------
+  // --- exhaust stacks ---
+  use(front, "stack");
   {
     const m = metal("stacks");
     const design = key("stacks");
@@ -2569,7 +1445,24 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
           m.b.cyl(0.2, 0.2, 3.6, 12, m.m, [x, 2.95, -3.12]);
           m.b.cyl(0.28, 0.2, 0.36, 12, m.accent, [x, 4.92, -3.12]);
           break;
-        default:
+          case "chop":
+          m.b.cyl(0.13, 0.13, 3.7, 14, m.m, [x, 3.0, -3.12]);
+          m.b.add(new THREE.CylinderGeometry(0.135, 0.135, 0.4, 20, 1, true), m.accent, [x, 4.98, -3.12]);
+          body.add(new THREE.CircleGeometry(0.14, 20).scale(1, 1.4, 1), 0x0a0a0a, [x, 5.12, -3.1], [-0.75, 0, 0]);
+          m.b.add(new THREE.TorusGeometry(0.14, 0.014, 6, 24).scale(1, 1.35, 1), m.hi, [x, 5.12, -3.1], [-0.75, 0, 0]);
+          break;
+        case "cobra":
+          m.b.cyl(0.12, 0.12, 3.6, 14, m.m, [x, 2.95, -3.12]);
+          for (let k = 0; k < 5; k++) m.b.add(ball(0.12 + k * 0.022, 1, 0.8, 1), k === 4 ? m.accent : m.m, [x + Math.sign(x) * k * 0.055, 4.75 + k * 0.07 - k * k * 0.006, -3.12]);
+          m.b.cyl(x > 0 ? 0.12 : 0.24, x > 0 ? 0.24 : 0.12, 0.2, 18, m.accent, [x + Math.sign(x) * 0.3, 4.98, -3.12], [0, 0, Math.PI / 2 + (x > 0 ? 0 : 0)]);
+          break;
+        case "grate":
+          m.b.cyl(0.12, 0.12, 4.0, 14, m.m, [x, 3.15, -3.12]);
+          m.b.cyl(0.15, 0.12, 0.3, 14, m.accent, [x, 5.25, -3.12]);
+          plate.tile(Tile.Diamond).cyl(0.17, 0.17, 1.7, 14, m.m, [x, 3.7, -3.12]);
+          for (const y of [2.85, 4.55]) m.b.cyl(0.18, 0.18, 0.05, 14, m.accent, [x, y, -3.12]);
+          break;
+      default:
           m.b.cyl(0.12, 0.12, 3.7, 10, m.m, [x, 3.0, -3.12]);
           m.b.cyl(0.15, 0.12, 0.3, 10, m.accent, [x, 4.95, -3.12]);
           if (design === "quad") {
@@ -2581,9 +1474,44 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
     }
   }
 
-  // ------------------------------------------------------------------------
-  // side guards ("sode" bumpers) between the wheels
-  // ------------------------------------------------------------------------
+  // --- fuel tanks ---
+  use(front, "tank");
+  {
+    const m = metal("tank");
+    for (const x of [-0.98, 0.98]) {
+      switch (key("tank")) {
+        case "square":
+          m.b.rbox(0.52, 0.62, 1.15, 0.12, m.m, [x, 0.92, -1.7]);
+          break;
+        case "box":
+          plate.tile(Tile.Diamond).rbox(0.52, 0.62, 1.15, 0.02, m.m, [x, 0.92, -1.7]);
+          for (const z of [-2.0, -1.4]) m.b.rbox(0.03, 0.14, 0.09, 0.01, m.accent, [x + Math.sign(x) * 0.27, 1.05, z]);
+          break;
+        case "barrel": {
+          gloss.cyl(0.33, 0.33, 1.1, 18, 0xe8dcc0, [x, 0.92, -1.7], AZ);
+          for (const z of [-2.1, -1.95, -1.45, -1.3]) gloss.add(new THREE.TorusGeometry(0.335, 0.022, 6, 28), 0xb08a40, [x, 0.92, z]);
+          const t = cached("sake", () => canvasTexture(60, 40, (g) => {
+            g.fillStyle = "#efe6cf";
+            g.fillRect(0, 0, 60, 40);
+            g.fillStyle = "#b81a22";
+            g.font = "900 26px 'Noto Sans JP', sans-serif";
+            g.textAlign = "center";
+            g.textBaseline = "middle";
+            g.fillText("寿", 30, 21);
+          }));
+          U.panel(0.44, 0.34, keep(matte({ map: t })), x + Math.sign(x) * 0.345, 0.94, -1.7, Math.sign(x) * (Math.PI / 2));
+          break;
+        }
+        default:
+          m.b.cyl(0.32, 0.32, 1.1, 20, m.m, [x, 0.92, -1.7], AZ);
+          for (const s of [-1, 1]) m.b.add(ball(0.32, 1, 1, 0.2), m.hi, [x, 0.92, -1.7 + s * 0.55]);
+          for (const z of [-2.05, -1.35]) (key("tank") === "bands" ? m.b : body).add(new THREE.TorusGeometry(0.325, 0.02, 6, 28), key("tank") === "bands" ? m.accent : 0x26282c, [x, 0.92, z]);
+      }
+    }
+  }
+
+  // --- side skirts ---
+  use(back, "guard");
   {
     const m = metal("guard");
     for (const x of [-1.25, 1.25]) {
@@ -2613,7 +1541,29 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
           m.b.rbox(0.14, 0.2, 4.6, 0.05, m.m, [x, 1.28, -0.55]);
           m.b.rbox(0.14, 0.2, 4.6, 0.05, m.m, [x, 0.86, -0.55]);
           break;
-        default:
+          case "mirror":
+          m.b.rbox(0.05, 0.86, 4.6, 0.02, m.m, [x, 0.9, -0.55]);
+          m.b.rbox(0.09, 0.05, 4.62, 0.02, m.accent, [x, 1.33, -0.55]);
+          m.b.rbox(0.09, 0.05, 4.62, 0.02, m.accent, [x, 0.47, -0.55]);
+          break;
+        case "wave": {
+          const p: P2[] = [[-2.3, 1.36]];
+          p.push([2.3, 1.36]);
+          for (let q = 46; q >= -46; q -= 2) p.push([q / 20, 0.66 + Math.sin(q * 0.41) * 0.13]);
+          m.b.add(slab(p, 0.1, 0.02), m.m, [x, 0, -0.55], [0, Math.PI / 2, 0]);
+          m.b.rbox(0.14, 0.06, 4.62, 0.02, m.accent, [x, 1.36, -0.55]);
+          break;
+        }
+        case "led":
+          m.b.rbox(0.1, 0.6, 4.6, 0.04, m.m, [x, 0.98, -0.55]);
+          led(0.03, 0.04, 4.5, x + Math.sign(x) * 0.055, 1.12, -0.55);
+          led(0.03, 0.04, 4.5, x + Math.sign(x) * 0.055, 0.8, -0.55);
+          break;
+        case "aero":
+          gloss.rbox(0.1, 1.0, 4.62, 0.05, m.m, [x * 0.99, 0.82, -0.55]);
+          shiny.rbox(0.03, 0.03, 4.5, 0.01, CH, [x * 1.03, 1.18, -0.55]);
+          break;
+      default:
           m.b.rbox(0.14, 0.42, 4.6, 0.07, m.m, [x, 1.06, -0.55]);
           m.b.rbox(0.16, 0.08, 4.62, 0.03, m.accent, [x, 1.3, -0.55]);
       }
@@ -2622,7 +1572,7 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
     const g = key("guard");
     const gx = g === "funadeco" ? 1.47 : 1.33;
     const gy = g === "bars" || g === "fins" ? 1.36 : g === "double" ? 1.25 : g === "funadeco" ? 1.0 : g === "lamps" ? 1.28 : 1.06;
-    for (let z = -2.6; z <= 1.6; z += 0.38) {
+    if (g !== "led" && g !== "aero") for (let z = -2.6; z <= 1.6; z += semi ? 0.27 : 0.38) {
       spot(-gx, gy, z, "x", 0.07);
       spot(gx, gy, z, "x", 0.07);
       if (g === "lamps") {
@@ -2632,9 +1582,8 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
     }
   }
 
-  // ------------------------------------------------------------------------
-  // rear bumper and tail lamps
-  // ------------------------------------------------------------------------
+  // --- rear bumper ---
+  use(back, "rear");
   let face = 6.06;
   let tailY = 0.98;
   {
@@ -2680,6 +1629,31 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
         tailY = 1.1;
         row(-1.32, 1.32, 0.22, 0.72, 6.11, "z", 0.07);
         break;
+      case "mikado": {
+        const p = bothSides([[0, 1.02], [0.8, 1.04], [1.35, 1.24], [1.72, 1.62], [1.62, 1.12], [1.4, 0.78], [0.9, 0.58], [0, 0.52]]);
+        m.b.add(slab(p, 0.5, 0.05), m.m, [0, 0, 5.8]);
+        led(1.7, 0.03, 0.03, 0, 0.5, 6.0);
+        for (const s of [-1, 1]) led(0.62, 0.03, 0.03, s * 1.13, 0.62, 6.0, [0, 0, s * 0.42]);
+        face = 6.06;
+        tailY = 0.85;
+        break;
+      }
+      case "stepped":
+        for (let k = 0; k < 5; k++) {
+          m.b.rbox(2.72 + k * 0.08, 0.14, 0.42 + k * 0.13, 0.035, k % 2 ? m.hi : m.m, [0, 1.34 - k * 0.2, 5.66 + k * 0.065]);
+          led(2.55 + k * 0.08, 0.022, 0.02, 0, 1.25 - k * 0.2, 5.86 + k * 0.125);
+        }
+        body.box(2.6, 0.24, 0.05, 0x101114, [0, 1.14, 6.03]);
+        face = 6.06;
+        tailY = 1.14;
+        break;
+      case "tall":
+        plate.tile(Tile.Brushed).rbox(2.95, 1.05, 0.42, 0.06, m.m, [0, 0.98, 5.8]);
+        for (const y of [0.46, 1.5]) m.b.rbox(3.0, 0.07, 0.48, 0.03, m.accent, [0, y, 5.8]);
+        face = 6.02;
+        tailY = 1.05;
+        row(-1.3, 1.3, 0.2, 0.66, 6.02, "z", 0.055);
+        break;
       default:
         m.b.rbox(2.9, 0.64, 0.52, 0.16, m.m, [0, 0.86, 5.8]);
         m.b.rbox(3.0, 0.12, 0.58, 0.05, m.hi, [0, 1.22, 5.8]);
@@ -2694,24 +1668,18 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
           }
         }
     }
-    // mud flaps behind the rear wheels
-    const fc = col("flaps");
-    const flapTex = cachedTex(`flap-${key("flaps")}-${fc.id}`, 32, 36, (g) => drawFlap(g, FLAP_TEXT[key("flaps")] ?? "夢", fc));
-    const flapMat = lambert({ map: flapTex, flatShading: false, side: THREE.DoubleSide });
-    own.push(flapMat);
-    for (const x of [-1.0, 1.0]) group.add(plane(0.78, 0.9, flapMat, x, 0.56, 4.62));
   }
-  const tail = new GeoBuilder();
-  const tailPts: number[] = [];
   {
+    const tail = back.tail;
     const c = col("tail");
     const red = hexNum(c.hex);
     const alt = c.hues ? hexNum(c.hues[1]) : red;
     const z = face + 0.01;
     const round = (xs: number[], y: number, r: number) =>
       xs.forEach((x, i) => {
-        tail.cyl(r, r, 0.08, 14, Math.abs(x) > 1.0 && i % 2 === 0 ? alt : red, [x, y, z], AZ);
-        tailPts.push(x, y, z + 0.07);
+        shiny.add(new THREE.TorusGeometry(r * 1.06, r * 0.12, 8, 24), CH, [x, y, z + 0.02]);
+        tail.add(ball(r * 0.98, 1, 1, 0.35), Math.abs(x) > 1.0 && i % 2 === 0 ? alt : red, [x, y, z + 0.015]);
+        back.tailAt(x, y, z + 0.07);
       });
     switch (key("tail")) {
       case "round8":
@@ -2720,7 +1688,7 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
       case "rect":
         for (const x of [-1.08, -0.6, 0.6, 1.08]) {
           tail.box(0.4, 0.22, 0.08, Math.abs(x) > 1 ? alt : red, [x, tailY, z]);
-          tailPts.push(x, tailY, z + 0.07);
+          back.tailAt(x, tailY, z + 0.07);
         }
         break;
       case "stacked":
@@ -2739,157 +1707,471 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK): TruckModel {
             for (const ax of [0.62, 0.9, 1.18]) {
               const x = sx * ax;
               tail.box(0.24, 0.16, 0.08, ax > 1 && dy > 0 ? alt : red, [x, tailY + dy, z]);
-              tailPts.push(x, tailY + dy, z + 0.07);
+              back.tailAt(x, tailY + dy, z + 0.07);
             }
+        break;
+      case "rocket":
+        for (const x of [-1.15, -0.8, 0.8, 1.15]) {
+          shiny.cyl(0.12, 0.1, 0.2, 16, CH, [x, tailY, z - 0.02], AZ);
+          tail.cyl(0.1, 0.015, 0.3, 16, Math.abs(x) > 1 ? alt : red, [x, tailY, z + 0.2], [-Math.PI / 2, 0, 0]);
+          back.tailAt(x, tailY, z + 0.2);
+        }
+        break;
+      case "led":
+        shiny.rbox(2.56, 0.17, 0.05, 0.02, CH, [0, tailY, z]);
+        tail.rbox(2.46, 0.09, 0.05, 0.02, red, [0, tailY, z + 0.02]);
+        for (const x of [-1.1, -0.6, 0, 0.6, 1.1]) back.tailAt(x, tailY, z + 0.07);
+        break;
+      case "ring":
+        for (const x of [-1.12, -0.74, 0.74, 1.12]) {
+          tail.add(new THREE.TorusGeometry(0.12, 0.026, 8, 30), Math.abs(x) > 1 ? alt : red, [x, tailY, z + 0.02]);
+          tail.add(ball(0.04, 1, 1, 0.4), red, [x, tailY, z + 0.02]);
+          back.tailAt(x, tailY, z + 0.07);
+        }
+        break;
+      case "sakura":
+        for (const x of [-1.12, -0.72, 0.72, 1.12]) {
+          for (let k = 0; k < 5; k++) {
+            const a = (k / 5) * Math.PI * 2 + Math.PI / 2;
+            tail.add(ball(0.075, 1, 0.66, 0.35), red, [x + Math.cos(a) * 0.085, tailY + Math.sin(a) * 0.085, z + 0.015], [0, 0, a]);
+          }
+          tail.add(ball(0.03, 1, 1, 0.6), 0xffb040, [x, tailY, z + 0.04]);
+          back.tailAt(x, tailY, z + 0.07);
+        }
         break;
       default:
         round([-1.24, -0.95, -0.66, 0.66, 0.95, 1.24], tailY, 0.12);
     }
   }
 
+  {
+    const fc = col("flaps");
+    const flapTex = cached(`flap-${key("flaps")}-${fc.id}`, () => canvasTexture(32, 36, (g) => drawFlap(g, FLAP_TEXT[key("flaps")] ?? "夢", fc), 8));
+    const flapMat = keep(matte({ map: flapTex, side: THREE.DoubleSide, roughness: 0.55 }));
+    use(back, null);
+    const last = spec.axles[spec.axles.length - 1][0];
+    const fz = Math.min(box.z1 - 0.12, last + T + 0.16);
+    for (const x of [-1, 1]) {
+      U.panel(0.62, 0.72, flapMat, x * (box.w / 2 - 0.34), 0.56, fz);
+      shiny.rbox(0.66, 0.05, 0.04, 0.015, CH, [x * (box.w / 2 - 0.34), 0.93, fz]);
+      shiny.rbox(0.62, 0.04, 0.03, 0.01, CH, [x * (box.w / 2 - 0.34), 0.21, fz]);
+    }
+  }
+
+
   // ------------------------------------------------------------------------
-  // painted faces
+  // cargo box
   // ------------------------------------------------------------------------
-  const flat = (map: THREE.Texture) => {
-    const m = lambert({ map, flatShading: false });
-    own.push(m);
+  const murals: TruckModel["murals"] = [];
+  const lit = key("murallight");
+  const litCol = new THREE.Color(col("murallight").hex);
+  const muralMat = (map: THREE.Texture) => {
+    const m = keep(new THREE.MeshPhysicalMaterial({ map, roughness: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.08, emissive: litCol, emissiveMap: map, emissiveIntensity: 0 }));
+    murals.push({ mat: m, day: lit === "back" ? 0.3 : 0, night: lit === "back" ? 1.15 : lit === "tubes" ? 0.42 : 0.04 });
     return m;
   };
-  const stripe = key("cab");
-  const cabFront = cachedTex(`front-${paint.id}-${stripe}`, 120, 120, (g) => drawCabFront(g, paint, stripe));
-  const cabSide = cachedTex(`side-${paint.id}-${stripe}`, 110, 120, (g) => drawCabSide(g, paint, stripe));
-  const frameSide = col("side");
-  const sideMural = cachedTex(`mural-${key("side")}-${frameSide.id}`, 256, 84, (g) => {
-    frameCol = frameSide.hex;
-    (SIDES[key("side")] ?? drawSideFuji)(g);
-  });
-  const frameRear = col("rear");
-  const rearMural = cachedTex(`rear-${key("rear")}-${frameRear.id}`, 100, 116, (g) => {
-    frameCol = frameRear.hex;
-    (REARS[key("rear")] ?? drawRearKoi)(g);
-  });
-  group.add(plane(2.36, 2.42, flat(cabFront), 0, 2.42, -5.552, Math.PI));
-  // the door is drawn on the left of the image: mirror it on the right-hand side
-  group.add(plane(2.12, 2.42, flat(cabSide), 1.234, 2.42, -4.42, Math.PI / 2, true));
-  group.add(plane(2.12, 2.42, flat(cabSide), -1.234, 2.42, -4.42, -Math.PI / 2));
-  const side = flat(sideMural);
-  group.add(plane(7.75, 2.6, side, 1.257, 2.78, 1.45, Math.PI / 2));
-  group.add(plane(7.75, 2.6, side, -1.257, 2.78, 1.45, -Math.PI / 2));
-  group.add(plane(2.3, 2.72, flat(rearMural), 0, 2.76, 5.512));
-  group.add(plane(2.35, 0.48, andon, 0, 4.76, 5.535));
+  use(back, null);
+  {
+    const H = box.y1 - box.y0;
+    const L = box.z1 - box.z0;
+    const W = box.w;
+    const cy = (box.y0 + box.y1) / 2;
+    const cz = (box.z0 + box.z1) / 2;
+    const skin = keep(skinMaterial(key("skin"), col("skin")));
+    const core = new THREE.Mesh(metreBox(W - 0.04, H - 0.04, L - 0.04).translate(0, cy, cz), skin);
+    back.group.add(core);
+    // extruded rails, corner posts and castings
+    for (const s of [-1, 1]) {
+      shiny.rbox(0.09, 0.13, L, 0.03, C, [s * (W / 2 - 0.03), box.y1 - 0.05, cz]);
+      shiny.rbox(0.08, 0.16, L, 0.03, C, [s * (W / 2 - 0.03), box.y0 + 0.07, cz]);
+      for (const z of [box.z0 + 0.05, box.z1 - 0.05]) shiny.rbox(0.13, H, 0.13, 0.03, CH, [s * (W / 2 - 0.045), cy, z]);
+      // wing hinge line, drop-side latches
+      body.box(0.012, 0.012, L - 0.3, 0x2a2c30, [s * (W / 2 - 0.016), box.y0 + 0.5, cz]);
+      for (let z = box.z0 + 0.8; z < box.z1 - 0.5; z += 1.5) {
+        shiny.rbox(0.03, 0.18, 0.07, 0.01, CH, [s * (W / 2 - 0.005), box.y0 + 0.4, z]);
+        shiny.cyl(0.012, 0.012, 0.16, 8, C, [s * (W / 2 + 0.012), box.y0 + 0.42, z]);
+      }
+      if (key("marker") === "line") for (let z = box.z0 + 0.6; z < box.z1 - 0.3; z += 0.9) strip.rbox(0.04, 0.04, 0.4, 0.015, hexNum(col("marker").hex), [s * (W / 2 - 0.05), box.y0 - 0.04, z]);
+    }
+    body.box(W - 0.3, 0.12, L - 0.2, DARK, [0, box.y0 - 0.05, cz]);
+    // refrigeration-like marker and hoses on the front wall
+    shiny.rbox(W - 0.5, 0.05, 0.05, 0.02, C, [0, box.y0 + 1.1, box.z0 - 0.02]);
 
-  group.add(new THREE.Mesh(body.build(), vertexMat));
-  group.add(new THREE.Mesh(shiny.build(), chromeMat()));
-  const brightMat = basic({ vertexColors: true });
-  own.push(brightMat);
-  group.add(new THREE.Mesh(bright.build(), brightMat));
+    // side murals
+    const kind = key("side");
+    const frameSide = col("side");
+    if (kind !== "plain") {
+      const mh = H - 0.62;
+      const my = box.y0 + 0.52 + mh / 2 - 0.02;
+      const full = L - 0.3;
+      const mw = Math.min(full, mh * 3.35);
+      // on long trailers the rest of the side carries the truck's name
+      const rest = full - mw - 0.14;
+      for (const s of [-1, 1]) {
+        const side = s > 0 ? "r" : "l";
+        const tex = cached(`mural-${kind}-${side === "l" && kind === "fujin" ? "l" : "r"}-${frameSide.id}-${kind === "name" ? key("andon") : ""}`, () =>
+          canvasTexture(256, 84, (g) => {
+            setFrame(frameSide.hex);
+            (SIDES[kind] ?? SIDES.fuji)(g, side, ANDON_TEXT[key("andon")] ?? "東海道 丸");
+          }, 6),
+        );
+        const mz = rest > 1.5 ? box.z1 - 0.15 - mw / 2 : cz;
+        const mat = muralMat(tex);
+        const ry = (s * Math.PI) / 2;
+        U.panel(mw, mh, mat, s * (W / 2 - 0.012), my, mz, ry);
+        if (rest > 1.5) {
+          const nt = cached(`mural-name-${frameSide.id}-${key("andon")}-${rest.toFixed(1)}`, () =>
+            canvasTexture((84 * rest) / mh, 84, (g) => {
+              setFrame(frameSide.hex);
+              SIDES.name(g, "r", ANDON_TEXT[key("andon")] ?? "東海道 丸", (84 * rest) / mh);
+            }, 6),
+          );
+          U.panel(rest, mh, muralMat(nt), s * (W / 2 - 0.012), my, box.z0 + 0.15 + rest / 2, ry);
+        }
+        if (lit === "tubes") for (const y of [my - mh / 2 - 0.03, my + mh / 2 + 0.03]) strip.box(0.03, 0.035, full, hexNum(col("murallight").hex), [s * (W / 2 + 0.005), y, cz]);
+      }
+    }
+    // rear doors
+    const rk = key("rear");
+    const rf = col("rear");
+    const dw = W - 0.3;
+    const dh = H - 0.3;
+    if (rk !== "plain") {
+      const t = cached(`rear-${rk}-${rf.id}`, () =>
+        canvasTexture(100, 116, (g) => {
+          setFrame(rf.hex);
+          (REARS[rk] ?? REARS.koi)(g);
+        }, 8),
+      );
+      U.panel(dw, dh, muralMat(t), 0, cy, box.z1 - 0.012);
+      if (lit === "tubes") for (const y of [cy - dh / 2 - 0.02, cy + dh / 2 + 0.02]) strip.box(dw, 0.035, 0.03, hexNum(col("murallight").hex), [0, y, box.z1 + 0.005]);
+    }
+    body.box(0.018, dh, 0.012, 0x0c0d10, [0, cy, box.z1 - 0.008]);
+    for (const x of [-0.62, -0.2, 0.2, 0.62].map((q) => (q * W) / 2.5)) {
+      shiny.cyl(0.02, 0.02, dh + 0.1, 10, CH, [x, cy, box.z1 + 0.05]);
+      for (const y of [box.y0 + 0.16, cy + 0.3, box.y1 - 0.2]) shiny.rbox(0.1, 0.05, 0.06, 0.012, C, [x, y, box.z1 + 0.025]);
+      shiny.rbox(0.03, 0.05, 0.34, 0.012, C, [x + 0.05, box.y0 + 0.95, box.z1 + 0.06], [0, Math.PI / 2, 0]);
+    }
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) shiny.rbox(0.16, 0.07, 0.03, 0.01, C, [s * (W / 2 - 0.1), box.y0 + 0.35 + (k * (H - 0.7)) / 3, box.z1 + 0.012]);
+    // number plate and reflectors
+    body.rbox(0.5, 0.26, 0.02, 0.01, 0x1f6b3a, [0, Math.max(0.5, box.y0 - 0.18), box.z1 + 0.28]);
+
+    // ladder
+    const lm = metal("ladder");
+    const lk = key("ladder");
+    const ladder = (x: number, w: number) => {
+      for (const s of [-1, 1]) lm.b.cyl(0.024, 0.024, H + 0.2, 10, lm.m, [x + (s * w) / 2, cy, box.z1 + 0.16]);
+      for (let y = box.y0 + 0.15, k = 0; y < box.y1 + 0.05; y += 0.33, k++) {
+        lm.b.cyl(0.017, 0.017, w, 8, lk === "wide" ? lm.accent : lm.hi, [x, y, box.z1 + 0.16], AX);
+        if (lk === "lit") spot(x + (k % 2 ? w / 2 : -w / 2), y, box.z1 + 0.2, "z", 0.045);
+      }
+    };
+    const lx = W / 2 - 0.22;
+    if (lk === "right" || lk === "lit") ladder(lx, 0.3);
+    if (lk === "both") for (const s of [-1, 1]) ladder(s * lx, 0.3);
+    if (lk === "wide") ladder(lx - 0.12, 0.52);
+  }
+
+  // --- top rail along both sides ---
+  use(back, "boxtop");
+  {
+    const m = metal("rail");
+    const L = box.z1 - box.z0;
+    const cz = (box.z0 + box.z1) / 2;
+    for (const s of [-1, 1]) {
+      const x = s * 1.27;
+      const side = (p: P2[], c: number) => m.b.add(slab(p, 0.07, 0.015), c, [x, 0, cz], [0, Math.PI / 2, 0]);
+      switch (key("rail")) {
+        case "double":
+          for (const y of [4.12, 4.34]) m.b.rbox(0.1, 0.11, L, 0.03, m.m, [x, y, cz]);
+          for (let z = box.z0 + 0.6; z < box.z1 - 0.2; z += 0.42) spot(x + s * 0.06, 4.12, z, "x", 0.05);
+          break;
+        case "wave": {
+          const p: P2[] = [[L / 2, 4.12], [-L / 2, 4.12]];
+          for (let q = 0; q <= 120; q++) p.push([-L / 2 + (L * q) / 120, 4.38 + Math.abs(Math.sin((q / 120) * L * 2.1)) * 0.2]);
+          side(p.reverse(), m.m);
+          m.b.rbox(0.1, 0.05, L, 0.02, m.accent, [x, 4.13, cz]);
+          break;
+        }
+        case "crown":
+          m.b.rbox(0.1, 0.16, L, 0.04, m.m, [x, 4.24, cz]);
+          for (let z = box.z0 + 0.3; z < box.z1; z += 0.3) m.b.cyl(0.004, 0.06, 0.26, 8, m.accent, [x, 4.44, z]);
+          break;
+        case "box":
+          m.b.rbox(0.09, 0.34, L, 0.03, m.m, [x, 4.27, cz]);
+          for (let z = box.z0 + 0.45, k = 0; z < box.z1 - 0.2; z += 0.62, k++) strip.rbox(0.02, 0.2, 0.54, 0.01, new THREE.Color(lampHues[k % lampHues.length]).multiplyScalar(0.5).getHex(), [x + s * 0.045, 4.27, z]);
+          break;
+        default:
+          m.b.rbox(0.1, 0.16, L, 0.04, m.m, [x, 4.24, cz]);
+      }
+      const n = Math.round((L - 0.6) / 0.5);
+      if (key("rail") !== "box") for (let k = 0; k <= n; k++) spot(x + s * 0.06, 4.3, box.z0 + 0.3 + ((L - 0.6) * k) / n, "x", 0.065);
+    }
+  }
+
+  // --- crown on the front of the box ---
+  use(back, "boxfront");
+  {
+    const m = metal("headboard");
+    const z = -2.5;
+    switch (key("headboard")) {
+      case "none":
+        break;
+      case "tall":
+        m.b.rbox(2.6, 1.15, 0.16, 0.05, m.m, [0, 4.85, z]);
+        m.b.rbox(2.72, 0.1, 0.24, 0.04, m.accent, [0, 5.44, z]);
+        for (const s of [-1, 1]) m.b.rbox(0.1, 1.35, 0.22, 0.04, m.hi, [s * 1.36, 4.9, z], [0, 0, -s * 0.14]);
+        for (const [y, k] of [[4.55, 0], [4.88, 1], [5.2, 0]] as const) for (const dz of [-0.1, 0.1]) row(-1.15 + k * 0.1, 1.15, 0.23, y, z + dz, "z", 0.055);
+        break;
+      case "sunrise":
+        for (let k = 0; k < 17; k++) {
+          const a = (Math.PI * (k + 0.5)) / 17;
+          const l = 1.05 + (k % 2) * 0.3;
+          m.b.add(slab([[-0.05, 0.3], [-0.11, l * 0.9], [0, l], [0.11, l * 0.9], [0.05, 0.3]], 0.07, 0.014), k % 2 ? m.accent : m.m, [0, 4.25, z], [0, 0, a - Math.PI / 2]);
+          for (const dz of [-0.06, 0.06]) if (k % 2) spot(Math.cos(a) * (l - 0.12), 4.25 + Math.sin(a) * (l - 0.12), z + dz, "z", 0.05);
+        }
+        for (const dz of [-1, 1]) gloss.add(ball(0.42, 1, 1, 0.2), 0xc01822, [0, 4.32, z + dz * 0.04]);
+        break;
+      case "wings":
+        for (const s of [-1, 1]) for (const g of wing(9, 1.35, 0.25, 1.5, 0.2)) m.b.add(s < 0 ? g.rotateY(Math.PI) : g, m.m, [s * 0.35, 4.3, z]);
+        m.b.rbox(2.5, 0.14, 0.2, 0.05, m.accent, [0, 4.32, z]);
+        for (const s of [-1, 1]) for (let k = 0; k < 7; k++) for (const dz of [-0.1, 0.1]) spot(s * (0.45 + Math.cos(0.3 + k * 0.19) * 1.05), 4.35 + Math.sin(0.3 + k * 0.19) * 1.05, z + dz, "z", 0.045);
+        break;
+      case "castle":
+        for (const [w, y, h] of [[1.55, 4.35, 0.5], [1.15, 4.95, 0.42], [0.75, 5.45, 0.36]]) {
+          // flared eaves, white wall below
+          const e = bothSides([[0, h * 0.95], [w * 0.3, h * 0.62], [w * 0.7, h * 0.36], [w, h * 0.42], [w * 1.0, h * 0.24], [w * 0.7, h * 0.14], [0, h * 0.2]]);
+          gloss.box(w * 1.3, 0.34, 0.16, 0xf2efe6, [0, y - 0.02, z]);
+          for (let k = -2; k <= 2; k++) body.box(0.07, 0.16, 0.18, 0x15161a, [k * w * 0.22, y - 0.02, z]);
+          m.b.add(slab(e, 0.36, 0.02), m.m, [0, y + 0.1, z]);
+          for (const s of [-1, 1]) for (const dz of [-0.2, 0.2]) spot(s * w * 0.97, y + 0.1 + h * 0.33, z + dz, "z", 0.05);
+        }
+        for (const s of [-1, 1]) m.b.cyl(0.004, 0.05, 0.26, 8, GOLD, [s * 0.2, 5.95, z], [0, 0, s * 0.5]);
+        break;
+      case "steps":
+        for (let k = 0; k < 4; k++) {
+          const w = 2.6 - k * 0.6;
+          m.b.rbox(w, 0.3, 0.2, 0.05, k % 2 ? m.hi : m.m, [0, 4.42 + k * 0.3, z]);
+          m.b.rbox(w + 0.08, 0.05, 0.26, 0.02, m.accent, [0, 4.57 + k * 0.3, z]);
+          for (const dz of [-0.11, 0.11]) row(-w / 2 + 0.14, w / 2 - 0.13, 0.2, 4.42 + k * 0.3, z + dz, "z", 0.05);
+        }
+        break;
+      default:
+        m.b.rbox(2.6, 0.62, 0.14, 0.05, m.m, [0, 4.55, z]);
+        m.b.rbox(2.74, 0.08, 0.2, 0.03, m.hi, [0, 4.88, z]);
+        for (const dz of [-0.09, 0.09]) row(-1.2, 1.2, 0.24, 4.55, z + dz, "z", 0.06);
+    }
+  }
+
+  // --- rear crown and sign ---
+  use(back, "crown");
+  {
+    const m = metal("rearcrown");
+    const rs = key("rearsign");
+    const sign = rs === "same" ? signOf(ANDON_TEXT[key("andon")] ?? "東海道 丸", andonC) : signOf(REAR_TEXT[rs] ?? "ありがとう", col("rearsign"));
+    m.b.rbox(2.55, 0.62, 0.3, 0.06, m.m, [0, 4.62, 5.3]);
+    m.b.rbox(2.64, 0.06, 0.36, 0.02, m.hi, [0, 4.95, 5.3]);
+    m.b.rbox(2.64, 0.06, 0.36, 0.02, m.hi, [0, 4.3, 5.3]);
+    back.panel(2.36, 0.48, sign, 0, 4.62, 5.455);
+    const ck = key("rearcrown");
+    if (ck === "std") row(-1.15, 1.15, 0.23, 5.0, 5.42, "z", 0.055);
+    if (ck === "tall") {
+      m.b.rbox(2.5, 0.85, 0.16, 0.05, m.m, [0, 5.38, 5.25]);
+      m.b.rbox(2.62, 0.08, 0.24, 0.03, m.accent, [0, 5.83, 5.25]);
+      row(-1.1, 1.1, 0.22, 5.2, 5.34, "z", 0.055);
+      row(-1.1, 1.1, 0.22, 5.56, 5.34, "z", 0.055);
+    }
+    if (ck === "wing") for (const s of [-1, 1]) {
+      for (const g of wing(7, 0.95, 0.5, 1.75, 0.16)) m.b.add(s < 0 ? g.rotateY(Math.PI) : g, m.m, [s * 0.95, 4.95, 5.3]);
+      for (let k = 0; k < 5; k++) spot(s * (0.95 + Math.cos(0.55 + k * 0.24) * 0.72), 4.95 + Math.sin(0.55 + k * 0.24) * 0.72, 5.36, "z", 0.045);
+    }
+    if (ck === "roof") {
+      // karahafu: the undulating gable of temple gates
+      const top: P2[] = [];
+      for (let q = 0; q <= 20; q++) {
+        const x = (q / 20) * 1.55;
+        top.push([x, 5.02 + 0.55 * Math.exp(-((x / 0.62) ** 2)) + 0.16 * (x / 1.55) ** 5]);
+      }
+      const under = top.map(([x, y]): P2 => [x, y - 0.16]).reverse();
+      m.b.add(slab(bothSides([...top, ...under]), 0.55, 0.03), m.m, [0, 0, 5.3]);
+      m.b.add(ball(0.13, 1, 1.2, 0.8), m.accent, [0, 5.66, 5.42]);
+      for (let q = 2; q <= 20; q += 3) for (const s of [-1, 1]) spot(s * top[q][0], top[q][1] - 0.08, 5.59, "z", 0.045);
+    }
+    if (ck === "fan") for (let k = 0; k < 11; k++) {
+      const a = Math.PI * (0.08 + (0.84 * k) / 10);
+      m.b.add(slab([[-0.03, 0.1], [-0.13, 0.92], [0, 1.0], [0.13, 0.92], [0.03, 0.1]], 0.05, 0.012), k % 2 ? m.accent : m.m, [0, 4.93, 5.28 + (k % 2) * 0.03], [0, 0, a - Math.PI / 2]);
+      spot(Math.cos(a) * 0.98, 4.93 + Math.sin(a) * 0.98, 5.36, "z", 0.05);
+    }
+  }
+  // lamps up the rear posts
+  use(back, null);
+  {
+    const x = box.w / 2 - 0.05;
+    for (let y = box.y0 + 0.3; y <= box.y1 - 0.15; y += 0.34) for (const s of [-1, 1]) spot(s * x, y, box.z1 + 0.04, "z", 0.055);
+    const lk = key("lamps");
+    if (lk === "loaded" || lk === "dense") {
+      const step = lk === "dense" ? 0.28 : 0.5;
+      for (let z = box.z0 + 0.35; z <= box.z1 - 0.2; z += step) for (const s of [-1, 1]) {
+        spot(s * (box.w / 2 + 0.02), box.y0 + 0.16, z, "x", 0.05);
+        if (lk === "dense") spot(s * (box.w / 2 + 0.02), box.y1 - 0.16, z, "x", 0.045);
+      }
+      for (let y = box.y0 + 0.4; y <= box.y1 - 0.2; y += step) for (const s of [-1, 1]) {
+        spot(s * (box.w / 2 + 0.03), y, box.z0 + 0.06, "x", 0.05);
+        if (lk === "dense") spot(s * (box.w / 2 + 0.03), y, box.z1 - 0.06, "x", 0.05);
+      }
+    }
+  }
 
   // ------------------------------------------------------------------------
-  // marker lamps in 3 groups (+ glow halos), animated by animateTruck
+  // meshes
   // ------------------------------------------------------------------------
-  // the fixed rows: top edges of the box, box crown, rear frame, posts, andon box
-  for (let z = -2.2; z <= 5.3; z += 0.55) {
-    spot(-1.33, 4.38, z, "x", 0.09);
-    spot(1.33, 4.38, z, "x", 0.09);
-  }
-  row(-1.2, 1.2, 0.24, 4.62, -2.28, "z", 0.08);
-  row(-1.15, 1.15, 0.23, 4.36, 5.64, "z", 0.08);
-  for (let y = 1.5; y <= 4.1; y += 0.32) {
-    spot(-1.27, y, 5.58, "z", 0.07);
-    spot(1.27, y, 5.58, "z", 0.07);
-  }
-  row(-1.1, 1.1, 0.275, 5.12, 5.36, "y", 0.07);
+  const cabinMat = keep(matte({ vertexColors: true, roughness: 0.75 }));
+  // the cabin light tints everything inside by its own colour
+  cabinMat.emissive.set(col("cabinlight").hex);
+  cabinMat.emissiveIntensity = 0;
+  cabinMat.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= vColor;");
+  };
+  const headMat = keep(basic({ vertexColors: true }));
+  const stripMat = keep(basic({ vertexColors: true }));
+  const brakeMat = keep(basic({ vertexColors: true }));
+  const lightMats = [0, 1, 2].map(() => keep(basic({ vertexColors: true })));
+  const glowMats = [0, 1, 2].map(() => keep(new THREE.PointsMaterial({ map: glowTex, size: 0.4, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.3 })));
+  const brakeGlow = keep(new THREE.PointsMaterial({ map: glowTex, size: 0.9, color: 0xff3020, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+
   const lampKind = key("lamps");
-  if (lampKind === "loaded") {
-    // a second ring round the bottom of the box and up its front corners
-    for (let z = -2.2; z <= 5.3; z += 0.55) {
-      spot(-1.33, 1.45, z, "x", 0.08);
-      spot(1.33, 1.45, z, "x", 0.08);
-    }
-    for (let y = 1.7; y <= 4.0; y += 0.33) {
-      spot(-1.36, y, -2.58, "x", 0.07);
-      spot(1.36, y, -2.58, "x", 0.07);
-    }
-  }
-  const groups = [new GeoBuilder(), new GeoBuilder(), new GeoBuilder()];
-  const halos: number[][] = [[], [], []];
-  const haloCols: number[][] = [[], [], []];
-  const hues = (col("lamps").hues ?? [col("lamps").hex]).map(hexNum);
+  const bigger = lampKind === "big" ? 1.35 : 1;
   const tmp = new THREE.Color();
-  const scale = lampKind === "big" ? 1.35 : 1;
-  lampSpots.forEach(([x, y, z, dir, r0], k) => {
-    const gi = k % 3;
-    const h = hues[k % hues.length];
-    const r = r0 * scale;
-    const rot = dir === "x" ? AX : dir === "z" ? AZ : undefined;
-    if (lampKind === "square") groups[gi].box(r * 1.8, 0.07, r * 1.8, h, [x, y, z], rot);
-    else if (lampKind === "crystal") groups[gi].ico(r * 1.15, h, [x, y, z], dir === "x" ? [0.6, 1, 1] : dir === "z" ? [1, 1, 0.6] : [1, 0.6, 1]);
-    else if (lampKind === "tri") groups[gi].cyl(r * 1.3, r * 1.3, 0.07, 3, h, [x, y, z], rot);
-    else if (lampKind === "bullet") groups[gi].cyl(r * 0.7, r, 0.22, 10, h, [x, y, z], rot);
-    else groups[gi].cyl(r, r, 0.07, 10, h, [x, y, z], rot);
-    const out = lampKind === "bullet" ? 0.14 : 0.06;
-    halos[gi].push(x + (dir === "x" ? Math.sign(x) * out : 0), y + (dir === "y" ? out : 0), z + (dir === "z" ? Math.sign(z) * out : 0));
-    tmp.setHex(h);
-    haloCols[gi].push(tmp.r, tmp.g, tmp.b);
+  const starPts = Array.from({ length: 10 }, (_, k): P2 => {
+    const a = (k / 10) * Math.PI * 2 + Math.PI / 2;
+    const r = k % 2 ? 0.5 : 1.25;
+    return [Math.cos(a) * r, Math.sin(a) * r];
   });
-  const lightMats = groups.map(() => basic({ vertexColors: true }));
-  own.push(...lightMats);
-  groups.forEach((gb, i) => group.add(new THREE.Mesh(gb.build(), lightMats[i])));
-  const glowMats = halos.map(() => new THREE.PointsMaterial({ map: glowTex, size: 0.85, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 }));
-  own.push(...glowMats);
-  halos.forEach((pts, i) => {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(haloCols[i], 3));
-    const p = new THREE.Points(geo, glowMats[i]);
+  const points = (pts: number[], cols: number[] | null, mat: THREE.PointsMaterial) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    if (cols) g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+    const p = new THREE.Points(g, mat);
     p.renderOrder = 2;
-    group.add(p);
-  });
-
-  // tail / brake lamps
-  const brakeMat = basic({ vertexColors: true, color: 0x777777 });
-  own.push(brakeMat);
-  group.add(new THREE.Mesh(tail.build(), brakeMat));
-  const bg = new THREE.BufferGeometry();
-  bg.setAttribute("position", new THREE.Float32BufferAttribute(tailPts, 3));
-  const brakeGlow = new THREE.PointsMaterial({ map: glowTex, size: 1.3, color: 0xff3020, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
-  const bp = new THREE.Points(bg, brakeGlow);
-  bp.renderOrder = 2;
-  group.add(bp);
-  own.push(brakeGlow);
+    return p;
+  };
+  // a lens for each direction it can face, drawn at the origin with the light pointing +y
+  const lens = (r: number): THREE.BufferGeometry => {
+    switch (lampKind) {
+      case "square":
+        return new THREE.BoxGeometry(r * 1.8, 0.05, r * 1.8).translate(0, 0.03, 0);
+      case "crystal":
+        return new THREE.IcosahedronGeometry(r * 1.15, 0).scale(1, 0.75, 1).translate(0, 0.03, 0);
+      case "tri":
+        return new THREE.CylinderGeometry(r * 1.2, r * 1.3, 0.05, 3).translate(0, 0.03, 0);
+      case "bullet":
+        return new THREE.SphereGeometry(r * 0.9, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2.6, 1);
+      case "star":
+        return slab(starPts.map(([x, y]): P2 => [x * r, y * r]), 0.05, 0.008).rotateX(-Math.PI / 2).translate(0, 0.03, 0);
+      case "tube":
+        return new THREE.CapsuleGeometry(r * 0.36, r * 2.4, 3, 10).rotateX(Math.PI / 2).translate(0, 0.035, 0);
+      default:
+        return new THREE.SphereGeometry(r, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 1);
+    }
+  };
+  const lensCache = new Map<number, THREE.BufferGeometry>();
+  let count = 0;
+  for (const u of semi ? [front, back] : [front]) {
+    const gb = [new GeoBuilder(), new GeoBuilder(), new GeoBuilder()];
+    const pts: number[][] = [[], [], []];
+    const cols: number[][] = [[], [], []];
+    u.shiny.frame(null);
+    for (const { p, dir, r: r0 } of u.spots) {
+      const k = count++;
+      const gi = k % 3;
+      const r = r0 * bigger;
+      const h = lampHues[k % lampHues.length];
+      let g = lensCache.get(r);
+      if (!g) lensCache.set(r, (g = lens(r)));
+      const sx = Math.sign(p.x) || 1;
+      const sz = Math.sign(p.z - (box.z0 + box.z1) / 2 * (dir === "z" && p.z > cab.z + 1 ? 0 : 0)) || 1;
+      const face = dir === "z" ? (u === front && semi ? -1 : sz) : sx;
+      const rot: V3 | undefined = dir === "x" ? [0, 0, -face * (Math.PI / 2)] : dir === "z" ? [face * (Math.PI / 2), 0, 0] : undefined;
+      gb[gi].add(g, h, [p.x, p.y, p.z], rot);
+      u.shiny.cyl(r * 1.16, r * 1.22, 0.03, 8, 0xdfe4ea, [p.x, p.y, p.z], rot);
+      pts[gi].push(p.x + (dir === "x" ? face * 0.07 : 0), p.y + (dir === "y" ? 0.07 : 0), p.z + (dir === "z" ? face * 0.07 : 0));
+      tmp.setHex(h);
+      cols[gi].push(tmp.r, tmp.g, tmp.b);
+    }
+    for (const [b, mt] of [
+      [u.body, vertexMat],
+      [u.shiny, chromeMat],
+      [u.gloss, glossMat],
+      [u.plate, steelPlate],
+      [u.head, headMat],
+      [u.strip, stripMat],
+      [u.tail, brakeMat],
+      [u.cabin, cabinMat],
+      [gb[0], lightMats[0]],
+      [gb[1], lightMats[1]],
+      [gb[2], lightMats[2]],
+    ] as const) if (!b.empty) u.group.add(new THREE.Mesh(b.build(), mt));
+    pts.forEach((p, i) => p.length && u.group.add(points(p, cols[i], glowMats[i])));
+    if (u.tailPts.length) u.group.add(points(u.tailPts, null, brakeGlow));
+  }
+  for (const g of lensCache.values()) g.dispose();
+  for (const a of axles) for (const c of a.children) if (c.userData.strip) (c as THREE.Mesh).material = stripMat;
 
   // ------------------------------------------------------------------------
   // underglow neon: tubes under the chassis and pools of light on the ground
   // ------------------------------------------------------------------------
   const neon: TruckModel["neon"] = { mode: key("neon"), hues: (col("neon").hues ?? [col("neon").hex]).map((h) => new THREE.Color(h)), tubes: null, pools: [] };
+  const noseZ = nose?.z ?? cab.z;
+  const total = box.z1 - noseZ;
   if (neon.mode !== "none") {
-    const tubeMat = basic({ color: neon.hues[0] });
-    own.push(tubeMat);
+    if (neon.mode === "double" && neon.hues.length === 1) {
+      const hsl = { h: 0, s: 0, l: 0 };
+      neon.hues[0].getHSL(hsl);
+      neon.hues.push(new THREE.Color().setHSL((hsl.h + 0.22) % 1, Math.max(0.8, hsl.s), Math.max(0.5, hsl.l)));
+    }
+    const tubeMat = keep(basic({ color: neon.hues[0] }));
     const tubes = new GeoBuilder();
-    for (const x of [-0.98, 0.98]) tubes.box(0.06, 0.06, 10, 0xffffff, [x, 0.68, 0]);
-    for (const z of [-5.1, 5.1]) tubes.box(1.9, 0.06, 0.06, 0xffffff, [0, 0.68, z]);
+    const mid = (noseZ + box.z1) / 2;
+    for (const x of [-0.9, 0.9]) tubes.cyl(0.03, 0.03, total - 0.8, 8, 0xffffff, [x, 0.5, mid], AZ);
+    for (const z of [noseZ + 0.4, box.z1 - 0.4]) tubes.cyl(0.03, 0.03, 1.8, 8, 0xffffff, [0, 0.5, z], AX);
     group.add(new THREE.Mesh(tubes.build(), tubeMat));
     neon.tubes = tubeMat;
     // pools spill out on both sides of the truck, where they can be seen
-    const poolGeo = new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2);
-    for (let i = 0; i < 5; i++) {
-      const m = new THREE.MeshBasicMaterial({ map: poolTex, color: neon.hues[0], transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending });
-      own.push(m);
-      for (const x of [-1.25, 0, 1.25]) {
+    const n = Math.max(4, Math.round(total / 1.5));
+    const poolGeo = new THREE.PlaneGeometry(5, 5).rotateX(-Math.PI / 2);
+    for (let i = 0; i < n; i++) {
+      const m = keep(new THREE.MeshBasicMaterial({ map: poolTex, color: neon.hues[0], transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
+      for (const x of [-0.8, 0.8]) {
         const pool = new THREE.Mesh(poolGeo, m);
-        pool.position.set(x, 0.05, -4.6 + i * 2.3);
+        pool.position.set(x, 0.05, noseZ + 0.9 + ((total - 1.8) * i) / (n - 1));
         pool.renderOrder = 1;
-        pool.userData.sharedGeometry = !(i === 0 && x === 0);
+        pool.userData.sharedGeometry = !(i === 0 && x === -0.8);
         group.add(pool);
       }
       neon.pools.push(m);
     }
   }
 
-  const shadow = blobShadow(2.7, 11.6);
+  const shadow = blobShadow(spec.width + 0.4, spec.length + 0.6);
   shadow.userData.sharedGeometry = true;
+  shadow.position.z = (noseZ + box.z1) / 2;
   group.add(shadow);
-  return { group, own, lightMats, glowMats, brakeMat, brakeGlow, effect: key("effect"), neon };
+  group.add(front.group);
+  let trailer: THREE.Group | null = null;
+  if (semi) {
+    trailer = new THREE.Group();
+    trailer.position.z = spec.pin!;
+    back.group.position.z = -spec.pin!;
+    trailer.add(back.group);
+    group.add(trailer);
+  }
+  const light = key("cabinlight");
+  return {
+    group, spec, own, lightMats, glowMats, brakeMat, brakeGlow, headMat, stripMat, signMats, murals,
+    cabin: { mat: cabinMat, power: light === "bright" ? 1.5 : light === "soft" ? 0.55 : 0 },
+    wheels: axles, trailer, effect: key("effect"), neon,
+  };
+
 }
 
 const tmpCol = new THREE.Color();
@@ -2928,17 +2210,35 @@ export function animateTruck(t: TruckModel, time: number, size: number, night: b
       lv = [on, on, on];
       break;
     }
+    case "wave":
+      lv = [0, 1, 2].map((i) => 0.3 + 0.7 * Math.max(0, Math.cos(time * 3.2 - (i * Math.PI * 2) / 3)) ** 2);
+      break;
+    case "random":
+      lv = [0, 1, 2].map((i) => (Math.sin(Math.floor(time * 5) * (12.9 + i * 7.7)) * 43758.5) % 1).map((v) => (Math.abs(v) > 0.45 ? 1 : 0.3));
+      break;
+    case "heartbeat": {
+      const ph = (time * 0.9) % 1;
+      const v = Math.max(Math.exp(-(((ph - 0.12) / 0.06) ** 2)), 0.8 * Math.exp(-(((ph - 0.34) / 0.07) ** 2)));
+      lv = [0.3 + 0.7 * v, 0.3 + 0.7 * v, 0.3 + 0.7 * v];
+      break;
+    }
     default: {
       const c = Math.floor(time * 6) % 3;
       lv = [0, 1, 2].map((i) => (i === c ? 1 : 0.5));
     }
   }
-  const dim = night ? 0.5 : 0.3;
-  t.lightMats.forEach((m, i) => m.color.setScalar(lv[i]));
+  // lamps are real light sources: above 1 they bloom
+  const power = night ? 2.6 : 1.5;
+  t.lightMats.forEach((m, i) => m.color.setScalar(lv[i] * power));
   t.glowMats.forEach((m, i) => {
-    m.opacity = Math.max(0.08, dim + (0.85 - dim) * ((lv[i] - 0.5) / 0.5));
-    m.size = 0.85 * size;
+    m.opacity = (night ? 0.3 : 0.1) * lv[i];
+    m.size = 0.42 * size;
   });
+  t.headMat.color.setScalar(night ? 4.5 : 1.25);
+  t.stripMat.color.setScalar(night ? 2 : 1.1);
+  for (const m of t.signMats) m.color.setScalar(night ? 1.5 : 1.05);
+  for (const m of t.murals) m.mat.emissiveIntensity = night ? m.night : m.day;
+  t.cabin.mat.emissiveIntensity = t.cabin.power * (night ? 1 : 0.5);
   const n = t.neon;
   if (!n.tubes) return;
   const hue = (k: number) => {
@@ -2947,21 +2247,22 @@ export function animateTruck(t: TruckModel, time: number, size: number, night: b
     const i = Math.floor(f);
     return tmpCol.copy(n.hues[i]).lerp(n.hues[(i + 1) % n.hues.length], f - i);
   };
-  const base = night ? 1 : 0.7;
+  const base = night ? 0.5 : 0.16;
   n.pools.forEach((m, i) => {
     let v = 1;
     if (n.mode === "pulse") v = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 3));
-    if (n.mode === "chase") v = 0.25 + 0.75 * Math.max(0, Math.cos(((time * 1.6 - i / 5) % 1) * Math.PI * 2));
-    if (n.mode === "alt") v = (i < 2.5) === (Math.floor(time * 2) % 2 === 0) ? 1 : 0.15;
+    if (n.mode === "breathe") v = 0.06 + 0.94 * (0.5 + 0.5 * Math.sin(time * 1.1)) ** 1.5;
+    if (n.mode === "chase") v = 0.25 + 0.75 * Math.max(0, Math.cos(((time * 1.6 - i / n.pools.length) % 1) * Math.PI * 2));
+    if (n.mode === "alt") v = (i < n.pools.length / 2) === (Math.floor(time * 2) % 2 === 0) ? 1 : 0.15;
     if (n.mode === "strobe") {
       const ph = (time * 1.4) % 1;
       v = ph < 0.07 || (ph > 0.15 && ph < 0.22) ? 1 : 0.1;
     }
-    m.color.copy(hue(i * 0.15));
+    m.color.copy(n.mode === "double" ? n.hues[i < n.pools.length / 2 ? 0 : 1] : hue(i * 0.15));
     m.opacity = base * v;
   });
   const tv = n.mode === "pulse" ? 0.55 + 0.45 * Math.sin(time * 3) : n.mode === "strobe" ? n.pools[0].opacity / base : 1;
-  n.tubes.color.copy(hue(0)).multiplyScalar(tv);
+  n.tubes.color.copy(hue(0)).multiplyScalar(tv * 2);
 }
 
 /** Frees a truck's geometries and its own materials (shared textures stay cached). */

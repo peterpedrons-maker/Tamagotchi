@@ -66,9 +66,9 @@ export class RetroFilter {
     (this.mat.uniforms.size.value as THREE.Vector2).set(lw, lh);
   }
 
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void {
-    renderer.setRenderTarget(this.target);
-    renderer.render(scene, camera);
+  /** `draw` renders the graded picture into the given target. */
+  render(renderer: THREE.WebGLRenderer, draw: (target: THREE.WebGLRenderTarget) => void): void {
+    draw(this.target);
     renderer.setRenderTarget(null);
     renderer.render(this.scene, this.cam);
   }

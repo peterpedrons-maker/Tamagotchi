@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { GeoBuilder } from "./geo";
-import { basic, canvasTexture, lambert } from "./materials";
-import { vertexMat } from "./models";
-import { Tile } from "./pixel";
+import { basic, canvasTexture, matte } from "./materials";
+import { vertexMat } from "./roadside";
+import { Tile } from "./surfaces";
 import { glowTex } from "./truck";
 
 /**
@@ -14,8 +14,8 @@ import { glowTex } from "./truck";
  * The truck stands at the origin, nose towards -Z; the camera orbits inside.
  */
 
-const W = 30; // across (x)
-const L = 40; // along the truck (z)
+const W = 36; // across (x)
+const L = 56; // along the truck (z)
 const H = 8.5;
 const RING = 9; // radius of the LED ring round the bay
 
@@ -24,36 +24,36 @@ const NEON_B = 0x2ee6ff; // cyan, right wall
 
 /** The floor overlay: dark polished concrete, hazard ring, bay lines, stencil. */
 const floorTex = canvasTexture(
-  300,
-  400,
+  W * 10,
+  L * 10,
   (g) => {
-    g.fillStyle = "#26272b";
-    g.fillRect(0, 0, 300, 400);
+    g.fillStyle = "#5a5c61";
+    g.fillRect(0, 0, W * 10, L * 10);
     let s = 3;
     const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-    for (let i = 0; i < 2600; i++) {
+    for (let i = 0; i < 5200; i++) {
       g.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.12)";
-      g.fillRect(rnd() * 300, rnd() * 400, 2, 2);
+      g.fillRect(rnd() * W * 10, rnd() * L * 10, 2, 2);
     }
     // concrete slab joints
     g.strokeStyle = "rgba(0,0,0,0.45)";
     g.lineWidth = 1;
-    for (let x = 0; x <= 300; x += 50) {
+    for (let x = 0; x <= W * 10; x += 50) {
       g.beginPath();
       g.moveTo(x, 0);
-      g.lineTo(x, 400);
+      g.lineTo(x, L * 10);
       g.stroke();
     }
-    for (let y = 0; y <= 400; y += 50) {
+    for (let y = 0; y <= L * 10; y += 50) {
       g.beginPath();
       g.moveTo(0, y);
-      g.lineTo(300, y);
+      g.lineTo(W * 10, y);
       g.stroke();
     }
     // the display bay: darker disc with a yellow/black hazard ring (1 m = 10 px)
-    const cx = 150;
-    const cy = 200;
-    g.fillStyle = "#16171a";
+    const cx = W * 5;
+    const cy = L * 5;
+    g.fillStyle = "#3a3c41";
     g.beginPath();
     g.arc(cx, cy, RING * 10 - 4, 0, Math.PI * 2);
     g.fill();
@@ -68,12 +68,12 @@ const floorTex = canvasTexture(
     }
     // bay lines and a stencil at the door end
     g.fillStyle = "#e8b81e";
-    for (const x of [40, 256]) g.fillRect(x, 30, 4, 340);
+    for (const x of [cx - 112, cx + 108]) g.fillRect(x, 40, 4, L * 10 - 80);
     g.fillStyle = "rgba(232,232,232,0.5)";
     g.font = "bold 34px 'Noto Sans JP', 'Hiragino Sans', sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText("整 備", cx, 352);
+    g.fillText("整 備", cx, cy + 160);
     // oil stains
     for (const [x, y, r] of [
       [140, 176, 14],
@@ -203,6 +203,24 @@ const shaftTex = canvasTexture(
   1,
 );
 
+/** Floor reflection: a few taps blur it with distance, as polished concrete does. */
+const SHEEN = {
+  name: "FloorSheen",
+  uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
+  vertexShader: "uniform mat4 textureMatrix; varying vec4 vUv; void main() { vUv = textureMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: /* glsl */ `
+    uniform vec3 color; uniform sampler2D tDiffuse; varying vec4 vUv;
+    void main() {
+      vec2 uv = vUv.xy / vUv.w;
+      vec3 c = vec3(0.0);
+      for (int i = 0; i < 9; i++) {
+        float a = float(i) * 2.4;
+        c += min(texture2D(tDiffuse, uv + vec2(cos(a), sin(a) * 1.8) * sqrt(float(i)) * 0.0016).rgb, vec3(6.0));
+      }
+      gl_FragColor = vec4(c / 9.0 * color, 1.0);
+    }`,
+};
+
 export class Workshop {
   readonly scene = new THREE.Scene();
   /** a work lamp held near the part being changed (close-ups only) */
@@ -216,8 +234,8 @@ export class Workshop {
   constructor() {
     const { scene } = this;
     scene.background = new THREE.Color(0x060709);
-    scene.fog = new THREE.Fog(0x060709, 34, 70);
-    scene.add(new THREE.HemisphereLight(0x9aa0c0, 0x3a3430, 0.95));
+    
+    scene.add(new THREE.HemisphereLight(0xc4ccdc, 0x5a5450, 1.5));
     scene.add(this.focus);
     // four spotlights on the truck from the corners of the ceiling, one casting shadows
     const spots: [number, number, number, number][] = [
@@ -227,7 +245,7 @@ export class Workshop {
       [8, H - 0.6, 9, 0xffe8d0],
     ];
     spots.forEach(([x, y, z, c], k) => {
-      const sp = new THREE.SpotLight(c, 34, 40, 0.62, 0.55, 1);
+      const sp = new THREE.SpotLight(c, 48, 60, 0.95, 0.9, 1);
       sp.position.set(x, y, z);
       sp.target.position.set(x * 0.15, 1.5, z * 0.2);
       if (k === 0) {
@@ -241,18 +259,17 @@ export class Workshop {
       scene.add(sp, sp.target);
     });
     // coloured fill from the neon walls
-    const pink = new THREE.PointLight(NEON_A, 30, 26, 1);
+    const pink = new THREE.PointLight(NEON_A, 26, 26, 1);
     pink.position.set(-W / 2 + 2, 5, 0);
-    const cyan = new THREE.PointLight(NEON_B, 30, 26, 1);
+    const cyan = new THREE.PointLight(NEON_B, 26, 26, 1);
     cyan.position.set(W / 2 - 2, 5, 0);
     scene.add(pink, cyan);
 
     // glossy floor: a mirror under a semi-transparent concrete overlay
-    this.mirror = new Reflector(new THREE.PlaneGeometry(W, L), { textureWidth: 384, textureHeight: 512, color: 0x9a9aa0, clipBias: 0.003 });
+    this.mirror = new Reflector(new THREE.PlaneGeometry(W, L), { textureWidth: 768, textureHeight: 768, color: 0xa8aab0, clipBias: 0.003, shader: SHEEN });
     this.mirror.rotation.x = -Math.PI / 2;
     scene.add(this.mirror);
-    floorTex.magFilter = THREE.NearestFilter;
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshLambertMaterial({ map: floorTex, transparent: true, opacity: 0.8 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ map: floorTex, transparent: true, opacity: 0.74, roughness: 0.42, envMapIntensity: 0.5 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.02;
     floor.receiveShadow = true;
@@ -268,7 +285,7 @@ export class Workshop {
     for (const x of [-hw, hw]) b.box(0.4, 1.3, L, 0x4a4b4f, [x, 0.65, 0]);
     b.tile(Tile.Siding);
     for (const x of [-hw, hw]) b.box(0.3, H - 1.3, L, DARK, [x, 1.3 + (H - 1.3) / 2, 0]);
-    b.tile(Tile.Bricks).box(W, H, 0.4, 0x5a3a32, [0, H / 2, -hl]);
+    b.tile(Tile.Block).box(W, H, 0.4, 0x5a3a32, [0, H / 2, -hl]);
     // the near end: a closed roll-up door between brick piers
     b.box(8, H, 0.4, 0x5a3a32, [-hw + 4, H / 2, hl]);
     b.box(8, H, 0.4, 0x5a3a32, [hw - 4, H / 2, hl]);
@@ -380,9 +397,9 @@ export class Workshop {
     shell.receiveShadow = true;
     shell.castShadow = true;
     scene.add(shell);
-    scene.add(new THREE.Mesh(tubes.build(), basic({ vertexColors: true })));
-    scene.add(new THREE.Mesh(neon.build(), basic({ vertexColors: true })));
-    scene.add(new THREE.Mesh(chrome.build(), new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0xffffff, flatShading: true })));
+    scene.add(new THREE.Mesh(tubes.build(), basic({ vertexColors: true, color: new THREE.Color(3, 3, 3) })));
+    scene.add(new THREE.Mesh(neon.build(), basic({ vertexColors: true, color: new THREE.Color(3, 3, 3) })));
+    scene.add(new THREE.Mesh(chrome.build(), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.12 })));
     groups.forEach((gb) => {
       const m = basic({ color: 0xff3aa8 });
       this.ringMats.push(m);
@@ -418,10 +435,10 @@ export class Workshop {
     // ceiling light boxes and spot lenses glow a little
     const tubePts: number[] = [];
     for (let z = -hl + 8; z < hl - 2; z += 8) for (const x of [-12, 12]) tubePts.push(x, H - 0.5, z);
-    points(tubePts, 0xe6f0ff, 6, 0.75);
+    points(tubePts, 0xe6f0ff, 5, 0.15);
 
     // fake light shafts from the spotlights onto the truck
-    const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xfff0d8, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xfff0d8, transparent: true, opacity: 0.045, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     for (const [x, y, z] of spots) {
       // apex at the lamp, opening downwards onto the truck (the gradient is bright at the apex)
       const from = new THREE.Vector3(x, y - 0.9, z);
@@ -438,13 +455,13 @@ export class Workshop {
 
     // signs and posters
     const decal = (tex: THREE.Texture, w: number, h: number, x: number, y: number, z: number, ry: number, glow = false) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow ? basic({ map: tex }) : lambert({ map: tex }));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow ? basic({ map: tex }) : matte({ map: tex }));
       m.position.set(x, y, z);
       m.rotation.y = ry;
       scene.add(m);
     };
     decal(neonSign, 11, 2.4, 0, 6.2, -hl + 0.25, 0, true);
-    points([0, 6.2, -hl + 0.6], NEON_A, 14, 0.35);
+    points([0, 6.2, -hl + 0.6], NEON_A, 14, 0.12);
     decal(garageSign, 8, 1.6, -hw + 0.22, 7.4, -6, Math.PI / 2, true);
     decal(pegboard, 10, 4, -hw + 0.22, 4.2, -6, Math.PI / 2);
     decal(posterA, 1.5, 2.1, -hw + 0.24, 4.0, 2.4, Math.PI / 2);
@@ -459,9 +476,10 @@ export class Workshop {
     this.ringMats.forEach((m, i) => {
       m.color.setHSL((hue + i * 0.04) % 1, 0.9, i === step ? 0.62 : 0.3);
       this.ringGlow[i].color.copy(m.color);
-      this.ringGlow[i].opacity = i === step ? 1 : 0.35;
+      m.color.multiplyScalar(i === step ? 3 : 1);
+      this.ringGlow[i].opacity = i === step ? 0.4 : 0.1;
     });
-    const breathe = 0.6 + Math.sin(time * 1.7) * 0.12;
+    const breathe = 0.22 + Math.sin(time * 1.7) * 0.05;
     for (const m of this.neonGlow) m.opacity = breathe;
   }
 
@@ -469,7 +487,9 @@ export class Workshop {
   environment(renderer: THREE.WebGLRenderer): THREE.Texture {
     if (!this.env) {
       const pm = new THREE.PMREMGenerator(renderer);
-      this.env = pm.fromScene(Workshop.envScene(), 0.02).texture;
+      this.env = pm.fromScene(Workshop.envScene(), 0.01).texture;
+      this.scene.environment = this.env;
+      this.scene.environmentIntensity = 1;
       pm.dispose();
     }
     return this.env;
@@ -478,16 +498,21 @@ export class Workshop {
   /** A small dark room with neon and lamp blobs, for the chrome reflections in the shop. */
   static envScene(): THREE.Scene {
     const env = new THREE.Scene();
-    env.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 12), new THREE.MeshBasicMaterial({ color: 0x15161b, side: THREE.BackSide })));
-    const blob = (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: number) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial({ color: c }));
+    env.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 12), new THREE.MeshBasicMaterial({ color: 0x9a9ea8, side: THREE.BackSide })));
+    const blob = (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: number, power = 1) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial());
+      m.material.color.setHex(c).multiplyScalar(power);
       m.position.set(x, y, z);
       env.add(m);
     };
-    blob(-8, 2, 0, 0.3, 0.3, 14, NEON_A);
-    blob(8, 2, 0, 0.3, 0.3, 14, NEON_B);
-    for (const x of [-4, 4]) for (const z of [-4, 4]) blob(x, 8, z, 2.4, 0.2, 2.4, 0xfff2dc);
-    blob(0, -3, 0, 16, 0.1, 16, 0x2a2b30);
+    blob(-8, 2, 0, 0.3, 0.3, 14, NEON_A, 2.5);
+    blob(8, 2, 0, 0.3, 0.3, 14, NEON_B, 2.5);
+    // long soft boxes along the ceiling and walls draw clean highlights on the chrome
+    for (const x of [-5, 0, 5]) blob(x, 7, 0, 0.9, 0.1, 13, 0xf4f8ff, 9);
+    for (const x of [-8.5, 8.5]) blob(x, 0.4, 0, 0.1, 1.6, 12, 0xd8e0ea, 1.3);
+    for (const z of [-8.5, 8.5]) blob(0, 1.6, z, 9, 2.6, 0.1, 0xf4f0e8, 1.8);
+    
+    blob(0, -3, 0, 16, 0.1, 16, 0x7a7c84);
     return env;
   }
 }

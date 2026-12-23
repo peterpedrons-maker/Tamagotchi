@@ -44,6 +44,17 @@ export function ensureTile(geo: THREE.BufferGeometry): THREE.BufferGeometry {
 export class GeoBuilder {
   private parts: THREE.BufferGeometry[] = [];
   private layer = -1;
+  /** extra transform for the parts added while it is set (see `frame`) */
+  private fr: THREE.Matrix4 | null = null;
+
+  /** `detail` multiplies the segments of round parts. */
+  constructor(private detail = 1) {}
+
+  /** Applies `m` after placing each following part (null = none). */
+  frame(m: THREE.Matrix4 | null): this {
+    this.fr = m;
+    return this;
+  }
 
   /** Texture layer for the parts added after this call (-1 = plain colour). */
   tile(layer: number): this {
@@ -57,6 +68,7 @@ export class GeoBuilder {
     tmpQuat.setFromEuler(tmpEuler);
     tmpMatrix.compose(new THREE.Vector3(...pos), tmpQuat, new THREE.Vector3(1, 1, 1));
     g.applyMatrix4(tmpMatrix);
+    if (this.fr) g.applyMatrix4(this.fr);
     this.parts.push(g);
     return this;
   }
@@ -75,7 +87,7 @@ export class GeoBuilder {
   }
 
   cyl(rTop: number, rBottom: number, h: number, seg: number, color: number, pos: V3, rot?: V3): this {
-    return this.place(new THREE.CylinderGeometry(rTop, rBottom, h, seg), color, pos, rot);
+    return this.place(new THREE.CylinderGeometry(rTop, rBottom, h, seg < 6 ? seg : Math.round(seg * this.detail)), color, pos, rot);
   }
 
   cone(r: number, h: number, seg: number, color: number, pos: V3, rot?: V3): this {
@@ -89,7 +101,7 @@ export class GeoBuilder {
   }
 
   /** Gable roof: ridge runs along X, width w (Z), height h, length l. */
-  roof(l: number, w: number, h: number, color: number, pos: V3): this {
+  roof(l: number, w: number, h: number, color: number, pos: V3, rot?: V3): this {
     const x = l / 2;
     const z = w / 2;
     // prettier-ignore
@@ -105,7 +117,45 @@ export class GeoBuilder {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
     g.computeVertexNormals();
+    return this.place(g, color, pos, rot);
+  }
+
+  /** Underside of a gable roof, seen from inside. */
+  ceiling(l: number, w: number, h: number, color: number, pos: V3, rot?: V3): this {
+    const x = l / 2;
+    const z = w / 2;
+    // prettier-ignore
+    const p = [
+      -x, 0, z,  x, h, 0,  x, 0, z,   -x, 0, z,  -x, h, 0,  x, h, 0,
+      x, 0, -z,  -x, h, 0,  -x, 0, -z,   x, 0, -z,  x, h, 0,  -x, h, 0,
+    ];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+    g.computeVertexNormals();
+    return this.place(g, color, pos, rot);
+  }
+
+  /** Hipped roof (yosemune / irimoya look): eaves l × w at y = 0, ridge along X of length `ridge`. */
+  hip(l: number, w: number, h: number, ridge: number, color: number, pos: V3): this {
+    const x = l / 2;
+    const z = w / 2;
+    const r = ridge / 2;
+    // prettier-ignore
+    const p = [
+      -x, 0, z,  x, 0, z,  r, h, 0,   -x, 0, z,  r, h, 0,  -r, h, 0,
+      x, 0, -z,  -x, 0, -z,  -r, h, 0,   x, 0, -z,  -r, h, 0,  r, h, 0,
+      -x, 0, -z,  -x, 0, z,  -r, h, 0,
+      x, 0, z,  x, 0, -z,  r, h, 0,
+    ];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+    g.computeVertexNormals();
     return this.place(g, color, pos);
+  }
+
+  /** Adds any geometry (its uv is dropped). */
+  add(geo: THREE.BufferGeometry, color: number, pos: V3 = [0, 0, 0], rot?: V3): this {
+    return this.place(geo.clone(), color, pos, rot);
   }
 
   build(): THREE.BufferGeometry {

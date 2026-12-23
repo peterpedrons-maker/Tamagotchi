@@ -4,8 +4,6 @@ Free for commercial and non-commercial use; see https://maou.audio/rule/
 (the tracks may not be redistributed as standalone material)
 - hatsumode.mp3: BGM民族32 「初詣」 https://maou.audio/bgm_ethnic32/
 - wa-no-wa.mp3: BGM民族27 「和の輪」 https://maou.audio/bgm_ethnic27/
-- shiroi-kiro.mp3: BGMアコースティック22 「白い帰路」 https://maou.audio/bgm_acoustic22/
-- yuhi-no-oka.mp3: BGMネオロック73 「夕日の沈む丘へ」 https://maou.audio/bgm_neorock73/
 - yureru-chochin.mp3: BGM民族09 「揺れる提灯」 https://maou.audio/bgm_ethnic09/
 Songs with vocals (歌もの), lyrics/music 森田交一 / 火ノ岡レイ:
 - yoake-no-highway.mp3: 「夜明けのHighway」 https://maou.audio/46_yoake_no_highway/
@@ -15,6 +13,21 @@ Songs with vocals (歌もの), lyrics/music 森田交一 / 火ノ岡レイ:
 - shinkiro.mp3: 「それは蜃気楼だった」 https://maou.audio/11_soreha_shinkiro_datta/
 - karenai-hana.mp3: 「枯れない花」 https://maou.audio/28_karenai_hana/
   (all tracks loudness-normalised and re-encoded; otherwise unchanged)
+
+Music: PeriTune — https://peritune.com — Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/ (loudness-normalised and re-encoded)
+- sakuya.mp3: "Sakuya (咲夜)"
+- koi-wazurai.mp3: "Koi Wazurai (恋煩い)"
+- michikusa2.mp3: "Michikusa 2 (道草)"
+- minamo.mp3: "Minamo (水面)"
+- sakuya2.mp3: "Sakuya 2 (咲夜)"
+- hanagoyomi.mp3: "Hanagoyomi (花暦)"
+- oboro.mp3: "Oboro (朧)"
+- koharu.mp3: "Koharu (小春)"
+- sakuya3.mp3: "Sakuya 3 (咲夜)"
+- otogi2.mp3: "Otogi 2 (御伽)"
+- awayuki.mp3: "Awayuki (淡雪)"
+- hanagoyomi2.mp3: "Hanagoyomi 2 (花暦)"
 
 Sound effects
 - engine.wav: "Engine-loop heavy vehicle/tank" by Nayckron, CC-BY 3.0

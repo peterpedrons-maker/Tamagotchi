@@ -1,15 +1,19 @@
 import * as THREE from "three";
-import { type CarSpec, makeCar, pickCarSpec } from "./models";
-import { animateTruck, disposeTruck, glowTex, makeTruck, setEnvironment, type TruckModel } from "./truck";
-import { AREAS, cloneLook, colourOf, type Fit, type Garage, loadGarage, MAX_STYLE, PALETTES as PART_PALETTES, saveGarage, shapeOf, type Slot, SLOT, slotsOf, styleOf, type TruckLook } from "./garage";
-import { CAR_LEN, makeTrain, type Train } from "./railway";
-import { setTextureTime } from "./pixel";
+import { type CarSpec, makeCar, pickCarSpec } from "./traffic";
+import { setBuildingLights } from "./buildings";
+import { natureMat, setNatureTime } from "./nature";
+import { loadQuality, Post, QUALITY, type Quality, saveQuality } from "./post";
+import { animateTruck, disposeTruck, makeTruck, partPoint, type TruckModel } from "./truck";
+import { TRUCK, type TruckId, TRUCKS, type TruckSpec, truckStats } from "./trucks";
+import { AREAS, cloneLook, colourOf, type Fit, type Garage, loadGarage, lookOf, MAX_STYLE, PALETTES as PART_PALETTES, saveGarage, shapeOf, type Slot, SLOT, slotsOf, styleOf, type TruckLook } from "./garage";
+import { CAR_LEN, makeTrain, setTrainLights, type Train } from "./railway";
+import { setTextureTime } from "./surfaces";
 import { Sfx, type Track as Song } from "./sfx";
 import { Workshop } from "./workshop";
-import { makeSky } from "./sky";
+import { loadSky, makeEnvironment, makeSky } from "./sky";
 import { canPromptInstall, isInstalled, isIOS, onInstallChange, promptInstall } from "../install";
 import { loadRetro, RetroFilter, saveRetro } from "./retro";
-import { DECK_H, DEPART_S, DEPOT_LAT, LANES, TRAIN_TRACKS, Track, VIADUCT_LAT } from "./track";
+import { DECK_H, DEPART_S, DEPOT_LAT, LANES, lodChunk, type Chunk, TRAIN_TRACKS, Track, VIADUCT_LAT } from "./track";
 import {
   FREE_LANDS,
   FREE_LENGTHS,
@@ -39,7 +43,7 @@ import {
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "0.18 · andon";
+const VERSION = "1.0 · realista";
 
 /** Stations along the route ribbon: position, kanji, name. */
 
@@ -107,14 +111,7 @@ function loadCamMode(): number {
   }
 }
 
-/** Cruising speeds, m/s (≈ 70 / 90 / 110 km/h). */
-const GEARS = [19.5, 25, 30.5];
-const ACCEL = 3.2;
-const BRAKE = 7;
-const LANE_TIME = 0.6; // seconds for a lane change
 const BOUNCE_TIME = 0.55;
-const TRUCK_L = 11.2;
-const TRUCK_W = 2.5;
 const FOLLOW_GAP = 8; // bumper-to-bumper metres kept behind slower traffic
 const OVERTAKE_PAY = 120;
 const STREAK_WINDOW = 7;
@@ -123,12 +120,14 @@ const WALLET_KEY = "dekotora-wallet";
 const STAGE_KEY = "dekotora-stage";
 const MAX_CARS = 24;
 
+const GFX_LABEL: Record<Quality, string> = { low: "LEVES", medium: "MÉDIOS", high: "ALTOS", ultra: "ULTRA" };
+
 type State = "title" | "map" | "loading" | "play" | "over";
 
 interface Car {
   mesh: THREE.Group;
-  /** red tail-light halos, shown at night */
-  tail: THREE.Points;
+  /** braking behind slower traffic (brake lights) */
+  slowing: boolean;
   spec: CarSpec;
   s: number;
   lat: number;
@@ -149,8 +148,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: 
 }
 
 const yen = (n: number) => `¥${Math.round(n).toLocaleString("pt-BR")}`;
-
-const tailMat = new THREE.PointsMaterial({ map: glowTex, size: 1.1, color: 0xff2a1a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 
 /** Frees the GPU buffers of a scenery group (shared model geometries are left alone). */
 function disposeGroup(g: THREE.Object3D): void {
@@ -176,10 +173,9 @@ export class Game {
   private root: HTMLElement;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(70, 9 / 16, 0.5, 2200);
+  private camera = new THREE.PerspectiveCamera(70, 9 / 16, 0.4, 5200);
   private sun: THREE.DirectionalLight;
   private sunOffset = new THREE.Vector3(-0.5, 1, 0.42).normalize().multiplyScalar(140);
-  private hemi: THREE.HemisphereLight;
   /** the truck's headlights, on at night */
   private headlight: THREE.SpotLight;
   private stageIdx = 0;
@@ -196,12 +192,25 @@ export class Game {
   private unlocked = loadUnlocked();
   private best = loadBest();
   private track!: Track;
-  private chunks: { group: THREE.Group; s0: number; s1: number }[] = [];
+  private chunks: Chunk[] = [];
+  private land: THREE.Group | null = null;
+  private sea: THREE.Mesh | null = null;
+  private quality: Quality = loadQuality();
+  private post = new Post(QUALITY[this.quality].samples);
+  /** automatic resolution scale, lowered when the device cannot keep up */
+  private resScale = 1;
+  private slowTime = 0;
   private sky: THREE.Group | null = null;
   private envTex: THREE.Texture | null = null;
   private truck!: TruckModel;
   /** Workshop: parts owned and fitted; `trying` is the part previewed in the shop. */
   private garage: Garage = loadGarage();
+  /** The truck being driven, or the one on show in the garage. */
+  private spec: TruckSpec = TRUCK[this.garage.truck];
+  private showing: TruckId = this.garage.truck;
+  /** heading of the trailer relative to the tractor, and the last road heading */
+  private hitch = 0;
+  private lastYaw = 0;
   private shopSlot: Slot = "cab";
   private trying: Fit | null = null;
   private cars: Car[] = [];
@@ -265,41 +274,39 @@ export class Game {
   };
 
   private v1 = new THREE.Vector3();
-  private v2 = new THREE.Vector3();
   private needle!: HTMLElement;
   private routeFill!: HTMLElement;
 
   constructor(root: HTMLElement) {
     this.root = root;
-    THREE.ColorManagement.enabled = false;
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
-    this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.domElement.className = "game-canvas";
     root.appendChild(this.renderer.domElement);
+    natureMat.alphaToCoverage = QUALITY[this.quality].samples > 0;
 
-    this.scene.background = new THREE.Color();
-    this.scene.fog = new THREE.Fog(0xffffff, 90, 480);
-    this.hemi = new THREE.HemisphereLight(0xd6e8ff, 0x6a7a4c, 1.55);
-    this.scene.add(this.hemi);
-    this.headlight = new THREE.SpotLight(0xfff2d8, 140, 110, 0.38, 0.5, 1);
+    this.scene.background = null;
+    this.scene.fog = new THREE.Fog(0xffffff, 60, 1200);
+    this.headlight = new THREE.SpotLight(0xfff0d0, 2600, 150, 0.42, 0.6, 1.6);
     this.scene.add(this.headlight, this.headlight.target);
-    this.sun = new THREE.DirectionalLight(0xfff0d2, 2.9);
+    this.sun = new THREE.DirectionalLight(0xfff0d2, 5);
     this.sun.castShadow = true;
     const sc = this.sun.shadow.camera;
-    sc.left = -60;
-    sc.right = 60;
-    sc.top = 60;
-    sc.bottom = -60;
+    sc.left = -52;
+    sc.right = 52;
+    sc.top = 52;
+    sc.bottom = -52;
     sc.near = 10;
-    sc.far = 320;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.bias = -0.0006;
-    this.sun.shadow.normalBias = 0.06;
+    sc.far = 420;
+    const sh = QUALITY[this.quality].shadow;
+    this.sun.shadow.mapSize.set(sh, sh);
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.05;
     this.scene.add(this.sun, this.sun.target);
 
-    this.setTruck(this.garage.look);
+    this.setTruck(lookOf(this.garage));
 
     try {
       this.stageIdx = Math.min(this.unlocked - 1, Math.max(0, Number(localStorage.getItem(STAGE_KEY)) || 0));
@@ -331,6 +338,7 @@ export class Game {
     onInstallChange(() => this.renderInstall());
 
     let last = performance.now();
+    let before = last;
     const loop = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -341,40 +349,14 @@ export class Game {
         left -= step;
       }
       this.render(dt);
+      this.watchSpeed((now - before) / 1000);
+      before = now;
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
 
   // --- setup ----------------------------------------------------------------
-
-  /** A soft sky / ground gradient, pre-filtered for the truck's chrome reflections. */
-  private makeEnvironment(p: Palette): THREE.Texture {
-    const env = new THREE.Scene();
-    const geo = new THREE.SphereGeometry(10, 32, 16);
-    const pos = geo.getAttribute("position");
-    const col = new Float32Array(pos.count * 3);
-    const sky = new THREE.Color(p.env[0]);
-    const hor = new THREE.Color(p.env[1]);
-    const ground = new THREE.Color(p.env[2]);
-    const c = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i) / 10;
-      if (y > 0) c.copy(hor).lerp(sky, Math.min(1, y * 1.6));
-      else c.copy(hor).lerp(ground, Math.min(1, -y * 2.5));
-      col.set([c.r, c.g, c.b], i * 3);
-    }
-    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    env.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-    // a bright sun blob so the chrome gets a highlight
-    const sunBlob = new THREE.Mesh(new THREE.SphereGeometry(p.night ? 0.5 : 1.2, 12, 8), new THREE.MeshBasicMaterial({ color: p.night ? 0x9aa8c8 : 0xffffff }));
-    sunBlob.position.set(-4.5, 7, 3.5);
-    env.add(sunBlob);
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const tex = pmrem.fromScene(env, 0.02).texture;
-    pmrem.dispose();
-    return tex;
-  }
 
   /** Builds the road, scenery, sky and light of a stage (replacing the previous one). */
   private loadStage(stage: Stage, key: string): void {
@@ -390,43 +372,116 @@ export class Game {
       this.scene.remove(this.sky);
       disposeGroup(this.sky);
     }
-    this.track = new Track(this.stage);
+    if (this.land) {
+      this.scene.remove(this.land);
+      this.land.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    }
+    if (this.sea) {
+      this.scene.remove(this.sea);
+      this.sea.geometry.dispose();
+    }
+    const q = QUALITY[this.quality];
+    this.track = new Track(this.stage, q.plants);
     this.chunks = this.track.buildChunks();
     for (const c of this.chunks) this.scene.add(c.group);
-    this.sky = makeSky(p, this.stage.time === "day" || this.stage.time === "morning" ? 0.9 : 0.35);
-    this.scene.add(this.sky);
+    this.land = this.track.buildLand();
+    this.scene.add(this.land);
+    this.sea = this.track.buildSea();
+    if (this.sea) this.scene.add(this.sea);
 
-    (this.scene.background as THREE.Color).setHex(p.haze);
     const fog = this.scene.fog as THREE.Fog;
-    fog.color.setHex(p.haze);
-    fog.near = p.fogNear;
-    fog.far = p.fogFar;
-    this.hemi.color.setHex(p.hemiSky);
-    this.hemi.groundColor.setHex(p.hemiGround);
-    this.hemi.intensity = p.hemi;
+    fog.color.setHex(p.haze).multiplyScalar(p.hazeGain);
+    fog.near = p.fogStart;
+    fog.far = p.fogDepth;
     this.sun.color.setHex(p.sun);
     this.sun.intensity = p.sunPower;
-    // the shadow-casting light sits above the truck in the sun's direction (never too low)
-    this.sunOffset.set(p.sunDir[0], Math.max(0.55, p.sunDir[1]), p.sunDir[2]).normalize().multiplyScalar(140);
+    // the shadow-casting light follows the sun, but never so low that shadows run off the map
+    this.sunOffset.set(p.sunDir[0], Math.max(0.3 * Math.hypot(p.sunDir[0], p.sunDir[2]), p.sunDir[1]), p.sunDir[2]).normalize().multiplyScalar(200);
     this.headlight.visible = p.night;
-    this.envTex?.dispose();
-    this.envTex = this.makeEnvironment(p);
-    setEnvironment(this.envTex);
-    for (const car of this.cars) car.tail.visible = p.night;
+    this.scene.environmentIntensity = p.ambient;
+    setBuildingLights(p.night || p.id === "sunset");
+    setTrainLights(p.night || p.id === "sunset");
+    // the sky photo may still be on its way; it pops in when ready
+    const token = ++this.skyToken;
+    void loadSky(p.sky).then(() => {
+      if (token === this.skyToken) this.buildSky();
+    });
+    for (const car of this.cars) this.lightCar(car);
     // parked in the departure shed
     this.s = DEPART_S;
     this.lat = this.camLat = DEPOT_LAT;
     this.phase = "depart";
   }
 
+  private skyToken = 0;
+
+  private buildSky(): void {
+    const p = this.palette;
+    if (this.sky) {
+      this.scene.remove(this.sky);
+      disposeGroup(this.sky);
+    }
+    const day = p.id === "day" || p.id === "morning";
+    this.sky = makeSky(p, { fujiAngle: day ? 0.75 : 0.4, season: this.stage.season, seed: this.stage.seed, seaAngle: this.track.seaAngle });
+    this.scene.add(this.sky);
+    this.envTex?.dispose();
+    this.envTex = makeEnvironment(this.renderer, p);
+    this.scene.environment = this.envTex;
+  }
+
+  private lightCar(car: Car): void {
+    (car.mesh.userData.lights as ((night: boolean, brake: boolean) => void) | undefined)?.(this.palette.night, car.slowing);
+  }
+
+  /** Rebuilds what depends on the graphics level. */
+  private applyQuality(): void {
+    const q = QUALITY[this.quality];
+    this.post.dispose();
+    this.post = new Post(q.samples);
+    natureMat.alphaToCoverage = q.samples > 0;
+    natureMat.needsUpdate = true;
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+    this.sun.shadow.mapSize.set(q.shadow, q.shadow);
+    this.loadStage(this.stage, this.loadedKey);
+  }
+
+  private setQuality(q: Quality): void {
+    this.quality = q;
+    saveQuality(q);
+    this.resScale = 1;
+    this.applyQuality();
+    this.resize();
+  }
+
+  /**
+   * Keeps the game fluid on weak phones: after a couple of slow seconds the
+   * picture is drawn at a lower resolution, and it climbs back when there is
+   * room again.
+   */
+  private watchSpeed(dt: number): void {
+    if (this.state !== "play" || this.paused || document.hidden || dt > 0.5) return;
+    this.slowTime += dt > 1 / 38 ? dt : dt < 1 / 55 ? -dt * 0.5 : 0;
+    this.slowTime = Math.max(-14, this.slowTime);
+    if (this.slowTime > 2 && this.resScale > 0.55) {
+      this.resScale = Math.max(0.55, this.resScale * 0.85);
+      this.slowTime = 0;
+      this.resize();
+    } else if (this.slowTime <= -14 && this.resScale < 1) {
+      this.resScale = Math.min(1, this.resScale * 1.1);
+      this.slowTime = 0;
+      this.resize();
+    }
+  }
+
   private resize(): void {
     const w = this.root.clientWidth || window.innerWidth;
     const h = this.root.clientHeight || window.innerHeight;
-    // render at a modest resolution and scale up with hard pixels: a light
-    // pixel-art grain without the wobbly PS1 effects
-    const ratio = Math.min(window.devicePixelRatio || 1, Math.max(0.3, 440 / Math.min(w, h)));
+    const ratio = Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].short / Math.min(w, h)) * this.resScale;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
+    this.post.bloom = QUALITY[this.quality].bloom;
+    this.post.setSize(this.renderer.domElement.width, this.renderer.domElement.height);
     this.retro.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.fov = w / h < 1 ? 72 : 54;
@@ -513,7 +568,7 @@ export class Game {
         this.showMain();
         return;
       }
-      if (this.screenId === "shop") this.shopSwipe = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      if (this.inGarage) this.shopSwipe = { x: e.clientX, y: e.clientY, id: e.pointerId };
       if (this.state !== "play" || this.paused) return;
       this.touch = { x: e.clientX, y: e.clientY, id: e.pointerId };
     });
@@ -521,9 +576,12 @@ export class Game {
       // workshop: swipe sideways to flip through the shapes
       const sw = this.shopSwipe;
       this.shopSwipe = null;
-      if (sw && sw.id === e.pointerId && this.screenId === "shop") {
+      if (sw && sw.id === e.pointerId && this.inGarage) {
         const dx = e.clientX - sw.x;
-        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - sw.y) * 1.3) this.shopActions()[dx < 0 ? "s-next" : "s-prev"]?.();
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - sw.y) * 1.3) {
+          if (this.screenId === "shop") this.shopActions()[dx < 0 ? "s-next" : "s-prev"]?.();
+          else this.hud.overlayBody.querySelector<HTMLButtonElement>(`[data-a="${dx < 0 ? "next" : "prev"}"]`)?.click();
+        }
         return;
       }
       const t = this.touch;
@@ -556,10 +614,11 @@ export class Game {
       if (this.paused) return;
       if (this.state !== "play") {
         if (this.screenId === "press" && (e.key === " " || e.key === "Enter")) this.showMain();
+        else if (this.screenId === "trucks" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) this.hud.overlayBody.querySelector<HTMLButtonElement>(`[data-a="${e.key === "ArrowLeft" ? "prev" : "next"}"]`)?.click();
         else if (this.screenId === "shop" && e.key !== "Escape" && e.key !== "Backspace") this.shopKey(e.key);
         else if (e.key === "Escape" || e.key === "Backspace") {
           if (this.screenId === "howto") this.showOptions();
-          else if (this.screenId === "shop") this.leaveShop();
+          else if (this.inGarage) this.leaveShop();
           else if (["career", "free", "options"].includes(this.screenId)) this.showMain();
           else if (this.screenId === "main") this.showPress();
         }
@@ -657,7 +716,7 @@ export class Game {
       </div>
       <div class="title-menu">
         <button class="menu-btn mode career" data-a="career">
-          <span class="mb-icon">${ICON.truck}</span>
+          <span class="mb-icon">${ICON.cargo}</span>
           <span class="mb-text"><span class="mb-main">CARREIRA</span>
           <span class="mb-sub">${done ? `${done} de ${STAGES.length} etapas · ${st.from[1]} → ${st.to[1]}` : `Tóquio → Osaka em ${STAGES.length} etapas`}</span></span>
           <span class="mb-jp">経歴</span>
@@ -665,13 +724,19 @@ export class Game {
         <button class="menu-btn mode free" data-a="free">
           <span class="mb-icon">${ICON.wheel}</span>
           <span class="mb-text"><span class="mb-main">MODO LIVRE</span>
-          <span class="mb-sub">Escolha paisagem, horário e trânsito</span></span>
+          <span class="mb-sub">Paisagem, horário e trânsito</span></span>
           <span class="mb-jp">自由</span>
+        </button>
+        <button class="menu-btn mode trucks" data-a="trucks">
+          <span class="mb-icon">${ICON.truck}</span>
+          <span class="mb-text"><span class="mb-main">GARAGEM</span>
+          <span class="mb-sub">${this.spec.name} · ${this.garage.trucks.length} de ${TRUCKS.length} caminhões</span></span>
+          <span class="mb-jp">車庫</span>
         </button>
         <button class="menu-btn mode shop" data-a="shop">
           <span class="mb-icon">${ICON.wrench}</span>
           <span class="mb-text"><span class="mb-main">OFICINA</span>
-          <span class="mb-sub">Enfeite o caminhão · estilo +${styleOf(this.garage.look)}% no frete</span></span>
+          <span class="mb-sub">Peças e pintura · estilo +${styleOf(lookOf(this.garage))}% no frete</span></span>
           <span class="mb-jp">整備</span>
         </button>
         <button class="menu-btn opt-btn" data-a="opt">${ICON.gear}<span class="mb-main">OPÇÕES</span></button>
@@ -680,7 +745,7 @@ export class Game {
           <span class="version">v${VERSION}</span>
         </div>
       </div>`,
-      { career: () => this.showCareer(), free: () => this.showFree(), shop: () => this.showShop(), opt: () => this.showOptions() },
+      { career: () => this.showCareer(), free: () => this.showFree(), trucks: () => this.showTrucks(), shop: () => this.showShop(), opt: () => this.showOptions() },
     );
   }
 
@@ -775,6 +840,7 @@ export class Game {
    * (0 = behind, π = in front, π/2 = right-hand side), `r` = distance (0 = the
    * whole truck), `y`/`z` = the point looked at.
    */
+  private static TRUCK_VIEW = { a: 2.45, r: 0, y: 2, z: 0, h: 1.4 };
   private static SHOP_VIEW: Record<Slot, { a: number; r: number; y: number; z: number; h?: number }> = {
     cab: { a: 2.55, r: 0, y: 2, z: -1.6 },
     grille: { a: 3.0, r: 7.5, y: 1.8, z: -5.6 },
@@ -795,7 +861,27 @@ export class Game {
     lamps: { a: 0.95, r: 0, y: 2, z: 0 },
     effect: { a: 1.25, r: 0, y: 2, z: 0 },
     neon: { a: 1.25, r: 13, y: 0.6, z: 0 },
+    crest: { a: 3.0, r: 5.5, y: 1.85, z: -5.6 },
+    fog: { a: 2.85, r: 6.5, y: 0.6, z: -6.1, h: 0.4 },
+    poles: { a: 2.6, r: 9.5, y: 2.0, z: -5.7 },
+    interior: { a: 2.9, r: 5.2, y: 2.9, z: -5.3, h: 0.5 },
+    skin: { a: 1.7, r: 0, y: 2.6, z: 1.2 },
+    headboard: { a: 2.5, r: 10.5, y: 4.8, z: -2.5 },
+    rail: { a: 1.85, r: 11, y: 4.2, z: 0 },
+    fender: { a: 1.5, r: 6.5, y: 0.9, z: 3.4, h: 0.3 },
+    tank: { a: 1.65, r: 6, y: 0.9, z: -1.7, h: 0.3 },
+    hubs: { a: 1.75, r: 4.6, y: 0.6, z: -3.4, h: 0.15 },
+    rearcrown: { a: 0.4, r: 9.5, y: 4.9, z: 5.4 },
+    rearsign: { a: 0.2, r: 7.5, y: 4.6, z: 5.4 },
+    ladder: { a: 0.5, r: 9.5, y: 2.6, z: 5.6 },
+    murallight: { a: 1.25, r: 0, y: 2, z: 0 },
+    marker: { a: 1.25, r: 12, y: 0.7, z: 0, h: 0.4 },
+    cabinlight: { a: 2.75, r: 6.2, y: 2.8, z: -5.2, h: 0.5 },
   };
+
+  private get inGarage(): boolean {
+    return this.screenId === "shop" || this.screenId === "trucks";
+  }
 
   private shopAngle = 0.4;
   /** direction the shape card slides in from on the next redraw */
@@ -810,7 +896,7 @@ export class Game {
 
   /** The fit shown on the current part: the preview if any, else what is fitted. */
   private shopFit(): Fit {
-    return this.trying ?? this.garage.look[this.shopSlot];
+    return this.trying ?? lookOf(this.garage)[this.shopSlot];
   }
 
   /**
@@ -819,25 +905,24 @@ export class Game {
    */
   private showShop(animate = true): void {
     const def = SLOT[this.shopSlot];
-    if (this.screenId !== "shop") {
+    if (!this.inGarage) {
       this.preShopFov = this.camera.fov;
       this.shopAngle = Game.SHOP_VIEW[this.shopSlot].a + 0.9;
       this.shopDist = 0;
       this.shopLook.set(0, 0, 0);
     }
-    this.workshop ??= new Workshop();
-    setEnvironment(this.workshop.environment(this.renderer));
+    this.enterWorkshop();
     this.toMenus();
     const area = AREAS.find((a) => a.id === def.area)!;
     const areaIdx = AREAS.indexOf(area);
     const parts = slotsOf(def.area);
     const partIdx = parts.indexOf(def);
-    const fitted = this.garage.look[this.shopSlot];
+    const fitted = lookOf(this.garage)[this.shopSlot];
     const fit = this.shopFit();
     const shape = shapeOf(this.shopSlot, fit.s)!;
     const shapeIdx = def.shapes.indexOf(shape);
     const owned = this.garage.owned.includes(shape.id);
-    const style = styleOf(this.garage.look);
+    const style = styleOf(lookOf(this.garage));
     const palette = PART_PALETTES[def.palette];
     const status = owned
       ? fitted.s === fit.s
@@ -957,11 +1042,11 @@ export class Game {
 
   /** Shows a fit on the current part without buying it (null: back to what is fitted). */
   private tryFit(fit: Fit | null): void {
-    const fitted = this.garage.look[this.shopSlot];
+    const fitted = lookOf(this.garage)[this.shopSlot];
     if (fit && fit.s === fitted.s && fit.c === fitted.c) fit = null;
     if (fit === this.trying || (fit && this.trying && fit.s === this.trying.s && fit.c === this.trying.c)) return;
     this.trying = fit;
-    const look = cloneLook(this.garage.look);
+    const look = cloneLook(lookOf(this.garage));
     if (fit) look[this.shopSlot] = { ...fit };
     this.setTruck(look);
   }
@@ -981,7 +1066,7 @@ export class Game {
       this.garage.owned.push(shape.id);
     }
     this.sfx.horn();
-    this.garage.look[this.shopSlot] = { ...fit };
+    lookOf(this.garage)[this.shopSlot] = { ...fit };
     saveGarage(this.garage);
     this.trying = null;
     this.shopFlash = true;
@@ -989,9 +1074,123 @@ export class Game {
     navigator.vibrate?.([20, 40, 20]);
   }
 
+  private enterWorkshop(): void {
+    this.workshop ??= new Workshop();
+    this.workshop.environment(this.renderer);
+  }
+
+  /** The garage: walk along the trucks, buy one, take one out. */
+  private showTrucks(animate = true): void {
+    if (!this.inGarage) {
+      this.preShopFov = this.camera.fov;
+      this.shopAngle = Game.TRUCK_VIEW.a + 1.1;
+      this.shopDist = 0;
+      this.shopLook.set(0, 0, 0);
+    }
+    this.enterWorkshop();
+    this.toMenus();
+    const t = TRUCK[this.showing];
+    const idx = TRUCKS.indexOf(t);
+    const owned = this.garage.trucks.includes(t.id);
+    const inUse = this.garage.truck === t.id;
+    const status = inUse ? `<span class="sh-tag on">EM USO</span>` : owned ? `<span class="sh-tag">${ICON.check} SEU</span>` : `<span class="sh-price${t.price > this.wallet ? " dear" : ""}">${yen(t.price)}</span>`;
+    const act = inUse
+      ? ""
+      : owned
+        ? `<button class="big-btn" data-a="act">USAR ESTE</button>`
+        : t.price <= this.wallet
+          ? `<button class="big-btn buy" data-a="act">COMPRAR · ${yen(t.price)}</button>`
+          : `<button class="big-btn alt" data-a="act" disabled>FALTAM ${yen(t.price - this.wallet)}</button>`;
+    const bars = truckStats(t)
+      .map((b) => `<div class="tk-stat"><span>${b.label}</span><i><u style="width:${Math.round(b.v * 100)}%"></u></i><b>${b.text}</b></div>`)
+      .join("");
+    const slide = this.shopSlide;
+    this.shopSlide = "";
+    const go = (d: number) => () => {
+      this.showing = TRUCKS[(idx + d + TRUCKS.length) % TRUCKS.length].id;
+      this.shopSlide = d > 0 ? "r" : "l";
+      this.sfx.click();
+      navigator.vibrate?.(6);
+      this.setTruck(lookOf(this.garage, this.showing), this.showing);
+      this.showTrucks(false);
+    };
+    this.screen(
+      "trucks",
+      "title sub shop trucks",
+      `<div class="shop-top">
+        <button class="shop-back" data-a="back" aria-label="voltar">${ICON.back}</button>
+        <div class="shop-title"><span class="jp">車庫</span>GARAGEM</div>
+        <div class="shop-chips"><span class="wallet-chip">${ICON.yen} ${yen(this.wallet)}</span></div>
+      </div>
+      <div class="shop-panel">
+        <div class="shape-card tk-card${slide ? ` slide-${slide}` : ""}">
+          <button class="chev big" data-a="prev" aria-label="caminhão anterior">${ICON.chevL}</button>
+          <div class="sh-mid">
+            <div class="tk-jp">${t.jp}</div>
+            <div class="sh-name">${t.name}</div>
+            <div class="sh-meta">${status}<span class="sh-style">${t.kind}</span></div>
+            <div class="sh-desc">${t.desc}</div>
+            <div class="sh-n">${idx + 1} / ${TRUCKS.length}</div>
+          </div>
+          <button class="chev big" data-a="next" aria-label="próximo caminhão">${ICON.chevR}</button>
+        </div>
+        <div class="tk-stats">${bars}</div>
+        ${act}
+        ${owned ? `<button class="big-btn alt tk-tune" data-a="tune">${ICON.wrench} ENFEITAR NA OFICINA</button>` : ""}
+      </div>`,
+      {
+        back: () => this.leaveShop(),
+        prev: go(-1),
+        next: go(1),
+        act: () => this.takeTruck(),
+        tune: () => {
+          this.takeTruck(false);
+          this.showShop();
+        },
+      },
+      animate,
+    );
+  }
+
+  /** Buys the truck on show if needed and makes it the one to drive. */
+  private takeTruck(redraw = true): void {
+    const t = TRUCK[this.showing];
+    if (!this.garage.trucks.includes(t.id)) {
+      if (t.price > this.wallet) return;
+      this.wallet -= t.price;
+      try {
+        localStorage.setItem(WALLET_KEY, String(this.wallet));
+      } catch {
+        /* storage unavailable */
+      }
+      this.garage.trucks.push(t.id);
+      navigator.vibrate?.([20, 40, 20]);
+    }
+    if (this.garage.truck !== t.id) this.sfx.horn();
+    this.garage.truck = t.id;
+    saveGarage(this.garage);
+    if (redraw) this.showTrucks(false);
+  }
+
+  /** Spins the wheels and lets a semi-trailer swing in behind the tractor. */
+  private rollTruck(truck: TruckModel, dt: number): void {
+    for (const w of truck.wheels) w.rotation.x -= (this.speed * dt) / (w.userData.radius as number);
+    const yaw = truck.group.rotation.y;
+    const turn = Math.atan2(Math.sin(yaw - this.lastYaw), Math.cos(yaw - this.lastYaw));
+    this.lastYaw = yaw;
+    if (!truck.trailer) return;
+    // the trailer keeps its heading and is drawn back into line as it is pulled along
+    this.hitch = Math.max(-0.5, Math.min(0.5, this.hitch - turn));
+    this.hitch *= Math.exp((-this.speed * dt) / 6.5);
+    truck.trailer.rotation.y = this.hitch;
+  }
+
   private leaveShop(): void {
     this.tryFit(null);
-    if (this.envTex) setEnvironment(this.envTex);
+    if (this.showing !== this.garage.truck || this.spec.id !== this.garage.truck) {
+      this.showing = this.garage.truck;
+      this.setTruck(lookOf(this.garage));
+    }
     if (this.preShopFov) {
       this.camera.fov = this.preShopFov;
       this.camera.updateProjectionMatrix();
@@ -1007,7 +1206,9 @@ export class Game {
         ${plate("設定", "OPÇÕES")}
         <button class="opt-row" data-a="sound"><span class="or-ico">${this.sfx.muted ? ICON.soundOff : ICON.soundOn}</span><span class="or-label">Som e música</span>${sw(!this.sfx.muted)}</button>
         <button class="opt-row" data-a="retro"><span class="or-ico">${ICON.tv}</span><span class="or-label">Filtro PS1 <small>imagem de TV antiga</small></span>${sw(this.retroOn)}</button>
+        <button class="opt-row cyc" data-a="gfx"><span class="or-ico">${ICON.star}</span><span class="or-label">Gráficos <small>menos = mais rápido</small></span><b><i>${ICON.chevL}</i> ${GFX_LABEL[this.quality]} <i>${ICON.chevR}</i></b></button>
         <button class="opt-row" data-a="howto"><span class="or-ico">${ICON.help}</span><span class="or-label">Como jogar</span><span class="or-go">${ICON.chevR}</span></button>
+        <div class="opt-credits">Músicas: PeriTune (CC BY 4.0) · 音楽：魔王魂<br>Fotos: ambientCG e Poly Haven (CC0)</div>
         <div class="install-slot"></div>
         <button class="menu-btn back" data-a="back"><span class="mb-main">${ICON.back} VOLTAR</span></button>
       </div>`,
@@ -1018,6 +1219,11 @@ export class Game {
         },
         retro: () => {
           this.toggleRetro();
+          this.showOptions(false);
+        },
+        gfx: () => {
+          const all = Object.keys(GFX_LABEL) as Quality[];
+          this.setQuality(all[(all.indexOf(this.quality) + 1) % all.length]);
           this.showOptions(false);
         },
         howto: () => this.showHowTo(),
@@ -1249,12 +1455,12 @@ export class Game {
   }
 
   private freight(): number {
-    return Math.round(Math.min(1, this.s / this.track.trip) * this.stage.pay);
+    return Math.round((Math.round(Math.min(1, this.s / this.track.trip) * this.stage.pay)) * this.spec.pay / 100) * 100;
   }
 
   /** Extra freight for a flashy truck (career only: free mode pays nothing). */
   private styleBonus(): number {
-    return this.mode === "career" ? Math.round((this.freight() * styleOf(this.garage.look)) / 100) : 0;
+    return this.mode === "career" ? Math.round((this.freight() * styleOf(lookOf(this.garage))) / 100) : 0;
   }
 
   private earnings(): number {
@@ -1262,12 +1468,13 @@ export class Game {
   }
 
   /** Builds the dekotora with the given parts and swaps it into the scene. */
-  private setTruck(look: TruckLook): void {
+  private setTruck(look: TruckLook, id: TruckId = this.garage.truck): void {
+    this.spec = TRUCK[id];
     const old = this.truck as TruckModel | undefined;
-    const t = makeTruck(look);
+    const t = makeTruck(look, this.spec);
     t.group.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh && !(m.material as THREE.Material).transparent) {
+      if (m.isMesh && !m.userData.noShadow && !(m.material as THREE.Material).transparent) {
         m.castShadow = true;
         m.receiveShadow = true;
       }
@@ -1275,11 +1482,11 @@ export class Game {
     if (old) {
       t.group.position.copy(old.group.position);
       t.group.rotation.copy(old.group.rotation);
-      this.scene.remove(old.group);
+      (old.group.parent ?? this.scene).add(t.group);
+      old.group.removeFromParent();
       disposeTruck(old);
-    }
+    } else this.scene.add(t.group);
     this.truck = t;
-    (old?.group.parent ?? this.scene).add(t.group);
   }
 
   private end(): void {
@@ -1352,7 +1559,7 @@ export class Game {
       ${hanko(last ? "完走" : "完了", "big")}
       <div class="stats">
         <div><span>Frete (${st.cargo})</span><b>${yen(this.freight())}</b></div>
-        ${this.styleBonus() ? `<div><span>Estilo do caminhão (+${styleOf(this.garage.look)}%)</span><b>+${yen(this.styleBonus())}</b></div>` : ""}
+        ${this.styleBonus() ? `<div><span>Estilo do caminhão (+${styleOf(lookOf(this.garage))}%)</span><b>+${yen(this.styleBonus())}</b></div>` : ""}
         <div><span>Ultrapassagens (${this.overtakes})</span><b>+${yen(this.earnedOvertakes)}</b></div>
         ${this.bumps ? `<div class="neg"><span>Lataria (${this.bumps})</span><b>−${yen(this.bumps * BUMP_COST)}</b></div>` : ""}
         <div class="sum"><span>Total da viagem</span><b>${yen(total)}</b></div>
@@ -1389,7 +1596,7 @@ export class Game {
     // is there a car alongside in that lane?
     const blocker = this.cars.find((c) => {
       if (c.s < -9000) return false;
-      const reach = (TRUCK_L + c.spec.length) / 2 + 1.2;
+      const reach = (this.spec.length + c.spec.length) / 2 + 1.2;
       return Math.abs(c.lat - LANES[next]) < 2.2 && Math.abs(c.s - this.s) < reach;
     });
     if (blocker) {
@@ -1407,12 +1614,12 @@ export class Game {
   }
 
   private shiftGear(dir: number): void {
-    const g = Math.max(0, Math.min(GEARS.length - 1, this.gear + dir));
+    const g = Math.max(0, Math.min(this.spec.gears.length - 1, this.gear + dir));
     if (g === this.gear) return;
     this.gear = g;
     this.paintGears();
     navigator.vibrate?.(14);
-    this.popup(`MARCHA ${g + 1} · ${Math.round(GEARS[g] * 3.6)} km/h`, "gear");
+    this.popup(`MARCHA ${g + 1} · ${Math.round(this.spec.gears[g] * 3.6)} km/h`, "gear");
   }
 
   private paintGears(): void {
@@ -1438,23 +1645,10 @@ export class Game {
     if (car) this.scene.remove(car.mesh);
     const mesh = makeCar(spec, color);
     mesh.rotation.order = "YXZ";
-    mesh.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh && !(m.material as THREE.Material).transparent) {
-        m.castShadow = true;
-        m.receiveShadow = true;
-      }
-    });
     this.scene.add(mesh);
-    const tg = new THREE.BufferGeometry();
-    const rear = spec.length / 2 - 0.1;
-    tg.setAttribute("position", new THREE.Float32BufferAttribute([-spec.width * 0.36, 0.85, rear, spec.width * 0.36, 0.85, rear], 3));
-    const tail = new THREE.Points(tg, tailMat);
-    tail.visible = this.palette.night;
-    mesh.add(tail);
-    return {
+    const fresh: Car = {
       mesh,
-      tail,
+      slowing: false,
       spec,
       s: -9999,
       lat: 0,
@@ -1464,12 +1658,14 @@ export class Game {
       laneTimer: 4 + this.rand() * 8,
       wobble: 0,
     };
+    this.lightCar(fresh);
+    return fresh;
   }
 
   /** Lane free of other cars (and of the truck) around s? */
   private laneFree(lat: number, s: number, gap: number, self?: Car): boolean {
-    if (Math.abs(this.lat - lat) < 2.2 && Math.abs(this.s - s) < gap + TRUCK_L / 2) return false;
-    if (this.laneT < 1 && Math.abs(LANES[this.lane] - lat) < 1 && Math.abs(this.s - s) < gap + TRUCK_L / 2) return false;
+    if (Math.abs(this.lat - lat) < 2.2 && Math.abs(this.s - s) < gap + this.spec.length / 2) return false;
+    if (this.laneT < 1 && Math.abs(LANES[this.lane] - lat) < 1 && Math.abs(this.s - s) < gap + this.spec.length / 2) return false;
     return !this.cars.some((o) => o !== self && o.s > -9000 && Math.abs(o.targetLat - lat) < 1 && Math.abs(o.s - s) < gap);
   }
 
@@ -1530,7 +1726,14 @@ export class Game {
       }
       const dTruck = this.s - car.s;
       if (dTruck > 0 && dTruck < 26 && Math.abs(truckLat - car.lat) < 2.4) speed = Math.min(speed, this.speed * 0.96);
+      const slow = speed < car.speed - 0.4;
+      if (slow !== car.slowing) {
+        car.slowing = slow;
+        this.lightCar(car);
+      }
       car.s += speed * dt;
+      const wheels = car.mesh.userData.wheels as THREE.Object3D[] | undefined;
+      if (wheels) for (const w of wheels) w.rotation.x -= (speed * dt) / ((w.userData.r as number) || 0.32);
       car.laneTimer -= dt;
       if (car.laneTimer <= 0) {
         car.laneTimer = 5 + this.rand() * 9;
@@ -1583,7 +1786,11 @@ export class Game {
         }
       }
       // cruise at the chosen gear, but never into the car ahead
-      let target = GEARS[this.gear];
+      let target = this.spec.gears[this.gear];
+      // a heavy truck with a small engine loses speed on the climbs
+      const slope = track.slopeAt(this.s + this.spec.length / 2);
+      const weak = 1 - this.spec.pull;
+      if (slope > 0) target *= Math.max(0.55, 1 - slope * 4.2 * weak);
       if (this.phase === "depart") target = Math.min(target, 9);
       if (this.phase === "arrive") {
         // brake to stop inside the shed
@@ -1592,14 +1799,14 @@ export class Game {
       }
       for (const car of this.cars) {
         if (car.s < -9000) continue;
-        const overlap = Math.abs(car.lat - this.lat) < (TRUCK_W + car.spec.width) / 2 + 0.2;
-        const gap = car.s - this.s - (TRUCK_L + car.spec.length) / 2;
+        const overlap = Math.abs(car.lat - this.lat) < (this.spec.width + car.spec.width) / 2 + 0.2;
+        const gap = car.s - this.s - (this.spec.length + car.spec.length) / 2;
         if (overlap && gap > -2 && gap < 45) target = Math.min(target, Math.max(0, car.speed + (gap - FOLLOW_GAP) * 0.55));
       }
       this.braking = Math.max(0, this.braking - dt);
-      if (this.speed < target) this.speed = Math.min(target, this.speed + ACCEL * dt);
+      if (this.speed < target) this.speed = Math.min(target, this.speed + this.spec.accel * Math.max(0.3, 1.15 - (this.speed / this.spec.gears[2]) * 0.55 - Math.max(0, slope) * 6 * weak) * dt);
       else if (this.speed > target + 0.3) {
-        this.speed = Math.max(target, this.speed - BRAKE * dt);
+        this.speed = Math.max(target, this.speed - this.spec.brake * dt);
         this.braking = 0.25;
       }
       this.s += this.speed * dt;
@@ -1660,7 +1867,7 @@ export class Game {
       const t = 1 - this.bounce / BOUNCE_TIME;
       this.lat = LANES[this.lane] + Math.sin(t * Math.PI) * 1.1 * this.bumpDir;
     } else if (this.laneT < 1) {
-      this.laneT = Math.min(1, this.laneT + dt / LANE_TIME);
+      this.laneT = Math.min(1, this.laneT + dt / this.spec.lane);
       const e = this.laneT * this.laneT * (3 - 2 * this.laneT);
       this.lat = this.laneFrom + (LANES[this.lane] - this.laneFrom) * e;
     } else {
@@ -1673,7 +1880,7 @@ export class Game {
     for (const car of this.cars) {
       if (car.s < -9000) continue;
       const rel = car.s - this.s;
-      const reach = (TRUCK_L + car.spec.length) / 2;
+      const reach = (this.spec.length + car.spec.length) / 2;
       if (!car.behind && rel < -reach) {
         car.behind = true;
         this.streak = this.streakTimer > 0 ? Math.min(5, this.streak + 1) : 1;
@@ -1713,21 +1920,21 @@ export class Game {
     truck.group.rotation.order = "YXZ";
     // on the yard the truck points along its path; on the road it just leans into lane changes
     const steer = this.phase === "road" ? this.latVel * 0.02 : Math.atan2(this.latVel, Math.max(2, this.speed));
-    truck.group.rotation.set(Math.atan(track.slopeAt(this.s)), -track.headingAt(this.s) - steer, this.latVel * 0.008);
+    truck.group.rotation.set(Math.atan(track.slopeAt(this.s)), -track.headingAt(this.s) - steer, this.latVel * this.spec.roll);
+    this.rollTruck(truck, dt);
     // point sprites are sized for the canvas; shrink them for the 240-line PS1 buffer
     const pk = this.retroOn ? Math.min(1, 240 / Math.max(1, this.renderer.domElement.height)) : 1;
-    const nightGlow = this.palette.night ? 1.6 : 1;
-    const inGarage = this.state === "title" && this.screenId === "shop";
-    // in the garage the halos shrink so close-ups show the parts, not a blur of light
-    const glow = inGarage ? (Game.SHOP_VIEW[this.shopSlot].r ? 0.42 : 0.7) : pk * nightGlow;
-    animateTruck(truck, this.time, glow, this.palette.night || inGarage);
+    const onShow = this.state === "title" && this.inGarage;
+    animateTruck(truck, this.time, onShow ? 0.5 : pk, this.palette.night || onShow);
     if (this.headlight.visible) {
       track.pos(this.s + 6, this.lat, this.headlight.position, 2.6);
       track.pos(this.s + 34, this.lat * 0.9, this.headlight.target.position, 0);
     }
-    truck.brakeMat.color.setScalar(this.braking > 0 ? 1 : 0.45);
-    truck.brakeGlow.opacity = this.braking > 0 ? 0.9 : 0;
-    truck.brakeGlow.size = 1.3 * pk;
+    const stop = this.braking > 0;
+    const dark = this.palette.night || onShow;
+    truck.brakeMat.color.setScalar(stop ? 4 : dark ? 1.3 : 0.55);
+    truck.brakeGlow.opacity = stop ? 0.7 : 0;
+    truck.brakeGlow.size = 0.9 * pk;
 
     for (const car of this.cars) {
       if (car.s < -9000) {
@@ -1739,63 +1946,78 @@ export class Game {
     }
 
     // camera
-    const inShop = this.state === "title" && this.screenId === "shop" && this.workshop !== null;
+    const inShop = onShow && this.workshop !== null;
+    this.post.exposure = inShop ? 1 : this.palette.exposure;
     if (inShop) {
       // the truck stands in the workshop
       const ws = this.workshop!;
       if (truck.group.parent !== ws.scene) ws.scene.add(truck.group);
-      truck.group.position.set(0, 0, 0);
+      // centred on the bay whatever the length
+      const mid = ((this.spec.nose?.z ?? this.spec.cab.z) + this.spec.box.z1) / 2;
+      truck.group.position.set(0, 0, -mid);
       truck.group.rotation.set(0, 0, 0);
+      if (truck.trailer) truck.trailer.rotation.y = 0;
       ws.update(this.time);
     } else if (truck.group.parent !== this.scene) this.scene.add(truck.group);
     if (inShop) {
       // swing round to the part being changed, with a gentle sway; close-ups for small parts
-      const view = Game.SHOP_VIEW[this.shopSlot];
-      const target = view.a + Math.sin(this.time * 0.35) * (view.r ? 0.08 : 0.18);
+      const choosing = this.screenId === "trucks";
+      const view = choosing ? Game.TRUCK_VIEW : Game.SHOP_VIEW[this.shopSlot];
+      const target = view.a + Math.sin(this.time * 0.35) * (view.r ? 0.08 : choosing ? 0.5 : 0.18);
       const k = Math.min(1, dt * 2.2);
       this.shopAngle += (target - this.shopAngle) * k;
       const a = this.shopAngle;
       const portrait = camera.aspect < 1;
-      // side-on views need more distance to fit the whole truck on a narrow screen
-      const side = Math.abs(Math.sin(a));
-      const far = portrait ? 17 + side * 6 : 15 + side * 2;
-      const want = view.r ? view.r * (portrait ? 1.7 : 1) : far;
+      const close = view.r ? 1 : 0;
+      const fov = portrait ? (close ? 58 : 66) : 50;
+      // the picture is centred on the part of the screen the panel leaves free
+      const el = this.hud.overlay;
+      const sw = el.clientWidth || 1;
+      const sh = el.clientHeight || 1;
+      const panel = el.querySelector(".shop-panel")?.getBoundingClientRect();
+      const bar = el.querySelector(".shop-top")?.getBoundingClientRect();
+      const x1 = panel && !portrait ? panel.left : sw;
+      const y0 = bar && portrait ? bar.bottom : 0;
+      const y1 = panel && portrait ? panel.top : sh;
+      const tan = Math.tan((fov * Math.PI) / 360);
+      const free = { w: tan * camera.aspect * Math.max(0.2, x1 / sw), h: tan * Math.max(0.2, (y1 - y0) / sh) };
+      const long = this.spec.length * Math.abs(Math.sin(a));
+      const deep = this.spec.length * Math.abs(Math.cos(a));
+      const want = view.r
+        ? (view.r * 0.42) / Math.min(free.w, free.h * 1.15)
+        : Math.max((long / 2 + 1.9) / free.w, 3.1 / free.h) + deep * 0.38;
       this.shopDist = this.shopDist ? this.shopDist + (want - this.shopDist) * k : want;
       const r = this.shopDist;
-      const close = view.r ? 1 : 0;
-      this.v1.set(0, view.y, view.z);
+      if (close) partPoint(this.shopSlot, view.y, view.z, this.spec, this.v1).z += truck.group.position.z;
+      else this.v1.set(0, 2.5, 0);
       this.shopLook.lerp(this.v1, this.shopLook.lengthSq() ? k : 1);
-      const fov = portrait ? 58 : 50;
-      // behind the truck is +z, its right-hand side +x
-      const camY = close ? this.shopLook.y + (view.h ?? 1.4) + r * 0.12 : portrait ? 7 : 4.6;
-      camera.position.set(Math.sin(a) * r * (close ? 1 : 0.8), camY, this.shopLook.z + Math.cos(a) * r);
+      // behind the truck is +z, its right-hand side +x; stay inside the walls
+      const camY = this.shopLook.y + (close ? (view.h ?? 1.4) + r * 0.1 : Math.min(3.6, r * 0.16));
+      const fit = Math.min(1, 16.8 / Math.max(0.1, Math.abs(Math.sin(a) * r)), 26 / Math.max(0.1, Math.abs(this.shopLook.z + Math.cos(a) * r)));
+      camera.position.set(Math.sin(a) * r * fit, Math.min(7.4, camY), this.shopLook.z + Math.cos(a) * r * fit);
       // a work lamp between the camera and the part lights up dark bits under the box
       const focus = this.workshop?.focus;
       if (focus) {
         focus.position.lerpVectors(this.shopLook, camera.position, 0.35);
         focus.position.y += 0.6;
-        focus.intensity += ((close ? 9 : 0) - focus.intensity) * k;
+        focus.intensity += ((close ? 3.2 : 0) - focus.intensity) * k;
       }
-      this.v1.copy(this.shopLook);
-      if (!close) this.v1.y = portrait ? -2.2 : 1.3;
-      // portrait: the panel covers the bottom half, so aim low to lift the truck into the top half
-      else if (portrait) this.v1.y -= r * 0.22;
-      if (!portrait) {
-        // the parts panel sits on the right: aim to the right so the truck shows on the left
-        this.v2.subVectors(this.v1, camera.position).cross(camera.up).normalize();
-        this.v1.addScaledVector(this.v2, r * 0.4);
-      }
-      camera.lookAt(this.v1);
+      camera.lookAt(this.shopLook);
+      const ox = Math.round(sw / 2 - x1 / 2);
+      const oy = Math.round(sh / 2 - (y0 + y1) / 2);
+      const cv = camera.view;
+      if (!cv?.enabled || cv.offsetX !== ox || cv.offsetY !== oy || cv.fullWidth !== sw || cv.fullHeight !== sh) camera.setViewOffset(sw, sh, ox, oy, sw, sh);
       // clip away poles and trees standing between the camera and the truck
-      const near = Math.max(0.5, r - 8);
+      const near = 0.4;
       if (Math.abs(camera.fov - fov) > 0.05 || camera.near !== near) {
         camera.fov = fov;
         camera.near = near;
         camera.updateProjectionMatrix();
       }
     } else if (this.state === "title") {
-      if (camera.near !== 0.5) {
-        camera.near = 0.5;
+      if (camera.view?.enabled) camera.clearViewOffset();
+      if (camera.near !== 0.4) {
+        camera.near = 0.4;
         camera.updateProjectionMatrix();
       }
       // slow sway around the back of the parked truck
@@ -1827,7 +2049,11 @@ export class Game {
         camera.updateProjectionMatrix();
       }
     }
-    this.sky?.position.set(camera.position.x, camera.position.y - 20, camera.position.z);
+    this.sky?.position.set(camera.position.x, 0, camera.position.z);
+    if (this.sea) {
+      this.sea.position.x = camera.position.x;
+      this.sea.position.z = camera.position.z;
+    }
 
     // the sun's shadow box follows the truck (a little ahead of it)
     track.pos(this.s + 28, this.lat, this.v1);
@@ -1835,14 +2061,25 @@ export class Game {
     this.sun.position.copy(this.v1).add(this.sunOffset);
 
     // only keep nearby scenery chunks visible
-    for (const c of this.chunks) c.group.visible = c.s1 > this.s - 60 && c.s0 < this.s + 560;
+    const view = QUALITY[this.quality].view;
+    for (const c of this.chunks) {
+      const d = Math.max(0, c.s0 - this.s, this.s - c.s1);
+      if (this.s > c.s1 + 160) c.group.visible = false;
+      else lodChunk(c, d, view);
+    }
+    for (const car of this.cars) (car.mesh.userData.setLod as ((near: boolean) => void) | undefined)?.(Math.abs(car.s - this.s) < 90);
 
     setTextureTime(this.time);
+    setNatureTime(this.time);
     const scene = inShop ? this.workshop!.scene : this.scene;
-    if (this.retroOn) this.retro.render(this.renderer, scene, camera);
-    else this.renderer.render(scene, camera);
+    // only the PS1 filter wants hard pixels
+    const look = this.retroOn ? "pixelated" : "auto";
+    const canvas = this.renderer.domElement;
+    if (canvas.style.imageRendering !== look) canvas.style.imageRendering = look;
+    if (this.retroOn) this.retro.render(this.renderer, (t) => this.post.render(this.renderer, scene, camera, t));
+    else this.post.render(this.renderer, scene, camera);
     this.updateHud();
-    if (this.state === "play") this.sfx.updateEngine(this.speed / GEARS[2]);
+    if (this.state === "play") this.sfx.updateEngine(this.speed / this.spec.gears[2], this.spec.pitch);
   }
 
   /** Where camera mode `mode` wants to be this frame (track-relative, follows the truck). */
@@ -1850,12 +2087,13 @@ export class Game {
     const { track } = this;
     const s = this.s;
     const portrait = this.camera.aspect < 1;
-    const speedFov = (this.speed / GEARS[2]) * 4;
+    const extra = Math.max(-2, this.spec.length - 11.4);
+    const speedFov = (this.speed / this.spec.gears[2]) * 4;
     // under a shed roof: bring the high cameras down through the open door
     const shed = this.state === "title" ? 0 : this.shedFactor();
     switch (CAMERAS[mode].id) {
       case "far":
-        track.pos(s - 30 + shed * 12, this.camLat * (0.8 + shed * 0.2), out.pos, 14 - shed * 9.5);
+        track.pos(s - 30 - extra * 0.8 + shed * 12, this.camLat * (0.8 + shed * 0.2), out.pos, 14 - shed * 9.5);
         track.pos(s + 45, this.camLat * 0.6, out.look, 1.5);
         out.fov = (portrait ? 70 : 52) + speedFov;
         break;
@@ -1869,21 +2107,21 @@ export class Game {
       case "side": {
         // just outside the guard rail, level with the side murals
         const side = this.lat > 0 ? -1 : 1;
-        track.pos(s + 2, side * 12.5, out.pos, 3.4);
+        track.pos(s + 2, side * (12.5 + Math.max(0, extra) * 0.5), out.pos, 3.4);
         track.pos(s + 0.5, this.lat, out.look, 2.6);
         out.fov = portrait ? 80 : 58;
         break;
       }
       case "front": {
         // ahead of the cab, looking back at the truck's face
-        track.pos(s + 17, this.lat + 3.2, out.pos, 2.2);
+        track.pos(s + 17 + extra * 0.6, this.lat + 3.2, out.pos, 2.2);
         track.pos(s - 1, this.lat, out.look, 2.4);
         out.fov = portrait ? 74 : 52;
         break;
       }
       case "orbit": {
         const a = this.time * 0.22;
-        const r = portrait ? 19 : 16;
+        const r = (portrait ? 19 : 16) + extra * 0.9;
         track.pos(s + Math.cos(a) * r, this.lat + Math.sin(a) * r, out.pos, 5.5 + Math.sin(a * 0.7) * 2);
         track.pos(s, this.lat, out.look, 2.4);
         out.fov = portrait ? 70 : 52;
@@ -1891,12 +2129,12 @@ export class Game {
       }
       case "cab":
         // low "bumper" view just ahead of the cab
-        track.pos(s + 6.1, this.lat + 0.4, out.pos, 2.7);
+        track.pos(s - (this.spec.nose?.z ?? this.spec.cab.z) + 0.6, this.lat + 0.4, out.pos, 2.7);
         track.pos(s + 40, this.lat * 0.9 + 0.4, out.look, 2.0);
         out.fov = (portrait ? 80 : 62) + speedFov;
         break;
       default:
-        track.pos(s - 17 + shed * 3, this.camLat, out.pos, 8.2 - shed * 3.8);
+        track.pos(s - 17 - extra * 0.75 + shed * 3, this.camLat, out.pos, 8.2 - shed * 3.8);
         track.pos(s + 34, this.camLat * 0.8, out.look, 1.6);
         out.fov = (portrait ? 72 : 54) + speedFov;
     }

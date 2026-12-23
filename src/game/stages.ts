@@ -5,26 +5,24 @@ export interface Palette {
   id: "morning" | "day" | "golden" | "sunset" | "night";
   label: string;
   icon: string;
-  /** sky dome: top, middle, horizon (the horizon is also the fog colour) */
-  skyTop: number;
-  skyMid: number;
+  /** photo dome in public/sky, its brightness and tint */
+  sky: string;
+  skyGain: number;
+  skyTint: number;
+  /** haze: colour of the horizon, brightness, where it starts, how fast it thickens (m) */
   haze: number;
-  fogNear: number;
-  fogFar: number;
-  hemiSky: number;
-  hemiGround: number;
-  hemi: number;
+  hazeGain: number;
+  fogStart: number;
+  fogDepth: number;
+  /** sun or moon light */
   sun: number;
   sunPower: number;
-  /** direction towards the sun / moon (world space) */
+  /** direction towards the sun / moon (world space, the road starts towards -z) */
   sunDir: [number, number, number];
-  sunSprite: number;
-  sunSize: number;
-  /** tint multiplied into the photo backdrops, Mt. Fuji and the clouds */
-  farTint: number;
-  cloudTint: number;
-  /** chrome reflections: sky, horizon, ground */
-  env: [number, number, number];
+  /** light coming from the sky, and the colour the ground bounces back */
+  ambient: number;
+  ground: number;
+  exposure: number;
   night: boolean;
 }
 
@@ -33,110 +31,95 @@ export const PALETTES: Record<Palette["id"], Palette> = {
     id: "morning",
     label: "MANHÃ",
     icon: "🌄",
-    skyTop: 0x5f97d6,
-    skyMid: 0xa9cbe8,
-    haze: 0xe4e3e0,
-    fogNear: 80,
-    fogFar: 430,
-    hemiSky: 0xdfe8f6,
-    hemiGround: 0x6d7a54,
-    hemi: 1.5,
-    sun: 0xffe6c4,
-    sunPower: 2.5,
-    sunDir: [0.55, 0.42, -0.72],
-    sunSprite: 0xfff1d8,
-    sunSize: 250,
-    farTint: 0xf2eee8,
-    cloudTint: 0xfff4ec,
-    env: [0x93b6dc, 0xe6e2dc, 0x6f7466],
+    sky: "morning",
+    skyGain: 1.05,
+    skyTint: 0xfff6ee,
+    haze: 0xdfe3e2,
+    hazeGain: 0.95,
+    fogStart: 60,
+    fogDepth: 1150,
+    sun: 0xffd9a8,
+    sunPower: 7.5,
+    sunDir: [0.78, 0.36, 0.5],
+    ambient: 1.05,
+    ground: 0x6c6a5c,
+    exposure: 0.86,
     night: false,
   },
   day: {
     id: "day",
     label: "DIA",
     icon: "☀️",
-    skyTop: 0x3a7fd8,
-    skyMid: 0x8cc0ee,
-    haze: 0xcfe0ea,
-    fogNear: 90,
-    fogFar: 480,
-    hemiSky: 0xd6e8ff,
-    hemiGround: 0x6a7a4c,
-    hemi: 1.55,
-    sun: 0xfff0d2,
-    sunPower: 2.9,
-    sunDir: [-0.42, 0.36, -1],
-    sunSprite: 0xffffff,
-    sunSize: 260,
-    farTint: 0xffffff,
-    cloudTint: 0xffffff,
-    env: [0x86acd8, 0xd2dade, 0x6f7466],
+    sky: "day",
+    skyGain: 1.15,
+    skyTint: 0xffffff,
+    haze: 0xc3d6ea,
+    hazeGain: 1.05,
+    fogStart: 90,
+    fogDepth: 1700,
+    sun: 0xfff1da,
+    sunPower: 9.5,
+    sunDir: [-0.5, 0.86, 0.5],
+    ambient: 0.85,
+    ground: 0x77746a,
+    exposure: 0.78,
     night: false,
   },
   golden: {
     id: "golden",
     label: "TARDE",
     icon: "🌤️",
-    skyTop: 0x4876b8,
-    skyMid: 0xd8c4a0,
-    haze: 0xf4cf96,
-    fogNear: 80,
-    fogFar: 450,
-    hemiSky: 0xffd9a8,
-    hemiGround: 0x6e5c3a,
-    hemi: 1.3,
-    sun: 0xffb866,
-    sunPower: 2.9,
-    sunDir: [-0.75, 0.22, -0.6],
-    sunSprite: 0xffe2a0,
-    sunSize: 300,
-    farTint: 0xffd8a8,
-    cloudTint: 0xffdca8,
-    env: [0x9aa8bc, 0xf4cc90, 0x6e5c40],
+    sky: "golden",
+    skyGain: 1.1,
+    skyTint: 0xfff0da,
+    haze: 0xecd6b4,
+    hazeGain: 1.0,
+    fogStart: 50,
+    fogDepth: 1050,
+    sun: 0xffb464,
+    sunPower: 8.5,
+    sunDir: [-0.9, 0.24, -0.36],
+    ambient: 0.9,
+    ground: 0x7a6248,
+    exposure: 1.02,
     night: false,
   },
   sunset: {
     id: "sunset",
     label: "PÔR DO SOL",
     icon: "🌅",
-    skyTop: 0x34407e,
-    skyMid: 0xc8708a,
-    haze: 0xf29a62,
-    fogNear: 70,
-    fogFar: 420,
-    hemiSky: 0xffb08a,
-    hemiGround: 0x4c3c3c,
-    hemi: 1.05,
-    sun: 0xff9a5a,
-    sunPower: 2.2,
-    sunDir: [-0.2, 0.1, -1],
-    sunSprite: 0xffc070,
-    sunSize: 360,
-    farTint: 0xe0907a,
-    cloudTint: 0xffa888,
-    env: [0x6a5a9a, 0xf2a070, 0x4a3c3c],
+    sky: "sunset",
+    skyGain: 1.9,
+    skyTint: 0xffeadd,
+    haze: 0xdcaa94,
+    hazeGain: 0.62,
+    fogStart: 40,
+    fogDepth: 1300,
+    sun: 0xffa060,
+    sunPower: 5.5,
+    sunDir: [-0.42, 0.13, -1],
+    ambient: 1.1,
+    ground: 0x54504e,
+    exposure: 1.1,
     night: false,
   },
   night: {
     id: "night",
     label: "NOITE",
     icon: "🌙",
-    skyTop: 0x03050f,
-    skyMid: 0x0c1430,
-    haze: 0x1a2546,
-    fogNear: 50,
-    fogFar: 380,
-    hemiSky: 0x6a80c0,
-    hemiGround: 0x22222e,
-    hemi: 0.8,
-    sun: 0xa8bcff,
-    sunPower: 0.7,
-    sunDir: [0.5, 0.55, -0.8],
-    sunSprite: 0xf4f0dc,
-    sunSize: 90,
-    farTint: 0x2c3658,
-    cloudTint: 0x39436a,
-    env: [0x16203c, 0x2a3458, 0x0c0e14],
+    sky: "night",
+    skyGain: 0.8,
+    skyTint: 0xb4c8ff,
+    haze: 0x2c3c5c,
+    hazeGain: 0.9,
+    fogStart: 30,
+    fogDepth: 800,
+    sun: 0x9fb6ff,
+    sunPower: 1.5,
+    sunDir: [0.5, 0.4, -0.85],
+    ambient: 2.6,
+    ground: 0x1c2028,
+    exposure: 1.45,
     night: true,
   },
 };

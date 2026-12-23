@@ -1,18 +1,21 @@
 import * as THREE from "three";
 
-/** Flat-shaded low-poly materials and canvas textures shared by the scene. */
+/** Small helpers for physically based materials and canvas textures. */
 
-export function lambert(params: THREE.MeshLambertMaterialParameters = {}): THREE.MeshLambertMaterial {
-  return new THREE.MeshLambertMaterial({ flatShading: true, ...params });
-}
-
-/** Shiny material for chrome parts (flat facets catch the sun). */
-export function chrome(params: THREE.MeshPhongMaterialParameters = {}): THREE.MeshPhongMaterial {
-  return new THREE.MeshPhongMaterial({ flatShading: true, shininess: 90, specular: 0xffffff, ...params });
+/** Painted or plain surface. */
+export function matte(params: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0, ...params });
 }
 
 export function basic(params: THREE.MeshBasicMaterialParameters = {}): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial(params);
+}
+
+/** A light source or lit sign: `power` above 1 blooms. */
+export function glowing(map: THREE.Texture | null, power = 1.6, color: THREE.ColorRepresentation = 0xffffff): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ map });
+  m.color.set(color).multiplyScalar(power);
+  return m;
 }
 
 /**
@@ -21,12 +24,13 @@ export function basic(params: THREE.MeshBasicMaterialParameters = {}): THREE.Mes
  */
 export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, scale = 4): THREE.CanvasTexture {
   const c = document.createElement("canvas");
-  c.width = w * scale;
-  c.height = h * scale;
+  c.width = Math.round(w * scale);
+  c.height = Math.round(h * scale);
   const g = c.getContext("2d")!;
   g.scale(scale, scale);
   draw(g);
   const tex = new THREE.CanvasTexture(c);
-  tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
