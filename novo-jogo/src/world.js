@@ -39,7 +39,7 @@ const ZONES1=[
  ['rou',10,23,16,30,[15.5,2.7,29.5],64],['q13',16,23,22,30,[21.5,2.85,29.5],64],['esc',22,23,30,31,[22.5,3,30.5],60]];
 
 export let ROOMS=ROOMS1,DOORS=DOORS1,ZONES=ZONES1,PROPS,POINTS,DRESS;const MAPS={};export const addMap=(n,m)=>{MAPS[n]=m};
-export function setMap(n){({ROOMS,DOORS,ZONES,PROPS,POINTS}=MAPS[n]);DRESS=n===1?DRESS1:DRESS2}
+export function setMap(n){({ROOMS,DOORS,ZONES,PROPS,POINTS}=MAPS[n]);DRESS=n===1?DRESS1:n===2?DRESS2:{}}
 /* caixote de tábuas com cantoneiras e pregos */
 const caixote=(L,w,h)=>{L.box('dark',w-.06,h-.04,w-.06,0,.02,0);const n=Math.max(3,Math.round(h/.17)),t=h/n;for(let k=0;k<n;k++)for(const s of[-1,1]){const c=pick(['#7d6248','#86694c','#6f5640','#765b43']);L.box('woodd',w-.02,t-.014,.03,rnd(-.004,.004),k*t+.007,s*(w/2-.02),c);L.box('woodd',.03,t-.014,w-.02,s*(w/2-.02),k*t+.007,rnd(-.004,.004),c)}for(const a of[-1,1])for(const b of[-1,1]){L.box('woodd',.09,h+.01,.022,a*(w/2-.05),0,b*(w/2+.006),'#5f4934');L.box('woodd',.022,h+.01,.09,a*(w/2+.006),0,b*(w/2-.05),'#5f4934');for(const y of[.06,h-.06])L.cyl('metalp',.009,.009,.012,a*(w/2-.05),y,b*(w/2+.018),'#a9a598',6,'z')}const m=5;for(let k=0;k<m;k++)L.fofo('woodd',w/m-.014,.028,w+.01,-w/2+w/m*(k+.5),h-.014+rnd(.004),0,pick(['#8a6d50','#7d6248','#765b43']),null,.008)};
 /* caixa de cantos redondos com normais suaves */
@@ -72,7 +72,7 @@ export class World{
  busy(s,a,b,id=this.id){return(this.wl[id]?.[s]||[]).some(q=>a<q[1]&&b>q[0])}
  async load(){const L=new THREE.TextureLoader(),T=async(n,c)=>{const t=await L.loadAsync('tex/'+n+'.webp');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=4;if(c)t.colorSpace=THREE.SRGBColorSpace;return t};
   /* textura: [repetição por metro, especular, polimento, relevo] */
-  const M=this.mats={},TX={tile_bw:[.5,.55,60],tile_blue:[1.1,.6,70],plaster:[.42,.12,12],concrete:[.35,.15,14],wood:[.45,.4,34],woodd:[.9,.34,30],rust:[.6,.3,22],metalp:[.6,.55,40],cloth:[1.2,.08,8],conc2:[.4,.4,40],pedra:[.4,.16,14],laje:[.34,.5,46],xisto:[.4,.24,20],tacos:[.5,.45,40],cantaria:[.36,.12,12],damasco:[.62,.3,20],tijolo:[.8,.12,10],couro:[1,.45,34],carne:[.4,.7,60]};
+  const M=this.mats={},TX={tile_bw:[.5,.55,60],tile_blue:[1.1,.6,70],plaster:[.42,.12,12],concrete:[.35,.15,14],wood:[.45,.4,34],woodd:[.9,.34,30],rust:[.6,.3,22],metalp:[.6,.55,40],cloth:[1.2,.08,8],conc2:[.4,.4,40],pedra:[.4,.16,14],laje:[.34,.5,46],xisto:[.4,.24,20],tacos:[.5,.45,40],cantaria:[.36,.12,12],damasco:[.62,.3,20],tijolo:[.8,.12,10],couro:[1,.45,34],carne:[.55,.34,34]};
   await Promise.all(Object.entries(TX).map(async([n,[r,sp,sh]])=>{const[t,m]=await Promise.all([T(n,1),T(n+'_n')]);t.repeat.setScalar(r);m.repeat.setScalar(r);M[n]=surf(t,m,{sp,sh})}).concat(carregaObj(M),carregaQuadros()));
   const px=(...c)=>{const t=new THREE.DataTexture(new Uint8Array([...c,255]),1,1);t.needsUpdate=true;return t};M.vidro=surf(px(255,255,255),px(128,128,255),{sp:1.4,sh:90});M.aco=surf(px(255,255,255),px(128,128,225),{sp:.8,sh:46});M.flat=surf(px(255,255,255),px(128,128,120),{sp:.4,sh:34});M.dark=ps1(new THREE.MeshBasicMaterial({color:'#010101',vertexColors:true}));M.glow=ps1(new THREE.MeshBasicMaterial({vertexColors:true}));
   M.dec=ps1(new THREE.MeshLambertMaterial({map:bloodAtlas(),transparent:true,depthWrite:false,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));
@@ -114,10 +114,10 @@ export class World{
  hide(type,x,z,ry,o={}){const f=[Math.sin(ry),Math.cos(ry)];const h={type,x,z,ry,room:this.id,out:[x+f[0]*(o.off||1),z+f[1]*(o.off||1)],eye:[x+f[0]*(o.ef??.15),o.ey||1.5,z+f[1]*(o.ef??.15)],used:0,...o};this.hides.push(h);this.add({hide:h,x:h.out[0]*.55+x*.45,z:h.out[1]*.55+z*.45,y:o.ty||1.2,label:'Esconder-se',r:1.2});return h}
  /* peça que se mexe: origem em (dx,dy,dz) do móvel */
  parte(fn,x,z,ry,dx,dy,dz){const b=new Batch(),g=new THREE.Group();b.W=this;fn(b.at(0,0));b.build(this.mats,g);g.position.set(x+dx*Math.cos(ry)+dz*Math.sin(ry),dy,z-dx*Math.sin(ry)+dz*Math.cos(ry));g.rotation.y=ry;g.r0=ry;g.p0=g.position.clone();this.groups[this.id].add(g);return g}
- door(d){const h=d.o==='h',g=new THREE.Group(),B=new Batch(),w=1.27;folha(B.at(w/2,0),w,2.145,...tipoPorta(d,ROOMS===ROOMS1?1:2));
+ door(d){const h=d.o==='h',g=new THREE.Group(),B=new Batch(),w=1.27;folha(B.at(w/2,0),w,2.145,...tipoPorta(d,this.cap));
   const inner=new THREE.Group();B.build(this.mats,inner);g.add(inner);g.position.set(h?d.x-w/2:d.x,0,h?d.z:d.z+w/2);g.rotation.y=h?0:Math.PI/2;this.scene.add(g);const D={...d,g,base:g.rotation.y,open:0,want:0,dir:1,t:0,locked:!!d.lock,box:h?{x0:d.x-.64,x1:d.x+.64,z0:d.z-.05,z1:d.z+.05,h:9,door:1}:{x0:d.x-.05,x1:d.x+.05,z0:d.z-.64,z1:d.z+.64,h:9,door:1}};D.box.D=D;this.doors.push(D);this.over[d.id]=D}
  get salas(){return ROOMS}
- get cap(){return ROOMS===ROOMS1?1:2}
+ get cap(){return ROOMS===ROOMS1?1:ROOMS===MAPS[2].ROOMS?2:3}
  roomAt(x,z){for(const id in ROOMS){const r=ROOMS[id].r;if(x>=r[0]&&x<r[2]&&z>=r[1]&&z<r[3])return id}return null}
  /* colisão círculo x caixas */
  push(p,r,ghost){for(let it=0;it<2;it++){for(const c of this.col)if(!c.off)this.push1(p,r,c);if(!ghost)for(const d of this.doors)if(d.open<.55)this.push1(p,r,d.box)}}

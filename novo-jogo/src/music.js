@@ -2,7 +2,7 @@
 import {clamp,rnd} from './gfx.js';import {A} from './audio.js';
 /* loops: [arquivo, duração do laço em s]; o arquivo traz .3 s de folga antes e depois do laço */
 import LOOPS from './loops.json';
-/* a caçada entra no trecho cheio, não no começo do laço */const INI={caca1:27.234},PRE=.3,FOE={1:['perto1','caca1'],2:['perto2','caca2']},EX={1:['ex1a','ex1b'],2:['ex2a','ex2b']};
+/* a caçada entra no trecho cheio, não no começo do laço */const INI={caca1:27.234},PRE=.3,FOE={1:['perto1','caca1'],2:['perto2','caca2'],3:['perto3','caca3']},EX={1:['ex1a','ex1b'],2:['ex2a','ex2b'],3:['ex3a','ex3b']};
 class Music{
  constructor(){this.vol=.8;this.buf={};this.raw={};this.cur=null;this.want=null;this.near=0;this.ch=0;this.rest=6;this.k=0;this.cap=0}
  /* baixa os dois temas do capítulo sem travar o jogo */

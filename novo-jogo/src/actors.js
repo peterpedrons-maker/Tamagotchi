@@ -116,6 +116,29 @@ export class Baroness extends Nurse{
  pose(){this.modo();const a=this.act;a.arms=this.state==='agarra'?1:0;a.alvo=['caca','agarra','fareja'].includes(this.state)?this.G.pl.p:null}
 }
 
+/* O Barão: quase cego, nunca corre e nunca cansa. Segue o cheiro do sangue nas mãos de Helena. */
+export class Barao extends Nurse{
+ make(){const a=mkBarao();a.tique=i=>{if(this.on&&Math.random()<.5)A.play(i%2?'metal1':'pick',{x:this.p.x,z:this.p.z,v:.22,rate:rnd(1.5,2.2),r:12,dur:.2})};return a}
+ leave(){super.leave();this.t=Math.max(12,rnd(26,44)-this.G.heat*3)}
+ fechou(){}
+ cheiro(){const s=this.G.sangue||0;return s<.12?0:(4+14*s)*this.G.seeK}
+ canSee(){const G=this.G,P=G.pl,W=G.W;if(P.state==='escondida')return 0;const d=this.dist();if(d>13||!W.los(this.p.x,this.p.z,P.p.x,P.p.z))return 0;const c=this.cheiro();if(c&&d<c)return clamp(1.3-d/c,.35,1);/* sem sangue: só enxerga de perto e de frente */const R=6*G.seeK,a=Math.abs(aang(this.h,Math.atan2(P.p.x-this.p.x,P.p.z-this.p.z)));if(d>R||(a>(this.state==='caca'?1.2:.85)&&d>1.1))return 0;return clamp(.95-d/R,.15,.8)}
+ move(dt,sp){return super.move(dt,sp>2.5?[2.2,2.42,2.62][this.G.opt.dif]:sp*.92)}
+ /* sapato fino sem pressa e os braços de metal tateando a parede */
+ pes(run,o){this.pk=!this.pk;A.play('hstep'+(5+(Math.random()*3|0)),{...o,v:run?1.5:1.15,rate:.94});A.play('metal1',{...o,v:run?.5:.3,rate:rnd(1.3,1.8),dur:.25,delay:.16});if(this.pk)A.play('pick',{...o,v:.4,rate:.8,delay:.3})}
+ update(dt){const G=this.G,P=G.pl,W=G.W;if(this.on&&this.state!=='cena'){const d=this.dist(),s=G.sangue||0,R=this.cheiro(),st=this.state;
+   /* tosse dentro da máscara */if((this.tos=(this.tos??5)-dt)<0){this.tos=rnd(6,12);if(st!=='caca')A.play('cough',{x:this.p.x,z:this.p.z,v:1,rate:.72,r:20,occ:W.roomAt(this.p.x,this.p.z)===G.room?0:1100})}
+   this.act.fareja=R>0&&d<R*1.3&&st!=='caca';
+   if((this.fa=(this.fa??1)-dt)<0){this.fa=1.6;if(st==='ronda'||st==='investiga'||st==='procura'){
+     if(P.state==='escondida'&&P.hide&&s>.35&&d<R){/* o cheiro entrega o esconderijo */this.state='procura';this.sr=P.hide.room;this.sq=[P.hide];this.si=0;this.sg=0;this.rv=0;this.t=20;this.saw=true}
+     else if(P.state==='livre'&&R&&d<R){this.state='investiga';this.t=12;this.go(P.p.x,P.p.z);if(!G.F.tutN){G.F.tutN=1;G.say('Ele está farejando. É o sangue nas minhas mãos.',4)}}}}
+   /* mãos limpas: perde o rastro depressa */if(st==='caca'&&!R&&this.lost>1.7&&P.state!=='escondida')this.lost=8;
+   if(st==='caca'&&R&&d<R&&P.state==='livre'){this.lost=Math.min(this.lost,.9);this.last=[P.p.x,P.p.z]}
+   if(P.state==='escondida'&&s<=.35){this.saw=this.saw&&st==='procura';this.ear=Math.max(0,(this.ear||0)-dt*.12)}}
+  super.update(dt)}
+ pose(){this.modo();const a=this.act;if(this.state==='tonto')a.anim('HitRecieve_2',.1,.6);else if(this.sp>.2&&this.state!=='agarra'){a.rit=this.sp/1.6;a.anim('Walk',.25,a.rit)}else a.anim('Idle_Neutral',.3,.8)}
+}
+
 /* A que grita: não mata. Corre até Helena, berra na cara dela, leva o fôlego e some. */
 export class Grita{
  constructor(G){this.G=G;const a=this.act=mkGrita();G.root.add(a.g);a.g.visible=false;this.p={x:0,z:0};this.h=0;this.on=false;this.t=80;this.step=0}
