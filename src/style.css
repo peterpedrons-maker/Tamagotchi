@@ -195,39 +195,210 @@ body {
   transform: scale(0.9);
 }
 
-/* gear lamps under the speedometer */
-.gauge .gear-row {
+/* the gear in use, on a lamp under the speedometer */
+.gauge .gear-lamp {
   position: absolute;
   left: 50%;
-  bottom: -4px;
+  bottom: -5px;
   transform: translateX(-50%);
-  display: flex;
-  gap: 4px;
-  padding: 3px 5px;
-  border-radius: 999px;
-  background: #15161a;
-  box-shadow: 0 0 0 1.5px #9aa3ad;
-}
-
-.gear {
-  width: 16px;
-  height: 16px;
+  width: 26px;
+  height: 22px;
   display: grid;
   place-items: center;
+  border-radius: 7px;
+  background: radial-gradient(circle at 40% 30%, #fff6c8, #ffb020 60%, #c86a00);
+  box-shadow: 0 0 0 2px #15161a, 0 0 0 3.5px #9aa3ad;
+  color: #2a1600;
   font-family: var(--display);
-  font-size: 9px;
+  font-size: 13px;
   line-height: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, #4b4f57, #22252b 70%);
-  color: #8a919a;
-  text-shadow: none;
-  transition: background 0.15s, box-shadow 0.15s;
 }
 
-.gear.on {
-  background: radial-gradient(circle at 40% 35%, #fff6c8, #ffb020 60%, #c86a00);
-  color: #2a1600;
-  box-shadow: 0 0 8px 2px rgba(255, 176, 32, 0.8);
+.gauge .gear-lamp.rev {
+  background: radial-gradient(circle at 40% 30%, #ffd9d4, #ff4a3d 60%, #9b1118);
+  color: #fff;
+}
+
+/* steering wheel and pedals under the thumbs */
+.hud-ctrl {
+  position: absolute;
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  transition: opacity 0.4s, transform 0.4s;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hud.keys .hud-ctrl {
+  display: none;
+}
+
+.wheel-pad {
+  pointer-events: auto;
+  touch-action: none;
+  margin: -14px;
+  padding: 14px;
+  cursor: grab;
+}
+
+.wheel {
+  width: 148px;
+  height: 148px;
+  filter: drop-shadow(0 5px 3px rgba(0, 0, 0, 0.45));
+  will-change: transform;
+}
+
+.wheel svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wheel text {
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  stroke: none;
+}
+
+.pedals {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+/* drilled aluminium pedals with rubber studs */
+.pedal {
+  pointer-events: auto;
+  touch-action: none;
+  position: relative;
+  width: 66px;
+  height: 84px;
+  padding: 0;
+  border: 3px solid #15161a;
+  border-radius: 14px;
+  background: linear-gradient(165deg, #ffffff, #b4bcc5 38%, #78818b 62%, #dfe4e9);
+  box-shadow: 0 0 0 2px #d9dee5, 0 0 0 4px #15161a, 0 8px 0 3px rgba(0, 0, 0, 0.35);
+  color: #15161a;
+  font-family: var(--display);
+  font-size: 9px;
+  text-shadow: none;
+  transform-origin: 50% 100%;
+  transition: transform 0.07s, box-shadow 0.07s;
+  cursor: pointer;
+}
+
+.pedal.gas {
+  height: 124px;
+}
+
+.pedal i {
+  position: absolute;
+  inset: 9px 9px 26px;
+  border-radius: 7px;
+  background: radial-gradient(circle at 50% 50%, #15161a 0 3.6px, transparent 4.4px) center / 14px 14px;
+}
+
+.pedal span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+}
+
+.pedal.brake span {
+  color: #9b1118;
+}
+
+.pedal.gas span {
+  color: #14592f;
+}
+
+.pedal.on {
+  transform: perspective(240px) rotateX(24deg) translateY(4px);
+  box-shadow: 0 0 0 2px #ffd23f, 0 0 0 4px #15161a, 0 2px 0 3px rgba(0, 0, 0, 0.35);
+}
+
+/* yellow bend warning with a safe speed */
+.hud-bend {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 66px);
+  right: max(14px, env(safe-area-inset-right));
+  display: grid;
+  justify-items: center;
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.25s, transform 0.25s;
+  text-shadow: none;
+}
+
+.hud-bend.show {
+  opacity: 1;
+  transform: none;
+}
+
+.hud-bend svg {
+  width: 62px;
+  height: 62px;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.4));
+}
+
+.hud-bend.left .arrow {
+  transform: scaleX(-1);
+  transform-origin: 32px 32px;
+}
+
+.hud-bend span {
+  margin-top: -5px;
+  padding: 2px 8px 3px;
+  border: 2px solid #15161a;
+  border-radius: 6px;
+  background: #f4f4ee;
+  color: #1f3f8f;
+  font-family: var(--display);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.hud-bend b {
+  font-weight: 400;
+}
+
+.hud-bend small {
+  margin-left: 2px;
+  font-size: 8px;
+}
+
+.hud-bend.fast span {
+  background: #d8262e;
+  color: #fff;
+}
+
+.hud-bend.fast svg {
+  animation: bend 0.5s infinite alternate;
+}
+
+@keyframes bend {
+  to {
+    transform: scale(1.12);
+  }
+}
+
+.fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s;
+}
+
+.fade.on {
+  opacity: 1;
 }
 
 /* car-radio LCD */
@@ -327,13 +498,33 @@ body {
 }
 
 .hud.intro .hud-bottom,
-.hud.paused .hud-bottom {
+.hud.paused .hud-bottom,
+.hud.intro .hud-ctrl,
+.hud.paused .hud-ctrl {
   opacity: 0;
   transform: translateY(20px);
 }
 
 .hud.intro .hud-bottom {
   pointer-events: none;
+}
+
+/* the dials sit above the wheel and pedals on a tall screen, between them on a wide one */
+.hud:not(.keys) .hud-bottom {
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 166px);
+}
+
+.hud:not(.keys) .gauge {
+  width: 92px;
+  height: 92px;
+}
+
+@media (orientation: landscape) {
+  .hud:not(.keys) .hud-bottom {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: calc(max(10px, env(safe-area-inset-left)) + 164px);
+    right: calc(max(10px, env(safe-area-inset-right)) + 164px);
+  }
 }
 
 .gauge {
@@ -693,6 +884,8 @@ body {
 
 .hud.ended .hud-streak,
 .hud.ended .hud-radio,
+.hud.ended .hud-ctrl,
+.hud.ended .hud-bend,
 .hud.ended .hud-bottom {
   display: none;
 }

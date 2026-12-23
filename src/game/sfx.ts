@@ -246,12 +246,12 @@ export class Sfx {
     this.play("start", { gain: 0.4 });
   }
 
-  /** speedRatio 0..1 — the recorded diesel loop is pitched up with speed. */
-  updateEngine(speedRatio: number, pitch = 1): void {
+  /** `revs` 0..1 of the red line and `load` 0..1 of the throttle: the recorded diesel is pitched by them. */
+  updateEngine(revs: number, load: number, pitch = 1): void {
     if (!this.ctx || !this.engine) return;
     const t = this.ctx.currentTime;
-    this.engine.src.playbackRate.setTargetAtTime((0.62 + speedRatio * 0.5) * pitch, t, 0.25);
-    this.engine.gain.gain.setTargetAtTime(0.09 + speedRatio * 0.08, t, 0.25);
+    this.engine.src.playbackRate.setTargetAtTime((0.46 + revs * 0.72) * pitch, t, 0.07);
+    this.engine.gain.gain.setTargetAtTime(0.075 + revs * 0.04 + load * 0.07, t, 0.12);
   }
 
   stopEngine(): void {
@@ -267,18 +267,47 @@ export class Sfx {
 
   // --- effects ------------------------------------------------------------------
 
-  laneChange(): void {
-    this.play("whoosh", { gain: 0.25, rate: 0.75 + Math.random() * 0.1 });
+  private last = { scrape: 0, beep: 0 };
+
+  /** Rubbing along the guard rail. */
+  scrape(): void {
+    const t = this.ctx?.currentTime ?? 0;
+    if (t - this.last.scrape < 0.35) return;
+    this.last.scrape = t;
+    this.play("crash", { gain: 0.09, rate: 1.6 + Math.random() * 0.4 });
+  }
+
+  /** The hiss of the air brakes as the truck comes to a stand. */
+  airBrake(): void {
+    this.play("whoosh", { gain: 0.2, rate: 2.1 });
+  }
+
+  /** Reversing beeper. */
+  reverseBeep(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (t - this.last.beep < 0.9) return;
+    this.last.beep = t;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.frequency.value = 1180;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.035, t + 0.01);
+    g.gain.setValueAtTime(0.035, t + 0.38);
+    g.gain.linearRampToValueAtTime(0, t + 0.42);
+    o.connect(g).connect(this.sfxBus);
+    o.start(t);
+    o.stop(t + 0.45);
   }
 
   overtake(): void {
     this.play("whoosh", { gain: 0.45, rate: 0.95 + Math.random() * 0.2 });
   }
 
-  /** Light scrape: paintwork, not a wreck. */
-  bump(): void {
-    this.play("crash", { gain: 0.35, rate: 1.15 });
-    this.play("horn", { gain: 0.25, rate: 1.7, delay: 0.25 });
+  /** Bent paintwork, not a wreck; another driver complains about it. */
+  bump(car: boolean, force: number): void {
+    this.play("crash", { gain: 0.45 * force, rate: 1.15 });
+    if (car) this.play("horn", { gain: 0.25, rate: 1.7, delay: 0.25 });
   }
 
   horn(): void {

@@ -16,15 +16,18 @@ export interface TruckSpec {
   /** engine power (PS) and torque (kgf·m), as in a brochure */
   ps: number;
   torque: number;
-  /** cruising speeds of the three gears, m/s */
-  gears: [number, number, number];
-  accel: number;
+  /** half-loaded weight, tonnes */
+  mass: number;
+  /** speed limiter, m/s */
+  top: number;
+  /** full braking, m/s² */
   brake: number;
-  /** seconds for a lane change, and how much the body leans */
-  lane: number;
+  /** steering lock (degrees), how fast the wheel turns (locks per second) and the hardest cornering it takes (m/s²) */
+  lock: number;
+  quick: number;
+  grip: number;
+  /** how much the body leans, radians per m/s² */
   roll: number;
-  /** 0–1: how well it holds its speed uphill */
-  pull: number;
   /** freight multiplier (it carries more) */
   pay: number;
   /** engine sound pitch */
@@ -51,16 +54,17 @@ export const TRUCKS: TruckSpec[] = [
     name: "KAZE 4T",
     jp: "風",
     kind: "Médio de 4 toneladas",
-    desc: "Pequeno e ágil: troca de faixa num instante. Leva pouca carga.",
+    desc: "Pequeno e ágil: a direção é leve e ele vira num espaço curto. Leva pouca carga.",
     price: 0,
     ps: 210,
     torque: 72,
-    gears: [19.5, 25, 29.5],
-    accel: 3.5,
-    brake: 8,
-    lane: 0.48,
+    mass: 6.5,
+    top: 29.5,
+    brake: 7.2,
+    lock: 42,
+    quick: 3.4,
+    grip: 4.3,
     roll: 0.007,
-    pull: 0.45,
     pay: 0.85,
     pitch: 1.18,
     length: 8.6,
@@ -82,12 +86,13 @@ export const TRUCKS: TruckSpec[] = [
     price: 90000,
     ps: 330,
     torque: 130,
-    gears: [19.5, 25, 30.5],
-    accel: 3.2,
-    brake: 7,
-    lane: 0.6,
+    mass: 12.5,
+    top: 30.5,
+    brake: 6.4,
+    lock: 41,
+    quick: 2.6,
+    grip: 3.9,
     roll: 0.008,
-    pull: 0.6,
     pay: 1,
     pitch: 1,
     length: 11.4,
@@ -110,12 +115,13 @@ export const TRUCKS: TruckSpec[] = [
     price: 140000,
     ps: 270,
     torque: 105,
-    gears: [18.5, 23.5, 28],
-    accel: 2.5,
-    brake: 5.8,
-    lane: 0.75,
+    mass: 12.5,
+    top: 28,
+    brake: 5.2,
+    lock: 38,
+    quick: 2.1,
+    grip: 3.4,
     roll: 0.013,
-    pull: 0.35,
     pay: 1.2,
     pitch: 0.86,
     length: 11.0,
@@ -138,12 +144,13 @@ export const TRUCKS: TruckSpec[] = [
     price: 260000,
     ps: 460,
     torque: 221,
-    gears: [20.5, 27, 33],
-    accel: 4.2,
-    brake: 8.4,
-    lane: 0.56,
+    mass: 14,
+    top: 33,
+    brake: 7.4,
+    lock: 43,
+    quick: 2.9,
+    grip: 4.2,
     roll: 0.006,
-    pull: 0.85,
     pay: 1.35,
     pitch: 0.95,
     length: 11.9,
@@ -162,16 +169,17 @@ export const TRUCKS: TruckSpec[] = [
     name: "KABUTO V8",
     jp: "兜",
     kind: "Bicudo com motor V8",
-    desc: "O mais rápido da estrada. O capô comprido pede calma nas trocas de faixa.",
+    desc: "O mais rápido da estrada. O capô comprido pede calma nas curvas.",
     price: 380000,
     ps: 540,
     torque: 255,
-    gears: [21, 28.5, 35.5],
-    accel: 4.6,
-    brake: 6.6,
-    lane: 0.72,
+    mass: 14,
+    top: 35.5,
+    brake: 6,
+    lock: 36,
+    quick: 2.2,
+    grip: 3.7,
     roll: 0.01,
-    pull: 0.92,
     pay: 1.5,
     pitch: 0.8,
     length: 12.2,
@@ -195,12 +203,13 @@ export const TRUCKS: TruckSpec[] = [
     price: 520000,
     ps: 520,
     torque: 255,
-    gears: [19, 25, 31],
-    accel: 2.3,
-    brake: 5.6,
-    lane: 0.92,
+    mass: 20,
+    top: 31,
+    brake: 5.2,
+    lock: 36,
+    quick: 2,
+    grip: 3.4,
     roll: 0.011,
-    pull: 0.7,
     pay: 1.9,
     pitch: 0.76,
     length: 16.4,
@@ -226,10 +235,11 @@ export function truckStats(t: TruckSpec): { label: string; v: number; text: stri
   const n = (v: number, a: number, b: number) => Math.max(0.08, Math.min(1, (v - a) / (b - a)));
   return [
     { label: "Potência", v: n(t.ps, 120, 560), text: `${t.ps} cv` },
-    { label: "Subida", v: t.pull, text: `${t.torque} kgf·m` },
-    { label: "Velocidade", v: n(t.gears[2], 24, 36), text: `${Math.round(t.gears[2] * 3.6)} km/h` },
-    { label: "Dirigibilidade", v: n(1 / t.lane, 0.8, 2.15), text: `${t.lane.toFixed(2).replace(".", ",")} s/faixa` },
-    { label: "Freio", v: n(t.brake, 4, 8.6), text: `${t.brake.toFixed(1).replace(".", ",")} m/s²` },
+    { label: "Arrancada", v: n(t.ps / t.mass, 14, 40), text: `${t.torque} kgf·m` },
+    { label: "Velocidade", v: n(t.top, 24, 36), text: `${Math.round(t.top * 3.6)} km/h` },
+    { label: "Direção", v: n(t.quick, 1.4, 3.6), text: t.quick >= 2.9 ? "leve" : t.quick >= 2.4 ? "média" : "pesada" },
+    { label: "Estabilidade", v: n(t.grip - t.roll * 60, 2.2, 4), text: `${(t.grip / 9.81).toFixed(2).replace(".", ",")} g` },
+    { label: "Freio", v: n(t.brake, 4, 7.6), text: `${t.brake.toFixed(1).replace(".", ",")} m/s²` },
     { label: "Carga", v: n(t.pay, 0.5, 1.95), text: `frete ×${t.pay.toFixed(2).replace(".", ",")}` },
   ];
 }

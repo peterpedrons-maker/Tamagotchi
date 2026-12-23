@@ -12,6 +12,8 @@ import { Sfx, type Track as Song } from "./sfx";
 import { Workshop } from "./workshop";
 import { loadSky, makeEnvironment, makeSky } from "./sky";
 import { canPromptInstall, isInstalled, isIOS, onInstallChange, promptInstall } from "../install";
+import { TruckPhysics, type Controls } from "./physics";
+import { BAY, leftLimit, makeYards, rightLimit, slabHeight } from "./yard";
 import { loadRetro, RetroFilter, saveRetro } from "./retro";
 import { DECK_H, DEPART_S, DEPOT_LAT, LANES, lodChunk, type Chunk, TRAIN_TRACKS, Track, VIADUCT_LAT } from "./track";
 import {
@@ -35,15 +37,14 @@ import {
 } from "./stages";
 
 /**
- * Relaxed lane driving in the spirit of the PS1 dekotora games: the truck
- * follows its lane by itself, the player only changes lanes (and picks a
- * cruising gear). Overtaking pays a little, scraping another car costs a
- * little, and every delivery pays the freight into a wallet kept for the
- * future garage.
+ * A calm drive in a heavy truck along the Tokaido: the player steers, works the
+ * throttle and the brake (physics.ts), drives out of the departure depot and
+ * parks in the next one. Overtaking pays a little, scraping cars or guard
+ * rails costs a little, and every delivery pays the freight into a wallet.
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "1.1 · motorista";
+const VERSION = "1.2 · volante";
 
 /** Stations along the route ribbon: position, kanji, name. */
 
@@ -58,11 +59,11 @@ const hanko = (t: string, cls = "") => `<span class="hanko${cls ? ` ${cls}` : ""
 
 const TRUCK_ICON = `<svg viewBox="0 0 40 22" width="34" height="19"><rect x="1" y="3" width="25" height="13" rx="1.5" fill="#d9dee5" stroke="#15161a" stroke-width="1.6"/><rect x="4" y="5.5" width="19" height="8" fill="#c8202a"/><circle cx="13.5" cy="9.5" r="3" fill="#ffd23f"/><path d="M26 6h7l5 5v5H26z" fill="#f4f3ee" stroke="#15161a" stroke-width="1.6"/><path d="M29 8h3.5l3 3H29z" fill="#3d6f86"/><circle cx="8" cy="17.5" r="3" fill="#15161a"/><circle cx="20" cy="17.5" r="3" fill="#15161a"/><circle cx="33" cy="17.5" r="3" fill="#15161a"/><g fill="#ffd23f"><circle cx="4" cy="2" r="1"/><circle cx="9" cy="2" r="1"/><circle cx="14" cy="2" r="1"/><circle cx="19" cy="2" r="1"/><circle cx="24" cy="2" r="1"/></g></svg>`;
 
-const GAUGE_MAX = 120;
+const GAUGE_MAX = 140;
 const GAUGE_A0 = -225 + 90; // needle drawn pointing up; 0 km/h at the lower left
 const GAUGE_SWEEP = 270;
 
-/** Chrome-ringed analogue speedometer, 0–120 km/h, with a digital readout. */
+/** Chrome-ringed analogue speedometer, 0–140 km/h, with a digital readout. */
 function speedometerSvg(): string {
   const ticks: string[] = [];
   for (let v = 0; v <= GAUGE_MAX; v += 5) {
@@ -71,7 +72,7 @@ function speedometerSvg(): string {
     const r0 = major ? 38 : 42;
     const c = v >= 100 ? "#ff4a3d" : "#f4efe0";
     ticks.push(`<line x1="${60 + Math.cos(a) * r0}" y1="${60 + Math.sin(a) * r0}" x2="${60 + Math.cos(a) * 47}" y2="${60 + Math.sin(a) * 47}" stroke="${c}" stroke-width="${major ? 2.6 : 1.2}"/>`);
-    if (major) ticks.push(`<text x="${60 + Math.cos(a) * 29}" y="${60 + Math.sin(a) * 29 + 3.5}" fill="${c}" font-size="10" text-anchor="middle">${v}</text>`);
+    if (major && v > 0 && v < GAUGE_MAX) ticks.push(`<text x="${60 + Math.cos(a) * 29}" y="${60 + Math.sin(a) * 29 + 3.5}" fill="${c}" font-size="10" text-anchor="middle">${v}</text>`);
   }
   return `<svg viewBox="0 0 120 120">
     <defs>
@@ -90,6 +91,35 @@ function speedometerSvg(): string {
     <text x="60" y="106" fill="#f4efe0" font-size="7" text-anchor="middle">km/h</text>
   </svg>`;
 }
+
+/** How far the wheel on the screen turns each way, radians. */
+const WHEEL_TURN = 1.9;
+
+/** A dekotora steering wheel: red and white wrap, chrome spokes, gold hub. */
+const WHEEL_SVG = (() => {
+  const wrap = Array.from({ length: 24 }, (_, i) => {
+    const a = (i / 24) * Math.PI * 2;
+    const b = ((i + 1) / 24) * Math.PI * 2;
+    const pt = (r: number, t: number) => `${(60 + Math.cos(t) * r).toFixed(2)} ${(60 + Math.sin(t) * r).toFixed(2)}`;
+    return `<path d="M${pt(56, a)}A56 56 0 0 1 ${pt(56, b)}L${pt(45, b + 0.09)}A45 45 0 0 0 ${pt(45, a + 0.09)}Z" fill="${i % 2 ? "#a3151c" : "#d8262e"}"/>`;
+  }).join("");
+  const spoke = (r: number) => `<path transform="rotate(${r} 60 60)" d="M54 60 L56 14 h8 L66 60z" fill="url(#wsp)" stroke="#15161a" stroke-width="1.4"/>`;
+  return `<svg viewBox="0 0 120 120" aria-hidden="true">
+    <defs>
+      <linearGradient id="wsp" x1="0" x2="1"><stop offset="0" stop-color="#7c858f"/><stop offset=".45" stop-color="#ffffff"/><stop offset="1" stop-color="#6d7680"/></linearGradient>
+      <radialGradient id="whb" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#fff3b8"/><stop offset=".5" stop-color="#f2b51c"/><stop offset="1" stop-color="#8a5210"/></radialGradient>
+      <radialGradient id="wrm" cx=".5" cy=".5" r=".5"><stop offset=".79" stop-color="#000" stop-opacity=".55"/><stop offset=".87" stop-color="#fff" stop-opacity=".28"/><stop offset=".95" stop-color="#000" stop-opacity=".45"/></radialGradient>
+    </defs>
+    ${spoke(90)}${spoke(180)}${spoke(270)}
+    <g>${wrap}</g><circle cx="60" cy="60" r="50.5" fill="none" stroke="url(#wrm)" stroke-width="11"/>
+    <circle cx="60" cy="60" r="56" fill="none" stroke="#15161a" stroke-width="2.4"/><circle cx="60" cy="60" r="45" fill="none" stroke="#15161a" stroke-width="2"/>
+    <rect x="57" y="2.6" width="6" height="13" rx="2" fill="#ffd23f" stroke="#15161a" stroke-width="1.2"/>
+    <circle cx="60" cy="60" r="15" fill="url(#whb)" stroke="#15161a" stroke-width="2.2"/>
+    <text x="60" y="66" text-anchor="middle" font-size="16" class="jp" fill="#7a0d12">道</text>
+  </svg>`;
+})();
+
+const BEND_SVG = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="11" y="11" width="42" height="42" rx="5" transform="rotate(45 32 32)" fill="#ffd21f" stroke="#15161a" stroke-width="2.6"/><rect x="14.5" y="14.5" width="35" height="35" rx="3" transform="rotate(45 32 32)" fill="none" stroke="#15161a" stroke-width="1.6"/><path class="arrow" d="M27 49V35c0-7 4-10 9-10h1v-6l11 9.5L37 38v-6c-3 0-4 1-4 4v13z" fill="#15161a"/></svg><span><b>80</b><small>km/h</small></span>`;
 
 /** Camera modes cycled by the CÂMERA button / C key. */
 const CAMERAS = [
@@ -111,8 +141,6 @@ function loadCamMode(): number {
   }
 }
 
-const BOUNCE_TIME = 0.55;
-const FOLLOW_GAP = 8; // bumper-to-bumper metres kept behind slower traffic
 const OVERTAKE_PAY = 120;
 const STREAK_WINDOW = 7;
 const BUMP_COST = 600;
@@ -128,6 +156,10 @@ interface Car {
   mesh: THREE.Group;
   /** braking behind slower traffic (brake lights) */
   slowing: boolean;
+  /** speed it is doing now (`speed` is what it would like to do) */
+  v: number;
+  /** already paid as an overtake */
+  paid: boolean;
   spec: CarSpec;
   s: number;
   lat: number;
@@ -137,6 +169,7 @@ interface Car {
   behind: boolean;
   laneTimer: number;
   wobble: number;
+  yaw: number;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, html = ""): HTMLElementTagNameMap[K] {
@@ -208,9 +241,6 @@ export class Game {
   /** The truck being driven, or the one on show in the garage. */
   private spec: TruckSpec = TRUCK[this.garage.truck];
   private showing: TruckId = this.garage.truck;
-  /** heading of the trailer relative to the tractor, and the last road heading */
-  private hitch = 0;
-  private lastYaw = 0;
   private shopSlot: Slot = "cab";
   private trying: Fit | null = null;
   private cars: Car[] = [];
@@ -226,19 +256,38 @@ export class Game {
   private rand = Math.random;
 
   private state: State = "title";
-  private s = 40;
-  private lane = 1;
-  private lat = LANES[1];
-  private laneFrom = LANES[1];
-  private laneT = 1;
-  /** a blocked lane change: the truck leans over and comes back */
-  private bounce = 0;
-  private bumpDir = 1;
-  private latVel = 0;
-  /** Driving out of the departure shed, on the road, or pulling into the arrival shed. */
+  /** the driving model; position and speed live there */
+  private phys = new TruckPhysics(this.spec);
+  private get s(): number {
+    return this.phys.s;
+  }
+  private set s(v: number) {
+    this.phys.s = v;
+  }
+  private get lat(): number {
+    return this.phys.lat;
+  }
+  private set lat(v: number) {
+    this.phys.lat = v;
+  }
+  private get speed(): number {
+    return this.phys.v;
+  }
+  private set speed(v: number) {
+    this.phys.v = v;
+  }
+  private keys = new Set<string>();
+  /** touch controls: steering wheel -1..1 (null when let go) and the pedals */
+  private hand: { id: number; a: number; at: number } | null = null;
+  private handSteer = 0;
+  private feet = { gas: false, brake: false };
+  /** furthest point reached: what the freight is paid for */
+  private far = 0;
+  private bumpWait = 0;
+  private missed = false;
+  /** Leaving the depot yard, on the road, or past the finish gate looking for the shed. */
   private phase: "depart" | "road" | "arrive" = "depart";
-  private gear = 1;
-  private speed = 0;
+  private yards: THREE.Group | null = null;
   private earnedOvertakes = 0;
   private overtakes = 0;
   private streak = 0;
@@ -249,18 +298,26 @@ export class Game {
   private braking = 0;
   private time = 0;
   private camLat = LANES[1];
+  /** the chase camera swings round after the truck, and drops back when it pulls */
+  private camPsi = 0;
+  private camPull = 0;
+  private camSide = 1;
   /** Index into CAMERAS, the previous one, and the 0→1 blend between them. */
   private camMode = loadCamMode();
   private camPrev = 0;
   private camBlend = 1;
   private camPose = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 60 };
   private camPose2 = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 60 };
-  private touch: { x: number; y: number; id: number } | null = null;
 
   private hud!: {
     money: HTMLElement;
     wallet: HTMLElement;
-    gears: HTMLElement[];
+    gear: HTMLElement;
+    wheel: HTMLElement;
+    gas: HTMLElement;
+    brake: HTMLElement;
+    bend: HTMLElement;
+    fade: HTMLElement;
     streak: HTMLElement;
     speed: HTMLElement;
     km: HTMLElement;
@@ -309,6 +366,7 @@ export class Game {
     this.setTruck(lookOf(this.garage));
 
     try {
+      this.phys.assist = localStorage.getItem("dekotora-assist") !== "0";
       this.stageIdx = Math.min(this.unlocked - 1, Math.max(0, Number(localStorage.getItem(STAGE_KEY)) || 0));
     } catch {
       this.stageIdx = 0;
@@ -408,9 +466,24 @@ export class Game {
     });
     for (const car of this.cars) this.lightCar(car);
     // parked in the departure shed
-    this.s = DEPART_S;
-    this.lat = this.camLat = DEPOT_LAT;
+    this.parkAtDepot();
+    if (this.yards) {
+      this.scene.remove(this.yards);
+      disposeGroup(this.yards);
+    }
+    this.yards = makeYards(this.track);
+    this.scene.add(this.yards);
+  }
+
+  private parkAtDepot(): void {
+    this.phys.place(DEPART_S, DEPOT_LAT);
+    this.camLat = DEPOT_LAT;
+    this.camPsi = this.camPull = 0;
     this.phase = "depart";
+    this.missed = false;
+    this.hand = null;
+    this.feet.gas = this.feet.brake = false;
+    this.keys.clear();
   }
 
   private skyToken = 0;
@@ -524,9 +597,8 @@ export class Game {
     // analogue speedometer
     const gauge = el("div", "gauge", bottom);
     gauge.innerHTML = speedometerSvg();
-    // gear lamps tucked under the speedometer
-    const gearRow = el("div", "gear-row", gauge);
-    const gears = [0, 1, 2].map((g) => el("span", "gear", gearRow, String(g + 1)));
+    // the gear the automatic box is in, on a lamp under the speedometer
+    const gear = el("div", "gear-lamp", gauge, "N");
     const needle = gauge.querySelector(".needle") as SVGElement as unknown as HTMLElement;
     const speed = gauge.querySelector(".num") as unknown as HTMLElement;
     // green expressway distance sign
@@ -546,6 +618,37 @@ export class Game {
     });
     this.needle = needle;
     this.routeFill = fill;
+    // steering wheel under the left thumb, pedals under the right one
+    const ctrl = el("div", "hud-ctrl", hud);
+    const pad = el("div", "wheel-pad", ctrl);
+    const wheel = el("div", "wheel", pad, WHEEL_SVG);
+    const pedals = el("div", "pedals", ctrl);
+    const brake = el("button", "pedal brake", pedals, `<i></i><span>FREIO</span>`);
+    const gas = el("button", "pedal gas", pedals, `<i></i><span>ACELERA</span>`);
+    this.bindWheel(pad, wheel);
+    for (const [b, k] of [
+      [gas, "gas"],
+      [brake, "brake"],
+    ] as const) {
+      const set = (on: boolean) => {
+        this.feet[k] = on;
+        b.classList.toggle("on", on);
+      };
+      b.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        b.setPointerCapture(e.pointerId);
+        set(true);
+        navigator.vibrate?.(8);
+      });
+      for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(t, () => set(false));
+    }
+    hud.addEventListener("contextmenu", (e) => e.preventDefault());
+    // a keyboard needs no wheel on the screen; it appears with the first touch
+    const touch = navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches;
+    hud.classList.toggle("keys", !touch);
+    window.addEventListener("touchstart", () => hud.classList.remove("keys"), { passive: true, once: true });
+    const bend = el("div", "hud-bend", hud, BEND_SVG);
+    const fade = el("div", "fade", this.root);
     const popups = el("div", "popups", hud);
     this.toggleMute = () => {
       this.sfx.unlock();
@@ -557,7 +660,47 @@ export class Game {
     };
     const overlay = el("div", "overlay", this.root);
     const overlayBody = el("div", "overlay-body", overlay);
-    this.hud = { money, wallet, gears, streak, speed, km, marker, from, to, radio, popups, overlay, overlayBody };
+    this.hud = { money, wallet, gear, wheel, gas, brake, bend, fade, streak, speed, km, marker, from, to, radio, popups, overlay, overlayBody };
+  }
+
+  /** Turning the wheel on the screen: the angle the finger travels round the hub. */
+  private bindWheel(pad: HTMLElement, wheel: HTMLElement): void {
+    const angle = (e: PointerEvent) => {
+      const r = wheel.getBoundingClientRect();
+      return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
+    };
+    pad.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      if (this.hand) return;
+      pad.setPointerCapture(e.pointerId);
+      // take hold where the wheel stands now
+      this.handSteer = this.phys.wheel;
+      this.hand = { id: e.pointerId, a: angle(e), at: this.handSteer * WHEEL_TURN };
+    });
+    pad.addEventListener("pointermove", (e) => {
+      const h = this.hand;
+      if (!h || h.id !== e.pointerId) return;
+      const a = angle(e);
+      h.at += Math.atan2(Math.sin(a - h.a), Math.cos(a - h.a));
+      h.at = Math.max(-WHEEL_TURN * 1.15, Math.min(WHEEL_TURN * 1.15, h.at));
+      h.a = a;
+      this.handSteer = Math.max(-1, Math.min(1, h.at / WHEEL_TURN));
+    });
+    const drop = (e: PointerEvent) => {
+      if (this.hand?.id === e.pointerId) this.hand = null;
+    };
+    for (const t of ["pointerup", "pointercancel", "lostpointercapture"] as const) pad.addEventListener(t, drop);
+  }
+
+  /** What the driver is doing right now, from the touch controls and the keyboard. */
+  private controls(): Controls {
+    const k = this.keys;
+    const on = (...n: string[]) => n.some((x) => k.has(x));
+    return {
+      gas: this.feet.gas || on("arrowup", "w") ? 1 : 0,
+      brake: this.feet.brake || on("arrowdown", "s", " ") ? 1 : 0,
+      steer: this.hand ? this.handSteer : (on("arrowright", "d") ? 1 : 0) - (on("arrowleft", "a") ? 1 : 0),
+    };
   }
 
   private bindInput(): void {
@@ -569,8 +712,6 @@ export class Game {
         return;
       }
       if (this.inGarage) this.shopSwipe = { x: e.clientX, y: e.clientY, id: e.pointerId };
-      if (this.state !== "play" || this.paused) return;
-      this.touch = { x: e.clientX, y: e.clientY, id: e.pointerId };
     });
     area.addEventListener("pointerup", (e) => {
       // workshop: swipe sideways to flip through the shapes
@@ -584,26 +725,15 @@ export class Game {
         }
         return;
       }
-      const t = this.touch;
-      this.touch = null;
-      if (!t || t.id !== e.pointerId || this.state !== "play" || this.paused) return;
-      const dx = e.clientX - t.x;
-      const dy = e.clientY - t.y;
-      if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx) * 1.3) {
-        this.shiftGear(dy < 0 ? 1 : -1);
-      } else if (Math.abs(dx) > 30) {
-        this.changeLane(dx > 0 ? 1 : -1);
-      } else {
-        // a simple tap: left or right half of the screen
-        this.changeLane(e.clientX < area.clientWidth / 2 ? -1 : 1);
-      }
     });
-    area.addEventListener("pointercancel", () => (this.touch = null));
     // leaving the app (call, notification, home button) pauses the trip
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && this.state === "play") this.pause();
     });
+    window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
+    window.addEventListener("blur", () => this.keys.clear());
     window.addEventListener("keydown", (e) => {
+      if (this.state === "play" && !this.paused && (e.key.startsWith("Arrow") || e.key === " ")) e.preventDefault();
       if (e.repeat) return;
       if (e.key === "f" || e.key === "F") this.toggleRetro();
       if (this.state === "play" && (e.key === "Escape" || e.key === "p" || e.key === "P")) {
@@ -624,10 +754,7 @@ export class Game {
         }
         return;
       }
-      if (e.key === "ArrowLeft" || e.key === "a") this.changeLane(-1);
-      if (e.key === "ArrowRight" || e.key === "d") this.changeLane(1);
-      if (e.key === "ArrowUp" || e.key === "w") this.shiftGear(1);
-      if (e.key === "ArrowDown" || e.key === "s") this.shiftGear(-1);
+      this.keys.add(e.key.toLowerCase());
       if (e.key === "h" || e.key === "H") this.sfx.horn();
       if (e.key === "r" || e.key === "R") this.sfx.nextTrack();
       if (e.key === "c" || e.key === "C") this.cycleCamera();
@@ -1172,17 +1299,24 @@ export class Game {
     if (redraw) this.showTrucks(false);
   }
 
-  /** Spins the wheels and lets a semi-trailer swing in behind the tractor. */
-  private rollTruck(truck: TruckModel, dt: number): void {
-    for (const w of truck.wheels) w.rotation.x -= (this.speed * dt) / (w.userData.radius as number);
-    const yaw = truck.group.rotation.y;
-    const turn = Math.atan2(Math.sin(yaw - this.lastYaw), Math.cos(yaw - this.lastYaw));
-    this.lastYaw = yaw;
-    if (!truck.trailer) return;
-    // the trailer keeps its heading and is drawn back into line as it is pulled along
-    this.hitch = Math.max(-0.5, Math.min(0.5, this.hitch - turn));
-    this.hitch *= Math.exp((-this.speed * dt) / 6.5);
-    truck.trailer.rotation.y = this.hitch;
+  /** Hangs the model on the driving state: turned front wheels, leaning body, folded trailer. */
+  private poseTruck(truck: TruckModel, dt: number, show: number | null): void {
+    const p = this.phys;
+    for (const w of truck.wheels) w.rotation.x -= (p.v * dt) / (w.userData.radius as number);
+    // a trace of road rumble at speed
+    const v = Math.abs(p.v);
+    const rumble = show === null ? Math.sin(p.s * 1.9) * Math.sin(p.s * 0.73) * Math.min(1, v / 20) * 0.0011 : 0;
+    const roll = show === null ? p.roll + rumble * 1.6 : 0;
+    const pitch = show === null ? p.pitch + rumble : 0;
+    truck.body.rotation.set(pitch, 0, roll);
+    for (const [m, z] of truck.mounts) {
+      // the wheels stay on the road while the body moves over them
+      m.position.y = (m.children[0].userData.radius as number) + z * pitch;
+      m.rotation.z = -roll;
+    }
+    const angle = show ?? Math.max(-0.52, Math.min(0.52, p.steerAngle));
+    for (const k of truck.knuckles) k.rotation.y = -angle;
+    if (truck.trailer) truck.trailer.rotation.y = truck.trailerGround!.rotation.y = show === null ? -p.hitch : 0;
   }
 
   private leaveShop(): void {
@@ -1207,6 +1341,7 @@ export class Game {
         <button class="opt-row" data-a="sound"><span class="or-ico">${this.sfx.muted ? ICON.soundOff : ICON.soundOn}</span><span class="or-label">Som e música</span>${sw(!this.sfx.muted)}</button>
         <button class="opt-row" data-a="retro"><span class="or-ico">${ICON.tv}</span><span class="or-label">Filtro PS1 <small>imagem de TV antiga</small></span>${sw(this.retroOn)}</button>
         <button class="opt-row cyc" data-a="gfx"><span class="or-ico">${ICON.star}</span><span class="or-label">Gráficos <small>menos = mais rápido</small></span><b><i>${ICON.chevL}</i> ${GFX_LABEL[this.quality]} <i>${ICON.chevR}</i></b></button>
+        <button class="opt-row" data-a="assist"><span class="or-ico">${ICON.wheel}</span><span class="or-label">Volante firme <small>endireita ao soltar, nas retas</small></span>${sw(this.phys.assist)}</button>
         <button class="opt-row" data-a="howto"><span class="or-ico">${ICON.help}</span><span class="or-label">Como jogar</span><span class="or-go">${ICON.chevR}</span></button>
         <div class="opt-credits">Músicas: PeriTune (CC BY 4.0) · 音楽：魔王魂<br>Fotos: ambientCG e Poly Haven (CC0)<br>Motorista: Microsoft Rocketbox (MIT)</div>
         <div class="install-slot"></div>
@@ -1226,6 +1361,15 @@ export class Game {
           this.setQuality(all[(all.indexOf(this.quality) + 1) % all.length]);
           this.showOptions(false);
         },
+        assist: () => {
+          this.phys.assist = !this.phys.assist;
+          try {
+            localStorage.setItem("dekotora-assist", this.phys.assist ? "1" : "0");
+          } catch {
+            /* storage unavailable */
+          }
+          this.showOptions(false);
+        },
         howto: () => this.showHowTo(),
         back: () => this.showMain(),
       },
@@ -1240,13 +1384,14 @@ export class Game {
       `<div class="panel">
         ${plate("遊び方", "COMO JOGAR")}
         <ul class="howto">
-          <li>${ICON.lanes}<span><b>Toque</b> à esquerda ou à direita da tela (ou deslize) para trocar de faixa</span></li>
-          <li>${ICON.gears}<span><b>Deslize</b> para cima ou para baixo para mudar a marcha</span></li>
-          <li>${ICON.truck}<span>O caminhão segue a faixa e freia sozinho atrás dos carros</span></li>
-          <li>${ICON.cargo}<span><b>Carreira:</b> entregue a carga de cada etapa; ultrapassagens seguidas rendem um extra e raspar em outro carro custa a lataria</span></li>
-          <li>${ICON.wheel}<span><b>Modo livre:</b> monte a viagem que quiser e só aproveite a estrada</span></li>
+          <li>${ICON.wheel}<span><b>Volante:</b> segure e gire com o polegar esquerdo; ele volta sozinho quando você solta</span></li>
+          <li>${ICON.gears}<span><b>Pedais:</b> segure para acelerar ou frear. Parado, continue no freio para dar <b>ré</b>. O câmbio é automático</span></li>
+          <li>${ICON.truck}<span>Caminhão é pesado: freie <b>antes</b> da curva. A placa amarela mostra a velocidade segura</span></li>
+          <li>${ICON.parking}<span><b>Chegada:</b> depois do pórtico, siga as setas e pare dentro do galpão, na vaga pintada</span></li>
+          <li>${ICON.cargo}<span><b>Carreira:</b> entregue a carga de cada etapa; ultrapassagens seguidas rendem um extra e bater em carro ou guard-rail custa a lataria</span></li>
+          <li>${ICON.road}<span><b>Modo livre:</b> monte a viagem que quiser e só aproveite a estrada</span></li>
           <li>${ICON.pause}<span>O botão de pausa, no canto de cima, abre som, filtro, reiniciar e menu</span></li>
-          <li>${ICON.gear}<span>No teclado: setas, C (câmera), H (buzina), R (rádio), F (filtro), Esc ou P (pausa)</span></li>
+          <li>${ICON.gear}<span>No teclado: setas ou WASD para dirigir, espaço (freio), C (câmera), H (buzina), R (rádio), F (filtro), Esc ou P (pausa)</span></li>
         </ul>
         <button class="menu-btn back" data-a="back"><span class="mb-main">${ICON.back} VOLTAR</span></button>
       </div>`,
@@ -1325,18 +1470,14 @@ export class Game {
     }, 450);
     this.hudEl.classList.remove("hidden", "ended");
     this.hudEl.classList.add("intro");
+    setTimeout(() => this.hudEl.classList.remove("intro"), 900);
     this.hudEl.classList.toggle("free", this.mode === "free");
     this.paused = false;
     this.hud.from.innerHTML = `<b class="jp">${this.stage.from[0]}</b>${this.stage.from[1]}`;
     this.hud.to.innerHTML = `${this.stage.to[1]}<b class="jp">${this.stage.to[0]}</b>`;
-    this.s = DEPART_S;
-    this.phase = "depart";
-    this.lane = 3;
-    this.lat = this.laneFrom = this.camLat = DEPOT_LAT;
-    this.laneT = 1;
-    this.bounce = 0;
-    this.gear = 1;
-    this.speed = 0;
+    this.parkAtDepot();
+    this.far = 0;
+    this.bumpWait = 0;
     this.earnedOvertakes = 0;
     this.overtakes = 0;
     this.streak = 0;
@@ -1345,7 +1486,6 @@ export class Game {
     this.bumps = 0;
     this.tripTime = 0;
     this.placeInitialTraffic();
-    this.paintGears();
     this.sfx.startEngine();
     const st = this.stage;
     if (this.mode === "career") {
@@ -1360,31 +1500,35 @@ export class Game {
   /** First drive ever: a few hints on the controls. */
   private tutorial(): void {
     try {
-      if (localStorage.getItem("dekotora-tutorial")) return;
-      localStorage.setItem("dekotora-tutorial", "1");
+      if (localStorage.getItem("dekotora-tutorial2")) return;
+      localStorage.setItem("dekotora-tutorial2", "1");
     } catch {
       return;
     }
     const tips = [
-      `${ICON.lanes} TOQUE À ESQUERDA OU À DIREITA DA TELA PARA TROCAR DE FAIXA`,
-      `${ICON.gears} DESLIZE PARA CIMA OU PARA BAIXO PARA MUDAR A MARCHA`,
-      `${ICON.camera} CÂMERA TROCA O ÂNGULO · BOA VIAGEM!`,
+      ...(this.hudEl.classList.contains("keys")
+        ? [`${ICON.gears} SETAS OU WASD: ACELERAR, FREAR E VIRAR`]
+        : [`${ICON.gears} SEGURE O PEDAL DA DIREITA PARA ACELERAR`, `${ICON.wheel} GIRE O VOLANTE COM O POLEGAR ESQUERDO`]),
+      `${ICON.road} SIGA AS SETAS DO PÁTIO ATÉ A RODOVIA`,
+      `${ICON.truck} FREIE ANTES DAS CURVAS: O CAMINHÃO É PESADO`,
     ];
     const box = el("div", "tutorial", this.hudEl);
     tips.forEach((t, k) =>
       setTimeout(() => {
         box.innerHTML = t;
         box.classList.add("show");
-      }, 3000 + k * 4200),
+      }, 1200 + k * 4200),
     );
-    setTimeout(() => box.remove(), 3000 + tips.length * 4200);
+    setTimeout(() => box.remove(), 1200 + tips.length * 4200);
   }
 
   /** Freezes the trip behind a small menu (button, Esc/P, or leaving the app). */
   private pause(): void {
     if (this.state !== "play" || this.paused) return;
     this.paused = true;
-    this.touch = null;
+    this.hand = null;
+    this.feet.gas = this.feet.brake = false;
+    this.keys.clear();
     this.sfx.pause(true);
     this.hudEl.classList.add("paused");
     this.showPause(true);
@@ -1446,16 +1590,12 @@ export class Game {
     this.sfx.stopEngine();
     this.hudEl.classList.remove("paused");
     this.state = "over";
-    this.s = DEPART_S;
-    this.lat = this.laneFrom = this.camLat = DEPOT_LAT;
-    this.speed = 0;
-    this.latVel = 0;
-    this.phase = "depart";
+    this.parkAtDepot();
     next();
   }
 
   private freight(): number {
-    return Math.round((Math.round(Math.min(1, this.s / this.track.trip) * this.stage.pay)) * this.spec.pay / 100) * 100;
+    return Math.round((Math.round(Math.min(1, Math.max(0, this.far - DEPART_S) / (this.track.trip - DEPART_S)) * this.stage.pay)) * this.spec.pay / 100) * 100;
   }
 
   /** Extra freight for a flashy truck (career only: free mode pays nothing). */
@@ -1470,6 +1610,7 @@ export class Game {
   /** Builds the dekotora with the given parts and swaps it into the scene. */
   private setTruck(look: TruckLook, id: TruckId = this.garage.truck): void {
     this.spec = TRUCK[id];
+    this.phys.setSpec(this.spec);
     const old = this.truck as TruckModel | undefined;
     const t = makeTruck(look, this.spec);
     t.group.traverse((o) => {
@@ -1491,7 +1632,8 @@ export class Game {
 
   private end(): void {
     this.state = "over";
-    this.touch = null;
+    this.hand = null;
+    this.feet.gas = this.feet.brake = false;
     this.sfx.stopEngine();
     this.sfx.menuMusic();
     this.hudEl.classList.add("ended");
@@ -1589,52 +1731,17 @@ export class Game {
 
   // --- controls -----------------------------------------------------------------
 
-  private changeLane(dir: number): void {
-    if (this.phase !== "road" || this.laneT < 0.65 || this.bounce > 0) return;
-    const next = this.lane + dir;
-    if (next < 0 || next >= LANES.length) return;
-    // is there a car alongside in that lane?
-    const blocker = this.cars.find((c) => {
-      if (c.s < -9000) return false;
-      const reach = (this.spec.length + c.spec.length) / 2 + 1.2;
-      return Math.abs(c.lat - LANES[next]) < 2.2 && Math.abs(c.s - this.s) < reach;
-    });
-    if (blocker) {
-      // lean over, scrape, come back
-      this.bounce = BOUNCE_TIME;
-      this.bumpDir = dir;
-      this.bumpInto(blocker, LANES[next]);
-      return;
-    }
-    this.laneFrom = this.lat;
-    this.lane = next;
-    this.laneT = 0;
-    this.sfx.laneChange();
-    navigator.vibrate?.(8);
-  }
-
-  private shiftGear(dir: number): void {
-    const g = Math.max(0, Math.min(this.spec.gears.length - 1, this.gear + dir));
-    if (g === this.gear) return;
-    this.gear = g;
-    this.paintGears();
-    navigator.vibrate?.(14);
-    this.popup(`MARCHA ${g + 1} · ${Math.round(this.spec.gears[g] * 3.6)} km/h`, "gear");
-  }
-
-  private paintGears(): void {
-    this.hud.gears.forEach((e, i) => e.classList.toggle("on", i === this.gear));
-  }
-
-  private bumpInto(car: Car, towards: number): void {
+  /** Bodywork damage: `car` is what we ran into, or null for a guard rail. */
+  private bump(car: Car | null, force: number): void {
+    this.shake = Math.max(this.shake, Math.min(0.6, 0.12 + force * 0.07));
+    if (this.bumpWait > 0) return;
+    this.bumpWait = 1.4;
     this.bumps++;
     this.streak = 0;
     this.streakTimer = 0;
-    this.shake = 0.35;
-    car.wobble = 0.6 * Math.sign(towards - this.lat || 1);
-    this.sfx.bump();
+    this.sfx.bump(car !== null, Math.min(1, 0.35 + force * 0.1));
     navigator.vibrate?.(60);
-    this.popup(`LATARIA −${yen(BUMP_COST)}`, "crash");
+    this.popup(`${car ? "LATARIA" : "GUARD-RAIL"} −${yen(BUMP_COST)}`, "crash");
   }
 
   // --- traffic ----------------------------------------------------------------
@@ -1654,9 +1761,12 @@ export class Game {
       lat: 0,
       targetLat: 0,
       speed: spec.speed[0] + this.rand() * (spec.speed[1] - spec.speed[0]),
+      v: 0,
+      paid: false,
       behind: false,
       laneTimer: 4 + this.rand() * 8,
       wobble: 0,
+      yaw: 0,
     };
     this.lightCar(fresh);
     return fresh;
@@ -1664,8 +1774,7 @@ export class Game {
 
   /** Lane free of other cars (and of the truck) around s? */
   private laneFree(lat: number, s: number, gap: number, self?: Car): boolean {
-    if (Math.abs(this.lat - lat) < 2.2 && Math.abs(this.s - s) < gap + this.spec.length / 2) return false;
-    if (this.laneT < 1 && Math.abs(LANES[this.lane] - lat) < 1 && Math.abs(this.s - s) < gap + this.spec.length / 2) return false;
+    if (Math.abs(this.lat - lat) < 2.8 && Math.abs(this.s - s) < gap + this.spec.length / 2) return false;
     return !this.cars.some((o) => o !== self && o.s > -9000 && Math.abs(o.targetLat - lat) < 1 && Math.abs(o.s - s) < gap);
   }
 
@@ -1675,7 +1784,8 @@ export class Game {
       if (this.laneFree(lat, s, 28, car)) {
         car.s = s;
         car.lat = car.targetLat = lat;
-        car.behind = false;
+        car.v = car.speed;
+        car.behind = car.paid = s < this.s;
         car.wobble = 0;
         return;
       }
@@ -1702,10 +1812,11 @@ export class Game {
 
   private updateTraffic(dt: number): void {
     const active = this.activeCars();
-    const truckLat = this.lat;
+    const p = this.phys;
+    const tail = p.bodyLat(p.rear);
     this.cars.forEach((car, idx) => {
       const rel = car.s - this.s;
-      if (car.s < -9000 || rel < -70 || rel > 800) {
+      if (car.s < -9000 || rel < -120 || rel > 800) {
         if (idx >= active) {
           car.s = -9999;
           car.mesh.visible = false;
@@ -1713,28 +1824,42 @@ export class Game {
         }
         const fresh = this.spawnCar(car);
         this.cars[idx] = fresh;
-        this.placeCar(fresh, this.s + 280 + this.rand() * 300);
+        // a slow truck is caught up from behind; otherwise there is always someone further on
+        if (this.state === "play" && p.v < 15 && this.s > 260 && this.rand() < 0.5) this.placeCar(fresh, this.s - 112);
+        else this.placeCar(fresh, this.s + 280 + this.rand() * 300);
         return;
       }
       car.mesh.visible = true;
-      // keep a safe gap behind slower cars and behind the truck
-      let speed = car.speed;
+      // follow whatever is ahead in the lane, the way drivers do (intelligent driver model)
+      let gap = 1e3;
+      let lead = car.speed;
       for (const o of this.cars) {
-        if (o === car || o.s < -9000) continue;
-        const d = o.s - car.s;
-        if (d > 0 && d < 22 && Math.abs(o.lat - car.lat) < 2.2) speed = Math.min(speed, o.speed * 0.97);
+        if (o === car || o.s < car.s || o.s < -9000) continue;
+        const d = o.s - car.s - (o.spec.length + car.spec.length) / 2;
+        if (d < gap && Math.abs(o.lat - car.lat) < 2.1) {
+          gap = d;
+          lead = o.v;
+        }
       }
-      const dTruck = this.s - car.s;
-      if (dTruck > 0 && dTruck < 26 && Math.abs(truckLat - car.lat) < 2.4) speed = Math.min(speed, this.speed * 0.96);
-      const slow = speed < car.speed - 0.4;
+      const dTruck = this.s + p.rear - car.s - car.spec.length / 2;
+      const reach = (this.spec.width + car.spec.width) / 2 + 0.35;
+      if (dTruck > -3 && dTruck < gap && (Math.abs(tail - car.lat) < reach || Math.abs(this.lat - car.lat) < reach)) {
+        gap = dTruck;
+        lead = Math.max(0, p.v);
+      }
+      const want = 3 + 1.1 * car.v + (car.v * (car.v - lead)) / 4.4;
+      const acc = Math.max(-7.5, 1.6 * (1 - (car.v / car.speed) ** 4 - (Math.max(0, want) / Math.max(0.5, gap)) ** 2));
+      car.v = Math.max(0, car.v + acc * dt);
+      const slow = acc < -0.7 || (car.v < 0.5 && gap < 12);
       if (slow !== car.slowing) {
         car.slowing = slow;
         this.lightCar(car);
       }
-      car.s += speed * dt;
+      car.s += car.v * dt;
       const wheels = car.mesh.userData.wheels as THREE.Object3D[] | undefined;
-      if (wheels) for (const w of wheels) w.rotation.x -= (speed * dt) / ((w.userData.r as number) || 0.32);
-      car.laneTimer -= dt;
+      if (wheels) for (const w of wheels) w.rotation.x -= (car.v * dt) / ((w.userData.r as number) || 0.32);
+      // stuck behind someone: look for another lane sooner
+      car.laneTimer -= dt * (gap < 40 && car.v < car.speed - 2 ? 5 : 1);
       if (car.laneTimer <= 0) {
         car.laneTimer = 5 + this.rand() * 9;
         const li = LANES.findIndex((l) => Math.abs(l - car.targetLat) < 0.5);
@@ -1742,92 +1867,158 @@ export class Game {
         if (ni >= 0 && ni < LANES.length && this.laneFree(LANES[ni], car.s, 20, car)) car.targetLat = LANES[ni];
       }
       const d = car.targetLat - car.lat;
-      car.lat += Math.sign(d) * Math.min(Math.abs(d), 1.4 * dt);
+      const move = Math.sign(d) * Math.min(Math.abs(d), Math.min(1.4, car.v * 0.12) * dt);
+      car.lat += move;
+      car.yaw += (Math.atan2(move / Math.max(dt, 1e-3), Math.max(6, car.v)) - car.yaw) * Math.min(1, dt * 4);
       car.wobble *= Math.exp(-dt * 4);
     });
   }
 
+  /** The truck against the cars: shoves them aside or along, and gets slowed by them. */
+  private collide(): void {
+    const p = this.phys;
+    for (const car of this.cars) {
+      if (car.s < -9000) continue;
+      const ds = car.s - this.s;
+      const hl = car.spec.length / 2;
+      const nose = p.front - (ds - hl);
+      const back = ds + hl - p.rear;
+      if (nose <= 0 || back <= 0) continue;
+      const mid = p.bodyLat(Math.max(p.rear, Math.min(p.front, ds)));
+      const dl = car.lat - mid;
+      const side = (this.spec.width + car.spec.width) / 2 - Math.abs(dl);
+      if (side <= 0) continue;
+      const mass = (car.spec.length * car.spec.width * car.spec.height) / 14;
+      const share = mass / (mass + this.spec.mass);
+      if (side < Math.min(nose, back) || (side < 0.5 && nose > 1.5 && back > 1.5)) {
+        // door to door
+        const dir = Math.sign(dl) || 1;
+        const force = Math.abs(p.vy + p.v * Math.sin(p.psi)) + 0.6;
+        car.lat += dir * side * (1 - share);
+        this.lat -= dir * side * share;
+        p.vy -= dir * force * share;
+        car.wobble = 0.6 * dir;
+        const lane = LANES.reduce((m, l) => (Math.abs(l - (car.lat + dir * 1.2)) < Math.abs(m - (car.lat + dir * 1.2)) ? l : m));
+        car.targetLat = lane;
+        // nowhere left to go: the car squeezes along the rail and falls back
+        if (Math.abs(car.lat) > 7.4) {
+          const over = Math.abs(car.lat) - 7.4;
+          car.lat -= Math.sign(car.lat) * over;
+          this.lat -= Math.sign(car.lat) * over;
+          car.v *= 0.97;
+        }
+        this.bump(car, force);
+        // shoving the same car along is still one dent
+        this.bumpWait = Math.max(this.bumpWait, 0.9);
+      } else if (nose < back) {
+        // running into the car ahead
+        const rel = p.v - car.v;
+        car.s += nose;
+        if (rel > 0) {
+          p.v -= rel * 1.2 * share;
+          car.v += rel * 1.2 * (1 - share);
+          if (rel > 0.8) {
+            car.wobble = 0.35 * (Math.sign(dl) || 1);
+            this.bump(car, rel);
+          }
+        }
+      } else {
+        // someone behind (or the truck backing into them)
+        car.s -= back;
+        const rel = car.v - p.v;
+        if (rel > 0) {
+          car.v = Math.max(0, p.v);
+          p.v += rel * share * 0.6;
+          if (p.v < -0.8 && rel > 1.2) this.bump(car, rel);
+        }
+      }
+    }
+  }
+
   // --- gameplay -------------------------------------------------------------
+
+  /** The road as the driving model sees it. */
+  private road = {
+    curveAt: (s: number) => this.track.curveAt(s),
+    slopeAt: (s: number) => this.track.slopeAt(s),
+    left: (s: number, lat: number) => leftLimit(this.track, s, lat),
+    right: (s: number) => rightLimit(this.track, s),
+  };
 
   private update(dt: number): void {
     if (this.paused) return;
     this.time += dt;
+    const { track, phys } = this;
     if (this.state === "play") {
       this.tripTime += dt;
-      const track = this.track;
-      if (this.phase === "depart") {
-        // pull out of the shed and down the yard onto the right-hand lane
-        this.lat = track.departLat(this.s);
-        this.latVel = (track.departLat(this.s + 0.5) - track.departLat(this.s - 0.5)) * this.speed;
-        if (this.s > DEPART_S + 80) {
-          this.phase = "road";
-          this.hudEl.classList.remove("intro");
-          this.lat = this.laneFrom = LANES[3];
-          this.lane = 3;
-          this.laneT = 1;
-        }
-      } else if (this.phase === "arrive") {
-        if (this.laneT < 1) this.updateLane(dt);
-        else {
-          this.lat = Math.max(this.lat, track.arriveLat(this.s));
-          this.latVel = (track.arriveLat(this.s + 0.5) - track.arriveLat(this.s - 0.5)) * this.speed;
-        }
-      } else {
-        this.updateLane(dt);
-        if (this.s >= track.trip) {
-          // past the finish gate: keep right and turn into the depot
-          this.phase = "arrive";
-          if (this.lane !== 3) {
-            this.laneFrom = this.lat;
-            this.lane = 3;
-            this.laneT = 0;
-          }
-          this.popup(`CHEGADA · ${this.stage.free ? "FIM DA VIAGEM" : `${this.stage.to[0]}営業所`}`, "gear");
-        }
+      this.bumpWait = Math.max(0, this.bumpWait - dt);
+      const rolling = phys.v;
+      const c = this.missed ? { gas: 0, brake: 0.45, steer: 0 } : this.controls();
+      phys.step(dt, c, this.road);
+      // there is a wall behind the truck at the start, and one past the bay at the end
+      if (this.s < DEPART_S - 4 && this.lat > 14) {
+        this.s = DEPART_S - 4;
+        phys.v = Math.max(0, phys.v);
       }
-      // cruise at the chosen gear, but never into the car ahead
-      let target = this.spec.gears[this.gear];
-      // a heavy truck with a small engine loses speed on the climbs
-      const slope = track.slopeAt(this.s + this.spec.length / 2);
-      const weak = 1 - this.spec.pull;
-      if (slope > 0) target *= Math.max(0.55, 1 - slope * 4.2 * weak);
-      if (this.phase === "depart") target = Math.min(target, 9);
+      if (this.s > track.arriveS + 7 && this.lat > 14) {
+        this.s = track.arriveS + 7;
+        phys.v = Math.min(0, phys.v);
+      }
+      if (phys.hit > 0.9) this.bump(null, phys.hit);
+      // leaning on the rail is one dent, however long it lasts
+      if (phys.scraping) this.bumpWait = Math.max(this.bumpWait, 0.9);
+      if (phys.scraping && Math.abs(phys.v) > 3) {
+        this.shake = Math.max(this.shake, 0.12);
+        this.sfx.scrape();
+      }
+      this.collide();
+      this.far = Math.max(this.far, this.s);
+      if (rolling > 0.4 && phys.v <= 0.4 && phys.brake > 0.2) this.sfx.airBrake();
+      if (phys.gear === -1 && phys.v < -0.2) this.sfx.reverseBeep();
+      this.braking = phys.brake > 0.04 && !phys.reversing ? 0.12 : Math.max(0, this.braking - dt);
+      if (this.phase === "depart" && this.s > DEPART_S + 95) this.phase = "road";
+      if (this.phase === "road" && this.s >= track.trip) {
+        this.phase = "arrive";
+        this.popup(`CHEGADA · ${this.stage.free ? "FIM DA VIAGEM" : `${this.stage.to[0]}営業所`}`, "gear");
+        setTimeout(() => this.state === "play" && this.popup("SIGA AS SETAS ATÉ O GALPÃO", "near"), 1300);
+      }
       if (this.phase === "arrive") {
-        // brake to stop inside the shed
-        const left = Math.max(0, track.arriveS - this.s);
-        target = Math.min(target, 13, Math.sqrt(2 * 2.2 * left));
+        const along = Math.abs(this.s - track.arriveS);
+        if (along < BAY.along && Math.abs(this.lat - DEPOT_LAT) < BAY.across && Math.abs(phys.v) < 0.5) {
+          phys.v = 0;
+          this.end();
+        } else if (!this.missed && this.lat < 11 && this.s > track.arriveS - 42) this.retryEntrance();
       }
-      for (const car of this.cars) {
-        if (car.s < -9000) continue;
-        const overlap = Math.abs(car.lat - this.lat) < (this.spec.width + car.spec.width) / 2 + 0.2;
-        const gap = car.s - this.s - (this.spec.length + car.spec.length) / 2;
-        if (overlap && gap > -2 && gap < 45) target = Math.min(target, Math.max(0, car.speed + (gap - FOLLOW_GAP) * 0.55));
-      }
-      this.braking = Math.max(0, this.braking - dt);
-      if (this.speed < target) this.speed = Math.min(target, this.speed + this.spec.accel * Math.max(0.3, 1.15 - (this.speed / this.spec.gears[2]) * 0.55 - Math.max(0, slope) * 6 * weak) * dt);
-      else if (this.speed > target + 0.3) {
-        this.speed = Math.max(target, this.speed - this.spec.brake * dt);
-        this.braking = 0.25;
-      }
-      this.s += this.speed * dt;
       if (this.streakTimer > 0) {
         this.streakTimer -= dt;
         if (this.streakTimer <= 0) this.streak = 0;
       }
-      this.checkOvertakes();
-      if (this.phase === "arrive" && (this.s >= track.arriveS - 0.4 || (this.speed < 0.25 && this.s > track.arriveS - 3))) {
-        this.speed = 0;
-        this.end();
-      }
+      if (this.state === "play") this.checkOvertakes();
     } else if (this.state === "over") {
-      this.speed = Math.max(0, this.speed - 6 * dt);
-      this.s += this.speed * dt;
+      phys.step(dt, { gas: 0, brake: 0.45, steer: 0 }, this.road);
       this.braking = 0.2;
-      if (this.phase !== "arrive") this.updateLane(dt);
     }
     this.shake = Math.max(0, this.shake - dt * 1.6);
     this.updateTraffic(dt);
     this.updateTrains(dt);
+  }
+
+  /** Drove past the depot: fade out and come round again to the entrance. */
+  private retryEntrance(): void {
+    this.missed = true;
+    this.popup("PASSOU DA ENTRADA · TENTE DE NOVO", "crash");
+    this.hud.fade.classList.add("on");
+    setTimeout(() => {
+      this.hud.fade.classList.remove("on");
+      if (this.state !== "play" || !this.missed) return;
+      const s = this.track.trip + 4;
+      // nobody in the way
+      for (const c of this.cars) if (Math.abs(c.s - s) < 45) c.s = -9999;
+      this.phys.place(s, LANES[3], 7);
+      this.camLat = LANES[3];
+      this.camPsi = 0;
+      this.missed = false;
+    }, 700);
   }
 
   private updateTrains(dt: number): void {
@@ -1859,23 +2050,6 @@ export class Game {
     }
   }
 
-  private updateLane(dt: number): void {
-    const before = this.lat;
-    if (this.bounce > 0) {
-      // half-way towards the blocked lane and back
-      this.bounce = Math.max(0, this.bounce - dt);
-      const t = 1 - this.bounce / BOUNCE_TIME;
-      this.lat = LANES[this.lane] + Math.sin(t * Math.PI) * 1.1 * this.bumpDir;
-    } else if (this.laneT < 1) {
-      this.laneT = Math.min(1, this.laneT + dt / this.spec.lane);
-      const e = this.laneT * this.laneT * (3 - 2 * this.laneT);
-      this.lat = this.laneFrom + (LANES[this.lane] - this.laneFrom) * e;
-    } else {
-      this.lat = LANES[this.lane];
-    }
-    this.latVel = this.latVel * 0.75 + ((this.lat - before) / dt) * 0.25;
-  }
-
   private checkOvertakes(): void {
     for (const car of this.cars) {
       if (car.s < -9000) continue;
@@ -1883,6 +2057,8 @@ export class Game {
       const reach = (this.spec.length + car.spec.length) / 2;
       if (!car.behind && rel < -reach) {
         car.behind = true;
+        if (car.paid || this.phase === "depart") continue;
+        car.paid = true;
         this.streak = this.streakTimer > 0 ? Math.min(5, this.streak + 1) : 1;
         this.maxStreak = Math.max(this.maxStreak, this.streak);
         this.streakTimer = STREAK_WINDOW;
@@ -1916,19 +2092,19 @@ export class Game {
   private render(dt: number): void {
     const { track, truck, camera } = this;
     // truck
-    track.pos(this.s, this.lat, truck.group.position);
+    const p = this.phys;
+    const heading = track.headingAt(this.s) + p.psi;
+    track.pos(this.s, this.lat, truck.group.position, slabHeight(track, this.s, this.lat));
     truck.group.rotation.order = "YXZ";
-    // on the yard the truck points along its path; on the road it just leans into lane changes
-    const steer = this.phase === "road" ? this.latVel * 0.02 : Math.atan2(this.latVel, Math.max(2, this.speed));
-    truck.group.rotation.set(Math.atan(track.slopeAt(this.s)), -track.headingAt(this.s) - steer, this.latVel * this.spec.roll);
-    this.rollTruck(truck, dt);
+    truck.group.rotation.set(Math.atan(track.slopeAt(this.s)) * Math.cos(p.psi), -heading, 0);
     // point sprites are sized for the canvas; shrink them for the 240-line PS1 buffer
     const pk = this.retroOn ? Math.min(1, 240 / Math.max(1, this.renderer.domElement.height)) : 1;
     const onShow = this.state === "title" && this.inGarage;
+    this.poseTruck(truck, dt, onShow ? (this.screenId === "trucks" ? -0.32 : 0) : null);
     animateTruck(truck, this.time, onShow ? 0.5 : pk, this.palette.night || onShow);
     if (this.headlight.visible) {
-      track.pos(this.s + 6, this.lat, this.headlight.position, 2.6);
-      track.pos(this.s + 34, this.lat * 0.9, this.headlight.target.position, 0);
+      this.ahead(6, this.headlight.position, 2.6);
+      this.ahead(34, this.headlight.target.position, 0);
     }
     const stop = this.braking > 0;
     const dark = this.palette.night || onShow;
@@ -1942,7 +2118,7 @@ export class Game {
         continue;
       }
       track.pos(car.s, car.lat + car.wobble * 0.4, car.mesh.position);
-      car.mesh.rotation.set(Math.atan(track.slopeAt(car.s)), -track.headingAt(car.s) + car.wobble * 0.15, 0);
+      car.mesh.rotation.set(Math.atan(track.slopeAt(car.s)), -track.headingAt(car.s) - car.yaw + car.wobble * 0.15, 0);
     }
 
     // camera
@@ -1956,7 +2132,6 @@ export class Game {
       const mid = ((this.spec.nose?.z ?? this.spec.cab.z) + this.spec.box.z1) / 2;
       truck.group.position.set(0, 0, -mid);
       truck.group.rotation.set(0, 0, 0);
-      if (truck.trailer) truck.trailer.rotation.y = 0;
       ws.update(this.time);
     } else if (truck.group.parent !== this.scene) this.scene.add(truck.group);
     if (inShop) {
@@ -2027,7 +2202,18 @@ export class Game {
       const t = truck.group.position;
       camera.lookAt(t.x, t.y + 3.2, t.z);
     } else {
-      this.camLat += (this.lat * (this.phase === "road" ? 0.75 : 1) - this.camLat) * Math.min(1, dt * 3);
+      this.camLat += (this.lat - this.camLat) * Math.min(1, dt * 5);
+      this.camPsi += (p.psi - this.camPsi) * Math.min(1, dt * 2.4);
+      this.camPull += (Math.max(-1.6, Math.min(1.6, p.ax * 0.5)) - this.camPull) * Math.min(1, dt * 2);
+      if (this.lat * this.camSide > 3) this.camSide = -Math.sign(this.lat);
+      // tall screens: lift the picture above the wheel and the pedals
+      const cw = this.renderer.domElement.clientWidth || 1;
+      const ch = this.renderer.domElement.clientHeight || 1;
+      const lift = camera.aspect < 1 && !this.hudEl.classList.contains("keys") ? Math.round(ch * 0.14) : 0;
+      if (lift) {
+        const cv = camera.view;
+        if (!cv?.enabled || cv.offsetY !== lift || cv.fullWidth !== cw || cv.fullHeight !== ch) camera.setViewOffset(cw, ch, 0, lift, cw, ch);
+      } else if (camera.view?.enabled) camera.clearViewOffset();
       this.camBlend = Math.min(1, this.camBlend + dt / 0.7);
       const a = this.cameraPose(this.camMode, this.camPose);
       if (this.camBlend < 1) {
@@ -2079,7 +2265,13 @@ export class Game {
     if (this.retroOn) this.retro.render(this.renderer, (t) => this.post.render(this.renderer, scene, camera, t));
     else this.post.render(this.renderer, scene, camera);
     this.updateHud();
-    if (this.state === "play") this.sfx.updateEngine(this.speed / this.spec.gears[2], this.spec.pitch);
+    if (this.state === "play") this.sfx.updateEngine(p.rpm / 2200, p.gas, this.spec.pitch);
+  }
+
+  /** World point `d` metres ahead of the truck, in the direction it is pointing. */
+  private ahead(d: number, out: THREE.Vector3, height: number): THREE.Vector3 {
+    const { s, lat, psi } = this.phys;
+    return this.track.pos(s + d * Math.cos(psi), lat + d * Math.sin(psi), out, height);
   }
 
   /** Where camera mode `mode` wants to be this frame (track-relative, follows the truck). */
@@ -2088,15 +2280,18 @@ export class Game {
     const s = this.s;
     const portrait = this.camera.aspect < 1;
     const extra = Math.max(-2, this.spec.length - 11.4);
-    const speedFov = (this.speed / this.spec.gears[2]) * 4;
+    const speedFov = (Math.max(0, this.speed) / this.spec.top) * 7;
+    const cp = this.camPsi;
     // under a shed roof: bring the high cameras down through the open door
     const shed = this.state === "title" ? 0 : this.shedFactor();
     switch (CAMERAS[mode].id) {
-      case "far":
-        track.pos(s - 30 - extra * 0.8 + shed * 12, this.camLat * (0.8 + shed * 0.2), out.pos, 14 - shed * 9.5);
-        track.pos(s + 45, this.camLat * 0.6, out.look, 1.5);
+      case "far": {
+        const d = 30 + extra * 0.8 - shed * 12;
+        track.pos(s - d * Math.cos(cp), this.camLat - d * Math.sin(cp) * 0.6, out.pos, 14 - shed * 9.5);
+        track.pos(s + 45, this.camLat * 0.8 + 45 * Math.sin(cp) * 0.6, out.look, 1.5);
         out.fov = (portrait ? 70 : 52) + speedFov;
         break;
+      }
       case "aerial": {
         // high above, looking down the road at the truck and the traffic ahead
         track.pos(s - 14, this.lat * 0.5, out.pos, 46);
@@ -2106,7 +2301,7 @@ export class Game {
       }
       case "side": {
         // just outside the guard rail, level with the side murals
-        const side = this.lat > 0 ? -1 : 1;
+        const side = this.camSide;
         track.pos(s + 2, side * 12, out.pos, 3.4);
         track.pos(s + 0.5, this.lat, out.look, 2.6);
         out.fov = (portrait ? 80 : 58) + Math.max(0, extra) * 2.4;
@@ -2114,7 +2309,7 @@ export class Game {
       }
       case "front": {
         // ahead of the cab, looking back at the truck's face
-        track.pos(s + 17 + extra * 0.6, this.lat + 3.2, out.pos, 2.2);
+        track.pos(s + (17 + extra * 0.6) * Math.cos(cp), this.lat + (17 + extra * 0.6) * Math.sin(cp) * 0.8 + 3.2, out.pos, 2.2);
         track.pos(s - 1, this.lat, out.look, 2.4);
         out.fov = portrait ? 74 : 52;
         break;
@@ -2133,14 +2328,17 @@ export class Game {
       }
       case "cab":
         // low "bumper" view just ahead of the cab
-        track.pos(s - (this.spec.nose?.z ?? this.spec.cab.z) + 0.6, this.lat + 0.4, out.pos, 2.7);
-        track.pos(s + 40, this.lat * 0.9 + 0.4, out.look, 2.0);
+        this.ahead(this.phys.front + 0.35, out.pos, 2.7);
+        this.ahead(40, out.look, 2.0);
         out.fov = (portrait ? 80 : 62) + speedFov;
         break;
-      default:
-        track.pos(s - 17 - extra * 0.75 + shed * 3, this.camLat, out.pos, 8.2 - shed * 3.8);
-        track.pos(s + 34, this.camLat * 0.8, out.look, 1.6);
+      default: {
+        // hangs behind the truck and swings round after it in the bends
+        const d = 17 + extra * 0.75 - shed * 3 + this.camPull;
+        track.pos(s - d * Math.cos(cp), this.camLat - d * Math.sin(cp), out.pos, 8.2 - shed * 3.8);
+        track.pos(s + 34 * Math.cos(cp), this.camLat * 0.95 + 34 * Math.sin(cp), out.look, 1.6);
         out.fov = (portrait ? 72 : 54) + speedFov;
+      }
     }
     return out;
   }
@@ -2166,9 +2364,47 @@ export class Game {
   }
 
   private lastHud = "";
+  private lastTurn = 0;
+  private lastGear = "";
+  private lastBend = "";
+
+  /** Yellow warning sign: the next bend and the speed it can be taken at. */
+  private updateBend(): void {
+    let worst = 0;
+    const v = Math.max(8, this.speed);
+    if (this.state === "play" && this.phase === "road") for (let d = 0; d < v * 5; d += 10) {
+      const k = this.track.curveAt(this.s + d);
+      if (Math.abs(k) > Math.abs(worst)) worst = k;
+    }
+    const safe = Math.floor((Math.sqrt((this.spec.grip * 0.72) / Math.max(1e-5, Math.abs(worst))) * 3.6) / 5) * 5;
+    const on = Math.abs(worst) > 0.0018 && safe < this.spec.top * 3.6;
+    const key = on ? `${worst > 0 ? "r" : "l"}${safe}${this.speed * 3.6 > safe + 4 ? "!" : ""}` : "";
+    if (key === this.lastBend) return;
+    this.lastBend = key;
+    const b = this.hud.bend;
+    b.classList.toggle("show", on);
+    if (!on) return;
+    b.classList.toggle("left", worst < 0);
+    b.classList.toggle("fast", key.endsWith("!"));
+    b.querySelector("b")!.textContent = String(safe);
+  }
+
 
   private updateHud(): void {
-    const kmh = Math.round(this.speed * 3.6);
+    const p = this.phys;
+    const turn = Math.round(p.wheel * WHEEL_TURN * 57.3);
+    if (turn !== this.lastTurn) {
+      this.lastTurn = turn;
+      this.hud.wheel.style.transform = `rotate(${turn}deg)`;
+    }
+    const gear = p.gear === -1 ? "R" : p.gear === 0 ? "N" : String(p.gear);
+    if (gear !== this.lastGear) {
+      this.lastGear = gear;
+      this.hud.gear.textContent = gear;
+      this.hud.gear.classList.toggle("rev", gear === "R");
+    }
+    this.updateBend();
+    const kmh = Math.round(Math.abs(this.speed) * 3.6);
     const trip = this.track.trip;
     const left = Math.max(0, ((trip - this.s) / trip) * this.stage.km);
     const money = this.earnings();

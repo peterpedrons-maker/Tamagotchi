@@ -52,24 +52,28 @@ que busca sempre a versão nova e guarda uma cópia para jogar sem internet). No
 use o botão "INSTALAR O JOGO" da tela de título; no iPhone, Compartilhar → Adicionar à
 Tela de Início.
 
-Como no jogo do PS1, o caminhão segue a faixa
-sozinho: você só troca de faixa (toque à esquerda/direita, deslize ou use as setas) e
-escolhe a marcha (deslize para cima/baixo ou setas ↑/↓). Ultrapassar rende um extra,
-raspar em outro carro custa a lataria, e o frete de cada entrega vai para a carteira,
-que paga os enfeites da oficina.
+A direção é livre: volante e pedais na tela (ou setas/WASD, espaço para frear), câmbio
+automático de 7 marchas e ré segurando o freio parado. O caminhão tem peso: demora a
+embalar, sofre na subida, inclina e abre a curva se entrar rápido demais. O jogador sai
+do galpão, pega a rodovia e estaciona no galpão de destino. Ultrapassar rende um extra,
+bater em carro ou guard-rail custa a lataria, e o frete vai para a carteira, que paga
+os caminhões e os enfeites da oficina.
 
+- Física de caminhão (`src/game/physics.ts`): modelo de bicicleta dinâmico com pneus que
+  saturam, elipse de aderência, torque de diesel, arrasto, rampa, freio-motor, suspensão
+  (rolagem e arfagem) e semirreboque articulado; pátios e limites da pista em `src/game/yard.ts`
 - Three.js com materiais físicos (PBR), luz HDR, céu fotográfico, neblina, bloom e tom
   de cinema (`src/game/post.ts`); quatro níveis de gráficos nas opções e resolução automática
 - Texturas de chão, paredes e telhados feitas de fotos CC0 do [ambientCG](https://ambientcg.com)
   (`tools/build_surfaces.py`); árvores, grama e flores (`tools/build_nature.py`) e céus
   (`tools/build_skies.py`) com material CC0 do [Poly Haven](https://polyhaven.com)
 - Seis caminhões (4 t, 10 t, clássico, teto alto, bicudo V8 e carreta articulada) com
-  potência, força na subida, velocidade, freio, dirigibilidade e frete diferentes (`src/game/trucks.ts`)
+  potência, peso, velocidade, freio, direção, estabilidade e frete diferentes (`src/game/trucks.ts`)
 - Oficina com 35 peças e mais de 300 formatos (`src/game/garage.ts`, `src/game/truck.ts`)
 - Trânsito com 19 veículos japoneses modelados para o jogo (`tools/build_traffic.py`)
 - Cidades com ruas laterais, calçadas, ruas transversais e muros de lote; sítios ligados à
   rodovia por estradas de terra
-- Painel limpo: frete, barra da etapa e botão de pausa em cima; velocímetro com as marchas, placa de distância, câmera e buzina embaixo. A pausa (botão, Esc ou P, ou ao sair do app) tem som, filtro, reiniciar e menu
+- Painel limpo: frete, barra da etapa e botão de pausa em cima; volante, pedais, velocímetro com a marcha, placa de distância, câmera e buzina embaixo; placa amarela avisa a curva e a velocidade segura. A pausa (botão, Esc ou P, ou ao sair do app) tem som, filtro, reiniciar e menu
 - Interface no estilo dekotora: janelas com moldura cromada e lâmpadas que piscam em sequência, títulos em letreiro (andon) com kanji de pincel, ícones próprios, etapas como placas de rodovia nacional (国道) com carimbo hanko ao concluir, pausa como placa verde de área de descanso e resultado como recibo de entrega carimbado
 - Filtro PS1 opcional (nas opções, na pausa ou tecla F): imagem de 240 linhas, cor de 15 bits com
   pontilhado, leve borrão de vídeo composto e linhas de varredura

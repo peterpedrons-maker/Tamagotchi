@@ -35,8 +35,14 @@ export interface TruckModel {
   cabin: { mat: THREE.MeshStandardMaterial; driver: THREE.MeshStandardMaterial; power: number };
   /** rolling axles and their tyre radius */
   wheels: THREE.Object3D[];
-  /** semi-trailer, turning about the kingpin */
+  /** what each axle hangs on: [mount, z of the axle], and the two steering knuckles in front */
+  mounts: [THREE.Object3D, number][];
+  knuckles: THREE.Object3D[];
+  /** everything on springs: leans and pitches over the wheels */
+  body: THREE.Group;
+  /** semi-trailer, turning about the kingpin, and its shadow on the road */
   trailer: THREE.Group | null;
+  trailerGround: THREE.Group | null;
   /** marker lamp pattern ("efeito das luzes") */
   effect: string;
   /** underglow neon: tube material, ground pools, colours and pattern */
@@ -774,6 +780,8 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
   // wheels: one rolling object per axle
   // ------------------------------------------------------------------------
   const axles: THREE.Object3D[] = [];
+  const mounts: [THREE.Object3D, number][] = [];
+  const knuckles: THREE.Object3D[] = [];
   {
     const w = metal("wheels");
     const wc = col("wheels");
@@ -796,13 +804,16 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
     const tyreGeo = tread(0.145);
     for (const [i, [z, dual]] of spec.axles.entries()) {
       const u = semi && i > 2 ? back : front;
+      const outer = box.w / 2 - 0.03;
+      // the front wheels steer, each on its own knuckle
+      for (const sides of i === 0 ? [[-1], [1]] : [[-1, 1]]) {
+      const px = i === 0 ? sides[0] * (outer - 0.145) : 0;
       const rb = new GeoBuilder(1.6);
       const rs = new GeoBuilder(1.6);
       const rg = new GeoBuilder(1.6);
       const rl = new GeoBuilder(1.6);
       const m = wc.id === "white" ? rg : rs;
-      const outer = box.w / 2 - 0.03;
-      for (const out of [-1, 1]) {
+      for (const out of sides) {
         const x1 = out * (outer - 0.145);
         rb.add(tyreGeo, 0x17171a, [x1, 0, 0], AX);
         if (dual) rb.add(tyreGeo, 0x17171a, [x1 - out * 0.33, 0, 0], AX);
@@ -895,7 +906,6 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
         } else if (hub === "led") rl.add(new THREE.TorusGeometry(0.15 * K, 0.014, 8, 30), hexNum(h.accent === CH ? "#ffcf80" : "#8ac8ff"), [hx - out * 0.03, 0, 0], [0, Math.PI / 2, 0]);
       }
       const ax = new THREE.Group();
-      ax.position.set(0, T, z);
       for (const [b, mt] of [
         [rb, vertexMat],
         [rs, chromeMat],
@@ -906,9 +916,17 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
         mesh.userData.strip = true;
         ax.add(mesh);
       }
+      for (const c of ax.children) c.position.x = -px;
       ax.userData.radius = T;
-      u.group.add(ax);
+      const mount = new THREE.Group();
+      mount.rotation.order = "ZYX";
+      mount.position.set(px, T, z);
+      mount.add(ax);
+      u.group.add(mount);
+      mounts.push([mount, z]);
+      if (i === 0) knuckles.push(mount);
       axles.push(ax);
+      }
       // mudguard over the wheel, and the light that shines on it
       use(u, null);
       if (i > 0) {
@@ -2282,6 +2300,12 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
   const neon: TruckModel["neon"] = { mode: key("neon"), hues: (col("neon").hues ?? [col("neon").hex]).map((h) => new THREE.Color(h)), tubes: null, pools: [] };
   const noseZ = nose?.z ?? cab.z;
   const total = box.z1 - noseZ;
+  // what lies on the road under a semi-trailer turns with it
+  const trailerGround = semi ? new THREE.Group() : null;
+  if (trailerGround) {
+    trailerGround.position.z = spec.pin!;
+    group.add(trailerGround);
+  }
   if (neon.mode !== "none") {
     if (neon.mode === "double" && neon.hues.length === 1) {
       const hsl = { h: 0, s: 0, l: 0 };
@@ -2289,11 +2313,16 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
       neon.hues.push(new THREE.Color().setHSL((hsl.h + 0.22) % 1, Math.max(0.8, hsl.s), Math.max(0.5, hsl.l)));
     }
     const tubeMat = keep(basic({ color: neon.hues[0] }));
-    const tubes = new GeoBuilder();
-    const mid = (noseZ + box.z1) / 2;
-    for (const x of [-0.9, 0.9]) tubes.cyl(0.03, 0.03, total - 0.8, 8, 0xffffff, [x, 0.5, mid], AZ);
-    for (const z of [noseZ + 0.4, box.z1 - 0.4]) tubes.cyl(0.03, 0.03, 1.8, 8, 0xffffff, [0, 0.5, z], AX);
-    group.add(new THREE.Mesh(tubes.build(), tubeMat));
+    const tube = (z0: number, z1: number, dz: number, to: THREE.Group) => {
+      const tubes = new GeoBuilder();
+      for (const x of [-0.9, 0.9]) tubes.cyl(0.03, 0.03, z1 - z0, 8, 0xffffff, [x, 0.5, (z0 + z1) / 2 - dz], AZ);
+      for (const z of [z0, z1]) tubes.cyl(0.03, 0.03, 1.8, 8, 0xffffff, [0, 0.5, z - dz], AX);
+      to.add(new THREE.Mesh(tubes.build(), tubeMat));
+    };
+    if (trailerGround) {
+      tube(noseZ + 0.4, spec.axles[2][0] + 0.6, 0, group);
+      tube(spec.pin! + 1.6, box.z1 - 0.4, spec.pin!, trailerGround);
+    } else tube(noseZ + 0.4, box.z1 - 0.4, 0, group);
     neon.tubes = tubeMat;
     // pools spill out on both sides of the truck, where they can be seen
     const n = Math.max(4, Math.round(total / 1.5));
@@ -2302,33 +2331,42 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
       const m = keep(new THREE.MeshBasicMaterial({ map: poolTex, color: neon.hues[0], transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
       for (const x of [-0.8, 0.8]) {
         const pool = new THREE.Mesh(poolGeo, m);
-        pool.position.set(x, 0.05, noseZ + 0.9 + ((total - 1.8) * i) / (n - 1));
+        const pz = noseZ + 0.9 + ((total - 1.8) * i) / (n - 1);
+        const towed = trailerGround !== null && pz > spec.pin! + 1;
+        pool.position.set(x, 0.05, towed ? pz - spec.pin! : pz);
         pool.renderOrder = 1;
         pool.userData.sharedGeometry = !(i === 0 && x === -0.8);
-        group.add(pool);
+        (towed ? trailerGround! : group).add(pool);
       }
       neon.pools.push(m);
     }
   }
 
-  const shadow = blobShadow(spec.width + 0.4, spec.length + 0.6);
-  shadow.userData.sharedGeometry = true;
-  shadow.position.z = (noseZ + box.z1) / 2;
-  group.add(shadow);
-  group.add(front.group);
+  const shade = (z0: number, z1: number, to: THREE.Group) => {
+    const shadow = blobShadow(spec.width + 0.4, z1 - z0 + 0.6);
+    shadow.userData.sharedGeometry = true;
+    shadow.position.z = (z0 + z1) / 2;
+    to.add(shadow);
+  };
+  const sprung = new THREE.Group();
+  sprung.add(front.group);
+  group.add(sprung);
   let trailer: THREE.Group | null = null;
   if (semi) {
     trailer = new THREE.Group();
+    trailer.rotation.order = "YXZ";
     trailer.position.z = spec.pin!;
     back.group.position.z = -spec.pin!;
     trailer.add(back.group);
-    group.add(trailer);
-  }
+    sprung.add(trailer);
+    shade(noseZ, spec.axles[2][0] + 0.9, group);
+    shade(box.z0 - spec.pin!, box.z1 - spec.pin!, trailerGround!);
+  } else shade(noseZ, box.z1, group);
   const light = key("cabinlight");
   return {
     group, spec, own, lightMats, glowMats, brakeMat, brakeGlow, headMat, stripMat, signMats, murals,
     cabin: { mat: cabinMat, driver: driverMat, power: light === "bright" ? 1.5 : light === "soft" ? 0.55 : 0 },
-    wheels: axles, trailer, effect: key("effect"), neon,
+    wheels: axles, mounts, knuckles, body: sprung, trailer, trailerGround, effect: key("effect"), neon,
   };
 
 }
