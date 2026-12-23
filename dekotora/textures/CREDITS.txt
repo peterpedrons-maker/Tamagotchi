@@ -1,14 +1,10 @@
-tiles.png — 64x64 pixel-art tiles built by tools/build_textures.py.
+Photo textures (all CC0)
 
-Photo sources (CC0, ambientCG — https://ambientcg.com), downscaled,
-contrast-boosted and palette-reduced:
-  Grass004 (grass, flowers base, crop rows), Asphalt031, Ground080 (sand),
-  Gravel041, Ground054 (dirt), WoodSiding008, Plaster007, Concrete048,
-  Rock051, Bark001, Planks037A, Bricks105, PavingStones138
+surf_c.jpg, surf_n.jpg, facade/ - built by tools/build_surfaces.py from PBR
+materials by ambientCG (https://ambientcg.com) plus procedural height fields
+(roof tiles, block walls, corrugated steel).
 
-Drawn procedurally for the game: flowers, water, kawara roof tiles, foliage.
+../nature/ - trees, grass and flowers built by tools/build_nature.py from CC0
+photo scans and models by ambientCG and Poly Haven (https://polyhaven.com).
 
-hills.png, mountains.png — 360° horizon strips built by tools/build_backdrop.py
-from CC0 panoramas on Poly Haven (https://polyhaven.com):
-  autumn_hill_view (hills), alps_field (far mountains)
-Sky cut out, colour-graded, hazed and palette-reduced.
+../sky/ - panoramas built by tools/build_skies.py from CC0 HDRIs by Poly Haven.
