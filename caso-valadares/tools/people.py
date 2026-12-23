@@ -27,7 +27,7 @@ def lia(T):
 
 @person('celeste', spec=dict(lowres=True, legmat='skin', **shape('female', dict(caucasian=.8, asian=.2), .80, extra=[('head/head-oval', .4), ('nose/nose-hump-incr', .3), ('nose/nose-scale-horiz-decr', .2), ('mouth/mouth-lowerlip-volume-incr', .2), ('neck/neck-scale-vert-incr', .3), ('breast/female-old-averagemuscle-averageweight-mincup-averagefirmness', .8), ('breast/female-young-averagemuscle-averageweight-mincup-averagefirmness', .2)], lr=[('cheek/@-cheek-bones-incr', .5), ('eyes/@-eye-scale-incr', .95)])))
 def celeste(T):
-    T.skin(forearm=.15, legs=.12, neck=T.J('neck01')[1] - .11); T.sweater('dress', True, .06, .011, 60, False, T.J('neck01')[1] - .035); T.skirt(T.Y(.05), T.Y(1.02), 'dress', .25, 2.2, .010, .005); T.sash(T.Y(1.015))
+    T.skin(forearm=.215, legs=.12, neck=T.J('neck01')[1] - .11); T.sweater('dress', True, .06, .011, 60, False, T.J('neck01')[1] - .035); T.skirt(T.Y(.05), T.Y(1.02), 'dress', .25, 2.2, .010, .005); T.sash(T.Y(1.015))
     T.surface(T.Y(.80), .020, chains=False); T.stole(); T.shoes('pump'); T.face(.75); T.hair('bun'); T.necklace(); T.jewels()
 
 @person('otavio', spec=dict(lowres=True, **shape('male', dict(caucasian=.7, african=.3), .38, weight=dict(averageweight=.35, maxweight=.65), extra=[('head/head-square', .35), ('neck/neck-double-incr', .35), ('nose/nose-volume-incr', .2), ('chin/chin-cleft-incr', .5), ('mouth/mouth-angles-up', .3)], lr=[('cheek/@-cheek-volume-incr', .3), ('eyes/@-eye-bag-incr', .5), ('eyes/@-eye-scale-incr', .95)])))

@@ -4,6 +4,9 @@ import numpy as np
 
 MH = os.environ.get('MAKEHUMAN_DATA', '/home/user/makehumancommunity/makehuman/makehuman/data')
 
+FAN = -.08           # how much of the model's spread between the fingers is kept
+THUMB = (16, 14)     # degrees: the thumb towards the first finger, and round in front of the palm
+
 def load_obj(path):
     v, vt, faces, groups = [], [], [], []
     g = None
@@ -130,9 +133,10 @@ def build(spec=None):
         local[f'upperarm01.{side}'] = rot([1, 0, 0], -4) @ rot([0, 0, 1], -sg * (cur - 5 - 13))
         local[f'lowerarm01.{side}'] = rot([1, 0, 0], 27) @ rot([0, 0, 1], -sg * 3)
         local[f'upperleg01.{side}'] = rot([0, 0, 1], -sg * 4.2); local[f'foot.{side}'] = rot([0, 0, 1], sg * 4.2)
-        for i in range(2, 6):
-            for j, a2 in ((1, 14), (2, 20), (3, 12)): local[f'finger{i}-{j}.{side}'] = ('curl', a2)
-        for j, a2 in ((2, 8), (3, 12)): local[f'finger1-{j}.{side}'] = ('curl1', a2)
+        # a hand at rest: the fingers lie side by side, each a little more bent than the one before, the thumb beside the palm
+        for i, a in ((2, (13, 20, 11)), (3, (17, 24, 13)), (4, (21, 27, 14)), (5, (25, 29, 15))):
+            for j in (1, 2, 3): local[f'finger{i}-{j}.{side}'] = ('curl', a[j - 1])
+        for j, a2 in ((1, 0), (2, 10), (3, 16)): local[f'finger1-{j}.{side}'] = ('curl1', a2)
     G = [None] * len(order)
     for i, b in enumerate(order):
         R = np.eye(3); L = local.get(b)
@@ -140,11 +144,15 @@ def build(spec=None):
         if isinstance(L, tuple):
             side = b[-1]; sg = 1 if side == 'L' else -1
             # curl axis in rest space: across the knuckles
-            k = head[idx[f'finger5-1.{side}']] - head[idx[f'finger2-1.{side}']]; k /= np.linalg.norm(k)
+            k = head[idx[f'finger5-1.{side}']] - head[idx[f'finger2-1.{side}']]; k /= np.linalg.norm(k); who = int(b[6]); lie = lambda i: tail[idx[f'finger{i}-3.{side}']] - head[idx[f'finger{i}-1.{side}']]
+            pn = np.cross(k, lie(3)); pn /= np.linalg.norm(pn); flat = lambda q: (q - pn * (q @ pn)) / np.linalg.norm(q - pn * (q @ pn)); mid, own = flat(lie(3)), flat(lie(who)); fan = np.degrees(np.arctan2(np.cross(mid, own) @ pn, mid @ own)); first = b[7:9] == '-1'
             if L[0] == 'curl1':
                 d = tail[idx[f'finger1-3.{side}']] - head[idx[f'finger1-1.{side}']]; c = head[idx[f'finger3-1.{side}']] - head[idx[f'finger1-1.{side}']]; k = np.cross(d, c)
                 R = rot(k, L[1])
-            else: R = rot(k, sg * L[1])
+                if first: R = rot(mid, THUMB[1] * (1 if np.cross(mid, own) @ pn > 0 else -1)) @ rot(pn, -THUMB[0] * np.sign(fan)) @ R
+            else:
+                R = rot(np.cross(own, pn) * np.sign(np.cross(own, pn) @ k), sg * L[1])  # square to the finger itself
+                if first: R = rot(pn, -fan * (1 - FAN)) @ R
         elif L is not None: R = L
         T = np.eye(4); T[:3, :3] = R; T[:3, 3] = head[i] - R @ head[i]; G[i] = P @ T
     G = np.array(G)

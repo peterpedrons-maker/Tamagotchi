@@ -31,9 +31,10 @@ def still_chest(T, p):
     arm = [i for i, b in enumerate(T.B.order) if b.startswith(('upperarm', 'lowerarm', 'shoulder', 'clavicle'))]; ss = outfit.sstep; sx = T.J('upperarm01.L')[0]; y = T.J('upperarm01.L')[1]; k = T.kh; a = w[:, arm].sum(1)
     q = ss(.74, .50, np.abs(p.v[:, 0]) / sx) * ss(y + .10, y + .04, p.v[:, 1]) * (p.v[:, 2] > 0)
     # below the armpit, and on the back between the shoulder blades, the cloth stays with the body: a raised arm pulls its sleeve, not the whole side of the coat
-    if p.mat not in ('sweater', 'shirt'): q = np.maximum(q, ss(.97, .75, a) * np.maximum(ss(y - .085 * k, y - .165 * k, p.v[:, 1]), .85 * ss(.95, .55, np.abs(p.v[:, 0]) / sx) * ss(y + .05 * k, y - .03 * k, p.v[:, 1])))
+    whole = w[:, [i for i, b in enumerate(T.B.order) if b.startswith('lowerarm')]].max() > .5  # cut in one piece with its sleeves, like a dress: those belong to the arm
+    if p.mat not in ('sweater', 'shirt') and not whole: q = np.maximum(q, ss(.97, .75, a) * np.maximum(ss(y - .085 * k, y - .165 * k, p.v[:, 1]), .85 * ss(.95, .55, np.abs(p.v[:, 0]) / sx) * ss(y + .05 * k, y - .03 * k, p.v[:, 1])))
     # and below the armpit nothing of the body of a coat belongs to the arm: the sleeve leaves it without a web of cloth between them
-    if p.mat not in ('sweater', 'shirt'): q = np.maximum(q, ss(y - .055 * k, y - .115 * k, p.v[:, 1]))
+    if p.mat not in ('sweater', 'shirt') and not whole: q = np.maximum(q, ss(y - .055 * k, y - .115 * k, p.v[:, 1]))
     m = a * q; w[:, arm] *= (1 - q)[:, None]; low = ss(y - .10 * k, y - .28 * k, p.v[:, 1]); w[:, T.B.idx['spine02']] += m * (1 - low); w[:, T.B.idx['spine04']] += m * low; return w
 
 def buttoned(T, B, k, f):

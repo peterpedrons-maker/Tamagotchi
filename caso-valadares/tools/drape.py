@@ -1,6 +1,8 @@
 """Turns the smooth tailored shells into cloth: every garment is laid over the body and over the layers
 beneath it with a position-based simulation, then whatever stays hidden is removed so it can never poke through."""
-import numpy as np, trimesh
+import numpy as np
+import trimesh
+from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import cKDTree
 from outfit import adjacency, vnormals, norm, sstep, subdiv, compact
 SHEETS = ('sweater', 'shirt', 'dress', 'trousers', 'vest', 'coat', 'sleeve', 'skirt')
@@ -91,6 +93,25 @@ def rest_on(T, names, moved, C=None):
         p.v = q0 + dv
         if C is not None and p.name in ('belt', 'sash'): C.add(p.v, p.f, 6000)
 
+def waistline(T, moved):
+    """A dress is one piece: its skirt leaves the bodice at the waist, all the way round, and the sash lies on both."""
+    sk = next((p for p in T.parts if p.name == 'skirt' and p.mat == 'dress'), None); bo = next((p for p in T.parts if p.name == 'dress'), None)
+    if sk is None or bo is None: return
+    arm = T.pad(bo.W)[:, [i for i, b in enumerate(T.B.order) if b.startswith(('upperarm', 'lowerarm', 'wrist', 'metacarpal', 'finger'))]].sum(1); trunk = trimesh.Trimesh(bo.v, bo.f[(arm[bo.f] < .4).all(1)], process=False)
+    def polar(v): c = np.c_[0 * v[:, 0], v[:, 1], [T.zc(y) for y in v[:, 1]]]; d = (v - c) * [1, 0, 1]; r = np.linalg.norm(d, axis=1); return c, d / np.maximum(r, 1e-6)[:, None], r
+    def hull(mesh, v): c, d, r = polar(v); q = T.cast(mesh, c, d); return c, d, r, q
+    top = sk.v[:, 1].max(); low = bo.v[(arm < .1), 1].min(); near = np.nonzero(sk.v[:, 1] > top - .16)[0]; v = sk.v[near].copy(); probe = v.copy(); probe[:, 1] = np.maximum(probe[:, 1], low + .012); _, _, _, q = hull(trunk, probe); c, d, r = polar(v); fall = np.clip(top - v[:, 1], 0, 1)
+    want = np.clip(r, q + .0035, q + .0035 + .20 * fall + 1.6 * fall ** 2); sk.v[near] = c + d * want[:, None]
+    A = adjacency(len(sk.v), sk.f); w = (sk.v[:, 1] > top - .20)[:, None] * .5; lock = (sk.v[:, 1] > top - .012)[:, None]
+    for _ in range(10): sk.v = sk.v + (A @ sk.v - sk.v) * w * ~lock
+    for p in T.parts:
+        if p.name != 'sash': continue
+        both = trimesh.Trimesh(np.concatenate([trunk.vertices, sk.v]), np.concatenate([trunk.faces, sk.f + len(trunk.vertices)]), process=False); n = 90; V = p.v.reshape(-1, n, 3); mid = V[2]; c, d, r, q = hull(both, mid); up = V[:, :, 1] - mid[None, :, 1]; R = np.zeros((len(V), n))
+        for j in range(len(V)): R[j] = hull(both, np.c_[mid[:, 0], V[j, :, 1], mid[:, 2]])[3]
+        R = np.maximum(R.max(0), 0); R = np.maximum(gaussian_filter1d(R, 3, mode='wrap'), R)
+        for j, e in enumerate((-.006, .0065, .0095, .0095, .0065, -.006)): V[j] = np.c_[0 * mid[:, 0], V[j, :, 1], c[:, 2]] + d * (R + e)[:, None]
+        p.v = V.reshape(-1, 3); W = T.pad(sk.W); i = cKDTree(sk.v).query(V[2])[1]; ring = np.stack([gaussian_filter1d(W[i][:, k], 3, mode='wrap') for k in range(W.shape[1])], 1); p.W = np.tile(ring / ring.sum(1, keepdims=True), (len(V), 1))  # it moves with the waist it is tied round
+
 def drape(T, fine=False):
     B = T.B; body = Collider(); body.add(B.v, T.bt, 60000); C = body; info = []; sheets = [p for p in T.parts if p.name in SHEETS and len(p.v) > 500]; moved = []; under = False
     for p in sheets:
@@ -106,6 +127,7 @@ def drape(T, fine=False):
         if min(d) > .05: continue
         dist, i = trees[k].query(p.v, k=6); w = 1 / (dist + .002) ** 2; w /= w.sum(1, keepdims=True); mv = (moved[k][2][i] * w[..., None]).sum(1); p.v = p.v + (mv.mean(0) + ([0, 0, .0035] if p.group == 'base' else 0) if p.name in ('button', 'hole') else mv)
     rest_on(T, ('scarf', 'stole', 'fringe'), moved)
+    waistline(T, moved)
     if not under or any(p.name == 'skirt' for p in sheets): rest_on(T, ('sash', 'belt'), [m for m in moved if m[0].name in ('dress', 'skirt', 'trousers', 'shirt', 'sweater')])
     body_ = [m for m in moved if m[0].name != 'sleeve']; rest_on(T, ('coatcollar',), body_); rest_on(T, ('lapel',), body_); laps = [p for p in T.parts if p.name == 'lapel']
     for p in T.parts:

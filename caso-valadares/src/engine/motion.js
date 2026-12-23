@@ -86,9 +86,14 @@ export function createMotion(ch) {
     const dir = T.clone().normalize(), ca = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1), pl = new V3(...(o.pole || [.55, -.55, -.6])); pl.x *= g.sg; pl.addScaledVector(dir, -pl.dot(dir)).normalize(); const u = dir.clone().multiplyScalar(l1 * ca).addScaledVector(pl, l1 * Math.sqrt(1 - ca * ca)), v = T.clone().sub(u), nz = Z.clone().negate();
     const qu = frame(g.a, nz, u, pl, new Q()), ql = frame(g.b, nz, v, pl, new Q()); quatIn(ua.parent, pq0); ua.quaternion.copy(pq0.invert().multiply(qu)); ua.updateMatrixWorld(true); quatIn(la.parent, pq0); la.quaternion.copy(pq0.invert().multiply(ql)); la.updateMatrixWorld(true);
     if (o.hand) { const h = new V3(o.hand[0] * g.sg, o.hand[1], o.hand[2]), n = new V3(o.palm[0] * g.sg, o.palm[1], o.palm[2]); frame(g.h0, g.n0, h, n, hq); quatIn(wr.parent, pq0); wr.quaternion.copy(pq0.invert().multiply(hq)); }
-    if (o.curl !== undefined) curl(s, g.sg, o.curl, o.thumb ?? o.curl * .5);
+    if (o.curl !== undefined) curl(s, g.sg, o.curl, o.thumb ?? o.curl * .5, o.fan);
   }
-  function curl(s, sg, c, th) { fingers(s, sg, 0, 0, 0); for (let i = 2; i <= 5; i++) for (let j = 1; j <= 3; j++) B[`finger${i}-${j}.${s}`].quaternion.setFromAxisAngle(knuckle[s], sg * (Array.isArray(c) ? c[i - 2] : c) * [.85, 1.0, .6][j - 1]); B['finger1-2.' + s].quaternion.setFromAxisAngle(thumb[s], .5 * th); B['finger1-3.' + s].quaternion.setFromAxisAngle(thumb[s], .5 * th); }
+  /** Bends the fingers by `c` (one amount, or one per finger), the thumb by `th`; `fan` opens them sideways, in radians between neighbours. */
+  function curl(s, sg, c, th, fan = 0) {
+    fingers(s, sg, 0, 0, 0); const K = knuckle[s];
+    for (let i = 2; i <= 5; i++) { const own = Array.isArray(c) ? c[i - 2] : c + (i - 3) * .09 * Math.max(0, 1 - c * 1.1); for (let j = 1; j <= 3; j++) B[`finger${i}-${j}.${s}`].quaternion.setFromAxisAngle(K[i].k, sg * own * [.85, 1.0, .6][j - 1]); if (fan) B[`finger${i}-1.${s}`].quaternion.premultiply(q1.setFromAxisAngle(K[i].n, fan * (i - 3))); }
+    B['finger1-2.' + s].quaternion.setFromAxisAngle(thumb[s], .5 * th); B['finger1-3.' + s].quaternion.setFromAxisAngle(thumb[s], .5 * th);
+  }
   function applyPose() {
     if (pose.seat) { const o = pose.seat; rp.set(0, o.y, o.z || 0); e1.set(o.lean, 0, 0, 'YXZ'); bodyQ.setFromEuler(e1); B.root.position.copy(rp); B.root.quaternion.copy(bodyQ); for (const s of ['L', 'R']) { const f = tgt[s], g = L[s]; f.x = g.sg * o.feet[0] * kh; f.y = g.ank.y; f.z = o.feet[1] * kh; f.pitch = 0; f.toe = 0; plant(s, 1); solveLeg(s); } const b = Math.sin(st.t * 1.1); setE('spine03', o.curl * .5, 0, 0); setE('spine02', o.curl + .025 * b, 0, 0); setE('spine01', o.curl * .6 - .015 * b, 0, 0); if (o.head) { const k = [.3, .3, .2, .3]; ['neck01', 'neck02', 'neck03', 'head'].forEach((n, i) => setE(n, o.head[0] * k[i], o.head[1] * k[i], o.head[2] * k[i])); } }
     ch.root.updateMatrixWorld(true); for (const s of ['L', 'R']) { const o = pose[s]; if (!o || o.w === 0) continue; if (o.w === undefined || o.w >= 1) { reach(s, o); continue; } const A = ARM[s], was = A.map(b => b.quaternion.clone()); reach(s, o); A.forEach((b, i) => b.quaternion.slerpQuaternions(was[i], b.quaternion.clone(), o.w)); }
@@ -151,8 +156,8 @@ export function createMotion(ch) {
     cloth, tgt, /** Makes one gesture now (for the workshop). */ gest(n) { G.def = POSES.say[n]; G.side = G.def.both ? 'LR' : free('R') ? 'R' : 'L'; G.t = 0; G.len = 2; },
   };
   function fingers(s, sg, fist, idle, sw) {
-    const k = knuckle[s] || (knuckle[s] = rest('finger5-1.' + s).sub(rest('finger2-1.' + s)).normalize());
-    for (let i = 2; i <= 5; i++) { const rl = (.05 * Math.sin(st.t * .7 + i * .8) + .04) * idle + .20 * (1 - idle) * (1 - fist) + .06 * sw * (i - 2) * .3; for (let j = 1; j <= 3; j++) B[`finger${i}-${j}.${s}`].quaternion.setFromAxisAngle(k, sg * (rl + fist * [.75, .95, .55][j - 1])); }
+    const K = knuckle[s] || (knuckle[s] = [0, 0, 2, 3, 4, 5].map(i => { if (!i) return null; const b = rest('finger5-1.' + s).sub(rest('finger2-1.' + s)).normalize(), d = rest(`finger${i}-3.${s}`).sub(rest(`finger${i}-1.${s}`)).normalize(), k = b.clone().addScaledVector(d, -b.dot(d)).normalize(); return { k, n: k.clone().cross(d).multiplyScalar(sg) }; }));
+    for (let i = 2; i <= 5; i++) { const rl = (.05 * Math.sin(st.t * .7 + i * .8) + .04) * idle + .20 * (1 - idle) * (1 - fist) + .06 * sw * (i - 2) * .3; for (let j = 1; j <= 3; j++) B[`finger${i}-${j}.${s}`].quaternion.setFromAxisAngle(K[i].k, sg * (rl + fist * [.75, .95, .55][j - 1])); }
     const th = thumb[s] || (thumb[s] = (() => { const d = rest('finger1-3.' + s).sub(rest('finger1-1.' + s)), c = rest('finger3-1.' + s).sub(rest('finger1-1.' + s)); return d.cross(c).normalize(); })()); B['finger1-2.' + s].quaternion.setFromAxisAngle(th, .30 * fist + .03 * Math.sin(st.t * .6) * idle); B['finger1-3.' + s].quaternion.setFromAxisAngle(th, .5 * fist);
   }
 }
