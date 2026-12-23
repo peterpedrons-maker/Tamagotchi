@@ -5,20 +5,27 @@ import { outline } from '../engine/nav.js';
 
 const U = 40, D2R = Math.PI / 180; // css px per metre inside the sheet
 // the house has floors, and the map a sheet for each. Rooms: centre on its sheet, turned a quarter or not (so its door meets the hall's), floor, and the part that is drawn
-const AT = { hall: [0, 0, 0, 'terreo'], jardim: [-8.15, -4.2, 0, 'terreo'], biblioteca: [-7.75, 3.7, 1, 'terreo'], cozinha: [7.75, -3.7, 0, 'terreo'], salao: [13.3, 5.7, 0, 'terreo'], jantar: [15.65, -3.6, 0, 'terreo'], lavabo: [2.55, -6.05, 0, 'terreo'],
-  corredor: [0, 0, 0, 'cima'], quarto: [0, -4.65, 0, 'cima'], banheiro: [-6, -3.45, 0, 'cima'], adega: [0, 0, 0, 'baixo'], fachada: [0, 0, 0, 'fora', [-12.2, -2.6, 12.2, 11.7]] };
-const FLOORS = { cima: ['Andar de cima', [-8.8, -8.4, 5.8, 1.9]], terreo: ['Térreo', [-12.4, -8.1, 23, 12.4]], baixo: ['Adega', [-3.8, -3, 3.8, 3]], fora: ['Jardim', [-12.4, -2.8, 12.4, 11.9]] };
+const HOUSE = { title: 'Mapa da casa', AT: { hall: [0, 0, 0, 'terreo'], jardim: [-8.15, -4.2, 0, 'terreo'], biblioteca: [-7.75, 3.7, 1, 'terreo'], cozinha: [7.75, -3.7, 0, 'terreo'], salao: [13.3, 5.7, 0, 'terreo'], jantar: [15.65, -3.6, 0, 'terreo'], lavabo: [2.55, -6.05, 0, 'terreo'],
+  corredor: [0, 0, 0, 'cima'], quarto: [0, -4.65, 0, 'cima'], banheiro: [-6, -3.45, 0, 'cima'], adega: [0, 0, 0, 'baixo'], fachada: [0, 0, 0, 'fora', [-12.2, -2.6, 12.2, 11.7]] },
+FLOORS: { cima: ['Andar de cima', [-8.8, -8.4, 5.8, 1.9]], terreo: ['Térreo', [-12.4, -8.1, 23, 12.4]], baixo: ['Adega', [-3.8, -3, 3.8, 3]], fora: ['Jardim', [-12.4, -2.8, 12.4, 11.9]] },
 // openings between rooms: x, z, width, depth; `1` = one walks through it up or down the sheet
-const GAPS = { terreo: [[-4.05, -2.6, .72, .96], [-4.05, 1.6, .72, .96], [4.05, -2.55, .72, .96], [4.05, 1.5, .72, 1], [11.3, -1.7, .5, .96], [17.15, -.45, 1.1, .5, 1], [2.85, -4.66, .96, .5, 1]], cima: [[-1.9, -1.5, .96, .5, 1], [-3.65, -2.45, .5, .96]], baixo: [], fora: [] };
+GAPS: { terreo: [[-4.05, -2.6, .72, .96], [-4.05, 1.6, .72, .96], [4.05, -2.55, .72, .96], [4.05, 1.5, .72, 1], [11.3, -1.7, .5, .96], [17.15, -.45, 1.1, .5, 1], [2.85, -4.66, .96, .5, 1]], cima: [[-1.9, -1.5, .96, .5, 1], [-3.65, -2.45, .5, .96]], baixo: [], fora: [] },
 // stairs and doors that lead to another sheet
-const WAYS = [['hall', 0, -1.7, 'cima', 'Sobe', 'Escada para o andar de cima'], ['hall', 0, 5.75, 'fora', 'Sai', 'Porta para o jardim da frente'], ['cozinha', -2.1, 2.1, 'baixo', 'Adega', 'Escada para a adega'], ['corredor', 0, .15, 'terreo', 'Desce', 'Escada para o térreo'], ['adega', -2.2, 1.5, 'terreo', 'Sobe', 'Escada para a cozinha'], ['fachada', 0, -1.1, 'terreo', 'Entra', 'Porta da casa']];
-const SHORT = { hall: 'Hall', salao: 'Salão', quarto: 'Quarto', corredor: 'Corredor', fachada: 'Jardim' }, NEAR = 26;
+WAYS: [['hall', 0, -1.7, 'cima', 'Sobe', 'Escada para o andar de cima'], ['hall', 0, 5.75, 'fora', 'Sai', 'Porta para o jardim da frente'], ['cozinha', -2.1, 2.1, 'baixo', 'Adega', 'Escada para a adega'], ['corredor', 0, .15, 'terreo', 'Desce', 'Escada para o térreo'], ['adega', -2.2, 1.5, 'terreo', 'Sobe', 'Escada para a cozinha'], ['fachada', 0, -1.1, 'terreo', 'Entra', 'Porta da casa']],
+SHORT: { hall: 'Hall', salao: 'Salão', quarto: 'Quarto', corredor: 'Corredor', fachada: 'Jardim' } };
+// Sereno: the square with the registry and the chapel on it, the hotel's ground floor, and the room upstairs
+const TOWN = { title: 'Mapa de Sereno', AT: { praca: [0, 0, 0, 'cidade', [-11.7, -9.3, 11.7, 11.4]], cartorio: [-14.95, -1.15, 1, 'cidade', null, [0, 1]], capela: [16.75, -3, -1, 'cidade'], recepcao: [0, 0, 0, 'hotel', null, [-2.9]], velorio: [11.7, 0, 0, 'hotel'], cozinhah: [-9.2, .05, 0, 'hotel'], quartoleta: [-7.55, -5.75, 0, 'hotel'], quarto7: [0, 0, 0, 'sete', null, [-1.6]] },
+  FLOORS: { sete: ['Andar de cima', [-3.9, -3.5, 3.9, 3.6]], hotel: ['Hotel', [-13.7, -8.8, 18.7, 6]], cidade: ['Cidade', [-18.3, -10.2, 21.9, 12.6]] },
+  GAPS: { cidade: [[-11.78, .1, .72, 1.1], [11.78, -3, .72, 1.5]], hotel: [[4.85, 1.65, .72, 1.7], [-4.85, 1.4, .72, 1.06], [-6.15, -3.3, .98, .72, 1]], sete: [] },
+  WAYS: [['praca', 0, -8.6, 'hotel', 'Hotel', 'Porta do Grande Hotel Sereno'], ['recepcao', 1.75, 3.4, 'cidade', 'Praça', 'Porta para a praça'], ['recepcao', 1.25, -2.9, 'sete', 'Sobe', 'Escada para o quarto 7'], ['quarto7', 1.75, 2.7, 'hotel', 'Desce', 'Escada para a recepção']],
+  SHORT: { praca: 'Praça', recepcao: 'Recepção', velorio: 'Salão', cozinhah: 'Cozinha', quartoleta: 'Gerência' } };
+const MAPS = { cap1: HOUSE, cap2: TOWN }, NEAR = 26; let { title: TITLE, AT, FLOORS, GAPS, WAYS, SHORT } = HOUSE;
 const svg = (t, a = {}, ...k) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const n in a) e.setAttribute(n, a[n]); e.append(...k); return e; };
-const house = (id, x, z) => { const [cx, cz, q] = AT[id]; return q ? [cx + z, cz - x] : [cx + x, cz + z]; }, local = (id, X, Z) => { const [cx, cz, q] = AT[id]; return q ? [cz - Z, X - cx] : [X - cx, Z - cz]; };
+const house = (id, x, z) => { const [cx, cz, q] = AT[id]; return q > 0 ? [cx + z, cz - x] : q < 0 ? [cx - z, cz + x] : [cx + x, cz + z]; }, local = (id, X, Z) => { const [cx, cz, q] = AT[id]; return q > 0 ? [cz - Z, X - cx] : q < 0 ? [Z - cz, cx - X] : [X - cx, Z - cz]; };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function createPlan(X) {
-  const { C, S } = X, box = $('map'), view = $('plan'), card = $('planCard'), tabs = $('floors'); let P = null, sheet, pins, lv = 'terreo', sel = null, aim = null, open = false; const v = { x: 0, y: 0, k: 20 }, inked = new Set();
+  const { C, S } = X, box = $('map'), view = $('plan'), card = $('planCard'), tabs = $('floors'); let P = null, sheet, pins, lv = 'terreo', sel = null, aim = null, open = false, of = 'cap1'; const v = { x: 0, y: 0, k: 20 }, inked = new Set();
   const seen = id => X.G.rooms.includes(id), clues = id => Object.entries(C.clues).filter(([, c]) => c.room === id && !c.hidden && (!c.dark || X.G.dark === 2)).map(([k]) => k), got = id => clues(id).filter(k => X.G.clues.includes(k)), room = id => C.rooms[id], person = id => C.people[id]?.name || 'Dr. Augusto';
   const folk = id => X.story.folk(id, P[id].people);
   const BOUNDS = () => FLOORS[lv][1], rooms = () => Object.keys(AT).filter(id => AT[id][3] === lv), LV = id => AT[id][3];
@@ -44,7 +51,7 @@ export function createPlan(X) {
     g.putImageData(im, 0, 0); c.style.cssText = `width:${M.w * M.cell * U}px;height:${M.h * M.cell * U}px;left:${(M.x + P[id].size[0] / 2) * U}px;top:${(M.z + P[id].size[1] / 2) * U}px`; return c;
   }
   function floor(id) {
-    const [cx, cz, q, , cut] = AT[id], [w, d] = P[id].size, b = el('div', 'plot' + (seen(id) ? ' seen' : '')); b.style.cssText = `width:${w * U}px;height:${d * U}px;left:${(cx - w / 2) * U}px;top:${(cz - d / 2) * U}px;${q ? 'transform:rotate(-90deg)' : ''}${cut ? `clip-path:inset(${(cut[1] + d / 2) * U}px ${(w / 2 - cut[2]) * U}px ${(d / 2 - cut[3]) * U}px ${(cut[0] + w / 2) * U}px)` : ''}`; b.dataset.id = id;
+    const [cx, cz, q, , cut] = AT[id], [w, d] = P[id].size, b = el('div', 'plot' + (seen(id) ? ' seen' : '')); b.style.cssText = `width:${w * U}px;height:${d * U}px;left:${(cx - w / 2) * U}px;top:${(cz - d / 2) * U}px;${q ? `transform:rotate(${-90 * q}deg)` : ''}${cut ? `clip-path:inset(${(cut[1] + d / 2) * U}px ${(w / 2 - cut[2]) * U}px ${(d / 2 - cut[3]) * U}px ${(cut[0] + w / 2) * U}px)` : ''}`; b.dataset.id = id;
     drawing(id).then(c => b.prepend(c)).catch(() => 0); if (seen(id)) { const i = el('img'), p = P[id].pad; i.src = P[id].img; i.alt = ''; i.draggable = false; i.style.cssText = `left:${-p * U}px;top:${-p * U}px;width:${(w + 2 * p) * U}px;height:${(d + 2 * p) * U}px`; if (!inked.has(id)) { if (inked.size) i.className = 'fresh'; inked.add(id); } b.append(i); } return b;
   }
   function lines() { // walls behind the rooms, doorways and thread over them
@@ -61,14 +68,14 @@ export function createPlan(X) {
   const knob = (cls, label, fn, ...k) => { const b = el('button', cls, ...k); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', e => { e.stopPropagation(); S.click(); fn(); }); return b; };
   function marks() {
     const L = [], at = here(); for (const id of rooms()) {
-      const n = got(id).length, t = clues(id).length, [x0, z0, x1, z1] = rect(id), known = seen(id), low = AT[id][1] >= -3 && id !== 'fachada';
-      L.push(pin(id, ...local(id, (x0 + x1) / 2, low ? z1 + .12 : z0 - .12), knob('plate2' + (t && n === t ? ' full' : known ? '' : ' unk'), `${room(id)}${known ? t ? `, ${n} de ${t} provas` : '' : ', ainda não visitado'}`, () => choose(id), el('b', '', SHORT[id] || room(id)), known && t ? el('small', '', `${n}/${t}`) : null, known && t && n === t ? icon('check') : null)));
+      const n = got(id).length, t = clues(id).length, [x0, z0, x1, z1] = rect(id), known = seen(id), [dx = 0, up] = AT[id][5] || [], low = AT[id][1] >= -3 && id !== 'fachada' && !up;
+      L.push(pin(id, ...local(id, (x0 + x1) / 2 + dx, low ? z1 + .12 : z0 - .12), knob('plate2' + (t && n === t ? ' full' : known ? '' : ' unk'), `${room(id)}${known ? t ? `, ${n} de ${t} provas` : '' : ', ainda não visitado'}`, () => choose(id), el('b', '', SHORT[id] || room(id)), known && t ? el('small', '', `${n}/${t}`) : null, known && t && n === t ? icon('check') : null)));
       if (known) for (const k of got(id)) { const s = P[id].spots[k]; if (s) L.push(pin(id, ...s.map((q, i) => clamp(q, -P[id].size[i] / 2 + .6, P[id].size[i] / 2 - .6)), knob('find', X.name(k), () => item(id, k), X.bag.thumb(k), el('span', '', X.name(k))))); }
       for (const [who, x, z] of folk(id)) if (known) { const met = X.G.met.includes(who) || who === 'augusto'; L.push(pin(id, x, z, knob('face', met ? person(who) : 'Pessoa desconhecida', () => choose(id, who), pic('people', who, met ? '' : 'dim'), el('span', '', met ? person(who) : 'Quem é?')))); }
     }
     for (const [id, x, z, to, t, label] of WAYS) if (LV(id) === lv) L.push(pin(id, x, z, knob('way', label, () => floorTo(to), icon(id === 'fachada' || to === 'fora' ? 'door' : 'steps'), el('span', '', t))));
     if (aim) L.push(pin(aim.id, aim.x, aim.z, el('i', 'aim', icon('pin'))));
-    if (at && LV(at) === lv) { const m = X.W.player, p = m.root.position, y = m.heading, turn = AT[at][2] ? [Math.cos(y), -Math.sin(y)] : [Math.sin(y), Math.cos(y)], me = el('i', 'me', el('i', 'beak'), pic('people', 'iris')); me.firstChild.style.transform = `rotate(${Math.atan2(turn[0], -turn[1])}rad)`; me.setAttribute('role', 'img'); me.setAttribute('aria-label', `Você está aqui: ${room(at)}`); L.push(pin(at, p.x, p.z, me)); }
+    if (at && LV(at) === lv) { const m = X.W.player, p = m.root.position, y = m.heading, turn = AT[at][2] ? [Math.cos(y) * AT[at][2], -Math.sin(y) * AT[at][2]] : [Math.sin(y), Math.cos(y)], me = el('i', 'me', el('i', 'beak'), pic('people', 'iris')); me.firstChild.style.transform = `rotate(${Math.atan2(turn[0], -turn[1])}rad)`; me.setAttribute('role', 'img'); me.setAttribute('aria-label', `Você está aqui: ${room(at)}`); L.push(pin(at, p.x, p.z, me)); }
     pins.replaceChildren(...L); for (const b of sheet.querySelectorAll('.plot')) b.classList.toggle('on', b.dataset.id === sel);
     tabs.replaceChildren(...Object.entries(FLOORS).map(([k, [t]]) => { const L = Object.keys(AT).filter(id => LV(id) === k), b = el('button', '', el('span', '', t), at && LV(at) === k ? pic('people', 'iris') : null); b.type = 'button'; b.setAttribute('aria-pressed', k === lv); b.classList.toggle('unk', !L.some(seen)); b.addEventListener('click', () => { S.click(); floorTo(k); }); return b; }));
   }
@@ -84,7 +91,7 @@ export function createPlan(X) {
     show(el('h3', '', room(id)), el('p', 'sum', known ? !t ? 'Nenhuma prova por aqui.' : G.length === t ? 'Você já encontrou tudo daqui.' : `Provas encontradas: ${G.length} de ${t}.` : 'Você ainda não entrou aqui.'),
       G.length ? el('div', 'finds', ...G.map(k => knob('mini', X.name(k), () => item(id, k), X.bag.thumb(k)))) : null,
       ...folk_.map(w => el('div', 'folk', pic('people', w, met(w) ? '' : 'dim'), el('b', '', met(w) ? person(w) : 'Quem é?'), w !== 'augusto' ? btn('Conversar', () => go(() => X.walkTo(id, null, w)), who === w ? 'go' : '') : null)),
-      at ? el('p', 'sum', 'Você está aqui. Toque no chão do desenho para ir até um ponto.') : btn(`Ir para ${/^(Bib|Coz|Sala |Ade)/.test(room(id)) ? 'a' : 'o'} ${(id === 'fachada' ? room(id) : SHORT[id] || room(id)).toLowerCase()}`, () => go(() => X.travel(id)), who ? '' : 'go', 'steps')); marks(); fit(frame(id));
+      at ? el('p', 'sum', 'Você está aqui. Toque no chão do desenho para ir até um ponto.') : btn(`Ir para ${/^(Bib|Coz|Sala |Ade|Pra|Rec|Cap)/.test(room(id)) ? 'a' : 'o'} ${(id === 'fachada' ? room(id) : SHORT[id] || room(id)).toLowerCase()}`, () => go(() => X.travel(id)), who ? '' : 'go', 'steps')); marks(); fit(frame(id));
   }
   function item(id, k) { if (LV(id) !== lv) lay(LV(id)); sel = id; aim = null; show(el('div', 'one', X.bag.thumb(k), el('h3', '', X.name(k))), el('p', 'sum', `Encontrado em: ${room(id)}.`), btn('Examinar', () => { S.click(); close(); X.bag.exam(k, X.G.clues, null); }, 'go', 'lens'), btn('Ir até o lugar', () => go(() => X.walkTo(id, P[id].spots[k])), '', 'steps'), btn('Voltar ao cômodo', () => choose(id), '', 'prev')); marks(); if (v.k <= NEAR) fit(frame(id)); }
   function point(id, x, z) { aim = { id, x, z }; const near = Object.entries(P[id].spots).length; S.tap(); show(el('h3', '', room(id)), el('p', 'sum', near ? 'Ir até o ponto marcado?' : ''), btn('Ir até aqui', () => go(() => X.walkTo(id, [x, z])), 'go', 'steps'), btn('Voltar ao cômodo', () => choose(id), '', 'prev')); marks(); }
@@ -109,8 +116,9 @@ export function createPlan(X) {
   box.querySelector('.bar').insertBefore(el('div', 'tools', tool('pin', 'Onde estou', () => { const h = here(); if (h) choose(h); }), tool('house', 'Ver o andar todo', () => overview())), box.querySelector('.bar .close'));
   return {
     async show() {
+      if (of !== C.id) { of = C.id; ({ title: TITLE, AT, FLOORS, GAPS, WAYS, SHORT } = MAPS[of]); inked.clear(); const h2 = box.querySelector('h2'); h2.lastChild.textContent = TITLE; box.setAttribute('aria-label', TITLE); }
       X.overlay('map', box, true); S.fx('mapa', { v: .9 }); open = true; card.hidden = true; sel = aim = null; try { await load(); } catch { close(); X.toast('Não consegui abrir o mapa. Tente de novo.'); return; } if (!open) return;
-      const h = here(); lay(h ? LV(h) : 'terreo'); marks(); if (h && !X.calm) { fit(frame(h), false); view.getBoundingClientRect(); setTimeout(() => open && !sel && fit(BOUNDS()), 260); } else fit(BOUNDS(), false); view.focus({ preventScroll: true });
+      const h = here(); lay(h ? LV(h) : Object.keys(FLOORS)[1]); marks(); if (h && !X.calm) { fit(frame(h), false); view.getBoundingClientRect(); setTimeout(() => open && !sel && fit(BOUNDS()), 260); } else fit(BOUNDS(), false); view.focus({ preventScroll: true });
     },
     close, esc() { sel ? overview() : close(); },
   };

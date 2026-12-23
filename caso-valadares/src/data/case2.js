@@ -4,7 +4,7 @@
 //   when   onde cada pessoa está de noite e de dia: [cômodo, x, z, direção, pose]; null = onde o cenário a pôs; [] = fora de vista
 //   shut   portas que não abrem: um texto, ou [abre às, fecha às, texto fora de hora]
 export const CASE = {
-  id: 'cap2', chapter: 'Capítulo 2', title: 'O Homem com V', start: 'praca', needDeductions: 7, tape: 'c2_', noMap: true, first: ['telegrama'], startAt: [.2, 8.6, Math.PI],
+  id: 'cap2', chapter: 'Capítulo 2', title: 'O Homem com V', start: 'praca', needDeductions: 7, tape: 'c2_', first: ['telegrama'], startAt: [.2, 8.6, Math.PI],
   goal: G => !G.rooms.includes('recepcao') ? 'Entre no Grande Hotel Sereno' : !G.rooms.includes('velorio') ? 'Vá ao velório de V. Valadares' : 'Descubra quem era V. Valadares',
   intro: [
     'Sereno do Mato Dentro, serra de Minas, 13 de junho de 1957. Noite de Santo Antônio, neblina e quentão.',
