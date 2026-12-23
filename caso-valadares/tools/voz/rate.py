@@ -8,7 +8,7 @@ W=Wav2Vec2ForCTC.from_pretrained(S+'/acc',torch_dtype=torch.float32).eval(); V={
 def accent(x,t):
     with torch.inference_mode(): i=W(torch.tensor((x-x.mean())/(x.std()+1e-7))[None]).logits.argmax(-1)[0].tolist()
     p=[V[k] for n,k in enumerate(i) if n==0 or i[n-1]!=k]; p=[k for k in p if k[0]!='<' and k!='|']; t=t.lower(); want=len(re.findall(r't[ií]|d[ií]|[td]es?\b',t)); ws=len(re.findall(r's\b|s[ptcqf]',t))
-    return dict(want=want,br=round(sum('tʃ' in k or 'dʒ' in k for k in p)/max(1,want),2),sh=round(sum(k in ('ʃ','ʒ') for k in p)/max(1,ws),2),pt=round(100*sum('ɨ' in k for k in p)/max(1,len(p)),1))
+    return dict(want=want,br=round(sum('tʃ' in k or 'dʒ' in k for k in p)/max(1,want),2),sh=round(max(0,sum(k in ('ʃ','ʒ') for k in p)-len(re.findall(r'ch|j|g[eiéêí]|x',t)))/max(1,ws),2),pt=round(100*sum('ɨ' in k for k in p)/max(1,len(p)),1))
 from qwen_tts import Qwen3TTSModel
 E=Qwen3TTSModel.from_pretrained(S+'/Base',device_map='cpu',dtype=torch.bfloat16,attn_implementation='sdpa').model
 src=open(os.path.dirname(os.path.abspath(__file__))+'/../voices.py').read(); ns=dict(re=re,unicodedata=unicodedata); exec(src[src.index("U = 'zero"):src.index('def init()')],ns); norm=ns['norm']
