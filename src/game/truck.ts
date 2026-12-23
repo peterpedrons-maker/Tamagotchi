@@ -1,6 +1,8 @@
 import * as THREE from "three";
+import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { cabWrap, shell } from "./cab";
 import { type Colour, colourOf, DEFAULT_LOOK, type Slot, type TruckLook } from "./garage";
+import { driverMaterial, driverMesh, HIP, WHEEL } from "./driver";
 import { GeoBuilder } from "./geo";
 import { basic, canvasTexture, matte } from "./materials";
 import { ANDON_TEXT, drawAndon, drawFlap, FLAP_TEXT, REARS, REAR_TEXT, setFrame, SIDES } from "./murals";
@@ -30,7 +32,7 @@ export interface TruckModel {
   stripMat: THREE.MeshBasicMaterial;
   signMats: THREE.MeshBasicMaterial[];
   murals: { mat: THREE.MeshStandardMaterial; day: number; night: number }[];
-  cabin: { mat: THREE.MeshStandardMaterial; power: number };
+  cabin: { mat: THREE.MeshStandardMaterial; driver: THREE.MeshStandardMaterial; power: number };
   /** rolling axles and their tyre radius */
   wheels: THREE.Object3D[];
   /** semi-trailer, turning about the kingpin */
@@ -305,7 +307,7 @@ function metreBox(w: number, h: number, l: number): THREE.BufferGeometry {
 const fit = (sx: number, sy: number, cy: number, ty: number, cz: number, tz: number, sz = 1) =>
   new THREE.Matrix4().set(sx, 0, 0, 0, 0, sy, 0, ty - cy * sy, 0, 0, sz, tz - cz * sz, 0, 0, 0, 1);
 
-export type FrameId = "bumper" | "grille" | "head" | "cab" | "visor" | "roof" | "mirror" | "stack" | "guard" | "tank" | "rear" | "crown" | "boxtop" | "boxfront";
+export type FrameId = "inside" | "seat" | "bumper" | "grille" | "head" | "cab" | "visor" | "roof" | "mirror" | "stack" | "guard" | "tank" | "rear" | "crown" | "boxtop" | "boxfront";
 
 /** Where the free side between the wheels starts and ends: tank first, then the skirt. */
 function sideZone(t: TruckSpec): { tank: number; a: number; b: number } {
@@ -329,13 +331,17 @@ export function framesOf(t: TruckSpec): Record<FrameId, THREE.Matrix4> {
   const zone = sideZone(t);
   const low = t.tyre / 0.52;
   f = {
-    bumper: fit(t.nose ? 1 : sx, Math.min(1, sy + 0.05), 0.3, 0.3 * low, -5.55, nz),
-    grille: t.nose ? fit(0.86, 1.75, 1.835, 1.86, -5.55, nz + 0.02) : fit(sx, sy, 1.17, c.y, -5.55, c.z),
-    head: t.nose ? fit(1.02, 1, 1.86, 1.62, -5.55, nz + 0.16) : fit(sx, sy, 1.17, c.y, -5.55, c.z + c.bow * 0.55),
+    bumper: fit(t.nose ? 0.9 : sx * (sx < 0.95 ? 0.94 : 1), t.nose ? 0.86 : Math.min(1, sy ** 1.5 + 0.02), 0.3, 0.3 * low, -5.55, nz),
+    grille: t.nose ? fit(0.8, 1.32, 1.835, 1.77, -5.55, nz + 0.01) : fit(sx, sy, 1.17, c.y, -5.55, c.z),
+    head: t.nose ? fit(1, 1, 1.86, 1.33, -5.55, nz + 0.1) : fit(sx * (c.r > 0.3 ? 0.93 : 1), sy, 1.17, c.y, -5.55, c.z + c.bow * 0.55),
     cab: fit(sx, sy, 1.17, c.y, -5.55, c.z),
     visor: fit(sx, 1, 3.67, top - 0.02, -5.55, c.z + lean),
-    roof: fit(sx, 1, 3.67, top + c.hi, -5.55, c.z + lean + (c.hi ? 0.3 : 0)),
-    mirror: t.nose ? fit(1, 1, 1.5, 1.72, -5.6, nz + 0.75) : fit(sx * 1.02, sy, 1.17, c.y, -5.55, c.z),
+    // the sign stands on a plinth so the visor does not cover its lettering
+    roof: fit(sx, 1, 3.67, top + (c.hi * 0.92 || 0.17), -5.55, c.z + lean + (c.hi ? 0.3 : 0)),
+    // cabins are shorter or longer: the interior stretches, seat and driver only move
+    inside: fit(sx, sy, 1.17, c.y, -5.55, c.z, c.l / 2.25),
+    seat: fit(1, 1, 2.02, c.y + 0.85 * sy - Math.max(0, 1 - sy) * 0.75, HIP[2], c.z + ((HIP[2] + 5.55) * c.l) / 2.25).multiply(new THREE.Matrix4().makeTranslation(HIP[0] * (sx - 1), 0, 0)),
+    mirror: fit(sx, sy, 1.17, c.y, -5.55, c.z + c.rake * 0.35 + c.bow),
     stack: fit(c.w / 2.42, 1, 3.67, top, -3.12, (c.z + c.l + t.box.z0) / 2),
     guard: fit(bx, low, 0.55, 0.55 * low, -2.85, zone.a, (zone.b - zone.a) / 4.6),
     tank: fit(bx, low, 0.55, 0.55 * low, -1.7, zone.tank),
@@ -453,6 +459,8 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
   const led = (w: number, h: number, d: number, x: number, y: number, z: number, rot?: V3) => strip.box(w, h, d, lampHues[0], [x, y, z], rot);
 
 
+  const driverMat = keep(driverMaterial());
+  driverMat.emissive.set(col("cabinlight").hex).lerp(new THREE.Color(0xffffff), 0.5);
   // ------------------------------------------------------------------------
   // chassis, running gear
   // ------------------------------------------------------------------------
@@ -503,12 +511,41 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
     const hw = (nose ? spec.width : cab.w) / 2;
     for (const s of [-1, 1]) {
       if (nose) {
-        // separate swept fender over the front wheel
-        gloss.add(arch(T + 0.14, T + 0.2, 0.12, Math.PI - 0.25, 0.62), paintHex, [s * (hw - 0.3), T, ax]);
-        gloss.rbox(0.62, 0.42, 0.5, 0.12, paintHex, [s * (hw - 0.3), T + 0.36, zf + 0.42]);
-        plate.tile(Tile.Diamond).box(0.5, 0.05, 1.3, 0xc4cad0, [s * (hw - 0.26), 0.62, ax + T + 0.95]);
-        plate.box(0.5, 0.05, 1.1, 0xc4cad0, [s * (hw - 0.3), 0.98, ax + T + 1.0]);
-        body.box(0.1, 0.5, 1.2, DARK, [s * (hw - 0.5), 0.8, ax + T + 0.95]);
+        // front wing: one pressed panel from the headlamp over the wheel to the running board
+        const R = T + 0.075;
+        const f = zf + 0.1;
+        const top = T * 2 + 0.52;
+        const e = ax + R + 0.3;
+        const w = new THREE.Shape();
+        w.moveTo(f + 0.02, 0.86);
+        w.lineTo(f, top - 0.3);
+        w.quadraticCurveTo(f + 0.01, top - 0.03, f + 0.3, top);
+        w.quadraticCurveTo(ax + 0.25, top + 0.02, ax + R * 0.86, top - 0.36);
+        w.quadraticCurveTo(ax + R + 0.08, T + 0.42, e, T + 0.3);
+        w.lineTo(e, T + 0.24);
+        w.lineTo(ax + R, T + 0.24);
+        w.absarc(ax, T, R, 0.38, Math.PI - 0.55, false);
+        w.closePath();
+        const wide = 0.5;
+        const g = new THREE.ExtrudeGeometry(w, { depth: wide, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.045, bevelOffset: -0.045, bevelSegments: 5, curveSegments: 20 });
+        // the profile is drawn in (z, y); turn it to face sideways
+        g.rotateY(-Math.PI / 2);
+        g.translate(s > 0 ? hw - 0.07 : -hw + 0.07 + wide, 0, 0);
+        const smooth = toCreasedNormals(g, 0.7);
+        gloss.add(smooth, paintHex);
+        // inner arch, bright lip round the opening
+        body.add(arch(R - 0.02, R + 0.015, -0.1, Math.PI + 0.1, 0.56), DARK, [s * (hw - 0.32), T, ax]);
+        shiny.add(new THREE.TorusGeometry(R + 0.012, 0.016, 8, 40, Math.PI - 0.93).rotateZ(0.38).rotateY(-Math.PI / 2), CH, [s * (hw - 0.012), T, ax]);
+        // running board under the doors, two steps, chequered tread
+        const r0 = e - 0.04;
+        const len = cabBack - r0;
+        const mid = r0 + len / 2;
+        gloss.rbox(0.5, 0.07, len, 0.025, paintHex, [s * (hw - 0.27), T + 0.265, mid]);
+        plate.tile(Tile.Diamond).box(0.42, 0.012, len - 0.06, 0xc4cad0, [s * (hw - 0.26), T + 0.307, mid]);
+        plate.tile(Tile.Diamond).box(0.4, 0.04, len * 0.62, 0xc4cad0, [s * (hw - 0.24), 0.48, mid]);
+        for (const q of [-0.28, 0.28]) body.box(0.05, T - 0.2, 0.05, DARK, [s * (hw - 0.28), 0.5 + (T - 0.2) / 2, mid + q * len]);
+        // the scuttle fills in between the running board and the door sill
+        gloss.rbox(0.16, 0.34, len, 0.05, paintHex, [s * (cab.w / 2 - 0.1), cab.y - 0.08, mid]);
       } else {
         const len = ax - T - 0.12 - (zf + 0.12);
         const mid = zf + 0.12 + len / 2;
@@ -549,28 +586,80 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
     }
     // roof gutter and rubber seal at the back
     if (nose) {
-      // the bonnet: a rounded block that narrows and drops towards the grille
-      const l = cab.z - nose.z + 0.25;
-      const g = new THREE.BoxGeometry(nose.w, nose.h, l, 12, 10, 8);
-      const p = g.getAttribute("position") as THREE.BufferAttribute;
-      for (let i = 0; i < p.count; i++) {
-        let x = p.getX(i) / (nose.w / 2);
-        let y = p.getY(i) / (nose.h / 2);
-        const k = Math.min(1, Math.max(0, 0.5 - p.getZ(i) / l)); // 0 at the cab, 1 at the nose
-        // superellipse section
-        const m = Math.max(Math.abs(x), Math.abs(y));
-        const q = m > 0 ? m / (Math.abs(x) ** 5 + Math.abs(y) ** 5) ** 0.2 : 1;
-        x *= q;
-        y *= q;
-        const w = nose.w * (1 - 0.2 * k ** 1.4);
-        const end = Math.max(0, k - 0.93) / 0.07;
-        p.setXYZ(i, (x * w * (1 - 0.05 * end)) / 2, (y * nose.h) / 2 - (y > 0 ? 0.2 * k * y : 0) - (y > 0 ? 0.05 * end * y : 0), p.getZ(i));
+      // the bonnet: lofted from the scuttle under the windscreen down to the radiator
+      const l = cab.z - nose.z + 0.16;
+      const rows = 22;
+      const cols = 40;
+      const y0 = cab.y + 0.05;
+      const pos: number[] = [];
+      const idx: number[] = [];
+      for (let j = 0; j <= rows; j++) {
+        const k = j / rows; // 0 at the cab, 1 at the radiator
+        // the last bit rolls over into the radiator shell
+        const lip = Math.min(1, Math.max(0, (k - 0.95) / 0.05));
+        const roll = 0.045 * (1 - Math.sqrt(1 - lip * lip));
+        const w = (nose.w * (1 - 0.23 * k ** 0.9)) / 2 - roll;
+        const top = y0 + nose.h - 0.2 * k ** 1.5 - roll;
+        for (let i = 0; i <= cols; i++) {
+          // down one side, over the top, down the other; tight upper corners, crowned lid
+          const u = (i / cols) * 2 - 1;
+          const r = 0.16;
+          let x: number;
+          let y: number;
+          const flat = w - r;
+          const drop = top - r - y0;
+          const arc = (r * Math.PI) / 2;
+          let d = Math.abs(u) * (flat + arc + drop);
+          if (d <= flat) {
+            x = d;
+            y = top;
+          } else if ((d -= flat) <= arc) {
+            x = flat + Math.sin(d / r) * r;
+            y = top - r + Math.cos(d / r) * r;
+          } else {
+            x = w;
+            y = top - r - (d - arc);
+          }
+          // crown of the lid and its raised centre
+          y += 0.045 * Math.max(0, 1 - (x / w) ** 2) + 0.02 * Math.exp(-((x / 0.2) ** 4));
+          pos.push(Math.sign(u) * x, y, cab.z + 0.16 - k * l);
+        }
       }
+      for (let j = 0; j < rows; j++)
+        for (let i = 0; i < cols; i++) {
+          const a = j * (cols + 1) + i;
+          idx.push(a, a + 1, a + cols + 1, a + 1, a + cols + 2, a + cols + 1);
+        }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
       g.computeVertexNormals();
-      gloss.add(g, paintHex, [0, cab.y + nose.h / 2 - 0.05, nose.z + l / 2]);
-      shiny.rbox(0.07, 0.05, l - 0.2, 0.02, CH, [0, cab.y + nose.h - 0.1, nose.z + l / 2], [0.1, 0, 0]);
-      for (const s of [-1, 1]) {
-        for (let k = 0; k < 5; k++) body.box(0.02, 0.3, 0.05, DARK, [s * (nose.w / 2 - 0.02), 1.95, cab.z - 0.45 - k * 0.12], [0.2, 0, 0]);
+      gloss.add(g, paintHex);
+      g.dispose();
+      // radiator shell behind the grille
+      const fw = nose.w * 0.77;
+      const ft = y0 + nose.h - 0.2;
+      body.rbox(fw - 0.1, ft - y0 - 0.03, 0.05, 0.02, 0x101113, [0, (y0 + ft) / 2, nose.z + 0.035]);
+      shiny.rbox(fw - 0.02, 0.05, 0.07, 0.02, CH, [0, ft - 0.05, nose.z + 0.03]);
+      for (const q of [-1, 1]) shiny.rbox(0.045, ft - y0 - 0.06, 0.07, 0.02, CH, [q * (fw / 2 - 0.035), (y0 + ft) / 2, nose.z + 0.03]);
+      // centre strip, louvres, catches and the shut line of the lid
+      const slope = Math.atan2(0.2, l);
+      shiny.rbox(0.03, 0.022, l - 0.3, 0.01, CH, [0, y0 + nose.h + 0.0, (cab.z + nose.z) / 2 + 0.02], [-slope * 0.8, 0, 0]);
+      const splay = Math.atan2(nose.w * 0.115, l);
+      for (const q of [-1, 1]) {
+        const at = (z: number) => q * ((nose.w * (1 - 0.23 * Math.max(0, (cab.z + 0.16 - z) / l) ** 0.9)) / 2);
+        for (let k = 0; k < 7; k++) {
+          const z = cab.z - 0.28 - k * 0.075;
+          body.rbox(0.02, 0.26, 0.035, 0.008, 0x0c0d0f, [at(z) + q * 0.002, y0 + nose.h * 0.56, z], [0.12, q * splay, 0]);
+        }
+        const zc = nose.z + l * 0.42;
+        shiny.rbox(0.014, 0.022, l - 0.34, 0.006, CH, [at(zc) + q * 0.004, y0 + nose.h * 0.36, zc], [0, q * -splay, 0]);
+        const zk = nose.z + 0.3;
+        shiny.rbox(0.03, 0.1, 0.04, 0.01, CH, [at(zk) + q * 0.01, y0 + nose.h * 0.6, zk]);
+        // air cleaner on the scuttle
+        shiny.cyl(0.15, 0.15, 0.62, 24, CH, [q * (nose.w / 2 + 0.17), y0 + nose.h * 0.52, cab.z - 0.2]);
+        shiny.cyl(0.155, 0.155, 0.03, 24, 0x9aa0a6, [q * (nose.w / 2 + 0.17), y0 + nose.h * 0.52 + 0.13, cab.z - 0.2]);
+        shiny.add(ball(0.15, 1, 0.45, 1), CH, [q * (nose.w / 2 + 0.17), y0 + nose.h * 0.52 + 0.31, cab.z - 0.2]);
       }
     }
   }
@@ -583,29 +672,68 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
     const cloth = hexNum(cl.hex);
     const trim = hexNum(cl.s1 ?? "#e8b838");
     const rich = lux === "kinkazan" || lux === "chandelier";
-    c.rbox(2.2, 0.32, 0.55, 0.1, rich ? cloth : 0x1c1d20, [0, 2.34, -5.05]);
+    use(front, "inside");
+    c.rbox(2.24, 0.34, 0.5, 0.09, rich ? cloth : 0x1c1d20, [0, 2.31, -5.14]);
+    // hooded instrument binnacle, centre stack with radio and vents
+    c.rbox(0.66, 0.15, 0.3, 0.06, 0x141517, [0.55, 2.5, -5.0], [0.18, 0, 0]);
+    c.box(0.54, 0.09, 0.01, 0x0a0b0c, [0.55, 2.5, -4.85], [-0.3, 0, 0]);
+    for (const x of [-0.16, 0, 0.16]) c.cyl(0.036, 0.036, 0.008, 16, 0xcfd6da, [0.55 + x, 2.5, -4.842], [Math.PI / 2 - 0.3, 0, 0]);
+    c.rbox(0.42, 0.34, 0.2, 0.05, 0x232428, [0, 2.28, -4.92]);
+    c.box(0.3, 0.07, 0.01, 0x0c2a30, [0, 2.36, -4.815]);
+    for (let k = 0; k < 3; k++) c.box(0.3, 0.012, 0.01, 0x3a3d42, [0, 2.27 - k * 0.03, -4.815]);
+    for (const x of [-0.95, 0.98]) for (let k = 0; k < 3; k++) c.box(0.16, 0.012, 0.02, 0x3a3d42, [x, 2.4 - k * 0.028, -4.885]);
     if (rich) {
-      c.box(2.2, 0.03, 0.56, trim, [0, 2.5, -5.05]);
-      for (let x = -1; x <= 1; x += 0.2) c.box(0.1, 0.1, 0.02, trim, [x, 2.38, -4.77], [0, 0, Math.PI / 4]);
+      c.box(2.2, 0.03, 0.5, trim, [0, 2.49, -5.16]);
+      for (let x = -1; x <= 1; x += 0.2) c.box(0.1, 0.1, 0.02, trim, [x, 2.36, -4.88], [0, 0, Math.PI / 4]);
     }
-    c.box(2.2, 1.7, 0.06, rich ? cloth : 0x2a2b2e, [0, 2.4, -3.42]);
-    c.box(2.1, 0.08, 1.9, 0x121214, [0, 1.35, -4.4]);
-    for (const x of [-0.55, 0.55]) {
-      c.rbox(0.62, 0.2, 0.6, 0.08, rich ? cloth : 0x33353a, [x, 2.02, -4.05]);
-      c.rbox(0.62, 0.95, 0.18, 0.08, rich ? cloth : 0x33353a, [x, 2.5, -3.7], [-0.12, 0, 0]);
-      c.rbox(0.34, 0.24, 0.12, 0.05, rich ? trim : 0x3a3c41, [x, 3.08, -3.66]);
+    c.box(2.2, 1.9, 0.05, rich ? cloth : 0x2a2b2e, [0, 2.45, -3.36]);
+    if (rich) for (let x = -1; x <= 1.01; x += 0.25) for (let y = 1.9; y < 3.4; y += 0.25) c.add(ball(0.018), trim, [x, y, -3.4]);
+    c.box(2.1, 0.08, 2.0, 0x121214, [0, 1.62, -4.4]);
+    use(front, "seat");
+    const hide = rich ? cloth : 0x35373c;
+    const seam = rich ? trim : 0x222327;
+    const seat = (x: number) => {
+      // cushion and back with bolsters, piping and a headrest on two posts
+      c.rbox(0.44, 0.16, 0.54, 0.07, hide, [x, 2.04, -4.07], [-0.06, 0, 0]);
+      c.rbox(0.42, 0.72, 0.14, 0.06, hide, [x, 2.44, -3.72], [0.13, 0, 0]);
+      for (const k of [-1, 1]) {
+        c.rbox(0.11, 0.2, 0.52, 0.05, hide, [x + k * 0.25, 2.05, -4.06], [-0.06, 0, 0]);
+        c.rbox(0.11, 0.66, 0.2, 0.05, hide, [x + k * 0.24, 2.44, -3.75], [0.13, k * 0.25, 0]);
+        c.cyl(0.008, 0.008, 0.66, 6, seam, [x + k * 0.195, 2.45, -3.803], [0.13, 0, 0]);
+        c.cyl(0.009, 0.009, 0.16, 6, 0xb8bdc2, [x + k * 0.07, 2.84, -3.66]);
+      }
+      for (let k = 0; k < 4; k++) c.box(0.38, 0.006, 0.006, seam, [x, 2.24 + k * 0.13, -3.82 + k * 0.017]);
+      c.rbox(0.29, 0.19, 0.11, 0.05, rich ? trim : hide, [x, 2.98, -3.65], [0.1, 0, 0]);
+      c.box(0.4, 0.34, 0.44, 0x17181a, [x, 1.79, -4.02]);
+      // belt reel and webbing at the pillar
+      c.box(0.045, 0.7, 0.008, 0x101113, [x + Math.sign(x) * 0.29, 2.5, -3.66]);
+    };
+    seat(0.55);
+    // the passenger seat mirrors the driver's about the middle of the cab
+    seat(0.55 - (2 * HIP[0] * cab.w) / 2.46);
+    {
+      const [wx, wy, wz] = WHEEL.at;
+      const q: V3 = [WHEEL.tilt, 0, 0];
+      const cy = Math.cos(WHEEL.tilt);
+      const sy = Math.sin(WHEEL.tilt);
+      /** a point on the wheel plane, `d` metres towards the driver */
+      const on = (a: number, b: number, d = 0): V3 => [wx + a, wy + b * cy - d * sy, wz + b * sy + d * cy];
+      c.add(new THREE.TorusGeometry(WHEEL.r, 0.0165, 10, 40), rich ? cloth : 0x0f0f11, [wx, wy, wz], q);
+      c.add(ball(0.062, 1, 1, 0.45), 0x17181a, on(0, 0, -0.025), q);
+      c.add(ball(0.024, 1, 1, 0.5), rich ? trim : 0xb8bdc2, on(0, 0, 0.0), q);
+      for (const [a, b, r] of [
+        [0.145, -0.012, 0.08],
+        [-0.145, -0.012, -0.08],
+        [0, -0.145, Math.PI / 2],
+      ] as const) c.box(0.19, 0.03, 0.012, 0x222327, on(a, b, -0.015), [WHEEL.tilt, 0, r]);
+      const e = on(0, 0, -0.34);
+      c.cyl(0.032, 0.05, 0.34, 10, 0x141517, [(wx + e[0]) / 2, (wy + e[1]) / 2 - 0.012, (wz + e[2]) / 2 - 0.01], [WHEEL.tilt + Math.PI / 2, 0, 0]);
+      // indicator and wiper stalks
+      for (const k of [-1, 1]) c.cyl(0.007, 0.01, 0.2, 6, 0x101012, on(k * 0.12, 0.03, -0.07), [0, 0, k * 1.35]);
+      const man = driverMesh(driverMat, F.seat);
+      if (man) front.group.add(man);
     }
-    c.add(new THREE.TorusGeometry(0.24, 0.022, 8, 28), 0x101012, [0.55, 2.62, -4.68], [-0.95, 0, 0]);
-    c.cyl(0.03, 0.03, 0.35, 8, 0x101012, [0.55, 2.48, -4.82], [0.6, 0, 0]);
-    // driver: uniform jacket, white gloves, cap
-    c.add(new THREE.CapsuleGeometry(0.2, 0.36, 4, 12), 0x2a3c62, [0.55, 2.42, -3.95], [-0.08, 0, 0]);
-    for (const s of [-1, 1]) {
-      c.add(new THREE.CapsuleGeometry(0.062, 0.44, 3, 8), 0x2a3c62, [0.55 + s * 0.23, 2.52, -4.3], [1.15, 0, s * 0.12]);
-      c.add(ball(0.055), 0xf0f0ec, [0.55 + s * 0.19, 2.65, -4.6]);
-    }
-    c.add(ball(0.125, 0.92, 1.12, 1), 0xc99572, [0.55, 2.92, -4.0]);
-    c.add(ball(0.137, 0.95, 0.72, 1.05), 0x1a2440, [0.55, 3.0, -3.98]);
-    c.box(0.2, 0.015, 0.12, 0x1a2440, [0.55, 2.97, -4.15], [0.15, 0, 0]);
+    use(front, "inside");
     if (lux === "curtain" || lux === "lantern" || rich) {
       // pelmet and fringe round the windscreen, gathered curtains at the doors
       c.box(2.16, 0.13, 0.03, cloth, [0, 3.42, -5.2]);
@@ -634,6 +762,7 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
       for (let k = 0; k < 6; k++) c.add(ball(0.045), k % 2 ? 0xffffff : 0xf08cb0, [-0.9 + k * 0.17, 2.55, -5.15]);
     }
     // wipers
+    use(front, "cab");
     for (const x of [-0.75, 0.15]) {
       body.box(0.62, 0.016, 0.02, 0x0c0c0e, [x + 0.3, 2.62, -5.575 - cab.bow * 0.2], [0, 0, 0.12]);
       body.box(0.016, 0.05, 0.05, 0x0c0c0e, [x, 2.57, -5.57]);
@@ -1250,6 +1379,7 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
     const m = metal("roof");
     const design = key("roof");
     m.b.rbox(2.36, 0.5, 0.9, 0.1, m.m, [0, 3.98, -4.75]);
+    m.b.rbox(2.16, 0.34, 0.76, 0.04, m.m, [0, 3.62, -4.72]);
     m.b.rbox(2.5, 0.08, 1.0, 0.03, m.hi, [0, 4.25, -4.75]);
     front.panel(2.2, 0.42, andon, 0, 3.98, -5.212, Math.PI);
     row(-1.1, 1.1, 0.22, 4.31, -5.22, "z", 0.06);
@@ -1358,51 +1488,80 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
   {
     const m = metal("mirrors");
     const design = key("mirrors");
-    for (const x of [-1.38, 1.38]) {
-      if (design === "bus") {
-        m.b.cyl(0.03, 0.03, 1.2, 6, m.m, [x * 1.02, 2.3, -5.9], [1.05, 0, 0]);
-        m.b.cyl(0.03, 0.03, 0.5, 6, m.m, [x, 1.75, -5.55], [0.3, 0, 0]);
-        body.cyl(0.22, 0.22, 0.06, 14, 0x1b1c1f, [x * 1.05, 2.6, -6.38], AZ);
-        m.b.cyl(0.24, 0.24, 0.04, 14, m.hi, [x * 1.05, 2.6, -6.34], AZ);
-        continue;
-      }
-      if (design === "modern") {
-        m.b.rbox(0.24, 0.62, 0.16, 0.07, m.m, [x * 1.06, 2.75, -5.62]);
-        for (const y of [2.5, 3.0]) body.cyl(0.02, 0.02, 0.26, 8, 0x111214, [x * 0.97, y, -5.52], AX);
-        front.panel(0.18, 0.5, mirrorMat, x * 1.06, 2.75, -5.535);
-        strip.rbox(0.03, 0.03, 0.12, 0.01, 0xff7a08, [x * 1.15, 2.6, -5.66]);
-        continue;
-      }
-      m.b.cyl(0.018, 0.018, 1.0, 8, m.m, [x, 2.0, -5.6], [0.62, 0, 0]);
-      if (design === "round") {
-        m.b.add(ball(0.17, 1, 1, 0.5), m.hi, [x, 2.5, -5.92]);
-        front.panel(0.24, 0.24, mirrorMat, x, 2.5, -5.83);
-        continue;
-      }
-      front.panel(design === "big" ? 0.24 : 0.15, design === "big" ? 0.56 : 0.3, mirrorMat, x, design === "big" ? 2.55 : design === "double" ? 2.5 : 2.45, design === "big" ? -5.862 : design === "double" ? -5.867 : -5.847);
-      if (design === "big") {
-        body.rbox(0.26, 0.6, 0.08, 0.03, 0x1b1c1f, [x, 2.55, -5.94]);
-        m.b.rbox(0.32, 0.66, 0.05, 0.03, m.hi, [x, 2.55, -5.89]);
-        m.b.rbox(0.36, 0.06, 0.1, 0.02, m.accent, [x, 2.9, -5.92]);
-      } else if (design === "double") {
-        m.b.cyl(0.025, 0.025, 0.9, 6, m.m, [x, 2.15, -5.55], [0.3, 0, 0]);
-        body.rbox(0.24, 0.46, 0.08, 0.03, 0x1b1c1f, [x, 2.5, -5.94]);
-        m.b.rbox(0.26, 0.48, 0.04, 0.02, m.hi, [x, 2.5, -5.89]);
-      } else {
-        body.rbox(0.18, 0.34, 0.08, 0.03, 0x1b1c1f, [x, 2.45, -5.92]);
-        m.b.rbox(0.2, 0.36, 0.04, 0.02, m.hi, [x, 2.45, -5.87]);
-      }
-      if (design === "crown") {
-        m.b.cyl(0.11, 0.13, 0.08, 10, m.accent, [x, 2.68, -5.92]);
-        for (let k = 0; k < 5; k++) {
-          const a = (k / 5) * Math.PI * 2;
-          m.b.box(0.035, 0.12, 0.035, m.accent, [x + Math.cos(a) * 0.1, 2.77, -5.92 + Math.sin(a) * 0.1]);
+    const tube = (a: V3, b: V3, r: number) => {
+      const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      const g = new THREE.CylinderGeometry(r, r, d.length(), 10);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+      m.b.add(g, m.m, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]);
+      m.b.add(ball(r * 1.05), m.m, b);
+    };
+    const Z = -5.5; // mirror plane, just ahead of the windscreen pillar
+    for (const k of [-1, 1]) {
+      const x = k * 1.47;
+      /** arms from the door pillar to the mirror stem, with their feet on the cab */
+      const arms = (lo: number, hi: number, r = 0.014) => {
+        for (const y of [lo, hi]) {
+          // the upper arm holds on to the windscreen pillar, the lower one to the door below the glass
+          const foot: V3 = y === hi ? [k * 1.17, y + 0.08, -5.41] : [k * 1.2, y - 0.06, -5.26];
+          tube(foot, [x, y, Z], r);
+          m.b.cyl(0.028, 0.034, 0.03, 12, m.m, [foot[0] + k * 0.018, foot[1], foot[2]], AX);
         }
-        spot(x, 2.82, -5.92, "y", 0.05);
-        spot(x, 2.68, -6.06, "z", 0.04);
-      }
-      if (design === "lamps") {
-        for (let t = -0.4; t <= 0.41; t += 0.2) spot(x + Math.sign(x) * 0.05, 2.0 + 0.814 * t, -5.6 - 0.581 * t, "x", 0.05);
+        tube([x, lo, Z], [x, hi, Z], r);
+      };
+      /** a mirror head: rounded shell with the glass set in its back face */
+      const headAt = (w: number, h: number, y: number, shell = 0x141517, rim = true) => {
+        const b = shell === 0x141517 ? body : m.b;
+        b.rbox(w, h, 0.09, 0.035, shell, [x, y, Z - 0.015]);
+        if (rim) m.b.rbox(w + 0.018, h + 0.018, 0.022, 0.01, m.hi, [x, y, Z + 0.028]);
+        front.panel(w - 0.025, h - 0.03, mirrorMat, x, y, Z + 0.041);
+      };
+      switch (design) {
+        case "bus":
+          // big arms from the roof corner, mirrors hanging ahead of the screen
+          tube([k * 1.17, 3.45, -5.15], [k * 1.34, 3.42, -5.85], 0.022);
+          tube([k * 1.34, 3.42, -5.85], [k * 1.4, 3.12, -5.95], 0.022);
+          m.b.rbox(0.27, 0.46, 0.13, 0.06, m.hi, [k * 1.4, 2.9, -5.97]);
+          front.panel(0.22, 0.4, mirrorMat, k * 1.4, 2.9, -5.9);
+          break;
+        case "modern":
+          for (const y of [2.52, 3.02]) body.rbox(0.3, 0.05, 0.07, 0.02, 0x111214, [k * 1.33, y, Z + 0.08], [0, k * -0.5, 0]);
+          m.b.rbox(0.25, 0.66, 0.16, 0.07, m.m, [x, 2.77, Z - 0.03]);
+          front.panel(0.19, 0.36, mirrorMat, x, 2.88, Z + 0.052);
+          front.panel(0.19, 0.17, mirrorMat, x, 2.58, Z + 0.052);
+          strip.rbox(0.02, 0.03, 0.1, 0.01, 0xff7a08, [k * 1.6, 2.6, Z - 0.05]);
+          break;
+        case "round":
+          arms(2.45, 3.05);
+          m.b.add(ball(0.15, 1, 1, 0.55), m.hi, [x, 2.78, Z - 0.02]);
+          m.b.cyl(0.15, 0.15, 0.03, 28, m.hi, [x, 2.78, Z + 0.012], AZ);
+          {
+            const g = new THREE.CircleGeometry(0.135, 28).translate(x, 2.78, Z + 0.03);
+            g.applyMatrix4(F.mirror);
+            front.group.add(new THREE.Mesh(g, mirrorMat));
+          }
+          break;
+        case "big":
+          arms(2.33, 3.15, 0.018);
+          headAt(0.27, 0.62, 2.74);
+          m.b.rbox(0.31, 0.05, 0.12, 0.02, m.accent, [x, 3.08, Z - 0.01]);
+          break;
+        case "double":
+          arms(2.25, 3.15, 0.016);
+          headAt(0.21, 0.46, 2.86);
+          headAt(0.21, 0.2, 2.45);
+          break;
+        default:
+          arms(2.42, 3.1);
+          headAt(0.2, 0.4, 2.78);
+          if (design === "crown") {
+            m.b.cyl(0.1, 0.12, 0.07, 14, m.accent, [x, 3.13, Z]);
+            for (let q = 0; q < 5; q++) {
+              const a = (q / 5) * Math.PI * 2;
+              m.b.cyl(0.004, 0.02, 0.11, 8, m.accent, [x + Math.cos(a) * 0.085, 3.21, Z + Math.sin(a) * 0.085]);
+            }
+            spot(x, 3.25, Z, "y", 0.045);
+          }
+          if (design === "lamps") for (let q = 0; q < 5; q++) spot(k * 1.5, 2.44 + q * 0.155, Z, "x", 0.036);
       }
     }
   }
@@ -2168,7 +2327,7 @@ export function makeTruck(look: TruckLook = DEFAULT_LOOK, spec: TruckSpec = TRUC
   const light = key("cabinlight");
   return {
     group, spec, own, lightMats, glowMats, brakeMat, brakeGlow, headMat, stripMat, signMats, murals,
-    cabin: { mat: cabinMat, power: light === "bright" ? 1.5 : light === "soft" ? 0.55 : 0 },
+    cabin: { mat: cabinMat, driver: driverMat, power: light === "bright" ? 1.5 : light === "soft" ? 0.55 : 0 },
     wheels: axles, trailer, effect: key("effect"), neon,
   };
 
@@ -2239,6 +2398,8 @@ export function animateTruck(t: TruckModel, time: number, size: number, night: b
   for (const m of t.signMats) m.color.setScalar(night ? 1.5 : 1.05);
   for (const m of t.murals) m.mat.emissiveIntensity = night ? m.night : m.day;
   t.cabin.mat.emissiveIntensity = t.cabin.power * (night ? 1 : 0.5);
+  // a little dashboard light on the driver at night, more with a cabin lamp
+  t.cabin.driver.emissiveIntensity = night ? 0.05 + t.cabin.power * 0.3 : 0;
   const n = t.neon;
   if (!n.tubes) return;
   const hue = (k: number) => {

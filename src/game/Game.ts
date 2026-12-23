@@ -43,7 +43,7 @@ import {
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "1.0 · realista";
+const VERSION = "1.1 · motorista";
 
 /** Stations along the route ribbon: position, kanji, name. */
 
@@ -1208,7 +1208,7 @@ export class Game {
         <button class="opt-row" data-a="retro"><span class="or-ico">${ICON.tv}</span><span class="or-label">Filtro PS1 <small>imagem de TV antiga</small></span>${sw(this.retroOn)}</button>
         <button class="opt-row cyc" data-a="gfx"><span class="or-ico">${ICON.star}</span><span class="or-label">Gráficos <small>menos = mais rápido</small></span><b><i>${ICON.chevL}</i> ${GFX_LABEL[this.quality]} <i>${ICON.chevR}</i></b></button>
         <button class="opt-row" data-a="howto"><span class="or-ico">${ICON.help}</span><span class="or-label">Como jogar</span><span class="or-go">${ICON.chevR}</span></button>
-        <div class="opt-credits">Músicas: PeriTune (CC BY 4.0) · 音楽：魔王魂<br>Fotos: ambientCG e Poly Haven (CC0)</div>
+        <div class="opt-credits">Músicas: PeriTune (CC BY 4.0) · 音楽：魔王魂<br>Fotos: ambientCG e Poly Haven (CC0)<br>Motorista: Microsoft Rocketbox (MIT)</div>
         <div class="install-slot"></div>
         <button class="menu-btn back" data-a="back"><span class="mb-main">${ICON.back} VOLTAR</span></button>
       </div>`,

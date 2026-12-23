@@ -81,6 +81,8 @@ que paga os enfeites da oficina.
 - Rádio com peças de koto, shakuhachi e shamisen de [PeriTune](https://peritune.com)
   (CC BY 4.0) e músicas japonesas com voz do Maou-Damashii (音楽：魔王魂); créditos em
   `public/audio/CREDITS.txt`
+- Motorista realista ao volante: avatar da biblioteca Microsoft Rocketbox (MIT), sentado e
+  empacotado por `tools/build_driver.py`; licença em `public/models/CREDITS.txt`
 
 ## Rodar localmente
 
