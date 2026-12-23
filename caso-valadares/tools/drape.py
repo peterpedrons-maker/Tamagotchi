@@ -146,4 +146,5 @@ def hide(T, open_side=False):
         if not keep.all() and keep.any():
             u, inv = np.unique(p.f[keep], return_inverse=True); p.f = inv.reshape(-1, 3); p.v, p.W, p.tone, p.nail, p.ink, p.cover = p.v[u], p.W[u], p.tone[u], p.nail[u], p.ink[u], p.cover[u]
             if p.morph is not None: p.morph = p.morph[u]
+            if hasattr(p, 'shut'): p.shut, p.shutn = p.shut[u], p.shutn[u]
     return int(gone)

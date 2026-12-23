@@ -248,9 +248,12 @@ class Tailor:
 
     def coat(s, hem=.50, gap=(.150, .105, .078, .070, .062, .052), mat='coat', trim='trim', ease=.024, chains=True, lapel=(.004, .034, .078, .084, .058, .046), buttons=((1.095, .16), (1.015, .16), (.935, .16)), pockets=True, belt=True, collar=True, sleeves=True, flare=.046, name='coat', slim=.93, from_row=15, both=True, straight=0.):
         s.pressed = straight; hem = s.Y(hem); S, D, R, Wt = s.surface(hem, ease, flare, 1., chains, True, None, .030, slim, straight); nh, NR = s.nh, s.NR; NT = 120; nB = Wt.shape[2]
-        g = np.interp(np.arange(NR), [0, nh * .5, nh, nh + 14, nh + 26, NR - 1], np.array(gap) * s.kh); nu = 100; V = np.zeros((NR, nu, 3)); W = np.zeros((NR, nu, nB)); s.edge = []
+        g = np.interp(np.arange(NR), [0, nh * .5, nh, nh + 14, nh + 26, NR - 1], np.array(gap) * s.kh); nu = 100; V = np.zeros((NR, nu, 3)); W = np.zeros((NR, nu, nB)); s.edge, s.edgeR = [], []
         for j in range(NR):
-            r = R[j, NT // 2] * np.linalg.norm(D[j, NT // 2] * [1, 0, 1]); a0 = min(np.arcsin(np.clip(g[j] / max(r, .03), 0, .92)), 1.15); s.edge.append(a0); ang = np.linspace(a0, 2 * np.pi - a0, nu); V[j] = s.csample(j, ang); W[j] = s.csample(j, ang, 'w')
+            r = R[j, NT // 2] * np.linalg.norm(D[j, NT // 2] * [1, 0, 1]); a0 = min(np.arcsin(np.clip(g[j] / max(r, .03), 0, .92)), 1.15); a1 = a0
+            if getattr(s, 'closed', False):  # buttoned up against the rain: the left front laps over the right one, the neck stays open for the scarf
+                y_, up = V[j - 1, 50, 1] / s.kh if j else .5, 0.; up = sstep(1.10, 1.235, y_); a1 = (-.16 - .20 * sstep(.62, .80, y_)) * (1 - up) + a0 * .86 * up; a0, a1 = a1, -.10 * (1 - up) + a0 * .86 * up
+            s.edge.append(a0); s.edgeR.append(a1); ang = np.linspace(a0, 2 * np.pi - a1, nu); V[j] = s.csample(j, ang); W[j] = s.csample(j, ang, 'w')
         NR2 = NR - 3; V, W = V[:NR2], W[:NR2]; s.NR2 = NR2; f = grid_f(nu, NR2); s.add(name, mat, V.reshape(-1, 3), f, W.reshape(-1, nB), group='coat')
         nrm = vnormals(V.reshape(-1, 3), f).reshape(V.shape); In = V - nrm * .005; w2 = lambda w: np.concatenate([w, w])
         s.add('edgeL', trim, np.concatenate([V[:, 0], In[:, 0]]), grid_f(NR2, 2), w2(W[:, 0]), group='coat'); s.add('edgeR', trim, np.concatenate([V[:, -1], In[:, -1]]), grid_f(NR2, 2, flip=True), w2(W[:, -1]), group='coat'); s.add('hem', trim, np.concatenate([V[0], In[0]]), grid_f(nu, 2, flip=True), w2(W[0]), group='coat')
@@ -279,10 +282,12 @@ class Tailor:
             c = p + (t * x + b * y) * r + n * r * .33; q = np.concatenate([[c], c + (np.cos(a[::3])[:, None] * t + np.sin(a[::3])[:, None] * b) * r * .13]); m = len(q) - 1; s.add('hole', 'ink', q, np.array([[0, i + 1, (i + 1) % m + 1] for i in range(m)]), np.repeat(w[None], len(q), 0), group=group)
 
     def lapels(s, trim, lapel, buttons, pockets, belt, collar, from_row, both):
-        nh, NR = s.nh, s.NR2; edge = np.array(s.edge); y2row = lambda y: np.interp(y, s.cS[:, s.cS.shape[1] // 2, 1], np.arange(len(s.cS))); roww = lambda j: np.interp(j, np.arange(len(edge)), edge); rad = lambda j: np.linalg.norm((s.csample(j, np.zeros_like(j) + .6) - np.c_[0 * j, 0 * j, s.zc(s.csample(j, np.zeros_like(j) + .6)[:, 1])])[:, [0, 2]], axis=1)
+        nh, NR = s.nh, s.NR2; edges = {1: np.array(s.edge), -1: np.array(s.edgeR)}; edge = edges[1]; y2row = lambda y: np.interp(y, s.cS[:, s.cS.shape[1] // 2, 1], np.arange(len(s.cS))); roww = lambda j: np.interp(j, np.arange(len(edge)), edge)  # follows `edge`, the front being sewn
+        rad = lambda j: np.linalg.norm((s.csample(j, np.zeros_like(j) + .6) - np.c_[0 * j, 0 * j, s.zc(s.csample(j, np.zeros_like(j) + .6)[:, 1])])[:, [0, 2]], axis=1)
         def on(jj, a2): P, W = s.csample(np.array([jj]), np.array([a2]))[0], s.csample(np.array([jj]), np.array([a2]), 'w')[0]; return P, W, P - [0, P[1], s.zc(P[1])]
         j0, j1 = nh + from_row, NR - 5; n = 34; hug = collar and getattr(s, 'nring', None) is not None; t = np.linspace(0, 1, n); j = j0 + (j1 - j0) * t
         for sg in (1, -1):
+            edge = edges[sg]
             if lapel:
                 w = (np.interp(t, [0, .25, .62, 1], np.array(lapel)[[0, 1, 2, 3]] * s.kh * [1, 1, .95, .72]) if hug else np.interp(t, [0, .25, .62, .70, .71, 1], np.array(lapel) * s.kh)); u = np.linspace(0, 1, 9)[None]; A = sg * (roww(j)[:, None] - .02 + u * (w / np.maximum(rad(j), .05))[:, None]); s.patch('lapel', np.repeat(j[:, None], 9, 1) + (0 if hug else 1.4) * u * np.exp(-((t - .70) / .1) ** 2)[:, None], A, .004 + .010 * np.sin(np.pi * np.clip(u * .9 + .1, 0, 1)), trim)
             if pockets:
@@ -291,7 +296,7 @@ class Tailor:
                     J2 = np.linspace(c - 3, c - 15, 10)[:, None] * np.ones(14); rd = 1 - .12 * (np.linspace(0, 1, 10)[:, None] ** 8); s.patch('pocket', J2, am + (a - am)[None] * .92 * rd, .004, trim); P, W, nn = on(c - 3.4, am); s.button(P + norm(nn) * .009, nn, W, .009)
             for jy, off in buttons:
                 if sg < 0 and not both: continue
-                jj = y2row(s.Y(jy)); P, W, nn = on(jj, sg * (roww(jj) + off)); s.button(P + norm(nn) * .002, nn, W, .0115 if both else .0085)
+                jj = y2row(s.Y(jy)); P, W, nn = on(jj, sg * (roww(jj) + off + ((-.34 if sg < 0 else .02) if getattr(s, 'closed', False) else 0))); s.button(P + norm(nn) * .002, nn, W, .0115 if both else .0085)
         if belt:
             c = y2row(s.Y(.965)); a = np.linspace(np.pi - .75, np.pi + .75, 30); s.patch('halfbelt', np.linspace(c - 1.6, c + 1.6, 4)[:, None] * np.ones(30), np.repeat(a[None], 4, 0), .006, trim)
             for x in (-.6, .6): P, W, nn = on(c, np.pi + x); s.button(P + norm(nn) * .007, nn, W, .010)

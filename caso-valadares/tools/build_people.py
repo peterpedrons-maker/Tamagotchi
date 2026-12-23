@@ -31,11 +31,36 @@ def still_chest(T, p):
     arm = [i for i, b in enumerate(T.B.order) if b.startswith(('upperarm', 'lowerarm', 'shoulder', 'clavicle'))]; sx = T.J('upperarm01.L')[0]; y = T.J('upperarm01.L')[1]; q = outfit.sstep(.74, .50, np.abs(p.v[:, 0]) / sx) * outfit.sstep(y + .10, y + .04, p.v[:, 1]) * (p.v[:, 2] > 0)
     m = w[:, arm].sum(1) * q; w[:, arm] *= (1 - q)[:, None]; w[:, T.B.idx['spine02']] += m; return w
 
+def buttoned(T, B, k, f):
+    """The same clothes with the coat buttoned up: every point of T learns where it goes (p.shut) and which way it then faces (p.shutn)."""
+    T2 = Tailor(B, k['spec']); T2.closed = True; f(T2); drape.drape(T2, True); sm = outfit.sstep; coat = next(p for p in T.parts if p.name == 'coat'); ang = lambda v: np.arctan2(v[:, 0], v[:, 2] - T.zc(1.0)); C2 = next(p for p in T2.parts if p.name == 'coat'); left = (ang(coat.v) > 0) & (ang(coat.v) < 1.5)
+    moves = lambda p: p.group == 'coat' or p.mat == 'scarf'; assert len(T.parts) == len(T2.parts) and all(len(p.v) == len(q.v) for p, q in zip(T.parts, T2.parts) if moves(p)); rf = C2.f[(~left[C2.f]).all(1) & (np.abs(ang(C2.v[C2.f].mean(1))) < 1.)]; under = drape.Collider(); under.add(C2.v, rf, 30000)
+    dirs = lambda v: outfit.norm(np.c_[v[:, 0], 0 * v[:, 0], v[:, 2] - T.zc(1.0)]); near = lambda v: sm(.55, .20, np.abs(ang(v) + .05))[:, None]
+    lift = lambda v: under.out(v + dirs(v) * .007 * near(v), .0065)
+    v = C2.v.copy(); v[left] = lift(C2.v)[left]; A = outfit.adjacency(len(v), C2.f); d = v - C2.v
+    for _ in range(4): d = np.where(left[:, None], .5 * d + .5 * (A @ d), 0)
+    C2.v = C2.v + d; tree = __import__('scipy.spatial', fromlist=['x']).cKDTree(coat.v)
+    for p, q in zip(T.parts, T2.parts):
+        if q is C2 or p.morph is not None: continue
+        if p.group == 'coat' and p.name not in ('sleeve', 'cuff', 'coatcollar'):
+            m = ang(p.v) > 0 if p.name == 'hem' else np.median(ang(q.v)) > -.33 if p.name in ('button', 'hole') else np.median(ang(p.v)) > 0; mv = d[tree.query(p.v)[1]]; q.v = np.where(np.broadcast_to(np.atleast_1d(m), len(p.v))[:, None], q.v + (mv.mean(0) if p.name in ('button', 'hole') else mv), q.v)
+    top = drape.Collider(); [top.add(q.v, q.f, 60000 if q is C2 else 8000) for q in T2.parts if q.group == 'coat' and q.name in ('coat', 'lapel', 'edgeL', 'edgeR', 'coatcollar', 'button')]
+    # the scarf moves as a whole, both faces of the knitting together, just far enough to clear the coat
+    sc = [q for q in T2.parts if q.mat == 'scarf']; X = np.concatenate([q.v for q in sc]); low = sm(1.33, 1.25, X[:, 1]); need = np.einsum('ij,ij->i', top.out(X, .010) - X, dirs(X)).clip(0) * low; K = __import__('scipy.spatial', fromlist=['x']).cKDTree(X * [1, .6, 1]); nb = K.query(X * [1, .6, 1], k=400, distance_upper_bound=.045)[1]; pad = lambda a: np.r_[a, 0]
+    need = pad(need)[nb].max(1)
+    for _ in range(3): need = (pad(need)[nb].sum(1)) / (nb < len(X)).sum(1)
+    X = X + dirs(X) * (need * low)[:, None]; o = 0
+    for q in sc: q.v = X[o:o + len(q.v)]; o += len(q.v)
+    for p, q in zip(T.parts, T2.parts): q = q if moves(p) else p; p.shut = q.v; p.shutn = outfit.vnormals(q.v, q.f)
+
 def one(name):
-    k, f = people.CAST[name]; B = body.build(k['spec']); T = Tailor(B, k['spec']); f(T); drape.drape(T, name == 'iris'); drape.hide(T, name == 'iris'); hb = [c for ch in T.chains if ch['kind'] == 'coat' for c in ch['bones']]; P = Pack(); lo, hi = np.array([-.75, -.1, -.75]), np.array([.75, 2.1, .75]); meta = dict(mats=MATS, morphs=list(body.MORPHS), groups={}, lo=lo.tolist(), hi=hi.tolist())
+    k, f = people.CAST[name]; B = body.build(k['spec']); T = Tailor(B, k['spec']); f(T); drape.drape(T, name == 'iris')
+    if name == 'iris': buttoned(T, B, k, f)
+    drape.hide(T, name == 'iris'); hb = [c for ch in T.chains if ch['kind'] == 'coat' for c in ch['bones']]; P = Pack(); lo, hi = np.array([-.75, -.1, -.75]), np.array([.75, 2.1, .75]); meta = dict(mats=MATS, morphs=list(body.MORPHS), groups={}, lo=lo.tolist(), hi=hi.tolist())
     k0 = 0; Fs = []; occ = [p for p in T.parts if p.name not in ('lash', 'brow')]
     for p in occ: Fs.append(p.f + k0); k0 += len(p.v)
-    om = trimesh.Trimesh(np.concatenate([p.v for p in occ]), np.concatenate(Fs), process=False)
+    om = trimesh.Trimesh(np.concatenate([p.v for p in occ]), np.concatenate(Fs), process=False); snug = name == 'iris'
+    if snug: om2 = trimesh.Trimesh(np.concatenate([p.shut for p in occ]), np.concatenate(Fs), process=False)
     for g, ps in (('body', [p for p in T.parts if p.morph is None]), ('head', [p for p in T.parts if p.morph is not None])):
         V, N, F, I, W, A, E = [], [], [], [], [], [], []; k0 = 0
         for p in ps:
@@ -46,6 +71,7 @@ def one(name):
         d = dict(n=len(V), t=len(F), pos=P.push(q), nor=P.push(np.c_[np.round(N * 127), 0 * N[:, :1]].astype('i1')), idx=P.push(F.astype('<u4' if big else '<u2').ravel()), big=big, bi=P.push(I.astype('u1')), bw=P.push(W.astype('u1')), att=P.push(A.astype('u1')), ext=P.push(E.astype('u1')))
         if g == 'head':
             M = np.concatenate([p.morph for p in ps]); sc = np.abs(M).max(); d['mscale'] = float(sc); d['morph'] = P.push(np.round(M.transpose(1, 0, 2) / sc * 127).astype('i1'))
+        if g == 'body' and name == 'iris': S = np.concatenate([p.shut for p in ps]) - V; S[np.abs(S).max(1) < 3e-4] = 0; sc = float(np.abs(S).max()); d.update(shut=P.push(np.round(S / sc * 32767).astype('<i2')), sscale=sc, shutn=P.push(np.c_[np.round(np.concatenate([p.shutn for p in ps]) * 127), np.round(np.concatenate([ao(p.shut, p.shutn, om2) for p in ps]) * 127)].astype('i1')))
         meta['groups'][g] = d
     ev = [np.unique(np.concatenate([f for f, gg in zip(B.faces, B.groups) if gg == f'helper-{s}-eye'])) for s in 'lr']; r5 = lambda a: [round(float(x), 5) for x in a]
     meta.update(bones=[[b, int(p), r5(h)] for b, p, h in T.bones], chains=[dict(bones=c['bones'], tip=r5(c['tip']), kind=c['kind']) for c in T.chains], kh=round(float(T.kh), 4), eyes=[dict(bone=B.idx[f'eye.{s}'], c=r5(B.v[e].mean(0)), r=float(np.linalg.norm(B.v[e] - B.v[e].mean(0), axis=1).max().round(5))) for s, e in zip('LR', ev)])

@@ -11,17 +11,18 @@ export async function loadFigure(who, shared) {
   META.bones.forEach(([, p, h], i) => { const o = p < 0 ? [0, 0, 0] : META.bones[p][2]; bones[i].position.set(h[0] - o[0], h[1] - o[1], h[2] - o[2]); if (p >= 0) bones[p].add(bones[i]); });
   const root = new THREE.Group(); root.add(bones[0]); root.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(bones);
   const id = n => META.bones.findIndex(b => b[0] === n), rest = n => new THREE.Vector3(...META.bones[id(n)][2]);
-  const own = { dim: { value: 1 }, warmth: { value: .5 }, keyDir: { value: new THREE.Vector3(.4, .8, .5).normalize() }, fillUp: { value: 1 }, caps: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, .01)) }, bend: { value: new THREE.Vector4() }, flap: { value: 0 }, flow: { value: new THREE.Vector4() }, hinge: { value: new THREE.Vector4(rest('upperarm01.L').x * .93, 0, rest('upperarm01.L').y, META.kh) } };
+  const own = { dim: { value: 1 }, warmth: { value: .5 }, keyDir: { value: new THREE.Vector3(.4, .8, .5).normalize() }, fillUp: { value: 1 }, caps: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, .01)) }, bend: { value: new THREE.Vector4() }, flap: { value: 0 }, shut: { value: 0 }, flow: { value: new THREE.Vector4() }, hinge: { value: new THREE.Vector4(rest('upperarm01.L').x * .93, 0, rest('upperarm01.L').y, META.kh) } };
   const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...own, ...PAINT, camPosW: shared.camPos, time: shared.time, flash: shared.flash,
     look: { value: META.mats.map(m => { const l = lookOf(who, m); return new THREE.Vector4(...l); }) }, face: { value: new THREE.Vector4(...(LOOKS[who]?.face || [.5, 0, 0, 0])) }, lip: { value: new THREE.Vector4(...(LOOKS[who]?.lip || [.70, .30, .28, .5])) },
     armA: { value: rest('upperarm01.L') }, armE: { value: rest('lowerarm01.L') }, armB: { value: rest('wrist.L') }, neckY: { value: rest('neck01').y }, eyeP: { value: rest('eye.L') }, hipY: { value: rest('root').y }, kneeP: { value: rest('lowerleg01.L') } };
-  const material = clothMaterial(META, uniforms), depth = depthMaterial(own), lo = META.lo, hi = META.hi, meshes = {};
+  const buttons = !!META.groups.body?.shut, material = clothMaterial(META, uniforms), depth = depthMaterial(own), snug = buttons ? [clothMaterial(META, uniforms, true), depthMaterial(own, true)] : null, lo = META.lo, hi = META.hi, meshes = {};
   for (const [name, g] of Object.entries(META.groups)) {
     const geo = new THREE.BufferGeometry(), p = new Uint16Array(buf, g.pos, g.n * 3), pos = new Float32Array(g.n * 3); for (let i = 0; i < g.n; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] = lo[k] + p[i * 3 + k] / 65535 * (hi[k] - lo[k]);
     const at = (n, A, off, s, norm) => geo.setAttribute(n, new THREE.BufferAttribute(new A(buf, off, g.n * s), s, norm)); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); at('normal', Int8Array, g.nor, 4, true); at('skinIndex', Uint8Array, g.bi, 4); at('skinWeight', Uint8Array, g.bw, 4, true); at('att', Uint8Array, g.att, 4); at('ext', Uint8Array, g.ext, 4, true);
     geo.setIndex(new THREE.BufferAttribute(new (g.big ? Uint32Array : Uint16Array)(buf, g.idx, g.t * 3), 1));
+    if (g.shut !== undefined) { const m = new Int16Array(buf, g.shut, g.n * 3), a = new Float32Array(g.n * 3); for (let i = 0; i < a.length; i++) a[i] = m[i] / 32767 * g.sscale; geo.setAttribute('shutP', new THREE.BufferAttribute(a, 3)); at('shutN', Int8Array, g.shutn, 4, true); }
     if (g.morph !== undefined) { const m = new Int8Array(buf, g.morph, g.n * 3 * META.morphs.length); geo.morphTargetsRelative = true; geo.morphAttributes.position = META.morphs.map((_, k) => { const a = new Float32Array(g.n * 3); for (let i = 0; i < a.length; i++) a[i] = m[k * g.n * 3 + i] / 127 * g.mscale; return new THREE.BufferAttribute(a, 3); }); }
-    const m = new THREE.SkinnedMesh(geo, material); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = depth; m.bind(skeleton, new THREE.Matrix4()); root.add(m); meshes[name] = m;
+    const own2 = g.shut !== undefined, m = new THREE.SkinnedMesh(geo, own2 ? snug[0] : material); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = own2 ? snug[1] : depth; m.bind(skeleton, new THREE.Matrix4()); root.add(m); meshes[name] = m;
   }
   const eyes = META.eyes.map(e => { const s = new THREE.Mesh(new THREE.SphereGeometry(e.r, 28, 20), eyeMaterial(shared, own, LOOKS[who]?.iris)); const h = META.bones[e.bone][2]; s.position.set(e.c[0] - h[0], e.c[1] - h[1], e.c[2] - h[2]); bones[e.bone].add(s); return s; });
   const B = Object.fromEntries(bones.map(b => [b.name, b]));
@@ -38,11 +39,12 @@ export async function loadFigure(who, shared) {
 const FLAP = /* glsl */`uniform float flap; uniform vec4 hinge, flow; attribute vec4 ext; attribute vec4 att;
       float leaf(vec3 p){ if (ext.z < .5 || ext.w > .5 || p.x < .004 || int(att.y + .5) == M_SCARF_) return 0.; float a = atan(p.x, p.z + .02); return smoothstep(1.42, 1.02, a) * smoothstep(hinge.z + .05 * hinge.w, hinge.z - .27 * hinge.w, p.y) * smoothstep(0., .05, p.z + max(0., p.x - .09) * 2.); } /* the last factor leaves the back alone */
       void swing(inout vec3 p, inout vec3 n, float k){ vec2 q = p.xz - hinge.xy; float low = smoothstep(1.04, .60, p.y / hinge.w), r = clamp(length(q) / (.26 * hinge.w), 0., 1.2); float t = -(mix(flap, flow.x, low) - flow.w * r * r * (.35 + .65 * low)) * k, c = cos(t), s = sin(t); p.xz = hinge.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y); n.xz = vec2(c * n.x - s * n.z, s * n.x + c * n.z); p.z += .035 * k * sin(min(flap, 1.6)) * sin(p.y * 15.) * hinge.w * .5; float w = p.y * 13. / hinge.w - r * 2.2 - flow.z, h = flow.y * r * k * (.35 + .65 * low); p.z += h * sin(w); n = normalize(n - vec3(0., h * 13. * cos(w) * n.z, 0.)); }`;
-function depthMaterial(own) {
-  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = o => { o.uniforms.flap = own.flap; o.uniforms.hinge = own.hinge; o.uniforms.flow = own.flow; o.vertexShader = o.vertexShader.replace('#include <common>', '#include <common>\n' + FLAP.replace('M_SCARF_', '6')).replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float k = leaf(position); vec3 n0 = vec3(0.); if (k > 0. && flap > .001) swing(transformed, n0, k); }'); }; return m;
+const SNUG = 'uniform float shut; attribute vec3 shutP; attribute vec4 shutN;';
+function depthMaterial(own, snug = false) {
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = o => { o.uniforms.flap = own.flap; o.uniforms.hinge = own.hinge; o.uniforms.flow = own.flow; o.uniforms.shut = own.shut; o.vertexShader = o.vertexShader.replace('#include <common>', '#include <common>\n' + FLAP.replace('M_SCARF_', '6') + (snug ? SNUG : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (snug ? 'transformed += shutP * shut; { int mt = int(att.y + .5); if (ext.z < .5 && mt != 6 && mt != 0) transformed.xz *= 1. - .30 * shut * smoothstep(.50, .62, position.y / hinge.w) * smoothstep(1.24, 1.16, position.y / hinge.w) * smoothstep(.26, .20, abs(position.x)); } /* what the closed coat covers casts no shadow on it */' : '') + '{ float k = leaf(position); vec3 n0 = vec3(0.); if (k > 0. && flap > .001) swing(transformed, n0, k); }'); }; if (snug) m.customProgramCacheKey = () => 'snug'; return m;
 }
 
-function clothMaterial(META, uniforms) {
+function clothMaterial(META, uniforms, snug = false) {
   const D = META.mats.map((m, i) => `#define M_${m.toUpperCase()} ${i}`).join('\n');
   return new THREE.ShaderMaterial({
     lights: true, side: THREE.DoubleSide, uniforms,
@@ -52,15 +54,17 @@ function clothMaterial(META, uniforms) {
       #include <morphtarget_pars_vertex>
       #include <skinning_pars_vertex>
       #include <shadowmap_pars_vertex>
-      uniform vec4 caps[12]; uniform vec4 bend; uniform vec3 armE, kneeP; ${FLAP.replace('M_SCARF_', 'M_SCARF')} varying float vLeaf; varying vec3 vRest, vN, vW, vRN; varying float vTone, vAO, vZ, vNail, vCover; flat varying float vMat; varying vec2 vPart;
+      uniform vec4 caps[12]; uniform vec4 bend; uniform vec3 armE, kneeP; ${FLAP.replace('M_SCARF_', 'M_SCARF')} ${snug ? SNUG : ''} varying float vLeaf; varying vec3 vRest, vN, vW, vRN; varying float vTone, vAO, vZ, vNail, vCover; flat varying float vMat; varying vec2 vPart;
       void main(){
         #include <beginnormal_vertex>
+        ${snug ? 'objectNormal = normalize(mix(objectNormal, shutN.xyz, shut));' : ''}
         float kLeaf = leaf(position); vLeaf = kLeaf * step(.001, flap); vec3 pLeaf = position; if (vLeaf > 0.) swing(pLeaf, objectNormal, kLeaf);
         #include <skinbase_vertex>
         #include <skinnormal_vertex>
         #include <defaultnormal_vertex>
         #include <begin_vertex>
         #include <morphtarget_vertex>
+        ${snug ? 'transformed += shutP * shut;' : ''}
         if (vLeaf > 0.) transformed = pLeaf;
         // folds that appear when an elbow or a knee bends
         int mt = int(att.y + .5); vec3 rq = vec3(abs(position.x), position.yz);
@@ -71,9 +75,9 @@ function clothMaterial(META, uniforms) {
         if (ext.y > .004) for (int i = 0; i < 6; i++) { vec4 A = caps[i * 2], C = caps[i * 2 + 1]; vec3 d = C.xyz - A.xyz; float t = clamp(dot(wp.xyz - A.xyz, d) / dot(d, d), 0., 1.); vec3 o = wp.xyz - A.xyz - d * t; float l = length(o), r = mix(A.w, C.w, t) + (mt == M_COAT || mt == M_DRESS || mt == M_SKIRT ? 0. : .006); if (l < r + .03) { float k = l < r - .03 ? r - l : (r + .03 - l) * (r + .03 - l) / .12; wp.xyz += o / max(l, 1e-4) * k * ext.y; } }
         vec4 mvPosition = viewMatrix * wp; vec4 worldPosition = wp; gl_Position = projectionMatrix * mvPosition;
         #include <shadowmap_vertex>
-        vRest = position; vRN = normal.xyz; vN = (vec4(transformedNormal, 0.) * viewMatrix).xyz; vW = wp.xyz; vTone = att.x / 127.; vMat = att.y; vAO = mix(.42, 1., att.z / 255.); vNail = att.w / 255.; vZ = -mvPosition.z; vCover = ext.x; vPart = ext.zw;
+        vRest = position; vRN = normal.xyz; vN = (vec4(transformedNormal, 0.) * viewMatrix).xyz; vW = wp.xyz; vTone = att.x / 127.; vMat = att.y; vAO = mix(.42, 1., ${snug ? 'mix(att.z / 255., shutN.w, shut)' : 'att.z / 255.'}); vNail = att.w / 255.; vZ = -mvPosition.z; vCover = ext.x; vPart = ext.zw;
         // whatever lies under another layer is sunk in depth only, so it can never win over the cloth above it
-        bool outer = ext.z > .5 && mt != M_VEST && mt != M_DRESS && mt != M_SKIRT; float b = outer ? 0. : .024 * (mt == M_SKIN ? smoothstep(.35, .85, ext.x) : smoothstep(.12, .75, ext.x)) * (mt == M_VEST ? .4 : mt == M_COAT ? 0. : 1.); if (mt == M_SCARF) b = -.018; if (ext.w > .5 && position.x > 0. && mt != M_SKIN) b += .13 * smoothstep(.45, 1.2, flap); /* the sleeve that holds the coat open stays behind its lining */ if (b != 0.) { vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1. + b / max(vZ, .1)), 1.); gl_Position.z = q.z / q.w * gl_Position.w; }
+        bool outer = ext.z > .5 && mt != M_VEST && mt != M_DRESS && mt != M_SKIRT; float b = outer ? 0. : .024 * (mt == M_SKIN ? smoothstep(.35, .85, ext.x) : smoothstep(.12, .75, ext.x)) * (mt == M_VEST ? .4 : mt == M_COAT ? 0. : 1.); if (mt == M_SCARF) b = -.018; if (ext.w > .5 && position.x > 0. && mt != M_SKIN) b += .13 * smoothstep(.45, 1.2, flap); /* the sleeve that holds the coat open stays behind its lining */ ${snug ? 'if (!outer && mt != M_SCARF) b += .05 * shut * smoothstep(.60, .68, position.y / hinge.w) * smoothstep(1.24, 1.16, position.y / hinge.w) * smoothstep(.24, .18, abs(position.x));' : ''} if (b != 0.) { vec4 q = projectionMatrix * vec4(mvPosition.xyz * (1. + b / max(vZ, .1)), 1.); gl_Position.z = q.z / q.w * gl_Position.w; }
       }`,
     fragmentShader: /* glsl */`
       ${D}
