@@ -15,6 +15,10 @@ export const LOOKS = {
   severino: { face: [.35, .20, 0, 0.85], lip: [.56, .28, .24, .45], iris: [.32, .19, .11], skin: [.97, 0, 10, .1], hair: [.80, 0, 13, .2], brow: [.66, 0, 13, 0], coat: [.42, W.twill, 16, .1], satin: [.34, W.satin, 16, 1.], vest: [.62, W.pinstripe, 5, .1], trousers: [.52, W.pinstripe, 16, 0], tie: [.26, W.satin, 16, .8] },
   barros: { face: [.80, .75, 0, 0.4], lip: [.70, .36, .30, .40], iris: [.40, .24, .12], skin: [.97, 0, 9, .08], hair: [.42, 0, 12, .4], coat: [.80, W.twill, 15, 0], trim: [.74, W.twill, 15, 0], trousers: [.50, W.twill, 11, 0], tie: [.55, W.satin, 2, .5], felt: [.50, W.felt, 11, 0] },
   augusto: { face: [.95, .15, 0, 1.0], lip: [.74, .40, .38, .40], iris: [.38, .52, .66], hair: [.95, 0, 13, .2], brow: [.86, 0, 13, 0], whisker: [.95, 0, 13, .2], coat: [.56, W.velvet, 3, .4], satin: [.38, W.satin, 16, 1.], trousers: [.48, W.twill, 16, 0], tie: [.44, W.satin, 5, .6] },
+  // Sereno do Mato Dentro
+  leta: { face: [.45, 0, .06, .72], lip: [.70, .30, .28, .45], iris: [.38, .52, .66], hair: [.80, 0, 13, .3], brow: [.52, 0, 13, 0], skirt: [.44, W.twill, 16, 0], coat: [.52, W.tweed, 16, 0], trim: [.46, W.twill, 16, 0], vest: [.58, W.crepe, 3, .15], tie: [.36, W.satin, 16, .7], leather: [.30, 0, 11, .8], button: [.80, W.satin, 5, .8] },
+  fausto: { face: [.75, .45, 0, .40], lip: [.72, .36, .32, .40], iris: [.36, .26, .14], skin: [.97, 0, 8, .08], hair: [.62, 0, 13, .8], brow: [.40, 0, 13, 0], whisker: [.60, 0, 13, .3], coat: [.70, W.pinstripe, 15, .05], trim: [.64, W.twill, 15, 0], vest: [.66, W.crepe, 5, .2], trousers: [.66, W.pinstripe, 15, 0], tie: [.52, W.satin, 4, .7] },
+  tonico: { face: [.60, 0, 0, 0], lip: [.62, .30, .26, .45], iris: [.30, .18, .10], skin: [.97, 0, 10, .1], hair: [.30, 0, 12, .3], coat: [.62, W.felt, 3, 0], trim: [.70, W.satin, 5, .6], button: [.90, W.satin, 5, .9], trousers: [.46, W.twill, 16, 0], tie: [.30, W.satin, 16, .8] },
 };
 // what the other outfits of Iris are made of
 Object.assign(LOOKS, Object.fromEntries(Object.entries({

@@ -48,10 +48,10 @@ export function createInk(renderer) {
   const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
   const target = new THREE.WebGLRenderTarget(4, 4, { count: 2, type: THREE.HalfFloatType, ...near, depthBuffer: true }), drawn = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...PAINT, tTone: { value: target.textures[0] }, tGeo: { value: target.textures[1] }, px: { value: new THREE.Vector2() }, line: { value: 1 }, fade: { value: 0 }, hole: { value: 1 }, vign: { value: 1 }, sepia: { value: 0 }, plain: { value: 0 }, rainy: { value: 0 }, studio: { value: 0 }, time: { value: 0 }, flash: { value: 0 } },
+    uniforms: { ...PAINT, tTone: { value: target.textures[0] }, tGeo: { value: target.textures[1] }, px: { value: new THREE.Vector2() }, line: { value: 1 }, fade: { value: 0 }, hole: { value: 1 }, vign: { value: 1 }, sepia: { value: 0 }, plain: { value: 0 }, rainy: { value: 0 }, fog: { value: 0 }, studio: { value: 0 }, time: { value: 0 }, flash: { value: 0 } },
     vertexShader: VERT,
     fragmentShader: /* glsl */`
-      varying vec2 vUv; uniform sampler2D tTone, tGeo, tRamp; uniform vec2 px; uniform float line, plain, fade, hole, vign, sepia, rainy, studio, time, flash;
+      varying vec2 vUv; uniform sampler2D tTone, tGeo, tRamp; uniform vec2 px; uniform float line, plain, fade, hole, vign, sepia, rainy, fog, studio, time, flash;
       vec3 rampAt(float r, float t) { return texture2D(tRamp, vec2((.5 + clamp(t, 0., 1.) * ${SW - 1}.) / ${SW}., (r + .5) / ${RAMPS.length}.)).rgb; }
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + 1.), f.x), f.y); }
@@ -79,6 +79,9 @@ export function createInk(renderer) {
         else if (!isSky) { float t = luma(col), lit = smoothstep(.10, .24, t); col = mix(col, mix(col * 1.25 + vec3(.030, .032, .062), col * .22, lit), edge * (.85 - .25 * step(12., g.z))); }
         if (rainy > .5 && studio < .5 && !isChar) { float deep = isSky ? 1. : smoothstep(6., 15., g.z); // up close the rain is really there (yard.js); this is the grey of the distance
            float v = 0.; for (int i = 0; i < 3; i++) { float k = 26. + float(i) * 22.; vec2 r = vec2(vUv.x * asp + vUv.y * .06, vUv.y) * vec2(k, k * .13); float cx = floor(r.x); r.y += time * (5. - float(i)) + h21(vec2(cx, float(i))) * 17.; v += step(.80, h21(vec2(cx, floor(r.y)))) * smoothstep(.07, .02, abs(fract(r.x) - .5)) * smoothstep(0., .5, fract(r.y)) * step(fract(r.y), .8) * (.30 - float(i) * .07); } col = mix(col, vec3(.17, .20, .36), deep * .16) + vec3(.62, .70, .95) * v * deep * .62; }
+        if (fog > .01 && studio < .5) { // mountain fog: it lies low, drifts, and takes the far houses first
+           float d = isSky ? 40. : g.z, low = smoothstep(1.05, .10, vUv.y), dr = vn(vec2(vUv.x * asp * 2.2 + time * .030, vUv.y * 5. - time * .012)) * .6 + vn(vec2(vUv.x * asp * 5. - time * .045, vUv.y * 9.)) * .4;
+           float k = fog * clamp(smoothstep(4., 24., d) * (.62 + .60 * dr) * (.55 + .55 * low), 0., .86); vec3 mist = mix(rampAt(0., .40), rampAt(7., .52), .45) * (.80 + .35 * dr); float glowy = smoothstep(.42, .85, luma(col)); col = mix(col, mist, k * (1. - .72 * glowy)); }
         vec2 q = vUv - .5; float vg = vign * smoothstep(.30, .85, length(q * vec2(.9, 1.))); col = mix(col, col * vec3(.40, .36, .52), vg * .85);
         if (sepia > .5) col = rampAt(6., luma(col)); if (plain > .5) col = vec3(luma(col));
         // between rooms the picture closes to a keyhole, and opens from one

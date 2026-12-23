@@ -1,4 +1,6 @@
 // The stage: renderer, rooms, people, player movement, moving parts, storm and camera.
+import { OUTDOORS, open, stormy } from './places.js';
+const CLEAR = new Set(['praca', 'recepcao']), THUNDER = n => !CLEAR.has(n); // the storm belongs to the first case
 import * as THREE from 'three';
 import { createInk } from './ink.js';
 import { loadRoom } from './room.js';
@@ -75,8 +77,8 @@ export function createWorld(canvas, calm) {
     for (const id of Object.keys(PARTS)) if (done[id]) W.act(id, true); for (const q of [me, ...people.map(p => p.actor)]) q.fig.floor = R.ground;
     for (const p of people) { p.actor.gone = undefined; p.actor.setPose(p.pose); p.actor.place(p.at[0], 0, p.at[2], p.yaw * D2R); p.actor.speed = 0; p.actor.root.visible = true; p.actor.light(R.META.lights, 0); p.actor.mo.express(p.expr || (p.pose === 'sleep' ? 'sleep' : 'neutral')); }
     const d = R.META.doors.find(d => d.to === from); let x = 0, z = 0, yaw = Math.PI; if (at) [x, z, yaw] = at; else if (d) { yaw = d.yaw * D2R; x = d.at[0] + Math.sin(yaw) * 1.55; z = d.at[2] + Math.cos(yaw) * 1.55; } if (R.nav) { R.nav.bodies = people.map(p => { const y = p.yaw * D2R, o = p.pose === 'sleep' ? .50 : 0; return [p.at[0] + Math.sin(y) * o, p.at[2] + Math.cos(y) * o, PERSON]; }); if (R.nav.room(x, z) < BODY) { const f = nearestFree(R.nav, x, z); if (f) [x, z] = R.nav.xz(...f); } } shared.brush.value.set(x, z, 0, 0); touch = null; stuck = 0;
-    me.setPose('stand'); me.speed = 0; me.place(x, 0, z, yaw); me.light(R.META.lights, 0); me.root.visible = true; cam.s.yaw = yaw + Math.PI + .28; cam.s.pitch = .20; cam.s.want = cam.s.dist = vw < vh ? 3.0 : 2.8; ink.mat.uniforms.rainy.value = name === 'fachada' ? 1 : 0; if (me.fig.own.shut) me.fig.own.shut.value = name === 'fachada' ? 1 : 0; shared.wind.value.set(...(name === 'fachada' ? [2.6, 0, .9, 1.1] : name === 'jardim' ? [.55, 0, .3, .32] : [.22, 0, .12, .16])); W.mode = 'walk'; cam.walk();
-    for (let i = 0; i < 3; i++) for (const a of [me, ...people.map(p => p.actor)]) a.update(1 / 60, null); cam.update(1, me.root.position, R.META.size, vw, vh, name !== 'fachada', R.META.solids); cam.snap();
+    me.setPose('stand'); me.speed = 0; me.place(x, 0, z, yaw); me.light(R.META.lights, 0); me.root.visible = true; cam.s.yaw = yaw + Math.PI + .28; cam.s.pitch = .20; cam.s.want = cam.s.dist = vw < vh ? 3.0 : 2.8; const sky = OUTDOORS[name]; ink.mat.uniforms.rainy.value = sky?.rain || 0; ink.mat.uniforms.fog.value = sky?.fog || 0; if (me.fig.own.shut) me.fig.own.shut.value = sky?.coat || 0; shared.wind.value.set(...(sky ? sky.wind : name === 'jardim' ? [.55, 0, .3, .32] : [.22, 0, .12, .16])); W.mode = 'walk'; cam.walk();
+    for (let i = 0; i < 3; i++) for (const a of [me, ...people.map(p => p.actor)]) a.update(1 / 60, null); cam.update(1, me.root.position, R.META.size, vw, vh, !open(name), R.META.solids); cam.snap();
   };
 
   // ---------- movement ----------
@@ -124,22 +126,22 @@ export function createWorld(canvas, calm) {
   }
 
   // ---------- storm ----------
-  let bolt = 9, fl = 0; function storm(dt) { bolt -= dt; if (bolt < 0) { bolt = 14 + Math.random() * 18; fl = 1; setTimeout(() => W.onThunder?.(), 500 + Math.random() * 900); } fl = Math.max(0, fl - dt * 1.5); shared.flash.value = calm ? 0 : fl * fl * .8; ink.mat.uniforms.time.value = calm ? 1 : shared.time.value; ink.mat.uniforms.flash.value = shared.flash.value; }
+  let bolt = 9, fl = 0; function storm(dt) { if (!THUNDER(W.room.name)) { shared.flash.value = ink.mat.uniforms.flash.value = 0; ink.mat.uniforms.time.value = calm ? 1 : shared.time.value; return; } bolt -= dt; if (bolt < 0) { bolt = 14 + Math.random() * 18; fl = 1; setTimeout(() => W.onThunder?.(), 500 + Math.random() * 900); } fl = Math.max(0, fl - dt * 1.5); shared.flash.value = calm ? 0 : fl * fl * .8; ink.mat.uniforms.time.value = calm ? 1 : shared.time.value; ink.mat.uniforms.flash.value = shared.flash.value; }
   W.time = () => shared.time.value;
   W.flash = v => { fl = v; bolt = 60; };
 
   // ---------- one tick ----------
   const camD = new V3(), mirrorEye = new V3();
   W.tick = dt => {
-    if (!W.room) return; const t = shared.time.value += dt; storm(dt); const a = W.player, L = W.room.META.lights, inside = W.room.name !== 'fachada';
+    if (!W.room) return; const t = shared.time.value += dt; storm(dt); const a = W.player, L = W.room.META.lights, inside = !open(W.room.name), wet = stormy(W.room.name);
     if (inside || W.mode === 'walk') move(dt);
-    if (a.fig.own.shut) { const s = a.fig.own.shut, v = !inside && W.mode !== 'coat' && a.fig.own.flap.value < .02 ? 1 : 0; s.value += (v - s.value) * (1 - Math.exp(-dt * (v ? 5 : 11))); if (Math.abs(v - s.value) < .004) s.value = v; } // out in the storm her coat is buttoned
+    if (a.fig.own.shut) { const s = a.fig.own.shut, v = wet && W.mode !== 'coat' && a.fig.own.flap.value < .02 ? 1 : 0; s.value += (v - s.value) * (1 - Math.exp(-dt * (v ? 5 : 11))); if (Math.abs(v - s.value) < .004) s.value = v; } // out in the storm her coat is buttoned
     for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt; const u = clamp(w.t / w.d, 0, 1); w.o[w.k][w.x] = w.a + (w.b - w.a) * u * u * (3 - 2 * u); if (u >= 1) tweens.splice(i, 1); }
     folk(dt); const pw = shared.power; pw.value += ((W.dark ? 0 : 1) - pw.value) * (1 - Math.exp(-dt * (W.dark ? 14 : 3))); // the lamp she carries when the lights are out
     const B = shared.beamP.value, lit = W.dark && inside; B.w += ((lit ? W.mode === 'coat' ? .7 : 1 : 0) - B.w) * (1 - Math.exp(-dt * 8)); if (lit) { const D = shared.beamD.value; if (W.mode === 'walk') { const y = a.heading + Math.sin(t * 1.7) * .02; D.set(Math.sin(y), -.17 + Math.sin(t * 2.3) * .012, Math.cos(y)).normalize(); B.set(a.root.position.x + Math.sin(y) * .34 - Math.cos(y) * .15, 1.12, a.root.position.z + Math.cos(y) * .34 + Math.sin(y) * .15, B.w); } else { camera.getWorldDirection(D); B.set(camera.position.x, camera.position.y, camera.position.z, B.w); } }
     const tv = shared.torch.value; tv.w += ((W.mode === 'close' && W.torch ? .42 : 0) - tv.w) * (1 - Math.exp(-dt * 5)); if (W.torch) tv.set(W.torch[0], W.torch[1], W.torch[2], tv.w);
     // doors stand ajar and swing wide when someone comes close
-    for (const D of W.room.META.doors) for (const [n, deg] of D.leaves || []) { const o = W.room.nodes[n]; if (!o) continue; const near = Math.hypot(a.root.position.x - D.at[0], a.root.position.z - D.at[2]) < 1.75 && inside ? 1 : 0; const k = o.userData.open ??= near; o.userData.open += (near - k) * (1 - Math.exp(-dt * 4.5)); o.rotation.y = o.userData.open * deg * D2R; }
+    for (const D of W.room.META.doors) for (const [n, deg] of D.leaves || []) { const o = W.room.nodes[n]; if (!o) continue; const near = Math.hypot(a.root.position.x - D.at[0], a.root.position.z - D.at[2]) < 1.75 && !wet ? 1 : 0; const k = o.userData.open ??= near; o.userData.open += (near - k) * (1 - Math.exp(-dt * 4.5)); o.rotation.y = o.userData.open * deg * D2R; }
     const tail = W.room.nodes.rabo; if (tail) tail.rotation.y = Math.sin(t * 1.3) * .16 + Math.sin(t * .4) * .1;
     if (a.root.visible || W.mode === 'walk') { a.light(L, dt); a.update(dt, W.glance || (W.mode === 'talk' && W.film?.on ? W.partner.head(tmp2.set(0, 0, 0)).clone() : null) || (W.mode === 'walk' && a.speed < .1 ? W.reflect.facing(a.root.position, a.heading, a.head(tmp2.set(0, 0, 0)), mirrorEye) : null)); } // she cannot pass a mirror without a look
     const pair = W.mode === 'talk' && W.film?.on; W.film?.update(dt); const eye = W.mode === 'talk' && !pair ? camera.position : a.head(tmp2.set(0, 0, 0)); for (const p of W.people) { const near = Math.hypot(p.at[0] - a.root.position.x, p.at[2] - a.root.position.z) < 3.2; p.actor.update(dt, p.gaze ? p.gaze.head(new V3()) : W.staged || p.pose === 'sleep' || p.walk ? null : W.mode === 'talk' && p.actor === W.partner ? eye.clone() : near ? eye.clone() : null); }

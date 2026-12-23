@@ -1,0 +1,3 @@
+// What the weather is like in each place out of doors. Everything not listed here has a roof.
+export const OUTDOORS = { fachada: { rain: 1, fog: 0, wind: [2.6, 0, .9, 1.1], coat: 1 }, praca: { rain: 0, fog: 1, wind: [.5, 0, .3, .32], coat: 0 } };
+export const open = name => !!OUTDOORS[name], stormy = name => !!OUTDOORS[name]?.rain;

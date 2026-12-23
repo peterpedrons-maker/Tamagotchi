@@ -73,3 +73,20 @@ def barros(T):
 def augusto(T):
     T.skin(); T.shirt(); T.bowtie(); T.trousers(long=True); T.coat(hem=.70, gap=(.085, .050, .020, .018, .048, .055), mat='coat', trim='satin', ease=.020, chains=False, lapel=(.010, .050, .070, .074, .074, .056), buttons=((.96, .10),), pockets=False, belt=False, flare=.02, slim=.92, collar=.46)
     T.shoes(); T.face(2.0, False, .001, 1.35); T.whiskers('walrus'); T.hair('sides'); T.spectacles(.021)
+
+# ---- chapter 2, Sereno do Mato Dentro ----
+@person('leta', spec=dict(lowres=True, legmat='skin', **shape('female', dict(caucasian=.9, asian=.1), .72, weight=dict(averageweight=.55, minweight=.45), extra=[('head/head-rectangular', .3), ('nose/nose-hump-incr', .45), ('nose/nose-volume-incr', .12), ('chin/chin-height-incr', .2), ('neck/neck-scale-vert-incr', .2), ('breast/female-old-averagemuscle-averageweight-mincup-averagefirmness', .8), ('breast/female-young-averagemuscle-averageweight-mincup-averagefirmness', .2)], lr=[('cheek/@-cheek-bones-incr', .6), ('eyes/@-eye-scale-incr', .75), ('eyes/@-eye-bag-incr', .25)])))
+def leta(T):  # a high collar, a man's waistcoat and a long skirt: she dresses to work, not to be looked at
+    T.skin(legs=.12, neck=T.J('neck01')[1] - .02); T.sweater('shirt', True, -.004, .009, 24, False, T.J('neck01')[1] + .045); T.skirt(T.Y(.13), T.Y(1.005), 'skirt', .13, 1.9, .010, .006); T.sash(T.Y(1.0), 'leather', .014)
+    T.coat(hem=.88, gap=(.020, .004, .003, .003, .004, .040), mat='vest', trim='vest', name='vest', ease=.018, chains=False, lapel=None, buttons=((1.10, .06), (1.05, .06), (1.0, .06), (.95, .06), (.91, .06)), pockets=False, belt=False, collar=False, sleeves=False, both=False, slim=.90)
+    T.coat(hem=.72, gap=(.150, .130, .105, .098, .094, .066), mat='coat', trim='trim', ease=.026, chains=False, lapel=(.004, .026, .052, .058, .052, .040), buttons=((.98, .16),), pockets=.86, belt=False, flare=.02, slim=.92, collar=.42)
+    T.shirt_collar(); T.bowtie(mat='tie'); T.shoes('pump'); T.face(.95); T.hair('bun')
+
+@person('fausto', spec=dict(lowres=True, **shape('male', dict(caucasian=.65, african=.2, asian=.15), .42, weight=dict(averageweight=.75, maxweight=.25), extra=[('head/head-oval', .35), ('nose/nose-scale-vert-incr', .2), ('chin/chin-cleft-incr', .3), ('mouth/mouth-angles-up', .45), ('maxheight', .10)], lr=[('cheek/@-cheek-volume-incr', .35), ('eyes/@-eye-scale-incr', .95)])))
+def fausto(T):  # three pieces, not a crease out of place
+    T.skin(); T.shirt(); T.necktie(); T.trousers(long=True, belt=False); T.coat(hem=.83, gap=(.045, .012, .005, .005, .035, .050), mat='vest', trim='vest', name='vest', ease=.013, chains=False, lapel=None, buttons=((1.10, .06), (1.05, .06), (1.0, .06), (.95, .06)), pockets=False, belt=False, collar=False, sleeves=False, both=False, slim=.88)
+    T.coat(hem=.70, gap=(.120, .100, .080, .074, .072, .058), mat='coat', trim='trim', ease=.024, chains=False, lapel=(.004, .028, .062, .072, .064, .044), buttons=((.98, .14),), pockets=.86, belt=False, flare=.02, slim=.90, collar=.46); T.shoes(); T.face(1.35, False, .001, 1.05); T.whiskers('thin'); T.hair('slick'); T.spectacles(.0205)
+
+@person('tonico', spec=dict(lowres=True, **shape('male', dict(african=.7, caucasian=.3), 0., muscle='averagemuscle', weight=dict(averageweight=.3, minweight=.7), extra=[('head/head-oval', .3), ('nose/nose-volume-incr', .15), ('mouth/mouth-angles-up', .4), ('maxheight', .15)], lr=[('eyes/@-eye-scale-incr', 1.), ('ears/@-ear-scale-incr', .7)])))
+def tonico(T):  # the hotel's only uniform, made for the porter before him
+    T.skin(); T.shirt(); T.bowtie(); T.trousers(long=True); T.closed = True; T.coat(hem=.80, gap=(.004, .004, .004, .004, .012, .030), mat='coat', trim='trim', ease=.022, chains=False, lapel=None, buttons=((1.13, .16), (1.06, .15), (.99, .14), (.92, .13)), pockets=False, belt=False, both=True, flare=.012, slim=.92, collar=False); T.closed = False; T.shoes(); T.face(1.2, False, .002, 1.0); T.hair('crop')
