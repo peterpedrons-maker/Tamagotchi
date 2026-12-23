@@ -1,0 +1,26 @@
+// Lanterna de mão da Helena: modelo cromado, braço erguido por cinemática inversa, dedos fechados em volta do cabo.
+import {THREE,ps1,clamp,lerp} from './gfx.js';
+const V=()=>new THREE.Vector3(),A=V(),B=V(),C=V(),T=V(),E=V(),F0=V(),S0=V(),F=V(),R=V(),P=V(),X=V(),Y=V(),q0=new THREE.Quaternion(),q1=new THREE.Quaternion(),pw=new THREE.Quaternion(),M0=new THREE.Matrix4(),M1=new THREE.Matrix4();
+/* gira o osso no espaço do mundo */
+const gira=(b,q)=>{b.parent.getWorldQuaternion(pw);b.getWorldQuaternion(q1);b.quaternion.copy(pw.invert().multiply(q.multiply(q1)));b.updateMatrixWorld(true)};
+const mira=(b,de,para)=>gira(b,q0.setFromUnitVectors(de.normalize(),para.normalize()));
+const modelo=()=>{const g=new THREE.Group(),ph=(c,s=60,e=.9)=>new THREE.MeshPhongMaterial({color:c,shininess:s,specular:new THREE.Color(e,e,e*.95)}),cr=ph('#8d9194'),pr=ph('#1b1c1e',30,.4),la=ph('#a98d45');
+ g.scale.setScalar(1.18);const c=(r0,r1,h,z,m,n=16)=>{const q=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,h,n),m);q.rotation.x=Math.PI/2;q.position.z=z;g.add(q);return q};
+ c(.019,.019,.15,-.02,cr);c(.0205,.0205,.075,-.035,pr);for(let k=0;k<4;k++)c(.0215,.0215,.005,-.065+k*.02,pr);c(.021,.021,.014,-.1,la);c(.02,.036,.04,.075,cr);c(.037,.037,.02,.105,cr);c(.0385,.0385,.005,.113,la);const b=new THREE.Mesh(new THREE.BoxGeometry(.01,.008,.026),la);b.position.set(0,.021,.022);g.add(b);
+ const len=c(.031,.031,.002,.1155,new THREE.MeshBasicMaterial({color:'#fff3d0'}));
+ /* facho: poeira iluminada, some de lado e longe */const L=1.9,G=new THREE.CylinderGeometry(.62,.03,L,24,1,true);G.rotateX(Math.PI/2);const cone=new THREE.Mesh(G,new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{k:{value:1}},vertexShader:'varying float z;varying vec3 n,v;void main(){z=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);v=-p.xyz;n=normalMatrix*normal;gl_Position=projectionMatrix*p;}',fragmentShader:'uniform float k;varying float z;varying vec3 n,v;void main(){float f=abs(dot(normalize(n),normalize(v)));gl_FragColor=vec4(vec3(1.,.86,.62)*k*.085*f*f*pow(1.-z,1.6),1.);}'}));cone.position.z=.12+L/2;cone.renderOrder=6;g.add(cone);
+ g.traverse(o=>{o.frustumCulled=false});return{g,len,cone}};
+export function comLanterna(a){const Bn=a.bones,m=modelo();a.g.add(m.g);const L=a.lamp={on:true,k:1,x:0,tip:V(),m,lift:0};const dedos=['Index','Middle','Ring','Pinky'].map(n=>[2,3,4].map(i=>Bn[n+i+'R'])),pol=[2,3].map(i=>Bn['Thumb'+i+'R']),toc=[Bn.UpperArmR,Bn.LowerArmR,Bn.WristR,...dedos.flat(),...pol].filter(Boolean);let sv=null;
+ a.pre=()=>{if(sv)for(const[b,q]of sv)b.quaternion.copy(q)};
+ a.post=(dt=.016)=>{sv=toc.map(b=>[b,b.quaternion.clone()]);L.k=lerp(L.k,L.on?1:0,1-Math.exp(-dt*9));const k=L.k;a.g.updateMatrixWorld(true);const g=a.g,yaw=g.getWorldQuaternion(new THREE.Quaternion());
+  if(k>.01){/* alvo da mão, no espaço dela: ao lado do quadril, um pouco à frente */Bn.WristR.getWorldPosition(C);g.worldToLocal(C);const run=a.cur===a.a.Run?1:0;T.set(-.245,.985+L.lift,.3-run*.05);C.lerp(T,k*(run?.7:.86));g.localToWorld(T.copy(C));Bn.UpperArmR.getWorldPosition(A);Bn.LowerArmR.getWorldPosition(B);Bn.WristR.getWorldPosition(C);
+   const l1=A.distanceTo(B),l2=B.distanceTo(C);X.subVectors(T,A);let d=clamp(X.length(),.05,(l1+l2)*.995);X.normalize();T.copy(A).addScaledVector(X,d);const c=clamp((l1*l1+d*d-l2*l2)/(2*l1*d),-1,1);/* cotovelo para trás e para fora */Y.set(-.45,-.35,-1).applyQuaternion(yaw);Y.addScaledVector(X,-Y.dot(X)).normalize();E.copy(A).addScaledVector(X,l1*c).addScaledVector(Y,l1*Math.sqrt(1-c*c));
+   mira(Bn.UpperArmR,B.sub(A),E.clone().sub(A));Bn.LowerArmR.getWorldPosition(B);Bn.WristR.getWorldPosition(C);mira(Bn.LowerArmR,C.sub(B),T.clone().sub(B))}
+  /* mão: polegar para a frente, dedos para baixo */Bn.WristR.getWorldPosition(C);Bn.LowerArmR.getWorldPosition(B);Bn.Middle2R.getWorldPosition(F0);F0.sub(C).normalize();Bn.Index2R.getWorldPosition(S0);Bn.Pinky2R.getWorldPosition(X);S0.sub(X);S0.addScaledVector(F0,-S0.dot(F0)).normalize();
+  R.set(.03,-.07,1).applyQuaternion(yaw).normalize();R.lerpVectors(S0,R,k).normalize();F.subVectors(C,B).normalize().multiplyScalar(.55);F.y-=.6;F.lerpVectors(F0,F.normalize(),k);F.addScaledVector(R,-F.dot(R)).normalize();
+  M0.makeBasis(F0,S0,X.crossVectors(F0,S0));M1.makeBasis(F,R,X.crossVectors(F,R));gira(Bn.WristR,q0.setFromRotationMatrix(M1.multiply(M0.transpose())));
+  P.crossVectors(R,F);const ax=X.crossVectors(F,P).normalize().clone();for(const f of dedos)f.forEach((b,i)=>b&&gira(b,q0.setFromAxisAngle(ax,[1.15,1.35,1][i])));
+  /* polegar deitado sobre o cabo */const t1=pol[0],t2=pol[1];if(t1&&t2){t1.getWorldPosition(A);t2.getWorldPosition(B);mira(t1,B.sub(A),Y.copy(P).multiplyScalar(.75).addScaledVector(R,.6).addScaledVector(F,.25))}
+  Bn.WristR.getWorldPosition(C);C.addScaledVector(F,.112).addScaledVector(P,.036);m.g.position.copy(g.worldToLocal(X.copy(C)));Y.copy(P).negate();M1.makeBasis(new THREE.Vector3().crossVectors(Y,R),Y,R);m.g.quaternion.setFromRotationMatrix(M1).premultiply(yaw.invert());
+  L.tip.copy(C).addScaledVector(R,.148);const lit=L.on?(L.x??1):0;m.len.material.color.setRGB(lerp(.12,1,lit),lerp(.12,.93,lit),lerp(.12,.74,lit));m.cone.visible=lit>.05&&k>.5;m.cone.material.uniforms.k.value=lit*(L.wall??1)};
+ return a}

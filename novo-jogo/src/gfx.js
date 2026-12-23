@@ -20,6 +20,21 @@ export function ps1(m,o={}){m.onBeforeCompile=s=>{s.uniforms.uSnap=U.snap;if(o.b
    {vec3 q=vBP*vec3(24.,7.,24.);float a0=n3(q),a1=n3(vBP*70.);normal=normalize(normal+vec3(n3(q+vec3(.4,0.,0.))-a0,n3(q+vec3(0.,.4,0.))-a0,n3(q+vec3(0.,0.,.4))-a0)*1.7);diffuseColor.rgb*=.86+.28*a1;diffuseColor.rgb*=mix(.62,1.,smoothstep(.0,.45,a0));}`)};
  m.customProgramCacheKey=()=>'ps1'+(o.blood?'b':'');return m}
 
+/* superfície do cenário: relevo e brilho da textura, quina chanfrada e gasta, sujeira em volta do rodapé.
+   ab = posição na face em metros + tamanho da face (zero quando não é caixa) */
+let NZ;const nz=()=>NZ??=(()=>{const n=128,d=new Uint8Array(n*n*4),o=[];for(let c=4;c<=64;c*=2)o.push([c,Float32Array.from({length:c*c},Math.random)]);for(let y=0;y<n;y++)for(let x=0;x<n;x++){let v=0,a=.5;for(const[c,g]of o){const u=x/n*c,w=y/n*c,i=u|0,j=w|0,s=t=>t*t*(3-2*t),f=s(u-i),q=s(w-j),G=(p,r)=>g[(r%c)*c+p%c];v+=a*((G(i,j)*(1-f)+G(i+1,j)*f)*(1-q)+(G(i,j+1)*(1-f)+G(i+1,j+1)*f)*q);a*=.55}const k=(y*n+x)*4;d[k]=d[k+1]=d[k+2]=Math.min(255,v*235);d[k+3]=255}const t=new THREE.DataTexture(d,n,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t})();
+export function surf(map,nrm,o={}){const m=new THREE.MeshPhongMaterial({map,normalMap:nrm,vertexColors:true,shininess:o.sh||30,specular:new THREE.Color(o.sp??.35,o.sp??.35,(o.sp??.35)*.95)});m.normalScale.setScalar(o.ns??1);
+ m.onBeforeCompile=s=>{s.uniforms.uSnap=U.snap;s.uniforms.uNz={value:nz()};
+  s.vertexShader='uniform vec2 uSnap;attribute vec4 ab;varying vec4 vAb;varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>','vAb=ab;vW=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>\nif(gl_Position.w>0.){vec2 q=gl_Position.xy/gl_Position.w;gl_Position.xy=floor(q*uSnap+.5)/uSnap*gl_Position.w;}');
+  s.fragmentShader='uniform sampler2D uNz;varying vec4 vAb;varying vec3 vW;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+   vec3 nm=texture2D(normalMap,vNormalMapUv).xyz;float glo=nm.z;vec3 mN=vec3((nm.xy*2.-1.)*normalScale,0.);mN.z=sqrt(max(.12,1.-dot(mN.xy,mN.xy)));
+   float g1=texture2D(uNz,vec2(vW.x+vW.z,vW.y*.8)*.21+vW.xz*.07).r,g2=texture2D(uNz,vec2(vW.x-vW.z,vW.y)*.9).r;
+   if(vAb.z>0.){vec2 bw=max(min(vec2(.02),vAb.zw*.3),fwidth(vAb.xy)*1.1);vec2 a=smoothstep(bw,vec2(0.),vAb.xy),b=smoothstep(bw,vec2(0.),vAb.zw-vAb.xy);mN.xy+=(b-a)*.85;float e=max(max(a.x,b.x),max(a.y,b.y));diffuseColor.rgb*=1.+e*(g2*1.35-.12)*min(1.,min(vAb.z,vAb.w)*14.);}
+   normal=normalize(tbn*normalize(mN));
+   float suj=smoothstep(.52,.85,g1*.62+g2*.3+.26*smoothstep(.55,0.,vW.y));diffuseColor.rgb*=mix(1.08,.5,suj)*mix(vec3(1.),vec3(1.03,.97,.86),g1);
+   specularStrength=glo*glo*(1.-.75*suj);`)};
+ m.customProgramCacheKey=()=>'surf';return m}
+
 export function canvasTex(w,h,fn,o={}){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=o.mip?THREE.NearestMipmapLinearFilter:THREE.LinearFilter;t.generateMipmaps=!!o.mip;if(o.rep){t.wrapS=t.wrapT=THREE.RepeatWrapping}return t}
 
 /* ---------- tela ---------- */
@@ -40,10 +55,10 @@ export class Screen{
     float vg=dot(c,c);col*=1.-vg*(.75+p*1.5);
     col=mix(col,vec3(l*.9+.12,.0,.01),clamp(red,0.,1.)*.8);
     float edge=smoothstep(.22,.75,length(c*vec2(1.1,1.))*1.35);col=mix(col,vec3(.3,0.,.01)*(l+.5),edge*hurt*.75);
-    vec2 px=floor(v*res);col+=(h(px+fract(time)*91.)-.5)*(.045+p*.08)*grain;
-    col+=(bayer(px)-.5)/26.;col=floor(col*31.+.5)/31.;col+=flash;col*=1.-fade;gl_FragColor=vec4(col,1.);}`});
-  this.ps=new THREE.Scene();const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.pm);q.frustumCulled=false;this.ps.add(q);this.pc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.h=300;this.size()}
- size(){const W=innerWidth,H=innerHeight,h=Math.min(this.h,H),w=Math.round(h*W/H);this.w=w;this.hh=h;this.r.setSize(W,H,false);this.rt.setSize(w,h);this.u.res.value.set(w,h);U.snap.value.set(w/2.6,h/2.6);this.aspect=W/H}
+    vec2 px=floor(v*res);col+=(h(px+fract(time)*91.)-.5)*(.036+p*.08)*grain;
+    col+=(bayer(px)-.5)/52.;col=floor(col*63.+.5)/63.;col+=flash;col*=1.-fade;gl_FragColor=vec4(col,1.);}`});
+  this.ps=new THREE.Scene();const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.pm);q.frustumCulled=false;this.ps.add(q);this.pc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.h=430;this.size()}
+ size(){const W=innerWidth,H=innerHeight,h=Math.min(this.h,H),w=Math.round(h*W/H);this.w=w;this.hh=h;this.r.setSize(W,H,false);this.rt.setSize(w,h);this.u.res.value.set(w,h);U.snap.value.set(w/1.25,h/1.25);this.aspect=W/H}
  render(scene,cam){cam.aspect=this.aspect;cam.updateProjectionMatrix();this.r.setRenderTarget(this.rt);this.r.render(scene,cam);this.r.setRenderTarget(null);this.r.render(this.ps,this.pc)}}
 
 /* ---------- sangue: um atlas 4x4 com respingos, poças, arrastos, mãos e escorridos ---------- */
