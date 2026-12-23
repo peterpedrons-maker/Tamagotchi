@@ -16,7 +16,7 @@ def finish(r):
     for i in range(lo, hi): run = 0 if q[i] else run + 1; run > 34 or keep.append(a[i * h:(i + 1) * h])  # no pause longer than 0.68 s
     f = f'{ROOT}/tmp_{os.getpid()}.wav'; sf.write(f, np.concatenate(keep), sr)
     b = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-af', f'highpass=f=65,acompressor=threshold=-18dB:ratio=1.8:attack=12:release=180,aresample={OUT}', '-f', 'f32le', '-ac', '1', '-'], check=True, capture_output=True).stdout, 'f4').astype('f8'); os.remove(f)
-    w = int(.4 * OUT); e = np.sqrt(np.convolve(b ** 2, np.ones(w) / w, 'same')); b = b * .135 / np.percentile(e[e > e.max() * .1], 70); b = np.where(np.abs(b) < .7, b, np.sign(b) * (.7 + .28 * np.tanh((np.abs(b) - .7) / .28))); b[:320] *= np.linspace(0, 1, 320); b[-1600:] *= np.linspace(1, 0, 1600); return b
+    w = int(.4 * OUT); c = np.r_[0, np.cumsum(np.pad(b ** 2, (w // 2, w // 2)))]; e = np.sqrt(np.maximum(0, c[w:] - c[:-w])[:len(b)] / w); b = b * .135 / np.percentile(e[e > e.max() * .1], 70); b = np.where(np.abs(b) < .7, b, np.sign(b) * (.7 + .28 * np.tanh((np.abs(b) - .7) / .28))); b[:320] *= np.linspace(0, 1, 320); b[-1600:] *= np.linspace(1, 0, 1600); return b
 def main():
     if WEAK:
         w = [r for r in best.values() if score(r) < 3.95]; json.dump(w, open(weakf, 'w'), ensure_ascii=False); print(len(w), 'of', len(best), 'to read again'); [print(round(score(r), 2), r['who'], r['mos'], r['heard'], r['cps'], r['plain'][:60], '|', r['txt'][:60]) for r in sorted(w, key=score)[:25]]; return
