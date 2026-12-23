@@ -7,7 +7,7 @@ const RECORDS = { titulo: ['malandros', 'cafe'], casa: ['azedo', 'saul', 'maland
 const LOOP = { chuva: 9.6, calha: 18, fogo: 12, fonte: 7.2, ronrom: 4.4 };
 // each place: its music, how loud and how open the rain is, and what else can be heard
 const PLACE = {
-  fachada: { tune: 'titulo', rain: .40, open: 12000, calha: .70, floor: 'pedra' }, hall: { tune: 'casa', rain: .22, open: 1500 }, salao: { tune: 'casa', rain: .19, open: 1300 }, cozinha: { tune: 'casa', rain: .20, open: 1700, calha: .12, floor: 'pedra', fogo: .35 },
+  fachada: { tune: 'titulo', rain: .40, open: 12000, calha: .70, floor: 'pedra' }, hall: { tune: 'casa', rain: .22, open: 1500 }, salao: { tune: 'casa', rain: .19, open: 1300 }, jantar: { tune: 'casa', rain: .24, open: 1700 }, lavabo: { tune: 'casa', rain: .10, open: 900, floor: 'pedra' }, corredor: { tune: 'misterio', rain: .30, open: 2400 }, banheiro: { tune: 'misterio', rain: .30, open: 2600, floor: 'pedra' }, adega: { tune: 'misterio', rain: .08, open: 500, floor: 'pedra' }, cozinha: { tune: 'casa', rain: .20, open: 1700, calha: .12, floor: 'pedra', fogo: .35 },
   biblioteca: { tune: 'misterio', rain: .34, open: 3200, fogo: .60 }, quarto: { tune: 'misterio', rain: .36, open: 3600 }, jardim: { tune: 'jardim', rain: .46, open: 7000, calha: .30, floor: 'pedra', fonte: .55 },
 };
 // what a thing sounds like when it is picked up

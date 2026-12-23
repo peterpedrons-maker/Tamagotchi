@@ -25,7 +25,8 @@ def leaf(w, h, glass=False, mat='darkwood', tone=1.):
 
 THEMES = {  # floor, wall, lower wall, light of what lies beyond
     'hall': ('checker', 'paper', 'wood', 'warm'), 'biblioteca': ('parquet', 'damask', 'wood', 'warm'), 'salao': ('parquet', 'gilt', 'boiserie', 'warm'),
-    'cozinha': ('tile', 'plaster', 'azulejo', 'warm'), 'jardim': ('terracotta', 'plaster', 'stone', 'cool'), 'quarto': ('planks', 'floral', 'boiserie', 'warm'), 'galeria': ('planks', 'paper', 'wood', 'warm')}
+    'cozinha': ('tile', 'plaster', 'azulejo', 'warm'), 'jardim': ('terracotta', 'plaster', 'stone', 'cool'), 'quarto': ('planks', 'floral', 'boiserie', 'warm'), 'galeria': ('planks', 'paper', 'wood', 'warm'),
+    'jantar': ('parquet', 'damask', 'wood', 'warm'), 'lavabo': ('tile', 'floral', 'azulejo', 'warm'), 'corredor': ('planks', 'paper', 'wood', 'warm'), 'banheiro': ('checker', 'plaster', 'azulejo', 'warm'), 'adega': ('stone', 'brick', 'brick', 'warm')}
 
 def beyond(R, put, q, w, h, to):
     """A short piece of the next room, seen through the open door."""

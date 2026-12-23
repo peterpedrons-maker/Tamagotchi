@@ -105,7 +105,7 @@ export function createWorld(canvas, calm) {
   const camD = new V3(), mirrorEye = new V3();
   W.tick = dt => {
     if (!W.room) return; const t = shared.time.value += dt; storm(dt); const a = W.player, L = W.room.META.lights, inside = W.room.name !== 'fachada';
-    if (W.room.name !== 'fachada') move(dt);
+    if (inside || W.mode === 'walk') move(dt);
     for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt; const u = clamp(w.t / w.d, 0, 1); w.o[w.k][w.x] = w.a + (w.b - w.a) * u * u * (3 - 2 * u); if (u >= 1) tweens.splice(i, 1); }
     const tv = shared.torch.value; tv.w += ((W.mode === 'close' && W.torch ? .42 : 0) - tv.w) * (1 - Math.exp(-dt * 5)); if (W.torch) tv.set(W.torch[0], W.torch[1], W.torch[2], tv.w);
     // doors stand ajar and swing wide when someone comes close

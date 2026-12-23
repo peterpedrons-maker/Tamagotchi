@@ -150,7 +150,7 @@ def plant(R, x, z, y=0, kind='fern', k=1., pot=True, seed=0, potmat='china'):
 def chair(R, x, z, ry, mat='velvet'):
     P = at(x, 0, z, ry); W = 'darkwood'
     for sx in (1, -1): R.add(W, P(lathe([(.012, 0), (.018, .08), (.014, .2), (.021, .42)], 10), sx * .19, 0, .19), 1.); R.add(W, P(tube(curve([[sx * .19, 0, -.22], [sx * .19, .44, -.19], [sx * .175, .98, -.28]], 10), .016, 8)), 1.)
-    R.add(W, P(box(.44, .05, .44, .01), 0, .42, 0), 1.1); R.add(mat, P(cushion(.42, .09, .42, 4), 0, .485, 0), 1.1); a = np.linspace(-1, 1, 12); R.add(W, P(tube(np.c_[a * .19, .98 + .05 * np.cos(a * 1.57), -.28 - .02 * np.cos(a * 1.57)], .018, 8)), 1.1); R.add(mat, P(cushion(.27, .32, .035, 3), 0, .80, -.245, 0, -7), .95)
+    R.add(W, P(box(.44, .05, .44, .01), 0, .42, 0), 1.1); R.add(mat, P(cushion(.42, .09, .42, 4, 14), 0, .485, 0), 1.1); a = np.linspace(-1, 1, 12); R.add(W, P(tube(np.c_[a * .19, .98 + .05 * np.cos(a * 1.57), -.28 - .02 * np.cos(a * 1.57)], .018, 8)), 1.1); R.add(mat, P(cushion(.27, .32, .035, 3, 12), 0, .80, -.245, 0, -7), .95)
 
 def round_table(R, x, z, r=.62, h=.76, cloth=True):
     P = at(x, 0, z)

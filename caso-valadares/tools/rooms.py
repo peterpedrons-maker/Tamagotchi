@@ -3,6 +3,7 @@ import numpy as np
 from kit import *
 from props import *
 from doors import doorway, gap, leaf
+from garden import garden
 ROOMS = {}
 def room(w, d, h):
     def wrap(f):
@@ -27,7 +28,7 @@ def table_lamp(R, x, y, z, power=1., k=1.):
 @room(7.6, 9.0, 5.2)
 def hall(R):
     R.shell('checker', beams=4); W, D = 3.8, 4.5
-    B, Rt, F, L = R.walls([[(2.5, 5.1, 2.35, 4.55)], [gap(6.0, 1.6, 2.5), gap(2.0), (.08, .88, 3.15, 4.95)], [gap(3.8, 1.7, 2.6)], [gap(3.0), gap(7.0), (8.12, 8.92, 3.15, 4.95)]], dado=1.05)
+    B, Rt, F, L = R.walls([[(2.5, 5.1, 2.35, 4.55), gap(6.65, .86, 2.1)], [gap(6.0, 1.6, 2.5), gap(2.0), (.08, .88, 3.15, 4.95)], [gap(3.8, 1.7, 2.6)], [gap(3.0), gap(7.0), (8.12, 8.92, 3.15, 4.95)]], dado=1.05)
     # grand stair: one flight up to a landing, then two that part to the bedroom doors
     n = 9
     for i in range(n): R.add('stone', box(2.3, .175, .30, .012), 1.05, y=i * .175, z=-1.1 - i * .27); R.add('boiserie', box(2.3, .175 * i, .27, .002), .75, z=-1.1 - i * .27) if i else None; R.add('runner', box(1.2, .012, .27, .003), 1., y=(i + 1) * .175, z=-1.095 - i * .27); R.add('runner', box(1.2, .165, .012, .003), .8, y=i * .175 + .008, z=-.950 - i * .27); R.add('gold', tube([[-.63, 0, 0], [.63, 0, 0]], .008, 7), 1., y=(i + 1) * .175 + .016, z=-1.225 - i * .27)
@@ -40,19 +41,20 @@ def hall(R):
     for sg in (1, -1):
         R.add('darkwood', lathe([(.075, 0), (.075, .20), (.05, .24), (.06, .78), (.075, .84), (.075, .96), (.045, 1.0), (.065, 1.07), (0, 1.15)], 18), 1.2, x=sg * 1.16, y=top, z=-3.54, walk=False)
         for i in range(9):
-            x, y = sg * (1.335 + i * .27), top + (i + 1) * .175; R.add('stone', box(.30, .175, .97, .012), 1.05, x=x, y=y - .175, z=-4.0); R.add('boiserie', box(.27, y - .175, .95, .002), .75, x=x, z=-4.0); R.add('runner', box(.27, .012, .60, .003), 1., x=x, y=y, z=-4.02); R.add('wood', lathe([(.016, 0), (.026, .06), (.014, .13), (.030, .34), (.014, .52), (.024, .62), (.016, .76)], 9), 1.2, x=x, y=y, z=-3.56, walk=False)
+            x, y = sg * (1.335 + i * .27), top + (i + 1) * .175; R.add('stone', box(.30, .175, .97, .012), 1.05, x=x, y=y - .175, z=-4.0); R.add('boiserie', box(.27, y - .175, .95, .002), .75, x=x, z=-4.0) if sg < 0 or not 2.3 < x < 3.4 else R.add('boiserie', box(.27, y - .175 - 2.12, .95, .002), .75, x=x, y=2.12, z=-4.0); R.add('runner', box(.27, .012, .60, .003), 1., x=x, y=y, z=-4.02); R.add('wood', lathe([(.016, 0), (.026, .06), (.014, .13), (.030, .34), (.014, .52), (.024, .62), (.016, .76)], 9), 1.2, x=x, y=y, z=-3.56, walk=False)
         R.add('darkwood', tube([[sg * 1.16, top + 1.0, -3.56], [sg * 3.78, top + 1.0 + 9.4 * .175, -3.56]], .040, 10), 1.3, walk=False)
-        for i in range(3): w_, y1 = .74, top - .32 + i * .50; R.add('boiserie', frame(w_ - .12, y1 - .30, .024, .014), 1.05, x=sg * (1.62 + i * .80), y=.20 + (y1 - .30) / 2 + .05, z=-3.522, walk=False)
+        for i in range(3 if sg < 0 else 1): w_, y1 = .74, top - .32 + i * .50; R.add('boiserie', frame(w_ - .12, y1 - .30, .024, .014), 1.05, x=sg * (1.62 + i * .80), y=.20 + (y1 - .30) / 2 + .05, z=-3.522, walk=False)
     R.solid(-1.2, 1.2, 1.0, -1.6, -.85); R.solid(-1.2, 1.2, 2.7, -3.5, -1.6); R.solid(-3.8, 3.8, 3.6, -4.5, -3.5)
     up = lambda pt: lambda m, q, y=0, o_=0.: pt(m, q, y + 3.15, o_)
     doorway(R, up(L), 8.52, 'cima1', w=.80, h=1.80, shut=True); doorway(R, up(Rt), .48, 'cima2', w=.80, h=1.80, shut=True)
-    R.window(B, 3.8, 2.6, 2.35, 2.2, 4, 4, None); R.moon((.15, -.75, 1), .9); R.door('quarto', 0, -.62, 0)
+    R.window(B, 3.8, 2.6, 2.35, 2.2, 4, 4, None); R.moon((.15, -.75, 1), .9); R.door('corredor', 0, -.62, 0)
+    under = lambda m, q, y=0, o_=0.: m.t(q, y, -3.52 + o_); doorway(R, under, 2.85, 'lavabo', w=.86, h=2.1, mat='boiserie'); [R.add('boiserie', box(w_, 2.12, .5, .002), .75, x=x_, z=-3.78) for x_, w_ in ((2.35, .13), (3.45, .33))]
     doorway(R, L, 3.0, 'biblioteca'); doorway(R, L, 7.0, 'jardim', glass=True); doorway(R, Rt, 6.0, 'salao', w=1.6, h=2.5, glass=True, double=True); doorway(R, Rt, 2.0, 'cozinha')
     picture(R, F, 6.75, 2.75, .95, .72, 'navio'); picture(R, F, .95, 2.35, .74, .94, 'mapa'); picture(R, L, 1.25, 2.2, .62, .80, 'botanica'); picture(R, Rt, 8.15, 2.2, 1.0, .78, 'natureza'); hook_rack(R, F, 6.75, 1.88, 1.05)
     for q in (4.18, 6.05): sconce(R, L, q, 2.25, .42)
     for q in (4.55, 7.35): sconce(R, Rt, q, 2.3, .42)
     # front door with stained glass
-    doorway(R, F, 3.8, 'frente', w=1.7, h=2.6, glass=True, double=True, shut=True); R.add('night', F(sheet(1.7, 2.6, .3), 3.8, 1.3, -.20), 1., cast=False)
+    doorway(R, F, 3.8, 'frente', w=1.7, h=2.6, glass=True, double=True, shut=True); R.door('fachada', 0, 4.42, 180); R.add('night', F(sheet(1.7, 2.6, .3), 3.8, 1.3, -.20), 1., cast=False)
     for sg in (1, -1): sconce(R, F, 3.8 + sg * 1.45)
     m = plane(1.35, .62, .1).t(0, .010, 4.02); m.uv = None; R.add('straw', m, .8, walk=False)
     rug(R, 0, 1.9, 1.9, 3.6, 0, 'runner')
@@ -116,70 +118,10 @@ def biblioteca(R):
     chandelier(R, 0, .1, 2.65, 8, .50, 3.4)
     R.wspot('lareira', L, 3.5, .95, 2.4, 42, 0, .3)
 
-@room(10.4, 8.0, 4.5)
-def salao(R):
-    R.shell('parquet', beams=0, ctone=.95); q = [1.9, 5.2, 8.5]; B, Rt, F, L = R.walls([[(a - .8, a + .8, .35, 3.35) for a in q], [], [], [gap(2.6, 1.6, 2.5)]], mat='gilt', dado=.95, dadomat='boiserie', trim='boiserie'); W, D = 5.2, 4.
-    for a in q: R.window(B, a, 1.6, .35, 3.0, 3, 5, mat='boiserie'); beam(R, a - 5.2, .55, 1.6, 2.7, -3.95, (-.15, -.7, 1), 3.6)
-    R.moon((-.15, -.7, 1), 1.0); a_ = np.linspace(0, 2 * np.pi, 61)
-    R.add('boiserie', lathe([(1.45, 0), (1.42, -.035), (1.34, -.045), (1.30, -.015), (1.12, -.012), (1.08, -.05), (1.00, -.06), (.95, -.02), (.40, -.02), (.34, -.06), (.16, -.09), (0, -.09)], 64), 1.05, y=R.h - .002, cast=False, walk=False); R.many('boiserie', [blade(.42, .10, .15, .10, 7, .5).t(rx=180).t(0, R.h - .025, .42).t(ry=a) for a in range(0, 360, 24)], [1.25] * 15, cast=False, walk=False, two=True); R.add('gold', tube(np.c_[np.sin(a_) * 1.21, np.full(61, R.h - .02), np.cos(a_) * 1.21], .014, 6, caps=False), 1., cast=False, walk=False)
-    H_ = R.h - .30
-    for pt, qs in ((B, (.55, 3.55, 6.85, 9.85)), (Rt, (.45, 3.0, 5.0, 7.55)), (F, (.45, 2.55, 4.65, 6.55, 8.65, 9.95)), (L, (.45, 4.05, 6.05, 7.55))): [pilaster(R, pt, a, H_) for a in qs]
-    for pt, a, w_ in ((Rt, 1.72, 2.0), (Rt, 6.28, 2.0), (F, 1.5, 1.55), (F, 3.6, 1.55), (F, 7.6, 1.55), (L, 6.8, .95)): panel(R, pt, a, 2.42, w_, 2.45)
-    R.add('gold', L(frame(1.15, 1.85, .09, .05), 5.05, 2.25, .01), 1.05, walk=False); R.add('mirror', L(sheet(1.15, 1.85, .2), 5.05, 2.25, .02), 1., walk=False); t_ = np.linspace(-1, 1, 20); R.add('gold', L(extrude([(-.42, 0)] + [(q_ * .42, .20 * np.cos(q_ * 1.57) + .03 * np.cos(q_ * 8)) for q_ in t_] + [(.42, 0)], .05), 5.05, 3.24, .03), 1.1, walk=False)
-    for x_, z_, sd in ((-4.82, .15, 1), (1.65, 3.62, 2), (4.80, -.25, 3)): R.add('boiserie', lathe([(.20, 0), (.20, .06), (.15, .10), (.13, .16), (.12, .82), (.16, .88), (.20, .92), (.20, .97), (0, .97)], 24), 1.05, x=x_, z=z_); flowers(R, x_, .97, z_, 1.45, [2.72, 5.75, 1.7][sd - 1], sd, n=34)
-    # presents by the wall
-    Pg = at(4.62, 0, .62, -90); R.add('darkwood', Pg(box(.95, .04, .46, .01), 0, .70, 0), 1.3); [R.add('darkwood', Pg(lathe([(.014, 0), (.024, .4), (.02, .70)], 9), x_, 0, z_), 1.) for x_ in (-.40, .40) for z_ in (-.17, .17)]
-    for (x_, y_, z_, w_, h_, d_, t1, t2, r_) in ((-.26, .74, 0, .30, .20, .28, 2.6, 4.75, 8), (.12, .74, .04, .24, .14, .24, .55, 5.8, -12), (.36, .74, -.05, .18, .24, .18, 3.55, 2.7, 5), (-.24, .94, 0, .20, .11, .18, 5.85, 2.55, -14), (.12, .88, .04, .15, .10, .15, 4.7, .5, 20)):
-        R.add('dye', Pg(box(w_, h_, d_, .004), x_, y_, z_, r_), t1, walk=False); R.add('dye', Pg(box(w_ + .004, h_ + .004, .028, .002), x_, y_, z_, r_), t2, walk=False); R.add('dye', Pg(box(.028, h_ + .004, d_ + .004, .002), x_, y_, z_, r_), t2, walk=False); R.many('dye', [Pg(blade(.075, .024, .5, 1.1, 5, .1), x_, y_ + h_, z_, r_ + k_ * 90 + 45) for k_ in range(4)], [t2] * 4, two=True, walk=False)
-    # grand piano
-    P = at(3.25, 0, -2.0, -35); O = [(-.75, .55), (.75, .55), (.75, -.30), (.62, -.85), (.30, -1.15), (-.05, -1.32), (-.45, -1.30), (-.70, -1.05), (-.75, -.5)]; from_ = curve([(x, z, 0) for x, z in O[2:]], 26)[:, :2]; O = [(-.75, .55), (.75, .55)] + [tuple(p) for p in from_]
-    R.add('darkwood', P(extrude([(x, -z) for x, z in O], .26).t(rx=-90 + 180) if False else extrude([(x, -z) for x, z in O], .26).t(rx=-90), 0, .75, 0), .62); lid = extrude([(x, -z) for x, z in O[:]], .025).t(rx=-90); R.add('darkwood', P(lid.t(.75, 0, 0), -.75, .90, 0, 0, 0, 28), .8)
-    R.add('gold', P(M(lid.v * [.92, .1, .92], lid.f, True), 0, .885, 0), .7, walk=False); R.add('darkwood', P(tube([[0, 0, 0], [0, .74, 0]], .010, 6), .62, .88, -.25, 0, 0, 6), 1.2); R.add('darkwood', P(box(1.5, .05, .26, .008), 0, .66, .64), .7); K = [P(box(.0255, .02, .15, .002), -.67 + i * .0268, .71, .66) for i in range(51)]; R.many('ivory', K, walk=False); R.many('ink', [P(box(.014, .018, .095, .002), -.67 + (i + .5) * .0268, .727, .635) for i in range(50) if i % 7 not in (2, 6)], walk=False)
-    for sx, sz in ((-.6, .40), (.6, .40), (-.2, -.95)): R.add('darkwood', P(lathe([(.02, 0), (.03, .04), (.03, .10), (.045, .16), (.07, .62)], 14), sx, 0, sz), .8)
-    R.add('darkwood', P(box(.70, .26, .02, .004), 0, .93, .30, 0, -14), .9, walk=False); paper(R, 'partitura', *P(M([[0, .965, .345]], [[0, 0, 0]])).v[0], .01, .01) if False else None; R.add('ivory', P(sheet(.40, .24, .1), 0, 1.07, .325, 0, -14), 1., walk=False); R.add('velvet', P(cushion(.62, .10, .34, 4), 0, .48, 1.12), 1.)
-    for sx in (-.24, .24):
-        for sz in (-.11, .11): R.add('darkwood', P(lathe([(.014, 0), (.022, .43)], 9), sx, 0, 1.12 + sz), .9)
-    candlestick(R, *(P(M([[.52, .90, .30]], [[0, 0, 0]])).v[0]), .20, .15); R.spot('piano', [3.25, 1.05, -1.9], [1.75, 1.75, .45], [3.25, .95, -1.9], 42)
-    # cake
-    round_table(R, -1.3, -2.1, .70); y = .765; T = [(.30, .16), (.21, .14), (.13, .12)]; P = at(-1.3, 0, -2.1); R.add('china', P(lathe([(0, 0), (.36, 0), (.38, .016), (.35, .010), (0, .012)], 40), 0, y, 0), 1., walk=False); y += .014
-    for r_, h_ in T:
-        R.add('cake', P(lathe([(0, 0), (r_, 0), (r_ + .004, h_ * .5), (r_, h_ - .012), (r_ - .014, h_), (0, h_)], 44), 0, y, 0), 1.1, walk=False); n = int(r_ * 90); R.many('cake', [P(ball(.017, 1), np.sin(a) * r_, y + .012, np.cos(a) * r_) for a in np.linspace(0, 6.283, n, endpoint=False)], [1.4] * n, walk=False); g_ = np.linspace(0, 6.283, n * 4 + 1); R.add('petal', P(tube(np.c_[np.sin(g_) * (r_ + .006), y + h_ * .72 - .028 * np.abs(np.sin(g_ * n / 6)), np.cos(g_) * (r_ + .006)], .0055, 6)), 1.1, walk=False)
-        R.many('petal', [P(ball(.018, 1), np.sin(a) * (r_ - .022), y + h_ + .008, np.cos(a) * (r_ - .022)) for a in np.linspace(.2, 6.48, 9, endpoint=False)], walk=False); y += h_
-    R.node('tex_setenta', (0, 0, 0)); R.add('tex', P(sheet(.17, .13, .05), 0, y + .075, .0), 1., two=True, walk=False); R.end(); R.spot('bolo', [-1.3, 1.1, -2.1], [-.8, 1.55, -.55], [-1.3, 1.02, -2.1], 38)
-    for i in range(6): a = i * 60 + 20; R.add('china', P(lathe([(0, 0), (.05, 0), (.085, .012), (.05, .005), (0, .004)], 26), np.sin(np.radians(a)) * .54, .762, np.cos(np.radians(a)) * .54), 1.1, walk=False, cast=False)
-    # champagne
-    round_table(R, .95, -2.55, .52); P = at(.95, .76, -2.55); 
-    for lv, n in ((0, 4), (1, 3), (2, 2), (3, 1)):
-        for i in range(n):
-            for j in range(n): flute(R, .95 + (i - (n - 1) / 2) * .062, .76 + lv * .208, -2.62 + (j - (n - 1) / 2) * .062)
-    bottle(R, 1.28, .76, -2.38); bottle(R, 1.20, .76, -2.24); R.spot('champanhe', [.95, 1.35, -2.6], [.45, 1.6, -1.05], [.95, 1.2, -2.6], 36)
-    # camera on tripod and the toast photograph
-    c = np.array([-1.15, 1.34, .95])
-    for a in (30, 150, 270): q = np.radians(a); R.add('wood', tube([c - [0, .04, 0], [c[0] + np.sin(q) * .42, .0, c[2] + np.cos(q) * .42]], [.016, .011], 8), 1.2)
-    P = at(*c, 180); R.add('leather', P(box(.17, .13, .07, .010), 0, -.03, -.02), .7, walk=False); bl = [.052, .044, .050, .040, .046, .036, .042, .032, .036]; R.many('leather', [P(box(b * 2, b * 2, .012, .002), 0, .035 - b, .022 + i * .013) for i, b in enumerate(bl)], [.45, .7] * 4 + [.45], walk=False); R.add('metal', P(lathe([(0, .02), (.022, .02), (.028, .024), (.028, 0)], 22).t(rx=90), 0, .035, .138), 1.1, walk=False); R.add('glass', P(ball(.018, 2), 0, .035, .150), 1.2, cast=False, walk=False); R.add('metal', P(lathe([(.01, 0), (.075, .035), (.078, .037), (.012, .004)], 26).t(rx=90), .17, .10, .02), 1.2, walk=False); R.add('metal', P(tube([[.10, .02, 0], [.17, .10, .02]], .006, 7)), 1., walk=False)
-    side_table(R, -2.05, 1.25, .28, .70); paper(R, 'foto', -2.05, .704, 1.25, .20, .24, 14); R.spot('foto', [-2.05, .70, 1.25], [-2.02, 1.16, 1.43], None, 32)
-    # card table
-    P = at(3.2, 0, 2.05); R.add('darkwood', P(box(1.0, .05, 1.0, .012), 0, .70, 0), 1.1); R.add('velvet', P(box(.88, .006, .88, .002), 0, .748, 0), .8)
-    for sx in (-.42, .42):
-        for sz in (-.42, .42): R.add('darkwood', P(lathe([(.016, 0), (.03, .62), (.036, .70)], 10), sx, 0, sz), 1.)
-    chair(R, 3.2, 1.20, 0); chair(R, 4.10, 2.05, -90); chair(R, 2.75, 2.95, 158); g = np.random.default_rng(5); R.many('ivory', [P(box(.058, .0012, .088, .0003), *p, g.uniform(-40, 40)) for p in [(-.05 + i * .03, .7552 + i * .0012, -.18 + g.normal(0, .02)) for i in range(5)] + [(.26, .7552 + i * .0012, .18) for i in range(9)] + [(-.30, .7552, .10), (-.27, .7564, .14)]], walk=False)
-    for i, (cx, cz, nn, t) in enumerate(((.18, -.02, 7, .8), (.24, -.05, 4, 1.4), (.13, .06, 5, 1.0), (-.28, -.18, 6, .8))): R.many('petal' if i % 2 else 'balloon', [P(lathe([(0, 0), (.020, 0), (.021, .001), (.021, .0035), (0, .0045)], 18), cx, .7552 + j * .0045, cz) for j in range(nn)], [t] * nn, walk=False)
-    paper(R, 'vale', 3.16, .7565, 2.24, .19, .125, -7); R.spot('vale', [3.16, .757, 2.24], [3.14, 1.14, 2.44], None, 30); flute(R, 2.86, .754, 2.32, True); R.add('china', P(lathe([(0, 0), (.05, 0), (.055, .018), (.045, .018), (.042, .006), (0, .006)], 22), .36, .754, .34), .7, walk=False)
-    # gramophone
-    P = at(-4.7, 0, -2.4, 75); R.add('darkwood', P(box(.62, .72, .48, .014)), 1.1); R.add('darkwood', P(frame(.44, .50, .035, .018), 0, .37, .245), 1.4); R.add('wood', P(box(.42, .16, .40, .01), 0, .72, 0), 1.3); R.node('disco', P(M([[0, .885, 0]], [[0, 0, 0]])).v[0]); R.add('ink', P(lathe([(0, .008), (.145, .008), (.145, 0)], 36), 0, .885, 0), 1., walk=False); R.add('petal', P(lathe([(0, .0095), (.045, .0095)], 24), 0, .885, 0), .9, walk=False); R.add('ivory', P(box(.03, .0015, .012, .0004), .025, .8945, 0), 1.2, walk=False); R.end(); R.add('gold', P(tube(curve([[-.17, .88, -.13], [-.17, 1.06, -.15], [-.10, 1.18, -.10]], 9), .014, 8)), 1., walk=False); n = 40; aa = np.linspace(0, 2 * np.pi, n, endpoint=False); hr = lathe([(.018, 0), (.030, .10), (.060, .20), (.12, .29), (.20, .35), (.235, .355)], n); hr.v[:, [0, 2]] *= (1 + .045 * np.cos(np.arctan2(hr.v[:, 0], hr.v[:, 2]) * 8) * np.clip(hr.v[:, 1] / .3, 0, 1))[:, None]; R.add('gold', P(hr, -.10, 1.16, -.10, 20, 52), 1.1, two=True); R.spot('gramofone', [-4.6, 1.2, -2.3], [-3.3, 1.55, -1.45], [-4.65, 1.12, -2.35], 40)
-    round_table(R, -3.3, 2.7, .52); chair(R, -4.05, 2.35, 65); chair(R, -2.6, 3.05, -115); candlestick(R, -3.3, .765, 2.7, .28, .35); flute(R, -3.05, .765, 2.62); flute(R, -3.52, .765, 2.85, False)
-    for i, (x, z, k) in enumerate(((-4.7, 3.5, 1.1), (4.75, -3.45, 1.), (4.8, 3.5, 1.05))): plant(R, x, z, 0, 'palm', k, seed=i + 11)
-    bunting(R, (-5.1, 3.55, -3.7), (0, 3.75, -3.75), .45, 14); bunting(R, (0, 3.75, -3.75), (5.1, 3.55, -3.7), .45, 14); bunting(R, (-5.1, 3.6, 3.6), (-5.1, 3.6, -3.6), .5, 15); bunting(R, (5.1, 3.6, -3.6), (5.1, 3.6, 3.6), .5, 15)
-    for i, (x, y, z) in enumerate([(-2.2, 2.0, -2.9), (-2.45, 2.28, -2.75), (-2.0, 2.35, -2.95), (2.0, 2.05, -3.1), (2.28, 2.3, -3.0), (-4.55, 2.25, 3.2), (-4.45, 2.55, 3.35), (4.7, 2.25, .5), (4.6, 2.5, .2)]): balloon(R, x, y, z, 1.05, [.7, 1.4, 1.][i % 3], 1.1)
-    g = np.random.default_rng(9); R.many('balloon', [plane(.022, .012, .1).t(g.uniform(-3, 3), .006 + g.uniform(0, .002), g.uniform(-3, 2), g.uniform(0, 180)) for _ in range(150)], list(g.choice([.6, 1., 1.5], 150)), walk=False, cast=False)
-    for a in (2.0, 6.0): sconce(R, Rt, a, 2.0, .7); sconce(R, F, 1.6 + a, 2.0, .7)
-    picture(R, Rt, 4.0, 2.25, 1.4, 1.02, 'paisagem2'); picture(R, F, 5.6, 2.25, 1.35, 1.05, 'natureza'); doorway(R, L, 2.6, 'hall', w=1.6, h=2.5, glass=True, double=True, trim='boiserie'); rug(R, 0, .2, 4.6, 3.2)
-    chandelier(R, 0, 0, 3.05, 12, .85, 8.5); R.person('otavio', 2.25, 1.55, -60, 'glass')
-
 @room(6.8, 5.8, 3.2)
 def cozinha(R):
-    R.shell('tile', beams=4); B, Rt, F, L = R.walls([[gap(5.3, .95)], [(2.2, 3.6, 1.15, 2.25)], [], [gap(1.8)]], mat='plaster', dado=0, skirt=True, corn=False); W, D = 3.4, 2.9
-    for put, l, hs in ((B, 6.8, [(4.75, 5.85)]), (Rt, 5.8, []), (F, 6.8, []), (L, 5.8, [(1.2, 2.4)])):
+    R.shell('tile', beams=4); B, Rt, F, L = R.walls([[gap(5.3, .95)], [(2.2, 3.6, 1.15, 2.25), gap(4.9)], [gap(5.5, .95, 2.1)], [gap(1.8)]], mat='plaster', dado=0, skirt=True, corn=False); W, D = 3.4, 2.9
+    for put, l, hs in ((B, 6.8, [(4.75, 5.85)]), (Rt, 5.8, [(4.3, 5.5)]), (F, 6.8, [(4.95, 6.05)]), (L, 5.8, [(1.2, 2.4)])):
         x = 0
         for a, b in hs + [(l, l)]:
             if a - x > .1: m = put(sheet(a - x, 1.12, .07), (x + a) / 2, .56, .012); m.uv = None; R.add('azulejo', m, 1., walk=False); R.add('wood', put(box(a - x, .035, .04, .006), (x + a) / 2, 1.12, .02), 1.2)
@@ -226,13 +168,13 @@ def cozinha(R):
     for y in (.06, .19): R.add('wood', P(box(.64, .09, .45, .004), 0, y, 0), .95)
     g = np.random.default_rng(8); R.many('balloon', [P(ball(.045, 2), g.uniform(-.22, .22), .36, g.uniform(-.14, .14)) for _ in range(12)], list(g.uniform(.7, 1.2, 12)), walk=False); R.many('leaf', [P(blade(.24, .035, .4, 1., 5), g.uniform(-.2, .2), .33, g.uniform(-.1, .1), g.uniform(0, 360)) for _ in range(12)], walk=False, two=True)
     R.add('wood', B(box(.24, .32, .014, .003), 4.35, 1.36, .012), .9, walk=False); c = B(M([[0, 0, 0]], [[0, 0, 0]]), 4.35, 1.51, .030).v[0]; R.node('tex_nota', c); R.add('tex', B(sheet(.19, .25, .03), 4.35, 1.505, .030), 1., walk=False); R.end(); R.add('metal', B(box(.07, .03, .014, .003), 4.35, 1.625, .030), 1.2, walk=False); R.wspot('nota', B, 4.35, 1.505, .62, 30)
-    doorway(R, L, 1.8, 'hall', mat='wood')
+    doorway(R, L, 1.8, 'hall', mat='wood'); doorway(R, Rt, 4.9, 'jantar', mat='wood'); doorway(R, F, 5.5, 'adega', w=.95, h=2.1, mat='wood')
     # pantry wall
     for j, y in enumerate((1.42, 1.86)):
         R.add('wood', F(box(2.7, .035, .24, .005), 3.3, y, .12), 1.25); [R.add('iron', F(tube(curve([[0, -.16, .01], [0, -.05, .06], [0, 0, .20]], 8), .009, 6), 3.3 + x, y), 1.2, walk=False) for x in (-1.1, 0, 1.1)]
         for i in range(9): x, h_ = 2.12 + i * .295, [.17, .21, .14, .19][(i + j) % 4]; v = F(M([[0, 0, 0]], [[0, 0, 0]]), x, y + .035, .12).v[0]; jar(R, *v, h_, [.056, .048, .066][i % 3], [5.8, 1.6, 3.6, 5.6, 2.5, 4.6, 6.6][(i * 3 + j) % 7], [6.4, 4.7, 5.9][i % 3])
     R.add('dye', F(lathe([(.185, 0), (.19, .02), (.175, .035), (.165, .02), (0, .02)], 40).t(rx=90), 3.3, 2.52, 0), 2.5, walk=False); R.node('tex_relogio2', (0, 0, 0)); R.add('tex', F(sheet(.33, .33, .1), 3.3, 2.52, .026), 1., walk=False); R.end()
-    R.node('tex_calendario', (0, 0, 0)); R.add('tex', F(sheet(.27, .38, .1), 1.25, 1.72, .012), 1., walk=False); R.end(); hook_rack(R, F, 5.75, 1.72, .72, (('apron', 5.85), ('apron', 2.6)))
+    R.node('tex_calendario', (0, 0, 0)); R.add('tex', F(sheet(.27, .38, .1), 1.25, 1.72, .012), 1., walk=False); R.end(); hook_rack(R, F, .60, 1.72, .60, (('apron', 5.85), ('apron', 2.6)))
     for i, (x, z, k_) in enumerate(((2.95, 2.45, 1.), (2.50, 2.52, .85), (2.86, 2.05, .8))):
         sk = cushion(.44 * k_, .60 * k_, .38 * k_, 3.2, 22); sk.v[:, [0, 2]] *= (1 - .45 * np.clip((sk.v[:, 1] / (.30 * k_) - .55) / .45, 0, 1))[:, None] * (1 + .04 * np.sin(sk.v[:, 1:2] * 30 + sk.v[:, :1] * 14)); R.add('dye', sk, 6.72, x=x, y=.29 * k_, z=z, ry=20 * i); R.add('dye', lathe([(.05, 0), (.045, .03), (.10, .09), (.085, .09), (.03, .04)], 16), 6.6, x=x, y=.55 * k_, z=z, walk=False, two=True)
     R.add('straw', lathe([(0, 0), (.17, 0), (.22, .16), (.235, .17), (.225, .18), (.16, .02)], 30), 1., x=1.95, z=2.55, two=True); gp = np.random.default_rng(15); R.many('dye', [ball(.05, 2).t(1.95 + gp.normal(0, .08), .16 + gp.uniform(0, .05), 2.55 + gp.normal(0, .08)) for _ in range(12)], list(6.35 + gp.uniform(0, .3, 12)), walk=False)
@@ -309,7 +251,7 @@ def jardim(R):
 
 @room(7.0, 6.0, 3.3)
 def quarto(R):
-    R.shell('planks', beams=0, ctone=.95); W, D = 3.5, 3.0; B, Rt, F, L = R.walls([[(4.35, 5.85, .60, 2.65)], [], [gap(5.4)], []], mat='floral', dado=.90, dadomat='boiserie', trim='boiserie'); R.window(B, 5.1, 1.5, .60, 2.05, 2, 4, 'lace', mat='boiserie'); beam(R, 1.6, .75, 1.5, 1.85, -2.95, (-.2, -.62, 1), 2.8); R.moon((-.2, -.62, 1), 1.4)
+    R.shell('planks', beams=0, ctone=.95); W, D = 3.5, 3.0; B, Rt, F, L = R.walls([[(4.35, 5.85, .60, 2.65)], [], [gap(5.4)], [gap(.8, .92)]], mat='floral', dado=.90, dadomat='boiserie', trim='boiserie'); R.window(B, 5.1, 1.5, .60, 2.05, 2, 4, 'lace', mat='boiserie'); beam(R, 1.6, .75, 1.5, 1.85, -2.95, (-.2, -.62, 1), 2.8); R.moon((-.2, -.62, 1), 1.4)
     # canopy bed, head against the left wall
     P = at(-2.25, 0, -.55, 90); w, l = 1.75, 2.15
     for sx in (-1, 1):
@@ -354,16 +296,16 @@ def quarto(R):
     P = at(-1.1, 0, -D + .33, 0); R.add('darkwood', P(box(1.5, 2.2, .58, .014)), 1.); R.add('darkwood', P(box(1.62, .10, .68, .014), 0, 2.2, 0), 1.35); R.add('darkwood', P(box(1.58, .10, .64, .012)), 1.2); t = np.linspace(-1, 1, 22); R.add('darkwood', P(extrude([(-.7, 0)] + [(q * .7, .22 * np.cos(q * 1.57)) for q in t] + [(.7, 0)], .06), 0, 2.29, .26), 1.2)
     for sx in (-.37, .37): R.add('darkwood', P(frame(.56, 1.86, .05, .026), sx, 1.16, .29), 1.4); R.add('gold', P(ball(.018), sx * .16, 1.12, .32), 1.)
     R.add('mirror', P(sheet(.54, 1.80, .3), .37, 1.16, .293), .8, walk=False); plant(R, 3.1, -2.55, 0, 'fern', .95, seed=31); rug(R, .55, .15, 2.9, 2.2); picture(R, Rt, 1.35, 1.75, .55, .70, 'paisagem2'); picture(R, L, 2.2 - .0, 1.95, .50, .62, 'casamento') if False else None; picture(R, F, 1.95 + .0, 1.95, .72, .54, 'casamento', 'casamento', hinge=-1); R.many('leaf', [F(M(ball(.017, 2).v * [1, 1, .22], ball(.017, 2).f).t(.019 * np.cos(q * 1.5708 + .5), .019 * np.sin(q * 1.5708 + .5), 0), 1.95, 1.97, .008) for q in range(4)], [1.5] * 4, walk=False); R.add('leaf', F(tube([[0, 0, 0], [.004, -.03, 0], [.014, -.055, 0]], [.003, .003, .003], 6), 1.95, 1.97, .008), 1.2, walk=False); R.add('gold', F(ball(.006, 1), 1.95, 1.97, .014), 1.6, walk=False); R.wspot('casamento', F, 1.95, 1.9, 1.35, 34); sconce(R, Rt, 4.6, 1.85, .45)
-    doorway(R, F, 5.4, 'hall', mat='boiserie', theme='galeria')
+    doorway(R, F, 5.4, 'corredor', mat='boiserie', theme='galeria')
     for i, (x_, k_, t_) in enumerate(((-1.45, 1., 2.6), (-.78, 1.15, 5.8), (-1.45, .8, .6))): R.add('dye', lathe([(0, 0), (.19 * k_, 0), (.19 * k_, .15), (.20 * k_, .15), (.20 * k_, .19), (0, .195)], 34), t_, x=x_, y=2.31 + (.195 if i == 2 else 0), z=-2.78, walk=False); R.add('dye', lathe([(.1915 * k_, .06), (.1915 * k_, .085)], 34), [4.75, 2.6, 5.8][i], x=x_, y=2.31 + (.195 if i == 2 else 0), z=-2.78, walk=False)
     armchair(R, 2.62, -1.75, -42, 'velvet', 1.05, .92); side_table(R, 2.05, -2.45, .22, .56); flowers(R, 2.05, .56, -2.45, .85, 5.8, 6); pile(R, 1.98, .562, -2.30, 2, 8, .6) if False else None
     flowers(R, *at(1.55, 0, D - .32, 180)(M([[-.36, 1.08, -.18]], [[0, 0, 0]])).v[0], .55, 2.75, 9, n=16); R.add('book', box(.22, .035, .16, .004), 1.3, x=-1.75, y=.75, z=-.25, ry=24, walk=False)
     for i, a in enumerate((-8, 14)): R.add('dye', cushion(.085, .055, .23, 2.8, 14), 2.65, x=-.98 + i * .13, y=.030, z=-.05 + i * .03, ry=80 + a, walk=False); R.add('dye', ball(.022, 1), 5.85, x=-.90 + i * .13, y=.062, z=-.05 + i * .03, walk=False)
-    picture(R, L, 1.1, 1.85, .46, .60, 'botanica'); picture(R, F, 3.7, 1.95, .62, .48, 'paisagem1'); chandelier(R, .4, .1, 2.45, 6, .38, 2.6); R.spot('cama', [-2.0, .9, -.5], [.3, 1.8, 1.2], [-2.2, .95, -.5], 46)
+    doorway(R, L, .8, 'banheiro', w=.92, mat='boiserie'); picture(R, F, 3.7, 1.95, .62, .48, 'paisagem1'); chandelier(R, .4, .1, 2.45, 6, .38, 2.6); R.spot('cama', [-2.0, .9, -.5], [.3, 1.8, 1.2], [-2.2, .95, -.5], 46)
 
 @room(30, 26, 12)
 def fachada(R):
-    g = np.random.default_rng(3); m = plane(30, 20, .26); m.uv = None; m.v[:, 1] = -.02 + .05 * np.sin(m.v[:, 0] * .7) * np.sin(m.v[:, 2] * .5) * np.clip((np.abs(m.v[:, 0]) - 2) / 3, 0, 1); R.add('grass', m, 1.); p = plane(2.6, 14.5, .12); p.uv = None; R.add('cobble', p, 1.1, y=.015, z=3.6)
+    g = np.random.default_rng(3); m = plane(30, 20, .26); m.uv = None; m.v[:, 1] = -.055 + .05 * np.sin(m.v[:, 0] * .7) * np.sin(m.v[:, 2] * .5) * np.clip((np.abs(m.v[:, 0]) - 2) / 3, 0, 1); R.add('grass', m, 1.); p = plane(2.6, 14.5, .12); p.uv = None; R.add('cobble', p, 1.1, y=.015, z=3.6)
     z0 = -4.2; w = 13.; put = R.wall((-w / 2, z0), (w / 2, z0), [(6.5 - .8, 6.5 + .8, .5, 3.3)] + [(a - .55, a + .55, 1.35, 3.25) for a in (1.6, 3.9, 9.1, 11.4)] + [(a - .55, a + .55, 5.0, 7.1) for a in (1.6, 3.9, 6.5, 9.1, 11.4)], 'plaster', 0, 7.9, dado=0, step=.18, skirt=False, corn=False, tone=1.25); L = lambda *a, **k: R.light(*a, **k)
     R.add('stone', put(box(w + .1, .62, .10, .02), w / 2, 0, .04), .9); R.add('stone', put(box(w + .2, .16, .16, .02), w / 2, 4.05, .06), 1.2); R.add('stone', put(box(w + .5, .30, .34, .03), w / 2, 7.75, .12), 1.3)
     for q in (0.12, 5.2 - .4, 8.2, w - .12): R.add('stone', put(box(.34, 7.3, .12, .015), q, .55, .05), 1.15)
@@ -402,7 +344,7 @@ def fachada(R):
     for sg in (1, -1):
         FL, FT, LF = [], [], []
         for k_ in range(90):
-            x_, z_ = sg * gm.uniform(2.5, 3.5), gm.uniform(-2.2, 9.); hh = gm.uniform(.16, .34); t_ = [2.72, 4.75, 5.9, 1.7][int(z_ * 1.3) % 4]; LF.append(tube([[x_, 0, z_], [x_ + gm.normal(0, .02), hh, z_]], .006, 4)); [LF.append(blade(.15, .025, .6, .8, 4).t(x_, .02, z_, a_)) for a_ in gm.uniform(0, 360, 3)]
+            x_, z_ = sg * gm.uniform(2.35, 3.3), gm.uniform(-2.2, 2.7) if k_ % 5 < 3 else gm.uniform(5.3, 7.9); hh = gm.uniform(.16, .34); t_ = [2.72, 4.75, 5.9, 1.7][int(z_ * 1.3) % 4]; LF.append(tube([[x_, 0, z_], [x_ + gm.normal(0, .02), hh, z_]], .006, 4)); [LF.append(blade(.15, .025, .6, .8, 4).t(x_, .02, z_, a_)) for a_ in gm.uniform(0, 360, 3)]
             for e_ in range(6): FL.append(blade(.075, .030, .25, .45, 4, .3).t(ry=e_ * 60).t(x_, hh, z_)); FT.append(t_)
         R.many('dye', FL, FT, two=True, cast=False); R.many('leaf', LF, two=True, cast=False)
     # roof
@@ -421,13 +363,15 @@ def fachada(R):
         R.many('leaf', Ls, Ts, two=True)
     for i, (x, z, h, k) in enumerate(((-6.2, 1.2, 6.6, 1.25), (6.6, .3, 7.4, 1.3), (-9.6, -1.2, 8.2, 1.3), (9.9, 3.2, 6., 1.2))): bigpalm(x, z, h, k, i)
     for i in range(26):
-        sg = 1 if i % 2 else -1; z = -2.6 + (i // 2) * .95; r_ = g.uniform(.36, .50); b = ball(1., 3); n_ = b.v * (1 + .10 * np.sin(b.v[:, :1] * 11 + i) * np.sin(b.v[:, 1:2] * 13) * np.cos(b.v[:, 2:] * 12)); R.add('leaf', M(n_ * [r_, r_ * .9, r_], b.f), g.uniform(.7, 1.0), x=sg * 1.85, y=.26, z=z)
+        sg = 1 if i % 2 else -1; z = -1.9 + (i // 2) * .95; r_ = g.uniform(.36, .50)
+        if 2.9 < z < 5.2 or z > 7.6: continue
+        b = ball(1., 3); n_ = b.v * (1 + .10 * np.sin(b.v[:, :1] * 11 + i) * np.sin(b.v[:, 1:2] * 13) * np.cos(b.v[:, 2:] * 12)); R.add('leaf', M(n_ * [r_, r_ * .9, r_], b.f), g.uniform(.7, 1.0), x=sg * 1.85, y=.26, z=z); R.add('stone', box(.40, .36, .40, .001, s=9), .3, x=sg * 1.85, z=z)
     for i, (sg, z) in enumerate(((1, 1.5), (-1, 1.5), (1, 6.), (-1, 6.))): x = sg * 2.5; R.add('iron', lathe([(.13, 0), (.12, .08), (.05, .16), (.035, .5), (.03, 2.3), (.05, 2.36), (.02, 2.45)], 12), 1.2, x=x, z=z); R.add('iron', lathe([(.13, .34), (.03, .46), (0, .50)], 6), 1.2, x=x, y=2.42, z=z); R.add('lamp', lathe([(.07, 0), (.12, .33)], 6), .95, x=x, y=2.44, z=z, cast=False); R.light(x, 2.6, z, 2.6, .12, key=i == 0)
-    for i in range(16): x = g.uniform(3.2, 13) * g.choice([-1, 1]); plant(R, x, g.uniform(-3.4, 6), 0, 'broad' if i % 2 else 'fern', g.uniform(1.2, 1.9), False, seed=60 + i)
+    for i in range(16): x = g.uniform(3.2, 10.6) * g.choice([-1, 1]); plant(R, x, g.uniform(-3.3, .4), 0, 'broad' if i % 2 else 'fern', g.uniform(1.2, 1.9), False, seed=60 + i)
     # Íris's umbrella: the game puts it in her hand (pivot = the hand)
     R.node('guarda_chuva', (0, 0, 0)); nu, nv = 97, 15; A = np.linspace(0, 2 * np.pi, nu); rr = np.linspace(0, 1, nv); gore = np.abs(np.sin(A * 4)); V = []
     for q in rr: rad = .60 * np.sin(q * 1.18) / np.sin(1.18) * (1 - .055 * gore * q); V.append(np.c_[np.cos(A) * rad, .62 + .30 * np.cos(q * 1.32) - .02 * gore * q ** 3, np.sin(A) * rad])
     V = np.concatenate(V); f = grid_f(nu, nv); R.add('velvet', M(V, orient(V, f, V - [0, .1, 0])), 1.25, two=True, cast=False, walk=False)
     for i in range(8): t_ = np.linspace(0, 1, 12); a_ = i * np.pi / 4; rad = .60 * np.sin(t_ * 1.18) / np.sin(1.18); R.add('iron', tube(np.c_[np.cos(a_) * rad, .612 + .30 * np.cos(t_ * 1.32), np.sin(a_) * rad], .0045, 5), 1.2, cast=False, walk=False); R.add('gold', ball(.011, 1), 1.2, x=float(np.cos(a_) * .605), y=.690, z=float(np.sin(a_) * .605), cast=False, walk=False)
     R.add('iron', tube(np.array([[0, -.10, 0], [0, .95, 0]]), .0075, 8), 1.1, cast=False, walk=False); R.add('gold', lathe([(.012, .92), (.010, .95), (0, 1.0)], 10), 1.2, cast=False, walk=False); t_ = np.linspace(0, np.pi, 14); R.add('wood', tube(np.r_[[[0, .06, 0], [0, -.10, 0]], np.c_[.045 - .045 * np.cos(t_), -.12 - .045 * np.sin(t_), 0 * t_]], .0135, 9), 1.3, cast=False, walk=False); R.end()
-    R.moon((.45, -.8, -.55), .75); R.person('iris', .35, 4.1, 172, 'stand')
+    garden(R); R.moon((.45, -.8, -.55), .75); R.person('iris', .35, 4.1, 172, 'stand')

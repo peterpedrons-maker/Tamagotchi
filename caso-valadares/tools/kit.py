@@ -162,8 +162,8 @@ class Room:
         f = lambda *p: put(M([[0, 0, 0]], [[0, 0, 0]]), *p).v[0]; s.spot(id, f(q, y, .03), f(q + side, y + up, dist), None if look is None else f(*look), fov)
     def solid(s, x0, x1, y1, z0, z1): s.solids.append([x0, x1, y1, z0, z1])    # the camera stays out of these
     def person(s, id, x, z, yaw, pose='stand', y=0.): s.people.append(dict(id=id, at=[x, y, z], yaw=yaw, pose=pose))
-    def shell(s, floor='parquet', ceil='plaster', tone=1., beams=0, ctone=.8):
-        m = plane(s.w, s.d, .075); m.uv = None; s.add(floor, m, tone)
+    def shell(s, floor='parquet', ceil='plaster', tone=1., beams=0, ctone=.8, step=.075):
+        m = plane(s.w, s.d, step); m.uv = None; s.add(floor, m, tone)
         if ceil:
             m = plane(s.w, s.d, .16).t(rx=180, y=s.h); m.uv = None; s.add(ceil, m, ctone)
             for i in range(beams): s.add('darkwood', box(s.w, .18, .16, .012), .9, y=s.h - .18, z=-s.d / 2 + s.d * (i + .5) / beams)

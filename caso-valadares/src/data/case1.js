@@ -12,7 +12,7 @@ export const CASE = {
     'O cofre atrás do retrato estava aberto. E a Estrela de Minas, o diamante da família, não estava em lugar nenhum.',
     'O Inspetor Barros, que tinha ido pelo bolo, telefonou para você. Os convidados foram revistados e mandados para casa. Sobrou a família.',
   ],
-  rooms: { hall: 'Hall de entrada', biblioteca: 'Biblioteca', salao: 'Salão de festas', cozinha: 'Cozinha', jardim: 'Jardim de inverno', quarto: 'Quarto de Dona Celeste', fachada: 'Casarão Valadares' },
+  rooms: { hall: 'Hall de entrada', biblioteca: 'Biblioteca', salao: 'Salão de festas', jantar: 'Sala de jantar', lavabo: 'Lavabo', corredor: 'Corredor de cima', banheiro: 'Banheiro', adega: 'Adega', cozinha: 'Cozinha', jardim: 'Jardim de inverno', quarto: 'Quarto de Dona Celeste', fachada: 'Jardim da frente' },
 
   // ---- pistas: after = o que se descobre depois de mexer no objeto ----
   clues: {
