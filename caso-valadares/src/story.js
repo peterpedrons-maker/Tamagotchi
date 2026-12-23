@@ -6,7 +6,7 @@ const V3 = THREE.Vector3, D2R = Math.PI / 180, ART = r => (/^(biblioteca|cozinha
 const SCENE = [2.9, 1.45]; // how far the camera of a remembered scene stands, and how high
 
 export function createStory(X) {
-  const { C, S } = X, G = () => X.G, W = () => X.W, N = C.night;
+  const { C, S } = X, G = () => X.G, W = () => X.W, N = new Proxy({}, { get: (_, k) => C.night[k] });
   const pause = ms => new Promise(r => setTimeout(r, X.still ? 0 : ms));
 
   // ---------- who is where ----------

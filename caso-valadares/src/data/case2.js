@@ -4,7 +4,7 @@
 //   when   onde cada pessoa está de noite e de dia: [cômodo, x, z, direção, pose]; null = onde o cenário a pôs; [] = fora de vista
 //   shut   portas que não abrem: um texto, ou [abre às, fecha às, texto fora de hora]
 export const CASE = {
-  id: 'cap2', chapter: 'Capítulo 2', title: 'O Homem com V', start: 'praca', needDeductions: 7, noMap: true, first: ['telegrama'], startAt: [.2, 8.6, Math.PI],
+  id: 'cap2', chapter: 'Capítulo 2', title: 'O Homem com V', start: 'praca', needDeductions: 7, tape: 'c2_', noMap: true, first: ['telegrama'], startAt: [.2, 8.6, Math.PI],
   goal: G => !G.rooms.includes('recepcao') ? 'Entre no Grande Hotel Sereno' : !G.rooms.includes('velorio') ? 'Vá ao velório de V. Valadares' : 'Descubra quem era V. Valadares',
   intro: [
     'Sereno do Mato Dentro, serra de Minas, 13 de junho de 1957. Noite de Santo Antônio, neblina e quentão.',
@@ -267,7 +267,7 @@ export const CASE = {
   voices: { augusto: { name: 'Dr. Augusto', role: 'Recém-chegado' }, celeste: { name: 'Dona Celeste', role: 'Recém-chegada' } },
   clues: {
     telegrama: { room: 'praca', title: 'Telegrama', text: '“V. Valadares. Velório hoje, 20h. Traga o casaco.” Sem assinatura. Quem escreveu me conhece um pouco e pagou por palavra.' },
-    caixao: { room: 'velorio', title: 'Caixão', item: 'O morto', text: 'Madeira boa, alças de bronze. A tampa está meio palmo torta. Quem fecha um caixão com esse capricho todo não erra a tampa.', after: 'Dentro do paletó não há ninguém. Há feijão. Sessenta quilos, em três sacos, com uma gravata em cima. É o velório mais nutritivo a que eu já vim.' },
+    caixao: { room: 'velorio', title: 'Caixão', item: 'O morto', text: 'Madeira boa, alças de bronze. A tampa está meio palmo torta. Quem fecha um caixão com esse capricho todo não erra a tampa.', after: 'Dentro do paletó não há ninguém. Há feijão. Sessenta quilos, em quatro sacos, com uma gravata em cima. É o velório mais nutritivo a que eu já vim.' },
     cortina7: { room: 'quarto7', title: 'Porta da sacada', item: 'O Seu V.', text: 'Cortina de renda até o chão. Do outro lado, a praça. Do lado de cá, uma sombra de chapéu que não se mexe nem para respirar.', after: 'Boa noite, Seu V. Paletó de lã, chapéu de feltro, colarinho engomado. E, por dentro, um manequim de costura. Há vinte e seis anos a cidade tira o chapéu para um cabide.' },
     gaveta7: { room: 'quarto7', title: 'Criado-mudo', item: 'Lenço bordado', text: 'Um livro, um copo d’água sem marca de boca e uma gaveta.', after: 'Um lenço antigo, lavado muitas vezes, com uma flor bordada à mão no canto. É a única coisa usada deste quarto.' },
     escrivaninha: { room: 'quarto7', title: 'Conta do quarto 7', text: 'De uma pilha amarrada por ano, tiro a de cima. “Pensão completa, pago. Lavanderia, pago. Silêncio, cortesia.” Assinado: V. Valadares.' },

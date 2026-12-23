@@ -3,8 +3,8 @@ import { CASE } from './data/cases.js';
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: play on without saving */ } };
 export const blank = start => ({ room: start, clues: [], done: {}, notes: [], ded: [], asked: {}, met: [], rooms: [], trail: [], looked: [], found: [], sewn: {}, sus: {}, miss: 0, solved: 0, time: 0, began: false, dark: 0, phase: 0, caught: {}, sore: {}, heard: [], hush: {}, night: {} });
 // the case was rewritten: an investigation begun before that keeps what was found, and starts its talks and conclusions afresh
-const STORY = 2, reopen = g => !g || CASE.id !== 'cap1' || g.story === STORY || g.solved ? g : { ...g, notes: [], ded: [], sewn: {}, asked: {}, met: [], found: [], seen: [], sus: {}, story: STORY };
-export const caseFile = { get: () => reopen(read('valadares-' + CASE.id)), set: g => write('valadares-' + CASE.id, { ...g, story: STORY }) };
+const STORY = 2, reopen = (g, id) => !g || id !== 'cap1' || g.story === STORY || g.solved ? g : { ...g, notes: [], ded: [], sewn: {}, asked: {}, met: [], found: [], seen: [], sus: {}, story: STORY };
+export const caseFile = { get: (id = CASE.id) => reopen(read('valadares-' + id), id), set: g => write('valadares-' + CASE.id, { ...g, story: STORY }) };
 export const best = { get: () => ({ stars: Math.max(read('valadares-geral')?.stars || 0, read('valadares-cap1')?.solved || 0) }), set: stars => write('valadares-geral', { stars: Math.max(best.get().stars, stars) }) };
 /** the office: loose ends, clothes, calls and solved cases outlive any one investigation */
 export const officeFile = { get: () => read('valadares-escritorio') || {}, set: v => write('valadares-escritorio', v) };

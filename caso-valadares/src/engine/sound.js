@@ -2,6 +2,7 @@
 import { readLips } from './lips.js';
 import { FX } from '../gen/fx.js';
 import { VOX } from '../gen/vox.js';
+import { VOX as VOX2 } from '../gen/vox2.js';
 const URL_ = n => `${import.meta.env.BASE_URL}som/${n}.mp3`, RATE = 32000;
 // each scene has its records. One plays to its end, the rain has the room for a while, then the next one: nobody hears the same tune twice in a row
 const RECORDS = { titulo: ['malandros', 'cafe'], casa: ['azedo', 'saul', 'malandros'], misterio: ['labuta', 'cafe'], jardim: ['tomo', 'azedo'], acusacao: ['delirio'], final: ['manha'], jornal: ['saul', 'manha'], escritorio: ['cafe', 'saul', 'labuta'] }, PAUSE = { titulo: 2.5, acusacao: .5, final: 2, jornal: 4 };
@@ -59,7 +60,7 @@ export function createSound() {
   const reel = n => load('voz_' + n).then(b => { b.lead ??= click(b); for (const k of [...bufs.keys()]) if (k.startsWith('voz_') && k !== 'voz_' + n && bufs.size && ![...keep].includes(k.slice(4))) bufs.delete(k); return b; }), keep = new Set();
   /** Somebody says a line. Returns how long it takes, 0 when it was never recorded. */
   function speak(who, text, at = 1) {
-    shut(); const V = VOX[`${who}|${text}`]; if (!V) return 0; const [pack, a, d] = V, me = line = {}; if (!ac || !on || !vol[2]) return d;
+    shut(); const K = `${who || 'narra'}|${text}`, V = S.tape === 'c2_' && VOX2[K] || VOX[K]; if (!V) return 0; const [pack, a, d] = V, me = line = {}; if (!ac || !on || !vol[2]) return d;
     keep.delete(pack); keep.add(pack); if (keep.size > 2) keep.delete(keep.values().next().value); const asked = performance.now();
     reel(pack).then(b => { if (line !== me || performance.now() - asked > 2500) return; const s = me.s = ac.createBufferSource(), g = me.g = ac.createGain(); s.buffer = b; g.gain.value = at; const w = ac.createGain(); w.gain.value = who === 'narra' ? .05 : .10; const an = me.an = ac.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = .35; try { me.lips = readLips(b.getChannelData(0), b.sampleRate, b.lead + a, d, text); } catch { /* the mouth follows the loudness then */ } me.t0 = ac.currentTime + .04; s.connect(an); s.connect(g); g.connect(voice); g.connect(w).connect(verb); s.start(ac.currentTime + .04, b.lead + a, d); lean(.42, .25); s.onended = () => { if (line === me) { line = null; lean(1, 1.4); } }; }).catch(() => 0); return d;
   }
@@ -84,9 +85,10 @@ export function createSound() {
     /** 0 night .. 1 day: by day the bonfire is out */ day: 0,
     /** The chapel of Sereno strikes the hour: a bronze bell, made of the partials bells have. */
     bell(n) { if (!ac || !on) return; const near = place === 'praca' ? .13 : .05; for (let k = 0; k < n; k++) for (const [r, v, d] of [[.5, .55, 5.5], [1, 1, 4.2], [1.19, .62, 3.2], [1.5, .40, 2.4], [2, .66, 2.0], [2.53, .24, 1.2], [3.01, .20, .9], [4.1, .12, .5]]) { const t = ac.currentTime + .5 + k * 1.75, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 392 * r * (1 + (k % 2) * .0006); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(near * v, t + .006); g.gain.exponentialRampToValueAtTime(1e-4, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .05); } },
+    /** which case the voices belong to: '' or 'c2_' */ tape: '',
     start, fx, music, tick, loop, duck, speak, shut, mouth,
     /** get these voices ready */
-    cast(...L) { if (ac && on && vol[2]) for (const n of L.slice(0, 2)) { keep.add(n); if (keep.size > 2) keep.delete(keep.values().next().value); reel(n).catch(() => 0); } },
+    cast(...L) { if (ac && on && vol[2]) for (let n of L.slice(0, 2)) { if (n !== 'escritorio') n = S.tape + n; keep.add(n); if (keep.size > 2) keep.delete(keep.values().next().value); reel(n).catch(() => 0); } },
     get on() { return on; }, set on(v) { on = v; levels(.1); if (!v) shut(); }, volume(m, f, v) { vol = [m, f, v]; levels(.08); if (!v) shut(); },
     /** the wireless: what plays in a place from now on */ tune(at, name) { PLACE[at].tune = name; if (place === at) music(name, .8); },
     room, home() { music((PLACE[place] || PLACE.hall).tune, 1.4); }, get place() { return PLACE[place]; },

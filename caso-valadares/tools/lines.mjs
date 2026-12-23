@@ -1,7 +1,7 @@
 // Every spoken line of a case as JSON: [pack, who, mood, text]. usage: node lines.mjs ../src/data/case1.js
 import { readFileSync } from 'node:fs';
 const { CASE: C } = await import('data:text/javascript;base64,' + Buffer.from(readFileSync(process.argv[2])).toString('base64')), out = [], seen = new Set();
-const add = (pack, who, mood, text) => { const k = who + '|' + text; if (!text || seen.has(k)) return; seen.add(k); out.push([pack, who, mood || 'neutral', text]); };
+const add = (pack, who, mood, text) => { const k = who + '|' + text; if (!text || !/[a-zà-ú]/i.test(text) || seen.has(k)) return; seen.add(k); out.push([pack, who, mood || 'neutral', text]); };
 const say = (pack, who, v) => { if (!v) return; for (const b of typeof v[0] === 'string' ? [v] : v) if (Array.isArray(b)) add(pack, b[0] === 'iris' ? 'iris' : who, b[0], b[1]); };
 for (const t of C.intro) add('abertura', 'narra', '', t);
 for (const [id, p] of Object.entries(C.people)) { say(id, id, p.hello); for (const t of p.again) add(id, id, '', t); for (const q of p.ask) say(id, id, q.a); for (const r of Object.values(p.react)) say(id, id, r); for (const o of p.other) say(id, id, o); }
@@ -11,8 +11,8 @@ for (const [id, p] of Object.entries(C.people)) { say(id, id, p.hurt); for (cons
 for (const e of C.ears) { for (const [who, mood, t] of e.lines) add(who || 'noite', who || 'narra', mood, t); for (const [who, t] of e.hush) add(who, who, '', t); }
 for (const r of C.night.rows) add('noite', 'narra', '', r.text); add('noite', 'narra', '', C.night.done[1]); add('noite', 'narra', '', C.night.wrong);
 const A = C.accuse, B = 'barros'; for (let n = 1; n <= C.needDeductions; n++) add(B, B, 'suspicious', C.few(n)); say(B, B, A.ask); for (const w of Object.values(A.wrong)) say(B, B, w); say(B, B, A.stunned); for (const s of A.steps) { say(B, B, s.ask); say(B, B, ['suspicious', s.miss]); } say(B, B, A.proofAsk); say(B, B, ['suspicious', A.proofMiss]); say(B, B, ['neutral', A.wait]);
-for (const [who, mood, t] of C.ending) add('final', who, mood, t);
+for (const [who, mood, t] of C.ending) add('final', who || 'narra', mood, t);
 // the office: telephone calls
 const { OFFICE: O } = await import('data:text/javascript;base64,' + Buffer.from(readFileSync(process.argv[2].replace(/[^/]*$/, 'office.js'))).toString('base64'));
-for (const c of Object.values(O.calls)) for (const [m, t] of c.lines) add('escritorio', m === 'iris' ? 'iris' : c.who, m, t);
+if (C.id === 'cap1') for (const c of Object.values(O.calls)) for (const [m, t] of c.lines) add('escritorio', m === 'iris' ? 'iris' : c.who, m, t);
 console.log(JSON.stringify(out));

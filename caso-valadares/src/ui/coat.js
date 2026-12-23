@@ -5,8 +5,8 @@ import { options } from '../save.js';
 const DOUBT = ['Sem suspeita', 'De olho', 'Suspeita forte'], NS = 'http://www.w3.org/2000/svg';
 
 export function createCoat(X) {
-  const { C, S } = X, KIT = C.kit, PLACE = KIT.photos, PAPER = KIT.papers, THING = KIT.things, LATE = KIT.late; let sewing = false, first = null, msg = '', page = 'conclusoes', cur = null, list = [], back = null, brush = false, spots = [], note = null, open = false, say = '', opening = false, glintT = 0;
-  const G = () => X.G, loose = id => X.office?.secrets[id], clue = id => C.clues[id] || loose(id), details = id => (C.details[id] || loose(id)?.details || []), log = id => loose(id) ? X.office.data.found : G().found, total = Object.values(C.details).flat().length, key = (id, d) => `${id}.${d.key}`, found = id => details(id).filter(d => log(id).includes(key(id, d))).length;
+  const { C, S } = X; let KIT, PLACE, PAPER, THING, LATE; const recase = () => { KIT = C.kit; PLACE = KIT.photos; PAPER = KIT.papers; THING = KIT.things; LATE = KIT.late; }; recase(); let sewing = false, first = null, msg = '', page = 'conclusoes', cur = null, list = [], back = null, brush = false, spots = [], note = null, open = false, say = '', opening = false, glintT = 0;
+  const G = () => X.G, loose = id => X.office?.secrets[id], clue = id => C.clues[id] || loose(id), details = id => (C.details[id] || loose(id)?.details || []), log = id => loose(id) ? X.office.data.found : G().found, key = (id, d) => `${id}.${d.key}`, found = id => details(id).filter(d => log(id).includes(key(id, d))).length;
   // which object stands for a clue right now
   const form = id => { const f = KIT.form[id], n = f ? G().done[id] && f[1] || f[0] : id; return n.startsWith('f_') ? ['local', n] : [n]; };
   const VIEW = { estrela: [.35, .5], feijao: [.3, .35], lenco: [.1, .1],  santo: [.45, .12],  xicara: [.45, .5], joias: [.5, .5], sonifero: [.35, .6], pratinho: [.3, .75], joia: [.35, .5], luvas: [0, .05], brinco: [.25, .15], local: [.18, 0] };
@@ -156,7 +156,7 @@ export function createCoat(X) {
     key(code) { const r = T().s.rect, x = r[0] + r[2] / 2, y = r[1] + r[3] / 2; if (code === 'KeyF') T().flip(); else if (code === 'KeyP') $('brush').click(); else if (code === 'KeyO' && T().lid) { const on = T().s.to < .5; T().open(on ? 1 : 0); S.fx(cur === 'joias' ? 'caixa' : 'lata'); if (on) unlid(); } else if (code === 'Enter') { if (brush) for (let i = 0; i < 9; i++) for (let a = 0; a < 6.2; a += .8) T().brush(x + Math.cos(a) * r[2] * .15, y + Math.sin(a) * r[3] * .15); hand.down(x, y); hand.up(x, y, true); } else return false; return true; },
   };
   return { form,
-    show, hide, exam, thumb, text, fresh, total, layout, key, leave, go, hand, join, book, get sewing() { return sewing; }, get busy() { return opening; },
+    show, hide, exam, thumb, text, fresh, recase, get total() { return Object.values(C.details).flat().length; }, layout, key, leave, go, hand, join, book, get sewing() { return sewing; }, get busy() { return opening; },
     esc() { if (opening) return; if (!$('reveal').hidden) $('reveal').querySelector('.btn').click(); else if (!$('slip').hidden) $('slip').querySelector('.go').click(); else if (X.state === 'exam') { if (note) { note = null; T().reset(); sheet(); } else leave(); } else if (!$('book').hidden) shut(); else if (sewing) $('sew').click(); else hide(); },
     tick(dt) { const Z = T(); Z.tick(dt, X.calm); if (!Z.item) return; glintT -= dt; const glint = options.glint && glintT < 0 && !note; if (glint) glintT = 3.2; for (const { m, b } of spots) { const p = Z.seen(m), known = G().found.includes(key(cur, m)); b.hidden = note || !p.ok || !known; if (!b.hidden) b.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; if (glint && p.ok && !known) X.motes.glint(p.x, p.y); } },
   };

@@ -4,6 +4,7 @@ import { createCord } from './engine/cord.js';
 import * as THREE from 'three';
 import { links, PALM } from './engine/grip.js';
 import { OFFICE as O } from './data/office.js';
+import { CASES } from './data/cases.js';
 import { MINAS } from './data/minas.js';
 import { $, el, icon, btn, pic, stars, tabs } from './ui/kit.js';
 import { caseFile, best, officeFile } from './save.js';
@@ -21,7 +22,7 @@ export function createOffice(X) {
   const { C, S } = X, D = Object.assign({ secrets: [], found: [], links: [], choice: null, wear: {}, calls: [], cases: {}, coats: null }, officeFile.get()); let ringing = null, ringT = 0, open = null;
   const save = () => { officeFile.set(D); X.prizes?.check(X.G); };
   // results from before the office existed
-  if (!D.cases.cap1 && best.get().stars) { const g = caseFile.get(), full = g?.solved > 0; D.cases.cap1 = { stars: best.get().stars, ...(full ? { clues: g.clues, ded: g.ded.length, found: g.found.length, miss: g.miss, time: g.time } : {}) }; }
+  if (!D.cases.cap1 && best.get().stars) { const g = caseFile.get('cap1'), full = g?.solved > 0; D.cases.cap1 = { stars: best.get().stars, ...(full ? { clues: g.clues, ded: g.ded.length, found: g.found.length, miss: g.miss, time: g.time } : {}) }; }
 
   // ---------- clothes ----------
   const met = n => !n || (n[0] === 'medalha' ? X.prizes.has(n[1]) : n[0] === 'caso' ? !!D.cases[n[1]] : D.choice === n[1]), kinds = Object.keys(O.clothes);
@@ -45,15 +46,18 @@ export function createOffice(X) {
   // ---------- the room itself ----------
   function paint() {
     const N = X.W.room.nodes, show = (n, on) => { for (const k of [n, 'tex_' + n]) if (N[k]) N[k].visible = !!on; }, won = D.cases.cap1, has = X.prizes.has;
-    show('preso1', won); show('p_preso1', won); show('manchete1', won); show('vaga1', !won); for (const id of Object.keys(O.secrets)) { show('ponta_' + id, D.secrets.includes(id)); show('p_ponta_' + id, D.secrets.includes(id)); } O.links.forEach((l, i) => show('fio' + [1, 2, 3][['santo+bilhetes', 'bilhetes+recorte', 'santo+recorte'].indexOf(l.pair.join('+'))], D.links.includes(i) && D.choice !== 'keep'));
+    for (const i of [1, 2]) { const w = D.cases['cap' + i]; for (const n of ['preso', 'p_preso', 'manchete']) show(n + i, w); show('vaga' + i, !w); } for (const id of Object.keys(O.secrets)) { show('ponta_' + id, D.secrets.includes(id)); show('p_ponta_' + id, D.secrets.includes(id)); } O.links.forEach((l, i) => show('fio' + [1, 2, 3][['santo+bilhetes', 'bilhetes+recorte', 'santo+recorte'].indexOf(l.pair.join('+'))], D.links.includes(i) && D.choice !== 'keep'));
     for (const [n, on] of Object.entries({ m_estrela: won, m_taca: has('lince'), m_lupa: has('digital') || has('lupa'), m_relogio: has('noite') || has('cafe'), m_linha: has('ponto'), m_gato: has('gato'), m_vela: has('luz'), m_santo: D.choice })) show(n, on);
   }
-  const due = () => { const old = caseFile.get(), fresh = !old?.began && !D.cases.cap1; if (fresh) return D.calls.includes('comeco') ? null : 'comeco'; if (D.choice && !D.calls.includes('segredo')) return D.choice === 'tell' ? 'segredo_barros' : 'segredo_severino'; if (D.cases.cap1 && !D.calls.includes('volta')) return 'volta'; return null; };
-  function enter() { paint(); refit(); ringing = due(); ringT = 1.4; S.cast('escritorio'); const now = unlocked(); if (D.coats && now.some(i => !D.coats.includes(i))) setTimeout(() => { if (X.hub) { X.toast(O.news.coat); S.fx('abrecasaco', { v: .6 }); } }, 2600); D.coats = now; save(); }
+  const open_ = c => !c.soon && (!c.need || !!D.cases[c.need]), going_ = id => { const g = caseFile.get(id); return g?.began && !g.solved ? g : null; };
+  /** the case that waits for her: one already begun, or the first she has not solved */ const next = () => (O.cases.find(c => going_(c.id)) || O.cases.find(c => open_(c) && !D.cases[c.id]) || O.cases[0]).id;
+  const letter = () => D.cases.cap1 && !D.cases.cap2 && !caseFile.get('cap2')?.began;
+  const due = () => { const old = caseFile.get('cap1'), fresh = !old?.began && !D.cases.cap1; if (fresh) return D.calls.includes('comeco') ? null : 'comeco'; if (D.choice && !D.calls.includes('segredo')) return D.choice === 'tell' ? 'segredo_barros' : 'segredo_severino'; if (D.cases.cap1 && !D.calls.includes('volta')) return 'volta'; if (D.cases.cap2 && !D.calls.includes('volta2')) return 'volta2'; return null; };
+  function enter() { paint(); refit(); chosen = next(); shown = [...O.cases].reverse().find(c => D.cases[c.id])?.id || 'cap1'; ringing = due(); if (letter() && !D.letter) { D.letter = 1; setTimeout(() => { if (X.hub) { X.toast(O.news.letter); S.fx('papel', { v: .8 }); } }, 1500); } ringT = 1.4; S.cast('escritorio'); const now = unlocked(); if (D.coats && now.some(i => !D.coats.includes(i))) setTimeout(() => { if (X.hub) { X.toast(O.news.coat); S.fx('abrecasaco', { v: .6 }); } }, 2600); D.coats = now; save(); }
   function tick(dt) { if (!ringing || !X.hub) return; const f = X.W.room.nodes.fone, p = X.W.player.root.position, d = Math.hypot(p.x - 2.05, p.z + 1.15); if (X.state === 'walk' && !X.busy) { ringT -= dt; if (ringT < 0) { ringT = 3.6; S.fx('telefone', { v: Math.max(.45, 1 - d * .09), jitter: 0, air: .2 }); } } if (f) f.rotation.z = ringT > 1.9 && ringT < 3.5 && !X.quietly ? Math.sin(performance.now() * .09) * .035 : 0; }
-  const goal = () => { const g = caseFile.get(); return ringing ? 'Atenda o telefone' : g?.began && !g.solved ? 'Volte ao caso pelo mapa da parede' : D.cases.cap1 ? 'Nenhum caso novo, por enquanto' : 'Escolha um caso no mapa da parede'; };
+  const goal = () => ringing ? 'Atenda o telefone' : O.cases.some(c => going_(c.id)) ? 'Volte ao caso pelo mapa da parede' : letter() ? 'Um telegrama chegou. Veja o mapa' : O.cases.every(c => c.soon || D.cases[c.id]) ? 'Nenhum caso novo, por enquanto' : 'Escolha um caso no mapa da parede';
   const SPOTS = { telefone: ['phone', 'Telefone'], mapa: ['map', 'Mapa de Minas'], culpados: ['user', 'Culpados'], pontas: ['needle', 'Pontas soltas'], estante: ['medal', 'Estante'], guarda_roupa: ['bag', 'Guarda-roupa'], maquina: ['quill', 'Máquina de escrever'], radio: ['radio', 'Rádio'], sofa: ['moon', 'Sofá-cama'] };
-  const use = id => ({ telefone: phone, mapa: map, culpados: culprits, pontas: board, estante: () => X.menus.prizes(), guarda_roupa: closet, maquina: () => close_up('maquina', ...(D.cases.cap1 ? O.type2 : O.type)), radio, sofa })[id]();
+  const use = id => ({ telefone: phone, mapa: map, culpados: culprits, pontas: board, estante: () => X.menus.prizes(), guarda_roupa: closet, maquina: () => close_up('maquina', ...(D.cases.cap2 ? O.type3 : D.cases.cap1 ? O.type2 : O.type)), radio, sofa })[id]();
 
   // ---------- a closer look, in the room ----------
   function near(id, wide = 1.12) { const s = X.W.room.META.spots[id]; X.W.mode = 'close'; X.W.player.root.visible = false; X.W.torch = null; X.W.cam.shot(new V3(...s.eye), new V3(...s.look), s.fov * wide, X.lift(), 4); }
@@ -111,11 +115,11 @@ export function createOffice(X) {
     const bh = MINAS.towns[0], c = O.cases.find(c => c.id === chosen), [x0, y0, x1, y1] = [bh[1], bh[2], ...c.at]; for (const [n, x, y, big] of MINAS.towns) { if (!big) s.append(svg('circle', { cx: x, cy: y, r: 5, class: 'dot' })); const t = svg('text', { x: x + (big ? 54 : 13), y: y + (big ? 6 : 7), class: big ? 'big' : '' }); t.textContent = n; s.append(t); }
     s.append(svg('path', { d: `M${x0} ${y0}Q${(x0 + x1) / 2 - (y1 - y0) * .35} ${(y0 + y1) / 2 + (x1 - x0) * .35} ${x1} ${y1}`, class: 'thread', pathLength: 1 }));
     const rose = svg('g', { transform: 'translate(120 640)', class: 'rose' }); rose.append(svg('circle', { r: 58 }), svg('path', { d: 'M0-76L13-13 76 0 13 13 0 76-13 13-76 0-13-13z' }), svg('path', { d: 'M0-76L13-13 0 0zM76 0L13 13 0 0zM0 76L-13 13 0 0zM-76 0L-13-13 0 0z', class: 'dark' })); s.append(rose);
-    const at = ([x, y]) => `left:${(x + 14) / 10.28}%;top:${(y + 14) / 8.47}%`, box = el('div', 'state', s), old = caseFile.get(), going = old?.began && !old.solved;
+    const at = ([x, y]) => `left:${(x + 14) / 10.28}%;top:${(y + 14) / 8.47}%`, box = el('div', 'state', s), old = going_(c.id), locked = !c.soon && !open_(c);
     const home = el('span', 'home', icon('house')); home.style.cssText = at([x0, y0]); box.append(home);
-    for (const k of O.cases) { const done = D.cases[k.id], b = el('button', 'pinb' + (k.soon ? ' soon' : done ? ' done' : '') + (k.id === chosen ? ' on' : ''), icon(k.soon ? 'lock' : 'pin'), el('span', '', k.soon ? `Capítulo ${k.n}` : k.title)); b.type = 'button'; b.style.cssText = at(k.at); b.setAttribute('aria-pressed', k.id === chosen); b.addEventListener('click', () => { chosen = k.id; S.click(); map(); }); box.append(b); }
-    const all = Object.keys(C.clues).length, won = D.cases[c.id], go = fresh => { open = null; X.overlay(null, page, false); X.begin(fresh); }, acts = c.soon ? [el('p', 'plus', 'Em breve')] : going ? [btn('Voltar ao caso', () => go(false), 'go', 'play', `${old.clues.length} de ${all} provas, ${clock(old.time)}`), btn('Começar do zero', () => X.menus.sure(() => go(true)), '', 'folder')] : [btn(won ? 'Investigar de novo' : 'Pegar o caso', () => go(true), 'go', won ? 'folder' : 'lens')];
-    show('mapa', 'Mapa de Minas', [box, el('aside', 'slipc', el('small', '', `Capítulo ${c.n}`), el('h3', '', c.title), el('p', 'town', c.soon ? c.town : `${c.town}, ${c.date}`), c.room ? pic('rooms', c.room, 'view') : null, el('p', '', c.text), won ? el('p', 'res', stars(won.stars), ' Caso encerrado') : null, el('div', 'acts', ...acts))]);
+    for (const k of O.cases) { const done = D.cases[k.id], shut_ = !open_(k), b = el('button', 'pinb' + (shut_ ? ' soon' : done ? ' done' : '') + (k.id === chosen ? ' on' : ''), icon(shut_ ? 'lock' : 'pin'), el('span', '', shut_ ? `Capítulo ${k.n}` : k.title)); b.type = 'button'; b.style.cssText = at(k.at); b.setAttribute('aria-pressed', k.id === chosen); b.addEventListener('click', () => { chosen = k.id; S.click(); map(); }); box.append(b); }
+    const all = Object.keys(CASES[c.id]?.clues || {}).length, won = D.cases[c.id], go = fresh => { open = null; X.overlay(null, page, false); X.begin(fresh, c.id); }, acts = c.soon ? [el('p', 'plus', 'Em breve')] : locked ? [el('p', 'plus', O.locked)] : old ? [btn('Voltar ao caso', () => go(false), 'go', 'play', `${old.clues.length} de ${all} provas, ${clock(old.time)}`), btn('Começar do zero', () => X.menus.sure(() => go(true)), '', 'folder')] : [btn(won ? 'Investigar de novo' : 'Pegar o caso', () => go(true), 'go', won ? 'folder' : 'lens')];
+    show('mapa', 'Mapa de Minas', [box, el('aside', 'slipc', el('small', '', `Capítulo ${c.n}`), el('h3', '', c.title), el('p', 'town', c.soon ? c.town : `${c.town}, ${c.date}`), c.room && !locked ? pic('rooms', c.room, 'view') : null, el('p', '', c.text), won ? el('p', 'res', stars(won.stars), ' Caso encerrado') : null, el('div', 'acts', ...acts))]);
   }
 
   // who did it, why, and what was left behind
@@ -125,8 +129,8 @@ export function createOffice(X) {
     const c = O.cases.find(c => c.id === shown), w = D.cases[c.id], row = (a, b) => el('div', '', el('dt', '', a), el('dd', '', b)); let paper;
     if (!w) paper = el('article', 'dossier', el('h3', '', c.title), el('p', '', c.soon ? 'Este caso ainda não chegou à mesa. Quando chegar, alguém vai ganhar uma moldura.' : 'A moldura está vazia. Quem vai para o mural, só você pode dizer.'));
     else {
-      const all = Object.keys(C.clues), left = {}; for (const id of w.clues ? all.filter(i => !w.clues.includes(i)) : []) { const r = C.rooms[C.clues[id].room]; left[r] = (left[r] || 0) + 1; } const L = Object.entries(left);
-      paper = el('article', 'dossier', el('i', 'stamp', 'Encerrado'), el('small', '', `Capítulo ${c.n}: ${c.title}`), el('h3', '', c.who), el('p', 'town', c.role), stars(w.stars), el('p', '', c.why), el('p', '', c.how), el('p', 'end', c.end), w.clues ? el('dl', '', row('Provas', `${w.clues.length} de ${all.length}`), row('Detalhes', `${w.found} de ${X.bag.total}`), row('Conclusões', `${w.ded} de ${Object.keys(C.deductions).length}`), row('Tempo', clock(w.time))) : null, w.clues ? el('p', 'left', el('b', '', L.length ? 'Ficou para trás: ' : 'Nada ficou para trás.'), L.map(([r, n]) => `${plural(n, 'prova', 'provas')} em ${r}`).join('; ')) : null);
+      const Q = CASES[c.id], all = Object.keys(Q.clues), left = {}; for (const id of w.clues ? all.filter(i => !w.clues.includes(i)) : []) { const r = Q.rooms[Q.clues[id].room]; left[r] = (left[r] || 0) + 1; } const L = Object.entries(left);
+      paper = el('article', 'dossier', el('i', 'stamp', 'Encerrado'), el('small', '', `Capítulo ${c.n}: ${c.title}`), el('h3', '', c.who), el('p', 'town', c.role), stars(w.stars), el('p', '', c.why), el('p', '', c.how), el('p', 'end', c.end), w.clues ? el('dl', '', row('Provas', `${w.clues.length} de ${all.length}`), row('Detalhes', `${w.found} de ${Object.values(Q.details).flat().length}`), row('Conclusões', `${w.ded} de ${Object.keys(Q.deductions).length}`), row('Tempo', clock(w.time))) : null, w.clues ? el('p', 'left', el('b', '', L.length ? 'Ficou para trás: ' : 'Nada ficou para trás.'), L.map(([r, n]) => `${plural(n, 'prova', 'provas')} em ${r}`).join('; ')) : null);
     }
     show('culpados', 'Culpados', [el('div', 'mugs', ...cards), paper]);
   }
@@ -187,7 +191,7 @@ export function createOffice(X) {
   const spin = dx => { yaw += dx * .011; X.W.player.heading = yaw; };
 
   return {
-    data: D, secrets: O.secrets, spots: SPOTS, enter, tick, use, goal, map, dress, refit, worn, spin, save, name: O.name,
+    data: D, secrets: O.secrets, spots: SPOTS, enter, tick, use, goal, map, dress, refit, worn, spin, save, name: O.name, get next() { return next(); },
     get open() { return open; }, esc: () => { if (sewing) { sewing = false; first = null; board(); } else shut(); },
     /** something odd, put away: it waits on the second board */
     keep(id) { if (D.secrets.includes(id)) return false; D.secrets.push(id); save(); return true; },

@@ -15,6 +15,11 @@ export const OFFICE = {
       ['happy', 'Detetive! O formulário voltou. Escreveram: “Vítima e ladrão não podem ser a mesma pessoa.”'],
       ['iris', 'E o que o senhor respondeu?'],
       ['neutral', 'Mandei a fatia da ponta em anexo. Descanse. Se alguém sumir com alguma coisa em Minas, a senhorita vai ser a primeira a saber.']] },
+    volta2: { who: 'barros', where: 'Ao telefone', lines: [
+      ['happy', 'Detetive! O feijão do falecido chegou à delegacia. Com couve e torresmo, conforme o regulamento.'],
+      ['iris', 'Que regulamento?'],
+      ['neutral', 'O que eu escrevi hoje de manhã.'],
+      ['sad', 'O delegado repetiu duas vezes. Pediu para eu não contar quem era.']] },
     segredo_barros: { who: 'barros', where: 'Ao telefone', lines: [
       ['suspicious', 'Detetive, li o seu bilhete sobre o Sacristão. Li duas vezes, de porta fechada.'],
       ['iris', 'E o que vai fazer com ele?'],
@@ -31,13 +36,17 @@ export const OFFICE = {
   silent: ['Só o tom de linha. Belo Horizonte inteira dorme, ou finge.', 'Ninguém na linha. A telefonista manda lembranças.', 'Mudo. Lá embaixo, o padeiro acabou de ligar o forno.'],
   type: ['Máquina de escrever', 'O relatório começa bem: “A chuva não ajudou.” Depois disso, só três cafés e um desenho do Barros de chapéu.'],
   type2: ['Máquina de escrever', 'Relatório do caso Valadares, última linha: “Ladrão: a vítima. Vítima: a mesma. Prejuízo: um bolo.” O arquivo devolveu com um ponto de interrogação.'],
+  type3: ['Máquina de escrever', 'Relatório de Sereno, última linha: “Vítima: sessenta quilos de feijão. Testemunha: um papagaio.” Desta vez o arquivo devolveu sem ponto de interrogação. Acho que desistiram.'],
 
   // ---- o mural: um retrato por caso ----
   cases: [
     { id: 'cap1', n: 1, title: 'A Estrela de Minas', town: 'Casarão Valadares', at: [512, 640], date: '11 de maio de 1957', room: 'fachada', text: 'Uma festa de setenta anos, um cofre aberto e um diamante que sumiu entre o chá e o bolo.', who: 'Dr. Augusto Valadares', role: 'Dono da casa, vítima e ladrão', face: 'augusto',
       why: 'A Estrela era de vidro desde 1948. Na segunda-feira, um homem do museu diria isso em voz alta. Ele preferiu roubar a si mesmo a ver a esposa passar vergonha.',
       how: 'Tomou quatro doses do sonífero dela, adiantou a própria inocência e enterrou a pedra num vaso do jardim de inverno.', end: 'Ninguém foi preso. O bolo não resistiu.', verdict: 'Perdoado antes da sobremesa' },
-    { id: 'cap2', n: 2, title: 'O Homem com V', town: 'Lugar ainda sem nome', at: [745, 268], soon: true, room: null, text: 'Um recibo de 1948, uma assinatura e um nome que a família jura não conhecer.' },
+    { id: 'cap2', n: 2, title: 'O Homem com V', town: 'Sereno do Mato Dentro', at: [745, 268], date: '13 de junho de 1957', need: 'cap1', room: 'praca', text: 'Um telegrama sem assinatura, um velório em noite de festa e um nome que a família Valadares jura não conhecer.', who: 'Fausto Leme', role: 'Tabelião, orador e padrinho de meia cidade', face: 'fausto',
+      why: 'Vendeu quatro terrenos do Seu V., certo de que um homem que ninguém via também não ia reclamar. Só não contava que o dono fosse dona.',
+      how: 'Treinou uma assinatura só e a copiou quatro vezes. No velório, a cidade olhou para os foguetes. Ele olhou para o testamento, esbarrou na tampa e saiu com um pedaço do morto no sapato.', end: 'O falecido foi servido com couve e torresmo.', verdict: 'Preso com um feijão no sapato' },
+    { id: 'cap3', n: 3, title: 'O Leito 9', town: 'Em algum hospital da serra', at: [420, 330], soon: true, room: null, text: 'Um paciente recebeu visita a semana inteira e sumiu da cama. Ninguém concorda sobre a cara dele.' },
   ],
 
   // ---- pontas soltas: coisas que não ajudam caso nenhum ----
@@ -90,6 +99,7 @@ export const OFFICE = {
       { id: 'xadrez', name: 'Xadrez ruivo', text: 'Escocês de nome, mineiro de alfaiate.', need: ['medalha', 'bolso', 'Medalha “Casaco pesado”'], set: { coat: [.86, 11, 17, 0], trim: [.52, 2, 17, 0] } },
       { id: 'musgo', name: 'Verde-musgo', text: 'Bom para jardins, vasos e tocaias.', need: ['medalha', 'digital', 'Medalha “Mão na massa”'], set: { coat: [.70, 1, 4, 0], trim: [.42, 5, 4, .2] } },
       { id: 'estrela', name: 'Noite de Estrela', text: 'Veludo azul-noite com botões de vidro. Presente de Dona Celeste.', need: ['caso', 'cap1', 'Resolva “A Estrela de Minas”'], set: { coat: [.62, 5, 7, .3], trim: [.92, 6, 5, .6], button: [.98, 6, 7, .8] } },
+      { id: 'serra', name: 'Neblina da serra', text: 'Lã verde-escura, forro florido. Por dentro do punho, uma violeta bordada à mão.', need: ['caso', 'cap2', 'Resolva “O Homem com V”'], set: { coat: [.58, 2, 4, .1], trim: [.88, 1, 13, .1], button: [.80, 6, 5, .8] } },
       { id: 'lince', name: 'Três estrelas', text: 'Marfim. Só usa quem não derrama café nem prova.', need: ['medalha', 'lince', 'Medalha “Sem um erro”'], set: { coat: [.96, 4, 6, .2], trim: [.70, 2, 15, 0], button: [.66, 6, 5, .8] } },
       { id: 'sacristia', name: 'Sacristia', text: 'Vinho escuro, costura de freira. Ninguém se lembra de ter feito.', need: ['segredo', 'keep', 'Um segredo que ainda está solto'], set: { coat: [.60, 5, 3, .3], trim: [.90, 6, 5, .6], button: [.66, 6, 5, .8] } },
       { id: 'delegacia', name: 'Capa da delegacia', text: 'Cinza-chuva e seca por dentro. O maior elogio que o Barros tem.', need: ['segredo', 'tell', 'Um segredo que ainda está solto'], set: { coat: [.72, 4, 12, .15], trim: [.34, 2, 12, 0], button: [.62, 6, 5, .8] } }] },
@@ -100,5 +110,6 @@ export const OFFICE = {
     calca: { label: 'Calça', list: [
       { id: 'grafite', name: 'Grafite', set: {} }, { id: 'marrom', name: 'Marrom', set: { trousers: [.56, 2, 11, 0] } }, { id: 'marinho', name: 'Marinho', set: { trousers: [.52, 2, 14, 0] } }, { id: 'risca', name: 'Risca de giz', set: { trousers: [.56, 7, 16, 0] } }, { id: 'areia', name: 'Areia', set: { trousers: [.78, 2, 15, 0] } }] },
   },
-  news: { coat: 'Tem coisa nova no guarda-roupa' },
+  locked: 'Resolva primeiro o Capítulo 1',
+  news: { coat: 'Tem coisa nova no guarda-roupa', letter: 'Passaram um telegrama por baixo da porta' },
 };

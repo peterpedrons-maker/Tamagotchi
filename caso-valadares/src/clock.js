@@ -6,14 +6,14 @@ export const COST = { ask: 4, show: 3, meet: 2, clue: 5, look: 3, door: 2 };
 const ease = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
 export function createClock(X) {
-  const { C, S } = X, K = C.clock, B = $('watch'), T = $('watchSheet'); let open = false, from = null, shown = 0, spin = null, struck = 0, down = 0;
+  const { C, S } = X, B = $('watch'), T = $('watchSheet'); let open = false, from = null, shown = 0, spin = null, struck = 0, down = 0;
   const clock = {
-    /** true while a case with a clock is being played */ get on() { return !!K && !X.hub; },
-    get now() { return X.G.clock ??= K ? K.start : 21 * 60; }, set now(v) { X.G.clock = v; },
+    /** true while a case with a clock is being played */ get on() { return !!C.clock && !X.hub; },
+    get now() { return X.G.clock ??= C.clock ? C.clock.start : 21 * 60; }, set now(v) { X.G.clock = v; },
     part(m = clock.now) { const h = m / 60 % 24; return h >= 5.5 && h < 18 ? 'dia' : 'noite'; },
     /** 0 night .. 1 day, with a dawn and a dusk in between */ sun(m = clock.now) { const h = m / 60 % 24; return ease(5.1, 6.7, h) * (1 - ease(17.2, 18.6, h)); },
     time(m = clock.now) { return `${Math.floor(m / 60) % 24}h${String(m % 60).padStart(2, '0')}`; },
-    date(m = clock.now) { const d = Math.floor(m / 1440); return `${cap(DAYS[(K.first + d) % 7])}, ${K.day + d} de ${K.month}`; },
+    date(m = clock.now) { const d = Math.floor(m / 1440); return `${cap(DAYS[(C.clock.first + d) % 7])}, ${C.clock.day + d} de ${C.clock.month}`; },
     /** something took a few minutes */
     spend(n) {
       if (!clock.on || !n) return; const a = clock.now, b = a + n; clock.now = b; X.W.daylight(clock.sun()); S.day = clock.sun(); const h = Math.floor(b / 60);
@@ -26,13 +26,13 @@ export function createClock(X) {
     show, hide, esc: () => { if (!spin) hide(); }, get spinning() { return !!spin; },
 
     // ---------- rest ----------
-    bed: id => clock.on && K.beds[id],
+    bed: id => clock.on && C.clock.beds[id],
     /** what one can do on a bed right now: [label, minute to wake up at] */
     options() { const m = clock.now, d = Math.floor(m / 1440) * 1440, h = (m - d) / 60, L = []; if (clock.part() === 'noite') L.push(['Dormir até de manhã', d + (h < 5.5 ? 0 : 1440) + 7 * 60, 'moon']); else L.push(['Descansar até a noite', d + 19 * 60, 'moon']); L.push(['Cochilar uma hora', m + 60, 'clock']); return L; },
     async rest(to, room, at) {
       const a = clock.now; await X.cut('watch', async () => { X.W.player.root.visible = false; B.hidden = false; B.classList.add('still'); label(a); await stage(true); }); S.fx('pano', { v: .6 });
       if (!X.still && !X.quietly) await new Promise(done => { spin = { a, b: to, t: 0, d: 2.9, done, tick: 0 }; }); spin = null; clock.now = to; shown = to; label(to); X.W.studio.hands(to); await new Promise(r => setTimeout(r, X.still ? 0 : 650));
-      await X.cut('walk', async () => { unstage(); B.classList.remove('still'); X.G.part = clock.part(); await X.home(room, at); clock.light(room); S.room(room); X.save(); }); X.banner(`${clock.date()}, ${clock.time()}`);
+      await X.cut('walk', async () => { unstage(); B.classList.remove('still'); X.G.part = clock.part(); if (to - a > 120) X.G.slept = 1; await X.home(room, at); clock.light(room); S.room(room); X.save(); }); X.banner(`${clock.date()}, ${clock.time()}`);
     },
     drag(dx, dy) { if (!spin) X.W.studio.drag(dx, dy); }, zoom(f) { X.W.studio.zoom(f); }, press() { down = performance.now(); },
     tap() { if (spin) { spin.t = Math.max(spin.t, spin.d - .25); return; } const s = X.W.studio, o = s.s.to ? 0 : 1; s.open(o); near(o); S.fx('trinco', { v: .8, rate: o ? 1.25 : 1 }); },
