@@ -2,7 +2,7 @@
 //  1 inquieta  : passos e sussurros que não existem, a lanterna falha
 //  2 apavorada : vultos com a forma do perseguidor. Não têm luz e a música deles desafina. Fugir alimenta; encarar com a lanterna desfaz.
 //  3 terror    : o coração bate tão alto que o perseguidor ouve. Só passa respirando no compasso.
-import {THREE,clamp,lerp,rnd,pick} from './gfx.js';import {A} from './audio.js';import {mkNurse,mkBaroness} from './actors.js';
+import {THREE,clamp,lerp,rnd,pick} from './gfx.js';import {A} from './audio.js';import {mkNurse,mkBaroness,mkBarao} from './monstros.js';
 const $=q=>document.querySelector(q),dif=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export const NOMES=['','Inquieta','Apavorada','Terror'];
 const MENT={1:['Não abra','Ele está aqui dentro','Mãe?','Leito 13 é seu','Volte para a cama'],2:['Não abra','Ela está do outro lado','Filha?','Sente-se à mesa','Fique bem quieta']};
@@ -48,8 +48,8 @@ export class Medo{
   if(los){v.lost=0;if(P.panic<.9)P.addPanic(dt*(olha?.006:.03))}else if((v.lost+=dt)>3.5){this.tira();P.addPanic(.05);this.cd=rnd(11,17);if(!G.F.tutF){G.F.tutF=1;G.say('Fugir não resolve. Ele vai voltar.',3)}return}
   if(v.t>v.w&&d>.1){const s=(olha?.55:1.75)*dt;const nx=v.x+dx/d*s,nz=v.z+dz/d*s;if(W.walkable(v.x,v.z,nx,nz)||d<1.4){v.x=nx;v.z=nz}else if(v.t>14){this.tira();this.cd=rnd(12,20);return}}
   if(d<.72&&v.t>1){this.pega();return}
-  v.op=lerp(v.op,.94-this.enc*.38,1-Math.exp(-dt*3));a.g.rotation.y=Math.atan2(dx,dz);a.anim(G.cap===1?'Walk':'Idle_Neutral',.2,v.t>v.w?(olha?.35:1):.25);this.pinta(a,v,dt)}
- pinta(a,v,dt){const t=this.G.time,j=this.enc>.05?this.enc:0;a.g.position.set(v.x+Math.sin(t*47)*.05*j,this.G.cap===2?.04:0,v.z+Math.cos(t*41)*.05*j);const o=v.op*(Math.sin(t*23)+Math.sin(t*7.3)>1.55?.35:1);for(const m of this.mats)m.opacity=o;const r=this.G.W.roomAt(v.x,v.z);a.g.visible=!r||this.G.W.vis.has(r);a.update(dt)}
+  v.op=lerp(v.op,.94-this.enc*.38,1-Math.exp(-dt*3));a.g.rotation.y=Math.atan2(dx,dz);a.modo='ronda';a.v=v.t>v.w?(olha?.55:1.75):0;a.alvo=P.p;a.rit=v.t>v.w?(olha?.35:1):.25;a.anim(G.cap===1?'Walk':'Idle_Neutral',.2,a.rit);this.pinta(a,v,dt)}
+ pinta(a,v,dt){const t=this.G.time,j=this.enc>.05?this.enc:0;a.g.position.set(v.x+Math.sin(t*47)*.05*j,0,v.z+Math.cos(t*41)*.05*j);const o=v.op*(Math.sin(t*23)+Math.sin(t*7.3)>1.55?.35:1);for(const m of this.mats)m.opacity=o;const r=this.G.W.roomAt(v.x,v.z);a.g.visible=!r||this.G.W.vis.has(r);a.update(dt)}
  /* marcador na tela: anel que fecha ao encarar, ou compasso da respiração */
  ui(n){document.body.dataset.medo=n;const e=$('#medoN');if(e)e.textContent=NOMES[n]||''}
  hud(cam){const G=this.G,E=this.el??=$('#encara'),on=!!this.v&&this.v.fim===undefined&&G.playing&&!G.ui.open&&!G.dead;let vis=false;if(on){const q=(this.q??=new THREE.Vector3()).set(this.v.x,1.75,this.v.z).applyMatrix4(cam.matrixWorldInverse),tras=q.z>-.1,lx=q.x;q.applyMatrix4(cam.projectionMatrix);let x=q.x,y=q.y;/* fora do quadro: o aviso encosta na borda do lado em que ele está */const fora=tras||Math.abs(x)>.95||Math.abs(y)>.95;if(fora){x=tras?(lx<0?-.8:.8):clamp(x,-.8,.8);y=.42}vis=true;E.classList.toggle('fora',fora);E.classList.toggle('esq',fora&&x<0);{E.style.transform=`translate(${((x+1)*50).toFixed(2)}vw,${((1-y)*50).toFixed(2)}vh)`;E.lastElementChild.lastElementChild.style.strokeDashoffset=100-this.enc*100}}E.classList.toggle('on',vis);

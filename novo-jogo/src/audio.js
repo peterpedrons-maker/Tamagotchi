@@ -20,6 +20,10 @@ class Audio{
  box(i,o){this.tone(NOTE[i]*2*(o?.det||1),.9,{v:.9,a:.002,parts:[[1,1,'sine'],[3.01,.35,'sine'],[5.4,.12,'sine']],...o})}
  ring(o){for(let k=0;k<2;k++)for(let j=0;j<13;j++)this.tone(j%2?1180:940,.05,{...o,delay:k*.75+j*.045,a:.003,v:(o.v||1)*1.1,parts:[[1,1,'triangle'],[2.7,.4,'sine']]})}
  tick(dt,o){if(!this.c)return;
-  /* coração */this.ht=(this.ht||0)-dt;if(o.panic>.22&&this.ht<=0){this.ht=1.25-o.panic*.85;this.play('heart',{v:.25+o.panic*.75,rate:1+o.panic*.45,dry:1,dur:.55})}}
+  /* coração */const p=o.perigo||0;this.ht=Math.min(this.ht||0,1.3-p*.9)-dt;if(p>.1&&this.ht<=0){this.ht=1.3-p*.9;this.play('heart',{v:.2+p*.95,rate:.95+p*.4,dry:1,flat:1,dur:.55})}}
+ /* pano pesado ou ferro arrastando no chão */
+ arrasto(d,o={}){const C=this.c;if(!C)return;const p=this.spat(o);if(p.g<.004)return;if(!this.nz){const b=this.nz=C.createBuffer(1,C.sampleRate*2,C.sampleRate),q=b.getChannelData(0);let y=0;for(let i=0;i<q.length;i++){y=y*.6+(Math.random()*2-1)*.4;q[i]=y*(.6+.4*Math.sin(i*.0021)*Math.sin(i*.00083))}}const t=C.currentTime+(o.delay||0),s=C.createBufferSource(),f=C.createBiquadFilter(),g=C.createGain(),n=C.createStereoPanner();s.buffer=this.nz;s.loop=true;f.type='bandpass';f.Q.value=o.q||.8;f.frequency.setValueAtTime(Math.min(p.lp,o.f||900),t);f.frequency.linearRampToValueAtTime(Math.min(p.lp,(o.f||900)*.7),t+d);n.pan.value=p.pan;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(p.g,t+d*.35);g.gain.linearRampToValueAtTime(0,t+d);s.connect(f).connect(g).connect(n);n.connect(this.out);n.connect(this.rv);s.start(t,rnd(0,1.5));s.stop(t+d+.05)}
+ /* respiração ofegante contínua: k 0..1 */
+ ofega(k){const C=this.c;if(!C||!this.b.tired)return;if(!this.of){if(k<.02)return;this.of=this.play('tired',{v:.001,loop:true,dry:1,flat:1})}if(!this.of)return;const t=C.currentTime;this.of.g.gain.setTargetAtTime(k*.62,t,.35);this.of.s.playbackRate.setTargetAtTime(.92+k*.3,t,.4);if(k<.01){this.ofz=(this.ofz||0)+1;if(this.ofz>90){try{this.of.s.stop()}catch(e){}this.of=null}}else this.ofz=0}
 }
 export const A=new Audio();
