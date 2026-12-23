@@ -3,7 +3,7 @@
 const LOOSE = {
   quadro: ['swing', 'arrasta', 'bate'], retrato_familia: ['swing', 'arrasta', 'bate'], casamento: ['swing', 'arrasta', 'bate'], relogio: ['swing', 'range', 'vidro'], cama: ['swing', 'pano', 'pano'],
   chave: ['swing', 'range', 'lata'],
-  fornalha: ['swing', 'range', 'bate'], cortina7: ['swing', 'pano', 'pano'], armario7: ['swing', 'range', 'bate'], gaveta7: ['pull', 'arrasta', 'gaveta'], gaveta: ['pull', 'arrasta', 'gaveta'], joias: ['lift', 'range', 'caixa'], mala: ['lift', 'range', 'caixa'], sonifero: ['lift', 'lata', 'lata'], vaso: ['dig', 'terra', 'perola'], globo: ['spin', 'range', ''],
+  fornalha: ['swing', 'range', 'bate'], oratorio: ['swing', 'range', 'caixa'], confessionario: ['swing', 'pano', 'pano'], cortina7: ['swing', 'pano', 'pano'], armario7: ['swing', 'range', 'bate'], gaveta7: ['pull', 'arrasta', 'gaveta'], gaveta: ['pull', 'arrasta', 'gaveta'], joias: ['lift', 'range', 'caixa'], mala: ['lift', 'range', 'caixa'], sonifero: ['lift', 'lata', 'lata'], vaso: ['dig', 'terra', 'perola'], globo: ['spin', 'range', ''],
 }, REACH = { swing: 165, pull: 120, lift: 110, dig: 950 };
 
 /** X: shared context. frame(view): puts the camera on the close-up again. opened(id): something came loose for good. */

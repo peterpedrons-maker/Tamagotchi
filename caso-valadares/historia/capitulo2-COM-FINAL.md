@@ -93,3 +93,8 @@ Praça com fogueira e mastro, recepção (chaves e papagaio), salão do velório
 
 ## A fazer no salão do velório
 - Cena pesada: 1,6 milhão de triângulos com quatro pessoas (o salão do capítulo 1 tem 1,1). Aliviar antes de publicar.
+
+## Os dois últimos cenários (construídos)
+- **Quarto da gerente** (`quartoleta`, porta no fundo da cozinha, aberto das 6h às 18h): sete violetas, máquina com barra de paletó, pedestal igual ao do manequim, livro de leis no trecho do juiz de fora, 412 cartas sem selo para o irmão, balança de quilates, planta do agrimensor com “E a minha horta?”, botas número 34 e o oratório com a foto dos dois (“Augusto e eu, 1899”: a outra cópia está na adega do capítulo 1).
+- **Capelinha** (`capela`, porta dupla na praça, aberta das 5h às 19h): nicho vazio do Bom Jesus com bilhete educado, ex-voto “O barranco caiu. Eu, não. V. V., 1912”, lápide que para em “Aqui”, veleiro, confessionário com o farelo do Barros.
+- Os textos são só o primeiro olhar. Provas, conversas e vozes entram na próxima etapa.

@@ -18,7 +18,8 @@ export const CASE = {
   clock: { start: 20 * 60 + 50, first: 4, day: 13, month: 'junho', beds: { cama7: 'quarto7' }, wake: [-.95, 1.55, 1.7] },
   shut: {
     cartorio: [8, 17, 'Fechado. Na porta: “Abrimos às 8h. Morte não é desculpa para chegar antes.”'],
-    capela: 'Trancada. Pela fresta sai cheiro de vela e de cera nova.', quartoleta: 'Trancado. Na porta, uma plaquinha: “Gerência. Bata duas vezes e desista.”',
+    capela: [5, 19, 'Trancada. Pela fresta sai cheiro de vela e de cera nova. De manhã alguém abre.'],
+    quartoleta: [6, 18, 'Trancado. Na porta, uma plaquinha: “Gerência. Bata duas vezes e desista.” De dia ela trabalha. A porta, menos.'],
   },
   when: {
     noite: { leta: null, tonico: null, jussara: null, vidal: null, anacleto: null, barros: null, fausto: ['praca', -1.9, 2.6, 60, 'stand'] },
@@ -75,6 +76,28 @@ export const CASE = {
     poleiro: ['Poleiro vazio', 'Alpiste fresco no chão e três penas. O papagaio do hotel passa a semana aqui. Imagino o que ele ouve.'],
     cabide: ['Cabide', 'Paletó claro, chapéu claro. Ele se veste para ser visto de longe, e com carinho.'],
     cofre: ['Cofre', 'Cofre de ferro com paninho de renda e vaso de flor em cima. É o cofre mais simpático que já me recusou alguma coisa.'],
+    // quarto da gerente
+    violetas: ['Vasos de violeta', 'Sete vasos na janela, todos da mesma flor. Quem gosta de flor tem variedade. Quem tem sete iguais está insistindo em alguma coisa.'],
+    tricot: ['Cadeira de balanço', 'Um tricô comprido demais para um cachecol e estreito demais para um cobertor. As agulhas estão trocadas de lado. '],
+    maquina: ['Máquina de costura', 'Um retalho de lã preta debaixo da agulha. Barra de paletó, tamanho de homem. A gerente não usa paletó. Eu uso, e reconheço uma barra bem feita.'],
+    pedestal: ['Pedestal sem dono', 'Pé de madeira, haste de ferro, regulagem de altura. Falta tudo que se põe em cima. No pó do chão, a marca de um segundo pé, do mesmo tamanho.'],
+    camaleta: ['Cama da gerente', 'Colcha de retalhos e um fundo bem no meio do colchão. Uma pessoa só, durante muitos anos. Neste hotel, é a cama mais honesta.'],
+    codigo: ['Livro de leis', 'Um código pesado, aberto no inventário, com um trecho sublinhado duas vezes. Leitura estranha para antes de dormir. A não ser que a pessoa não esteja com sono.'],
+    cartas: ['Maços de cartas', 'Três maços amarrados com fita. Sobrescrito completo, selo nenhum. Quatrocentas e doze cartas para o mesmo irmão, e nem uma foi ao correio.'],
+    balanca: ['Balança de precisão', 'Balança de ourives, com pesos em quilate. Serve para diamante. Para farinha, a cozinha tem outra.'],
+    agrimensor: ['Planta do terreno', 'Alguém mediu o quintal do hotel para um dono novo. No meio da planta, à mão, por cima: “E a minha horta?” É a pergunta mais brava que já vi em letra tão calma.'],
+    oratorio: ['Oratório', 'Um oratório de duas portinhas, pintado de azul e vermelho. Está fechado. Nesta cidade, até santo tem hora de atender.', 'Não tem santo. Tem dois pequenos de gravata, abraçados. Eu já vi esta fotografia, na adega de um casarão. Na outra cópia, a legenda era diferente.'],
+    botas: ['Botas de garimpo', 'Botas de garimpo número trinta e quatro, com o cascalho ainda na sola. Pequenas demais para as histórias que contam do homem.'],
+    // capelinha
+    teto: ['Céu pintado', 'O forro é um céu de tábua, com anjos de todos os humores. Um deles pisca. O pintor morava aqui, claramente.'],
+    altar: ['Altar', 'Ouro nas colunas, renda na mesa, flor trocada hoje cedo. Santo Antônio no meio, como manda a data. À direita, uma ausência.'],
+    nicho: ['Nicho vazio', 'No pó, a marca de uma base de oito lados. O santo saiu há pouco, pela porta, e deixou um bilhete. Eu conheço poucos ladrões que pedem licença.'],
+    velas: ['Veleiro', 'Vinte e uma velas, todas acesas esta manhã, todas da mesma altura quando novas. Uma pessoa só acendeu tudo isto. É muita promessa ou muita culpa.'],
+    exvotos: ['Sala dos milagres', 'Pernas de cera, tabuinhas pintadas, maridos pedidos e devolvidos. Uma delas: “O barranco caiu. Eu, não. V. V., 1912.” Então alguém esteve lá. E teve medo.'],
+    confessionario: ['Confessionário', 'Cortina de veludo, cheiro de madeira e, juro, de queijo. A cortina do meio está puxada até o canto.', 'Três pães de queijo a menos na cozinha, um prato com farelo aqui dentro. O inspetor encontrou o único lugar da cidade onde comer escondido já vem com perdão.'],
+    lapide: ['Lápide', 'Encomenda da casa. O nome está pronto, o mês está pronto, e depois só “Aqui”. O marmorista está esperando alguém resolver o resto da frase.'],
+    sino: ['Corda do sino', 'Um puxão chama a cidade inteira. Vou guardar para quando eu tiver alguma coisa para dizer.'],
+    esmolas: ['Caixa de esmolas', 'Para as almas e para o telhado. Pelas goteiras, as almas estão ganhando.'],
     // quarto 7
     cortina7: ['Porta da sacada', 'Cortina de renda até o chão. Do outro lado, a praça. Do lado de cá, uma sombra de chapéu que não se mexe nem para respirar.', 'Boa noite, Seu V. Paletó de lã, chapéu de feltro, colarinho engomado. E, por dentro, um manequim de costura. Há trinta anos a cidade tira o chapéu para um cabide.'],
     cama7: ['Cama do quarto 7', 'A colcha está esticada como couro de tambor, e o colchão não tem marca de corpo. Se eu deitar, vou ser a primeira.'],

@@ -62,7 +62,7 @@ float F = .30 + .70 * pow(1. - max(dot(V, vec3(0., 1., 0.)), 0.), 2.); glow = mi
   lantern: /* glsl */`if (vP.y > 12.) { emit(.60 + .16 * sin(atan(vNo.x, vNo.z) * 4.) + .05 * sin(time * 2. + vId), 0., 2., 1., .5, vec3(0., 0., 1.), vZ, vId / 255.); return; }\n${LAMP}`,
   lamp: LAMP,
   bonfire: /* glsl */`if (day > .5) discard; /* the bonfire: pale at the heart, orange, red at the tips */ float h = clamp((vP.y - .35) / 2.1, 0., 1.), lk = fbm(vec2(vP.x * 5. + vP.z * 4., vP.y * 2.4 - time * 2.6)); float k = h * 1.15 + .42 * (lk - .5); glow = k > .62 ? .74 : k > .34 ? .72 : .80; glow += .05 * dot(n, V); ramp = k > .62 ? 2. : k > .34 ? 5. : 1.; alb = 0.;`,
-  flame: /* glsl */`glow = .74 + .26 * sin(time * 11. + vId) * .4 + .1; ramp = 2.;`,
+  flame: /* glsl */`glow = .74 + .26 * sin(time * 11. + vId) * .4 + .1; ramp = 2.; glow -= .12 * day; alb *= 1. - day; /* by daylight a flame is orange, not white */`,
   water: /* glsl */`float s = sin(length(vP.xz - vec2(.2, -1.35)) * 34. - time * 4.) * .5 + .5; alb = .40 + .22 * s; ramp = 7.; spec = .8 * pow(nh, 26.) + .5 * fr; if (vTone < .9) { alb = .62; ramp = 5.; spec = .35 * pow(nh, 40.); } /* spilled tea */`,
   cake: /* glsl */`alb = 1.; ramp = 6.; glow = .10;`,
   bottle: /* glsl */`alb = .30; ramp = 4.; spec = .9 * pow(nh, 26.) + .4 * fr;`,
