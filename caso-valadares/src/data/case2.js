@@ -13,16 +13,16 @@ export const CASE = {
     'Você passou um mês procurando esse homem. Ele acaba de facilitar o serviço: não vai mais sair do lugar.',
   ],
   shots: [[[-3.4, 1.5, 9.4], [1.2, 2.2, -4], 46], [[3.6, 2.0, 5.2], [-1.4, 1.6, -2], 44], [[.2, 1.6, 6.2], [.2, 3.0, -6], 46]],
-  rooms: { praca: 'Praça da Matriz', recepcao: 'Recepção do hotel', velorio: 'Salão do velório', quarto7: 'Quarto 7', cozinhah: 'Cozinha do hotel', cartorio: 'Cartório', capela: 'Capelinha' },
+  rooms: { praca: 'Praça da Matriz', recepcao: 'Recepção do hotel', velorio: 'Salão do velório', quarto7: 'Quarto 7', cozinhah: 'Cozinha do hotel', quartoleta: 'Quarto da gerente', cartorio: 'Cartório', capela: 'Capelinha' },
 
   clock: { start: 20 * 60 + 50, first: 4, day: 13, month: 'junho', beds: { cama7: 'quarto7' }, wake: [-.95, 1.55, 1.7] },
   shut: {
-    cartorio: [8, 17, 'Fechado. Na porta: “Abrimos às 8h. Morte não é desculpa para chegar antes.”', 'O tabelião saiu para um café. O café fica em outro município.'],
-    capela: 'Trancada. Pela fresta sai cheiro de vela e de cera nova.', cozinhah: 'Trancada por dentro. Alguém canta lá no fundo, desafinando com convicção.',
+    cartorio: [8, 17, 'Fechado. Na porta: “Abrimos às 8h. Morte não é desculpa para chegar antes.”'],
+    capela: 'Trancada. Pela fresta sai cheiro de vela e de cera nova.', quartoleta: 'Trancado. Na porta, uma plaquinha: “Gerência. Bata duas vezes e desista.”',
   },
   when: {
     noite: { leta: null, tonico: null, jussara: null, vidal: null, anacleto: null, barros: null, fausto: ['praca', -1.9, 2.6, 60, 'stand'] },
-    dia: { leta: null, tonico: ['praca', 1.0, -2.2, 25, 'stand'], jussara: ['recepcao', 1.2, 1.3, 200, 'stand'], vidal: ['praca', -2.6, 3.4, 110, 'stand'], anacleto: null, barros: ['recepcao', -2.4, 1.0, 120, 'stand'], fausto: [] },
+    dia: { leta: null, tonico: ['praca', 1.0, -2.2, 25, 'stand'], jussara: ['recepcao', 1.2, 1.3, 200, 'stand'], vidal: ['praca', -2.6, 3.4, 110, 'stand'], anacleto: null, barros: ['cozinhah', 1.95, .70, -95, 'stand'], fausto: ['cartorio', -1.72, -.42, 0, 'stand'] },
   },
   at: { leta: 'recepcao', tonico: 'recepcao', jussara: 'velorio', vidal: 'velorio', anacleto: 'velorio', barros: 'velorio', fausto: 'praca' },
   hours: { // o que Íris pensa quando olha a hora
@@ -54,6 +54,27 @@ export const CASE = {
     relogio: ['Relógio parado', 'Pararam o ponteiro na hora da morte, como manda o costume. Por sorte, eu não confio em relógio de parede desde maio.'],
     condolencias: ['Livro de condolências', 'Duas páginas de saudade. “Homem reservado.” “Muito reservado.” “Que reserva!” Ninguém conta uma única conversa.'],
     tabela: ['Tabela da carpideira', 'Choro simples, choro com soluço, desmaio. O desmaio é cobrado à parte e exige colchão.'],
+    // cozinha
+    fornalha: ['Portinhola do fogão', 'Uma portinhola de ferro ao lado do fogo. Está morna, e tem uma ponta de papel presa na fresta. Papel, em fogão a lenha, só se for para acender. O fogo está aceso desde 1931.', 'Rascunhos de atestado. Gripe, tristeza, engasgo, coração com interrogação, coração. O doutor não encontrou a causa da morte. Ele escolheu.'],
+    tabuleiro: ['Tabuleiro de pão de queijo', 'Trinta e cinco lugares, três vazios. Um inspetor de folga deixa rastro.'],
+    filtro: ['Filtro de barro', 'Água fresca, com gosto de moringa e de infância. A única coisa desta casa que filtra alguma coisa.'],
+    sinetas: ['Quadro de sinetas', 'Doze sinetas, uma por quarto. Onze estão polidas de tanto tocar. A do 7 tem poeira de anos. Hóspede bom é hóspede que não chama.'],
+    contas: ['Contas da casa', 'Açougue, lavanderia, chaves. Tudo na mesma letra, e em tudo o mesmo borrão, como se a manga fosse atrás da caneta apagando o caminho.'],
+    compotas: ['Prateleira de compotas', 'Goiaba, laranja-da-terra, figo, cidra, e um vidro com etiqueta em branco. Em Minas, até doce guarda segredo.'],
+    sacos: ['Sacos de mantimento', 'Cinco sacos de feijão no estrado e, no meio, um lugar vazio com o contorno marcado no pó. Alguém comeu sessenta quilos esta semana. Ou deu outro uso.'],
+    // cartório
+    balas: ['Pote de balas', 'Balas para os afilhados. Pela quantidade, ele espera a cidade inteira. Pela lista na parede, com razão.'],
+    canetas: ['Estojo de canetas', 'Dez canetas em fila, cada uma com sua tinta. Uma para casamento, uma para batizado. A preta de pena fina está mais gasta que as outras.'],
+    mataborrao: ['Mata-borrão', 'O mata-borrão guarda tudo ao contrário. Viro a cabeça: “V. Valadares”. E de novo. E de novo. Nove vezes. Ninguém precisa treinar o próprio nome.'],
+    lampiao: ['Lampião de leitura', 'Um lampião forte com uma chapa de vidro na frente. Serve para ler papel velho contra a luz. Serve também para copiar o que está embaixo.'],
+    prensa: ['Prensa de copiar', 'Ferro fundido, papel úmido, uma volta na roda. O que entra um sai dois. No papel, um carimbo: “Confere com o original”. Ele não diz qual.'],
+    livros: ['Livros de registro', 'Todos os nascimentos, terras e brigas de cerca de Sereno, por ano, sem uma falha. Só há um vão na fileira, e o volume que falta está logo ali, aberto no atril.'],
+    livro1912: ['Registro de 1912', 'Garimpo do Sereno, 1912. A folha 46 diz “continua na 47”. A seguinte é a 49. No meio, um toquinho de papel, cortado com lâmina e com paciência.'],
+    escrituras: ['Quatro escrituras', 'Quatro terrenos vendidos por V. Valadares em dois anos, todos para a mesma companhia. Emoldurados na parede, como quem não tem nada a esconder.'],
+    afilhados: ['Parede dos afilhados', 'Faustinho, Fausta, Faustino, Faustolino, Infausto. O homem não batizou uma cidade. Carimbou.'],
+    poleiro: ['Poleiro vazio', 'Alpiste fresco no chão e três penas. O papagaio do hotel passa a semana aqui. Imagino o que ele ouve.'],
+    cabide: ['Cabide', 'Paletó claro, chapéu claro. Ele se veste para ser visto de longe, e com carinho.'],
+    cofre: ['Cofre', 'Cofre de ferro com paninho de renda e vaso de flor em cima. É o cofre mais simpático que já me recusou alguma coisa.'],
     // quarto 7
     cortina7: ['Porta da sacada', 'Cortina de renda até o chão. Do outro lado, a praça. Do lado de cá, uma sombra de chapéu que não se mexe nem para respirar.', 'Boa noite, Seu V. Paletó de lã, chapéu de feltro, colarinho engomado. E, por dentro, um manequim de costura. Há trinta anos a cidade tira o chapéu para um cabide.'],
     cama7: ['Cama do quarto 7', 'A colcha está esticada como couro de tambor, e o colchão não tem marca de corpo. Se eu deitar, vou ser a primeira.'],

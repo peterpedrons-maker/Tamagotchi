@@ -1,6 +1,6 @@
 // The stage: renderer, rooms, people, player movement, moving parts, storm and camera.
 import { OUTDOORS, open, stormy } from './places.js';
-const CLEAR = new Set(['praca', 'recepcao', 'velorio', 'quarto7']), THUNDER = n => !CLEAR.has(n); // the storm belongs to the first case
+const CLEAR = new Set(['praca', 'recepcao', 'velorio', 'quarto7', 'cozinhah', 'cartorio']), THUNDER = n => !CLEAR.has(n); // the storm belongs to the first case
 import * as THREE from 'three';
 import { createInk } from './ink.js';
 import { loadRoom } from './room.js';
@@ -64,7 +64,7 @@ export function createWorld(canvas, calm) {
     quadro: [['quadro', 'rotation', 'y', -2.0, 0, 1.5], ['cofre_porta', 'rotation', 'y', -1.35, .9, 1.4]], relogio: [['relogio_porta', 'rotation', 'y', -1.75, 0, 1.4]],
     vaso: [['terra', 'position', 'y', -.055, 0, 1.0], ['joia', 'position', 'y', .115, .6, 1.6], ['joia', 'rotation', 'y', 5.2, .6, 2.4]], joias: [['caixa_tampa', 'rotation', 'z', -1.75, 0, 1.2]],
     gaveta: [['gaveta', 'position', 'z', -.30, 0, 1.2]], sonifero: [['tampa', 'position', 'y', .075, 0, .8], ['tampa', 'position', 'x', -.085, .5, .8], ['tampa', 'rotation', 'z', .55, .5, .8]],
-    retrato_familia: [['familia', 'rotation', 'y', -1.35, 0, 1.4]], casamento: [['casamento', 'rotation', 'y', -1.35, 0, 1.4]], cama: [['travesseiro', 'position', 'y', .30, 0, 1.0], ['travesseiro', 'rotation', 'x', -.5, 0, 1.0]], globo: [['globo', 'rotation', 'y', 0, 0, 1]], gramofone: [['disco', 'rotation', 'y', 0, 0, 1]], cortina7: [['cortina7', 'scale', 'x', -.80, 0, 1.3]], gaveta7: [['gaveta7', 'position', 'x', .24, 0, 1.1]], armario7: [['porta7a', 'rotation', 'y', -1.95, 0, 1.3], ['porta7b', 'rotation', 'y', 1.95, 0, 1.3]], mala: [['mala_tampa', 'rotation', 'x', -1.7, 0, 1.2]],
+    retrato_familia: [['familia', 'rotation', 'y', -1.35, 0, 1.4]], casamento: [['casamento', 'rotation', 'y', -1.35, 0, 1.4]], cama: [['travesseiro', 'position', 'y', .30, 0, 1.0], ['travesseiro', 'rotation', 'x', -.5, 0, 1.0]], globo: [['globo', 'rotation', 'y', 0, 0, 1]], gramofone: [['disco', 'rotation', 'y', 0, 0, 1]], cortina7: [['cortina7', 'scale', 'x', -.80, 0, 1.3]], gaveta7: [['gaveta7', 'position', 'x', .24, 0, 1.1]], fornalha: [['portinhola', 'rotation', 'y', -1.9, 0, 1.2]], armario7: [['porta7a', 'rotation', 'y', -1.95, 0, 1.3], ['porta7b', 'rotation', 'y', 1.95, 0, 1.3]], mala: [['mala_tampa', 'rotation', 'x', -1.7, 0, 1.2]],
   }; const HAND = { sonifero: 3 }; // how many of the moves above the hand itself makes
   const tweens = [], byHand = id => PARTS[id].filter((q, i) => i < (HAND[id] || 1) || !q[4]);
   const base = (o, k, x) => (o.userData.base ||= { position: o.position.clone(), rotation: o.rotation.clone(), scale: o.scale.clone() })[k][x], piece = id => PARTS[id] && W.room.nodes[PARTS[id][0][0]];

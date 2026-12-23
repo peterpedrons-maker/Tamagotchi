@@ -3,8 +3,8 @@ Run it after changing a set (seconds; the light does not have to be baked again)
 import warnings; warnings.filterwarnings('ignore')
 from multiprocessing import Pool
 from build_people import Pack
-import rooms, wing, office, hotel, wake, room7
-NAMES = ['salao', 'jardim', 'hall', 'biblioteca', 'quarto', 'cozinha', 'jantar', 'lavabo', 'corredor', 'banheiro', 'adega', 'fachada', 'escritorio', 'praca', 'recepcao', 'velorio', 'quarto7']
+import rooms, wing, office, hotel, wake, room7, sereno
+NAMES = ['salao', 'jardim', 'hall', 'biblioteca', 'quarto', 'cozinha', 'jantar', 'lavabo', 'corredor', 'banheiro', 'adega', 'fachada', 'escritorio', 'praca', 'recepcao', 'velorio', 'quarto7', 'cozinhah', 'cartorio']
 def one(name): return name, *rooms.ROOMS[name]().outline()
 if __name__ == '__main__':
     P = Pack(); meta = {}

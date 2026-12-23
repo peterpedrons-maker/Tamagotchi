@@ -12,7 +12,7 @@ import { open, stormy } from './places.js';
 const ROOMS = import.meta.glob('../gen/room_*.js');
 
 // how much each floor shines (engine/reflect.js draws what it shows)
-const GLOSS = { hall: 1, salao: .85, jardim: 1, biblioteca: .6, cozinha: .55, quarto: .5, jantar: .8, lavabo: .9, corredor: .45, banheiro: .95, adega: .2, escritorio: .55, recepcao: .8, velorio: .8, quarto7: .5 };
+const GLOSS = { hall: 1, salao: .85, jardim: 1, biblioteca: .6, cozinha: .55, quarto: .5, jantar: .8, lavabo: .9, corredor: .45, banheiro: .95, adega: .2, escritorio: .55, recepcao: .8, velorio: .8, quarto7: .5, cozinhah: .5, cartorio: .45 };
 
 export async function loadRoom(name, shared) {
   const [{ META, DATA }, nav] = await Promise.all([ROOMS[`../gen/room_${name}.js`](), loadNav(name)]); const buf = await unpack(DATA); const group = new THREE.Group(), nodes = {}, lo = META.lo, hi = META.hi, mirrors = [];
