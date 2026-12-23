@@ -1,7 +1,7 @@
 // Kit de interface: ícones em silhueta de gravura, manchas de tinta e os materiais de fundo de cada capítulo.
 export {icon} from './items3d.js';
 import {G as IC} from './icones.js';
-const T={x:'M96 60 60 96l160 160L60 416l36 36 160-160 160 160 36-36-160-160L452 96l-36-36-160 160Z',cima:'M256 130 60 326l44 44 152-150 152 150 44-44Z',baixo:'M256 382 60 186l44-44 152 150 152-150 44 44Z'};
+const T={chama:'M262 30c18 96 124 146 124 276a130 130 0 0 1-260 0c0-66 36-102 54-148 12 36 26 54 48 64 2-70 8-126 34-192Zm-6 250c-34 34-54 60-54 92a54 54 0 0 0 108 0c0-32-20-58-54-92Z',fio:'M40 90 472 170v36L40 126ZM40 206 472 126V90L40 170ZM40 230 472 310v36L40 266ZM40 346 472 266v-36L40 310ZM40 370 472 450v-36L40 334ZM40 450 472 370v36L40 486Z',x:'M96 60 60 96l160 160L60 416l36 36 160-160 160 160 36-36-160-160L452 96l-36-36-160 160Z',cima:'M256 130 60 326l44 44 152-150 152 150 44-44Z',baixo:'M256 382 60 186l44-44 152 150 152-150 44 44Z'};
 export const ico=n=>`<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">${T[n]?`<path d="${T[n]}"/>`:IC[n]||IC.mao}</svg>`;
 /* órgão que enche e esvazia: silhueta apagada, cheia por cima, recortada na altura certa */
 let nO=0;export function orgao(el,n,y0,y1){const k='org'+nO++;el.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 512 512" aria-hidden="true"><defs><clipPath id="${k}"><rect x="-20" y="0" width="552" height="560"/></clipPath></defs><g class="vz">${IC[n]}</g><g class="ch" clip-path="url(#${k})">${IC[n]}</g></svg>`);const sv=el.firstElementChild,r=sv.querySelector('rect');let u=-1;return{svg:sv,set(v){v=Math.round(v*40)/40;if(v!==u){u=v;r.setAttribute('y',y0+(y1-y0)*(1-v))}}}}

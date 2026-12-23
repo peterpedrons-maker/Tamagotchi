@@ -50,6 +50,10 @@ export function surf(map,nrm,o={}){const m=new THREE.MeshPhongMaterial({map,norm
    specularStrength=glo*glo*(1.-.75*suj);`)};
  m.customProgramCacheKey=()=>'surf';return m}
 
+/* reduz uma textura carregada para poucos pixels, bem marcados: n = lado em pixels; cor = realça e corta em menos tons */
+export function pixela(t,n,cor){const im=t.image,W=n,H=Math.max(1,Math.round(n*im.height/im.width)),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';let s=im,w=im.width,h=im.height;/* de metade em metade, para não serrilhar */while(w/2>=W*1.01){const q=document.createElement('canvas');q.width=w=w>>1;q.height=h=h>>1;const k=q.getContext('2d');k.imageSmoothingQuality='high';k.drawImage(s,0,0,w,h);s=q}g.drawImage(s,0,0,W,H);
+ if(cor){const d=g.getImageData(0,0,W,H),a=d.data;let m=0;for(let i=0;i<a.length;i+=4)m+=a[i]+a[i+1]+a[i+2];m/=a.length*.75;for(let i=0;i<a.length;i+=4){const x=(i>>2)%W,y=(i>>2)/W|0,o=((x+y)%2?.5:-.5)*5;for(let j=0;j<3;j++)a[i+j]=Math.round((m+(a[i+j]-m)*1.16+o)/9)*9}g.putImageData(d,0,0)}
+ t.image=c;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestMipmapLinearFilter;t.anisotropy=1;t.needsUpdate=true;return t}
 export function canvasTex(w,h,fn,o={}){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=o.mip?THREE.NearestMipmapLinearFilter:THREE.LinearFilter;t.generateMipmaps=!!o.mip;if(o.rep){t.wrapS=t.wrapT=THREE.RepeatWrapping}return t}
 
 /* ---------- tela ---------- */

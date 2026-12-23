@@ -73,18 +73,17 @@ export class Nurse{
  /* aparece longe, fora da tela */
  spawn(far=12,at){const P=this.G.pl.p;let b=at;if(!b){const c=Object.entries(POINTS).filter(([r])=>r!==this.G.room&&!this.G.W.vis.has(r)&&this.reach(POINTS[r])).map(([r,q])=>q);const ok=c.filter(q=>Math.hypot(q[0]-P.x,q[1]-P.z)>far);b=pick(ok.length?ok:c.length?c:[POINTS.ce])}this.p.x=b[0];this.p.z=b[1];this.on=true;this.act.g.visible=true;this.state='ronda';this.t=rnd(45,75)+this.G.heat*8;this.path=null;this.see=0;this.act.anim('Walk',0)}
  reach(q){const l=this.G.pl.p;return !!this.G.W.path(q[0],q[1],l.x,l.z)}
- leave(){this.on=false;this.fl=this.sus=null;this.saw=false;this.escuro=this.alto=this.mir=0;this.ga=null;if(this.act)this.act.gancho=null;this.act.g.visible=false;this.state='fora';this.t=Math.max(20,rnd(38,64)-this.G.heat*4);this.see=0}
+ leave(){this.on=false;this.pas=null;this.fl=this.sus=this.cD=null;this.cos=0;this.saw=false;this.escuro=this.alto=this.mir=0;this.ga=null;if(this.act)this.act.gancho=null;this.act.g.visible=false;this.state='fora';this.t=Math.max(20,rnd(38,64)-this.G.heat*4);this.see=0}
  go(x,z){this.goal=[x,z];this.path=this.G.W.path(this.p.x,this.p.z,x,z);this.pi=1;return !!this.path}
  hear(x,z,r){if(!this.on||this.state==='caca'||this.state==='agarra'||this.state==='tonto'||this.state==='cena')return;const d=Math.hypot(x-this.p.x,z-this.p.z);const wall=this.G.W.los(this.p.x,this.p.z,x,z)?1:.72;if(d<r*wall*this.G.hearK){if(this.state!=='investiga')A.play(pick(['growl1','growl3']),{x:this.p.x,z:this.p.z,v:.8,rate:.62,r:18});this.state='investiga';this.t=12;this.go(x+rnd(-.6,.6),z+rnd(-.6,.6))}}
  chase(){if(this.state==='caca')return;this.wind=this.state==='tonto'?0:1.05;this.state='caca';this.lost=0;this.rp=0;this.ct=0;this.G.onChase();A.play(pick(['growl2','growl1']),{x:this.p.x,z:this.p.z,v:1.2,rate:.55,r:24});A.play('hit6',{v:.7})}
  move(dt,sp){const W=this.G.W;this.sp=lerp(this.sp,sp,1-Math.exp(-dt*6));if(!this.path||this.pi>=this.path.length)return false;
   /* atalho: segue reto até o ponto mais longe que der */while(this.pi<this.path.length-1&&W.walkable(this.p.x,this.p.z,...this.path[this.pi+1]))this.pi++;const q=this.path[this.pi],dx=q[0]-this.p.x,dz=q[1]-this.p.z,d=Math.hypot(dx,dz);if(d<.22){this.pi++;return this.pi<this.path.length}this.h+=aang(this.h,Math.atan2(dx,dz))*(1-Math.exp(-dt*7));
-  for(const D of W.doors){const e=Math.hypot(D.x-this.p.x,D.z-this.p.z);if(e<1.25&&!D.locked&&D.want<.5){const c=this.state==='caca';this.G.openDoor(D,this.p,c);if(D.chv>0){D.chv=0;A.play('key2',{x:D.x,z:D.z,v:.8})}if(c)this.wait=.55;else this.wait=.5}else if(e>1.6&&e<2.2&&D.by==='enf'&&D.want>0&&this.state!=='caca'){this.G.closeDoor(D);this.fechou?.(D)}}
+  for(const D of W.doors){const e=Math.hypot(D.x-this.p.x,D.z-this.p.z);if(e<1.25&&!D.locked&&D.want<.5){const c=this.state==='caca';this.G.openDoor(D,this.p,c);if(D.chv>0){D.chv=D.trc=0;A.play('key2',{x:D.x,z:D.z,v:.8})}if(c)this.wait=.55;else this.wait=.5}else if(e>1.6&&e<2.2&&D.by==='enf'&&D.want>0&&this.state!=='caca')this.G.closeDoor(D);if(e<.75)this.pas=D;else if(this.pas===D&&e>1.45){this.pas=null;if(this.state==='caca')this.aoPassar(D)}}
   if(this.wait>0){this.wait-=dt;this.sp*=.6}const s=Math.min(this.sp*dt,d);this.p.x+=dx/d*s;this.p.z+=dz/d*s;this.step+=s;if(pisou(this.act)){this.step=0;this.pes(sp>2.5,{x:this.p.x,z:this.p.z,r:sp>2.5?24:19,occ:W.roomAt(this.p.x,this.p.z)===this.G.room?0:900});if(this.G.heat>1&&Math.random()<.4)this.G.footprint(this.p.x,this.p.z,this.h)}return true}
+/* na caçada, bate e tranca a porta por onde passou */aoPassar(D){this.G.trancaAtras(D)}
  /* bota pesada, perna de ferro que arrasta, chaves */
  pes(run,o){const k=this.pk=!this.pk;A.play('hstep'+(5+(Math.random()*3|0)),{...o,v:run?1.9:1.45,rate:k?.74:.62});if(k){A.play('metal2',{...o,v:run?.5:.34,rate:1.5,dur:.3});if(!run)A.arrasto(.42,{...o,v:.55,f:1900,q:2.4,delay:.22})}A.play('jingle',{...o,v:.5,rate:rnd(.95,1.2)})}
- /* tranca portas atrás de si, só quando sobra outro caminho */
- fechou(D){const G=this.G;if(G.time-(this.tch||-99)<38||D.locked||D.chv>0||this.state==='investiga'||!G.active||Math.random()>.5+G.heat*.05)return;const L={};for(const q of G.W.doors)if(q!==D&&!q.locked&&!(q.chv>0)){(L[q.a]??=[]).push(q.b);(L[q.b]??=[]).push(q.a)}const v=new Set([D.a]),f=[D.a];while(f.length)for(const n of L[f.pop()]||[])if(!v.has(n)){v.add(n);f.push(n)}if(!v.has(D.b))return;this.tch=G.time;D.chv=30;const o={x:D.x,z:D.z,r:22,occ:D.a===G.room||D.b===G.room?0:1100};G.after(.5,()=>{A.play('key1',{...o,v:1.2,rate:.9});A.play('jingle',{...o,v:.9})});if(!G.F.tutK&&this.dist()<16){G.F.tutK=1;G.after(1.4,()=>G.say('Ele está trancando as portas.',3))}}
  canSee(){const P=this.G.pl;if(P.state==='escondida')return 0;const d=this.dist(),W=this.G.W;const R=(P.light?12.5:8.5)*(this.G.seeK);if(d>R)return 0;const a=Math.abs(aang(this.h,Math.atan2(P.p.x-this.p.x,P.p.z-this.p.z)));if(a>(this.state==='caca'?1.5:1)&&d>1.5)return 0;if(!W.los(this.p.x,this.p.z,P.p.x,P.p.z))return 0;return clamp(1.25-d/R,.25,1)}
  /* ela está entrando num esconderijo: o que ele percebe dali? (corr = com pressa) */
  percebe(h,corr){const P=this.G.pl,p=P.p,x=p.x,z=p.z,v=P.v,st=P.state;if(!this.on||['agarra','tonto','cena','lamento'].includes(this.state))return 0;p.x=h.out[0];p.z=h.out[1];P.v=Math.max(v,corr?1.8:1);P.state='livre';const s=this.canSee();p.x=x;p.z=z;P.v=v;P.state=st;return s}
@@ -127,6 +126,7 @@ export class Nurse{
 /* A Baronesa: cega, desliza sem passos. Percebe movimento e respiração; quem para e prende o ar some para ela. */
 export class Baroness extends Nurse{
  make(){return mkBaroness()}
+ aoPassar(){}
  truque(dt,s,d){return truqueBar(this,dt,s,d)}
  constructor(G){super(G);this.bx=0}
  leave(){super.leave();this.den=0;this.t=Math.max(14,rnd(24,42)-this.G.heat*3)}
@@ -135,9 +135,8 @@ export class Baroness extends Nurse{
  move(dt,sp){return super.move(dt,sp*(sp>2.5?.97:.9))}
  /* pé descalço na pedra, corrente e a cauda do vestido arrastando */
  pes(run,o){A.play('step'+(Math.random()*5|0),{...o,v:run?1.5:1,rate:.6});A.arrasto(run?.5:.85,{...o,v:run?1:.75,f:620,q:.7});if(this.pk=!this.pk)A.play('jingle',{...o,v:run?.6:.32,rate:.5})}
- fechou(){}
- /* a luz morre por onde ela passa */
- apaga(dt){const G=this.G;if((this.apT=(this.apT||0)-dt)>0)return;this.apT=.4;const r=G.W.roomAt(this.p.x,this.p.z);let n=0;for(const l of G.W.lights)if(l.room===r&&!l.foe&&!l.moon&&!l.fixa&&!(l.ap>0)&&Math.hypot(l.x-this.p.x,l.z-this.p.z)<5.5){l.ap=rnd(32,46);n++}if(n&&G.W.vis.has(r)){A.play('ghost',{x:this.p.x,z:this.p.z,v:.5,rate:1.7,r:16});if(!G.F.tutL){G.F.tutL=1;G.say('As luzes morrem por onde ela passa.',3)}}}
+ /* na caçada ela não atravessa sala acesa: para na entrada e as luzes morrem uma por uma, até alguém acender de novo */
+ apaga(dt){const G=this.G,r=G.W.roomAt(this.p.x,this.p.z);if(this.state!=='caca'||this.fl||this.wind>0||!G.active||!r||(this.apT=(this.apT||0)-dt)>0)return;this.apT=.35;if(G.pl.state==='escondida'&&!this.saw&&r!==G.room)return;const t=G.apagaSala(r);if(t){this.wind=t;this.apT=3.2;A.play('ghost',{x:this.p.x,z:this.p.z,v:1,rate:1.35,r:22});if(G.W.vis.has(r))G.pl.addPanic(.04)}}
  update(dt){const G=this.G,P=G.pl;this.calm=Math.max(0,(this.calm||0)-dt);this.tc=this.quiet()?.75:1.3;/* passos correndo denunciam, mesmo atrás da parede */if(this.state==='caca'&&P.state==='livre'&&P.v>2.4&&this.dist()<13){this.lost=Math.min(this.lost,.6);this.last=[P.p.x,P.p.z]}if(this.on&&this.state!=='cena'){this.apaga(dt);/* caixinha de música */this.bt=(this.bt||0)-dt;if(this.bt<=0&&this.state!=='caca'){this.bt=.42;const m=[4,2,4,7,5,4,-1,3,2,3,5,4,2,-1,-1,-1];const n=m[this.bx++%m.length];if(n>=0)A.box(n,{v:.9*(1-.5*Mus.near),x:this.p.x,z:this.p.z,r:19,occ:G.W.roomAt(this.p.x,this.p.z)===G.room?0:1500})}
    const d=this.dist();if(this.state==='ronda'&&d>6)this.den=0;if(this.state==='caca'&&!(this.wind>0)&&this.quiet()&&d>1.1&&P.state==='livre'&&(this.den||0)<3){this.state='fareja';this.see=0;this.t=rnd(3.8,6.2);this.go(P.p.x,P.p.z);A.play('ghost',{x:this.p.x,z:this.p.z,v:1.1,rate:.8,r:20});if(!G.F.tutB){G.F.tutB=1;G.say('Ela me perdeu. Não se mexa.')}}
    if(this.state==='fareja'){this.t-=dt;if(d>1.45)this.move(dt,1.15);else this.sp=0;this.h+=aang(this.h,Math.atan2(P.p.x-this.p.x,P.p.z-this.p.z))*dt*3;const s=this.canSee();if(s>0){this.see=(this.see||0)+dt*2.4;if(this.see>.5){this.den=(this.den||0)+1;this.chase();this.wind=.55}}if(P.state==='escondida'){this.state='procura';this.sr=G.W.roomAt(this.p.x,this.p.z);this.sq=null;this.t=6}else if(this.t<=0&&this.state==='fareja'){this.state='ronda';this.t=rnd(5,10);this.see=0;this.calm=5;this.path=null;this.pw=0;const c=Object.values(POINTS).filter(q=>this.reach(q)).sort((a,b)=>Math.hypot(b[0]-P.p.x,b[1]-P.p.z)-Math.hypot(a[0]-P.p.x,a[1]-P.p.z));if(c[0])this.go(...pick(c.slice(0,4)))}this.pose(dt);this.sync();this.act.update(dt);return}}
@@ -147,11 +146,11 @@ export class Baroness extends Nurse{
 
 /* O Barão: quase cego, nunca corre e nunca cansa. Segue o cheiro do sangue nas mãos de Helena. */
 export class Barao extends Nurse{
+ aoPassar(){}
  truque(dt,s,d){return truqueCir(this,dt,s,d)}
  sync(){super.sync();const a=this.act,k=this.alto||0,g=a.g;g.rotation.order='YXZ';g.rotation.x=k*1.5;a.alto=k;if(k){const q=k*1.05;g.position.x-=Math.sin(this.h)*q;g.position.z-=Math.cos(this.h)*q;g.position.y=lerp(0,(this.hT||3)-.62,k);this.lt.y=(this.hT||3)-.9}}
  make(){const a=mkBarao();a.tique=i=>{if(this.on&&Math.random()<.5)A.play(i%2?'metal1':'pick',{x:this.p.x,z:this.p.z,v:.22,rate:rnd(1.5,2.2),r:12,dur:.2})};return a}
  leave(){super.leave();this.t=Math.max(12,rnd(26,44)-this.G.heat*3)}
- fechou(){}
  cheiro(){const s=this.G.sangue||0;return s<.12?0:(4+14*s)*this.G.seeK}
  canSee(){const G=this.G,P=G.pl,W=G.W;if(P.state==='escondida')return 0;const d=this.dist();if(d>13||!W.los(this.p.x,this.p.z,P.p.x,P.p.z))return 0;const c=this.cheiro();if(c&&d<c)return clamp(1.3-d/c,.35,1);/* sem sangue: só enxerga de perto e de frente */const R=6*G.seeK,a=Math.abs(aang(this.h,Math.atan2(P.p.x-this.p.x,P.p.z-this.p.z)));if(d>R||(a>(this.state==='caca'?1.2:.85)&&d>1.1))return 0;return clamp(.95-d/R,.15,.8)}
  move(dt,sp){return super.move(dt,sp>2.5?[2.2,2.42,2.62][this.G.opt.dif]:sp*.92)}

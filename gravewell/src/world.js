@@ -1,5 +1,5 @@
 // O mapa da Ala Norte: salas, portas, móveis, sangue, câmeras fixas, colisão e caminhos.
-import {THREE,ps1,surf,canvasTex,bloodAtlas,DEC,rnd,clamp,lerp,pick} from './gfx.js';
+import {THREE,ps1,surf,pixela,canvasTex,bloodAtlas,DEC,rnd,clamp,lerp,pick} from './gfx.js';
 import * as MV from './moveis.js';import {encostados} from './encosta.js';const {folha,tipoPorta,guarnicao}=MV;export const {bed,wardrobe,curtain,shelf,filecab,desk,chair,radiator,wheelchair,arch,armor,banner,roupa,arca,nicho,tumba}={...MV,...encostados(MV)};
 import {mats as objMats,carregaQuadros} from './props.js';import {carregaObj,poe} from './obj.js';import {DRESS1,DRESS2} from './dress.js';
 
@@ -73,7 +73,7 @@ export class World{
  async load(){const L=new THREE.TextureLoader(),T=async(n,c)=>{const t=await L.loadAsync('tex/'+n+'.webp');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=4;if(c)t.colorSpace=THREE.SRGBColorSpace;return t};
   /* textura: [repetição por metro, especular, polimento, relevo] */
   const M=this.mats={},TX={tile_bw:[.5,.55,60],tile_blue:[1.1,.6,70],plaster:[.42,.12,12],concrete:[.35,.15,14],wood:[.45,.4,34],woodd:[.9,.34,30],rust:[.6,.3,22],metalp:[.6,.55,40],cloth:[1.2,.08,8],conc2:[.4,.4,40],pedra:[.4,.16,14],laje:[.34,.5,46],xisto:[.4,.24,20],tacos:[.5,.45,40],cantaria:[.36,.12,12],damasco:[.62,.3,20],tijolo:[.8,.12,10],couro:[1,.45,34],carne:[.55,.34,34]};
-  await Promise.all(Object.entries(TX).map(async([n,[r,sp,sh]])=>{const[t,m]=await Promise.all([T(n,1),T(n+'_n')]);t.repeat.setScalar(r);m.repeat.setScalar(r);M[n]=surf(t,m,{sp,sh})}).concat(carregaObj(M),carregaQuadros()));
+  await Promise.all(Object.entries(TX).map(async([n,[r,sp,sh]])=>{const[t,m]=await Promise.all([T(n,1),T(n+'_n')]);/* uns 110 quadradinhos por metro, como nas roupas */const px=r>.7?128:256;pixela(t,px,1);pixela(m,px);t.repeat.setScalar(r);m.repeat.setScalar(r);M[n]=surf(t,m,{sp:sp*.6,sh,ns:.7})}).concat(carregaObj(M),carregaQuadros()));
   const px=(...c)=>{const t=new THREE.DataTexture(new Uint8Array([...c,255]),1,1);t.needsUpdate=true;return t};M.vidro=surf(px(255,255,255),px(128,128,255),{sp:1.4,sh:90});M.aco=surf(px(255,255,255),px(128,128,225),{sp:.8,sh:46});M.flat=surf(px(255,255,255),px(128,128,120),{sp:.4,sh:34});M.dark=ps1(new THREE.MeshBasicMaterial({color:'#010101',vertexColors:true}));M.glow=ps1(new THREE.MeshBasicMaterial({vertexColors:true}));
   M.dec=ps1(new THREE.MeshLambertMaterial({map:bloodAtlas(),transparent:true,depthWrite:false,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));
   M.shaft=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.042,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});

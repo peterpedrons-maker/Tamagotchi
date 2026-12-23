@@ -42,6 +42,9 @@ export function truqueCir(N,dt,s,d){const G=N.G,P=G.pl,W=G.W,o={x:N.p.x,z:N.p.z}
   if(!oculto&&!G.F.tutT2&&d<9){G.F.tutT2=1;G.say('O som vem de cima... Não passe embaixo dele.',3.6)}
   if((N.tA-=dt)<0&&oculto){N.alto=0;N.cTe=rnd(50,80)}}
  else if(N.state==='ronda'&&N.cTe<0&&oculto&&G.heat>0&&d>7){N.cTe=20;if(Math.random()<.65){N.alto=.05;N.tA=rnd(26,40)}}
+ /* na caçada, costura a saída que ela ia usar: avisa parando e abrindo os braços */
+ N.cFi=(N.cFi??3)-dt;if(N.cos>0){N.cos-=dt;N.sp=0;if(N.cos<=0&&N.cD){G.costura(N.cD,G.room);N.cD=null}else if(N.cD)vira(N,N.cD.x,N.cD.z,dt*7);return true}
+ if(N.state==='caca'&&!N.fl&&!(N.wind>0)&&!N.alto&&!N.ga&&N.cFi<0&&P.state==='livre'&&G.active&&d>2.6&&d<11&&W.vis.has(W.roomAt(N.p.x,N.p.z))){const D=G.saida();N.cFi=D?[13,10.5,8.5][G.opt.dif]+rnd(3):1.2;if(D){N.cD=D;N.cos=.75;A.play('mach',{...o,v:.9,rate:2,dur:.6});A.play('metal1',{...o,v:.8,rate:1.4});return true}}
  /* gancho: recua o braço, trava a mira e estoca */
  if(N.ga){N.ga.t+=dt;const g=N.ga;N.sp=0;if(g.t<.55)vira(N,P.p.x,P.p.z,dt*7);else if(!g.f&&g.t>=.74){g.f=1;const an=Math.abs(ang(N.h,Math.atan2(P.p.x-N.p.x,P.p.z-N.p.z))),ok=P.state==='livre'&&d<2.95&&an<.3&&W.los(N.p.x,N.p.z,P.p.x,P.p.z);A.play('metal2',{...o,v:1.2,rate:1.3});if(ok){g.ok=1;G.suja(.35);P.trop=.75;P.v=0;P.addPanic(.12);P.act.gesto('golpe',{e:.02,s:.3,d:.6,r:.7});G.sc.u.hurt.value=1;A.play('gore1',{v:.9});A.play('hurt1',{v:.7});const k=Math.min(.55,d-1);if(k>0){P.p.x-=Math.sin(N.h)*k;P.p.z-=Math.cos(N.h)*k;W.push(P.p,.31)}if(!G.F.tutGa){G.F.tutGa=1;G.say('Os braços dele alcançam longe. Tenho que sair de lado!',3.2)}}else{A.play('hit4',{...o,v:.9,rate:.7})}}
   a.gancho=g;if(g.t>(g.ok?1.35:1.9)){N.ga=a.gancho=null}return true}
