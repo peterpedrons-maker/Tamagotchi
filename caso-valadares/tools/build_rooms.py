@@ -4,7 +4,7 @@ import numpy as np
 from multiprocessing import Pool
 from build_people import Pack
 from kit import MATS
-import rooms, wing, office, hotel, wake, items
+import rooms, wing, office, hotel, wake, room7, items
 rooms.ROOMS['itens'] = items.itens; OUTDOORS = ('fachada', 'praca')
 def one(name):
     try:

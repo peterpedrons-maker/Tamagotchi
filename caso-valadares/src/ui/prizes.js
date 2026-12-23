@@ -18,7 +18,7 @@ export function createPrizes(X) {
   const free = () => ['walk', 'news'].includes(X.state) && !X.bag?.busy; // never over a talk or an open coat
   function next() { if (showing || !queue.length) return; if (!free()) return void setTimeout(next, 900); showing = true; const [, ic, title] = queue.shift(), A = $('prize'); A.replaceChildren(el('i', 'medalha on', icon(ic)), el('span', '', el('small', '', 'Conquista'), title)); A.hidden = false; S.prize?.(); setTimeout(() => { A.hidden = true; showing = false; setTimeout(next, 350); }, 3400); }
   /** called at every save */
-  function check(G) { let any = false; for (const a of LIST) if (!has[a[0]] && a[4](G)) { has[a[0]] = 1; any = true; queue.push(a); } if (any) { write(has); setTimeout(next, 700); } }
+  function check(G) { if (X.C.id !== 'cap1') return; let any = false; for (const a of LIST) if (!has[a[0]] && a[4](G)) { has[a[0]] = 1; any = true; queue.push(a); } if (any) { write(has); setTimeout(next, 700); } }
   const page = () => LIST.map(([id, ic, t, d, , hush]) => el('div', 'prize' + (has[id] ? ' on' : ''), el('i', 'medalha' + (has[id] ? ' on' : ''), icon(has[id] ? ic : 'lock')), el('div', '', el('h3', '', hush && !has[id] ? 'Medalha secreta' : t), el('p', '', hush && !has[id] ? 'Ninguém sabe como se ganha.' : d))));
   return { check, page, has: id => !!has[id], get count() { return LIST.filter(a => has[a[0]]).length; }, total: LIST.length };
 }

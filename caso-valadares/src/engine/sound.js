@@ -9,7 +9,8 @@ const LOOP = { chuva: 9.6, calha: 18, fogo: 12, fonte: 7.2, ronrom: 4.4 };
 // each place: its music, how loud and how open the rain is, and what else can be heard
 const PLACE = {
   fachada: { tune: 'titulo', rain: .17, open: 6500, calha: .13, floor: 'pedra' }, hall: { tune: 'casa', rain: .22, open: 1500 }, salao: { tune: 'casa', rain: .19, open: 1300 }, jantar: { tune: 'casa', rain: .24, open: 1700 }, lavabo: { tune: 'casa', rain: .10, open: 900, floor: 'pedra' }, corredor: { tune: 'misterio', rain: .30, open: 2400 }, banheiro: { tune: 'misterio', rain: .30, open: 2600, floor: 'pedra' }, adega: { tune: 'misterio', rain: .08, open: 500, floor: 'pedra' }, cozinha: { tune: 'casa', rain: .20, open: 1700, calha: .12, floor: 'pedra', fogo: .35 },
-  biblioteca: { tune: 'misterio', rain: .34, open: 3200, fogo: .60 }, escritorio: { tune: 'escritorio', rain: .30, open: 2600 }, quarto: { tune: 'misterio', rain: .36, open: 3600 }, jardim: { tune: 'jardim', rain: .46, open: 7000, calha: .30, floor: 'pedra', fonte: .55 },
+  biblioteca: { tune: 'misterio', rain: .34, open: 3200, fogo: .60 }, escritorio: { tune: 'escritorio', rain: .30, open: 2600 }, quarto: { tune: 'misterio', rain: .36, open: 3600 },
+  praca: { tune: 'jardim', rain: 0, open: 6500, fogo: .5, floor: 'pedra' }, recepcao: { tune: 'escritorio', rain: 0, open: 2600, floor: 'pedra' }, velorio: { tune: 'misterio', rain: 0, open: 1800 }, quarto7: { tune: 'misterio', rain: 0, open: 2600 }, jardim: { tune: 'jardim', rain: .46, open: 7000, calha: .30, floor: 'pedra', fonte: .55 },
 };
 // what a thing sounds like when it is picked up
 const TOUCH = { xicara: 'louca', bandeja: 'louca', brinco: 'perola', vaso: 'perola', joias: 'caixa', sonifero: 'lata', luvas: 'pano', relogio: 'vidro', quadro: 'papel' };
@@ -75,11 +76,14 @@ export function createSound() {
   // the menu keeps the storm far behind the music; a roof overhead takes the edge off it
   const SKY = { menu: [.12, 3400, .06], fora: [.22, 6500, .15], coreto: [.16, 1900, .24] }; let sky = 'fora';
   function weather(w, t = .9) { if (w === sky) return; sky = w; if (!ac || place !== 'fachada') return; const [r, o, c] = SKY[w]; loop('chuva', r * 1.4, t); ramp(rainF.frequency, o, t); loop('calha', c, t); }
-  function room(name, now) { place = name; const P = PLACE[name] || PLACE.hall; if (!ac) return; const t = now ? .8 : 1.6, H = name === 'fachada' ? SKY[sky] : [P.rain, P.open, P.calha || 0]; music(P.tune, t); loop('chuva', H[0] * 1.4, t); ramp(rainF.frequency, H[1], t); loop('calha', H[2], t); for (const k of ['fogo', 'fonte']) loop(k, P[k] || 0, t); loop('ronrom', 0, .4); }
+  function room(name, now) { place = name; const P = PLACE[name] || PLACE.hall; if (!ac) return; const t = now ? .8 : 1.6, H = name === 'fachada' ? SKY[sky] : [P.rain * (name === 'escritorio' ? 1 - S.day : 1), P.open, P.calha || 0]; music(P.tune, t); loop('chuva', H[0] * 1.4, t); ramp(rainF.frequency, H[1], t); loop('calha', H[2], t); for (const k of ['fogo', 'fonte']) loop(k, (P[k] || 0) * (name === 'praca' ? 1 - S.day : 1), t); loop('ronrom', 0, .4); }
   const levels = t => { if (ac) { ramp(out.gain, on ? vol[1] : 0, t); ramp(song.gain, level(), t); ramp(voice.gain, on ? vol[2] : 0, t); } };
   const S = {
     /** where she stands in the storm: 'menu', 'fora' or 'coreto' */ weather,
     /** the lights are out: no gramophone, only the rain */ still: false,
+    /** 0 night .. 1 day: by day the bonfire is out */ day: 0,
+    /** The chapel of Sereno strikes the hour: a bronze bell, made of the partials bells have. */
+    bell(n) { if (!ac || !on) return; const near = place === 'praca' ? .13 : .05; for (let k = 0; k < n; k++) for (const [r, v, d] of [[.5, .55, 5.5], [1, 1, 4.2], [1.19, .62, 3.2], [1.5, .40, 2.4], [2, .66, 2.0], [2.53, .24, 1.2], [3.01, .20, .9], [4.1, .12, .5]]) { const t = ac.currentTime + .5 + k * 1.75, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 392 * r * (1 + (k % 2) * .0006); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(near * v, t + .006); g.gain.exponentialRampToValueAtTime(1e-4, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .05); } },
     start, fx, music, tick, loop, duck, speak, shut, mouth,
     /** get these voices ready */
     cast(...L) { if (ac && on && vol[2]) for (const n of L.slice(0, 2)) { keep.add(n); if (keep.size > 2) keep.delete(keep.values().next().value); reel(n).catch(() => 0); } },

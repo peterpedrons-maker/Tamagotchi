@@ -1,5 +1,6 @@
 // O escritório da Íris: telefonemas, mural, pontas soltas e guarda-roupa. Como nos casos, toda a história mora aqui.
 export const OFFICE = {
+  sofa: ['Sofá de dia, cama quando o caso aperta. A manta é da vó, e a mola do meio tem opinião própria.', 'Sol na janela e pão saindo do forno lá embaixo. Dormir agora seria quase um crime.'],
   name: 'Escritório da Íris', place: 'Belo Horizonte, em cima de uma padaria',
   // ---- telefonemas: when = condição (ver office.js) ----
   calls: {

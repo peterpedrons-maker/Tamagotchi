@@ -11,11 +11,12 @@ export function createStory(X) {
 
   // ---------- who is where ----------
   /** The place somebody has taken up by now: [room, x, z, yaw, pose], or null for where the house first put them. */
-  const spot = (who, ph = G().phase || 0) => { let s = null; for (let i = 0; i < ph; i++) s = C.life[i][1][who] || s; return s; };
-  const place = who => spot(who)?.[0] || C.at[who];
+  const spot = (who, ph = G().phase || 0) => { if (C.when) return C.when[G().part || 'noite'][who]; let s = null; for (let i = 0; i < ph; i++) s = C.life[i][1][who] || s; return s; };
+  const place = who => { const s = spot(who); return s ? s[0] : C.at[who]; }; // [] is nowhere to be seen
   const due = () => C.life.filter(([n]) => G().clues.length >= n).length;
   /** Time passes only while Íris is between two rooms, and nobody she has just left is waiting in the next one. */
   function pass(from, to) {
+    if (C.when) { const g = G(), now = X.clock.part(), old = g.part || 'noite', at = (w, p) => { const s = C.when[p][w]; return s ? s[0] : C.at[w]; }; if (now !== old && !Object.keys(C.people).some(w => at(w, old) === from && at(w, now) === to)) g.part = now; return; }
     const g = G(), d = due(); if (d <= (g.phase || 0) || g.dark === 1) return; const next = (g.phase || 0) + 1;
     if (Object.keys(C.people).some(w => { const a = place(w), b = spot(w, next)?.[0] || C.at[w]; return a !== b && a === from && b === to; })) return; g.phase = next;
   }

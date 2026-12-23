@@ -47,14 +47,17 @@ export function createOffice(X) {
   function enter() { paint(); refit(); ringing = due(); ringT = 1.4; S.cast('escritorio'); const now = unlocked(); if (D.coats && now.some(i => !D.coats.includes(i))) setTimeout(() => { if (X.hub) { X.toast(O.news.coat); S.fx('abrecasaco', { v: .6 }); } }, 2600); D.coats = now; save(); }
   function tick(dt) { if (!ringing || !X.hub) return; const f = X.W.room.nodes.fone, p = X.W.player.root.position, d = Math.hypot(p.x - 2.05, p.z + 1.15); if (X.state === 'walk' && !X.busy) { ringT -= dt; if (ringT < 0) { ringT = 3.6; S.fx('telefone', { v: Math.max(.45, 1 - d * .09), jitter: 0, air: .2 }); } } if (f) f.rotation.z = ringT > 1.9 && ringT < 3.5 && !X.quietly ? Math.sin(performance.now() * .09) * .035 : 0; }
   const goal = () => { const g = caseFile.get(); return ringing ? 'Atenda o telefone' : g?.began && !g.solved ? 'Volte ao caso pelo mapa da parede' : D.cases.cap1 ? 'Nenhum caso novo, por enquanto' : 'Escolha um caso no mapa da parede'; };
-  const SPOTS = { telefone: ['phone', 'Telefone'], mapa: ['map', 'Mapa de Minas'], culpados: ['user', 'Culpados'], pontas: ['needle', 'Pontas soltas'], estante: ['medal', 'Estante'], guarda_roupa: ['bag', 'Guarda-roupa'], maquina: ['quill', 'Máquina de escrever'], radio: ['radio', 'Rádio'] };
-  const use = id => ({ telefone: phone, mapa: map, culpados: culprits, pontas: board, estante: () => X.menus.prizes(), guarda_roupa: closet, maquina: () => close_up('maquina', ...(D.cases.cap1 ? O.type2 : O.type)), radio })[id]();
+  const SPOTS = { telefone: ['phone', 'Telefone'], mapa: ['map', 'Mapa de Minas'], culpados: ['user', 'Culpados'], pontas: ['needle', 'Pontas soltas'], estante: ['medal', 'Estante'], guarda_roupa: ['bag', 'Guarda-roupa'], maquina: ['quill', 'Máquina de escrever'], radio: ['radio', 'Rádio'], sofa: ['moon', 'Sofá-cama'] };
+  const use = id => ({ telefone: phone, mapa: map, culpados: culprits, pontas: board, estante: () => X.menus.prizes(), guarda_roupa: closet, maquina: () => close_up('maquina', ...(D.cases.cap1 ? O.type2 : O.type)), radio, sofa })[id]();
 
   // ---------- a closer look, in the room ----------
   function near(id, wide = 1.12) { const s = X.W.room.META.spots[id]; X.W.mode = 'close'; X.W.player.root.visible = false; X.W.torch = null; X.W.cam.shot(new V3(...s.eye), new V3(...s.look), s.fov * wide, X.lift(), 4); }
   function close_up(id, title, text, more = []) { X.enterState('look'); S.tap(); const r = X.panel(title, '', text, [...more, btn('Voltar', X.walkMode, 'half')]); near(id); return r; }
   const WAVES = [['escritorio', 'Rádio Inconfidência, para pensar'], ['jardim', 'Uma valsa de salão'], ['misterio', 'Jazz de madrugada'], [null, 'Desligado']]; let wave = 0;
   function radio() { close_up('radio', 'Rádio', WAVES[wave][1] + '.', [btn('Mudar de estação', () => { wave = (wave + 1) % WAVES.length; S.fx('trinco', { v: .7 }); S.fx('chiado', { v: .8 }); S.tune('escritorio', WAVES[wave][0]); $('panel').querySelector('p').textContent = WAVES[wave][1] + '.'; }, '', 'turn')]); }
+
+  /** the light outside is hers to choose: she sleeps until it changes */
+  function sofa() { const day = D.sun; close_up('sofa', 'Sofá-cama', day ? O.sofa[1] : O.sofa[0], [btn(day ? 'Descansar até a noite' : 'Dormir até de manhã', () => X.cut('walk', async () => { D.sun = day ? 0 : 1; save(); X.W.daylight(D.sun, true); S.day = D.sun; S.room('escritorio'); S.fx('pano', { v: .6 }); X.W.player.place(.55, 0, 1.05, Math.PI); X.W.cam.s.yaw = .3; await new Promise(r => setTimeout(r, X.still ? 0 : 900)); X.walkMode(); }).then(() => X.banner(D.sun ? 'De manhã' : 'De noite')), 'go', 'moon')]); }
 
   // ---------- the telephone ----------
   async function phone() {

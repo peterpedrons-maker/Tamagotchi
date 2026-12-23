@@ -221,7 +221,7 @@ def recepcao(R):
     for i in range(n):
         x = sx + i * .28; h = (i + 1) * .175; R.add('darkwood', box(.30, .04, 1.15, .008), 1.25, x=x, y=h - .04, z=zs); R.add('boiserie', box(.27, h - .04, 1.12, .002), .80, x=x, z=zs); R.add('runner', box(.285, .010, .66, .003), 1., x=x, y=h, z=zs)
         R.add('darkwood', lathe([(.014, 0), (.024, .06), (.013, .14), (.026, .36), (.013, .54), (.020, .66), (.014, .80)], 8), 1.15, x=x, y=h, z=zs + .52, walk=i < 3)
-    R.add('darkwood', tube([[sx - .05, .97, zs + .52], [sx + (n - 1) * .28 + .1, .97 + (n - .4) * .175, zs + .52]], .036, 9), 1.3, walk=False); R.add('darkwood', lathe([(.075, 0), (.075, .18), (.05, .22), (.06, .82), (.075, .88), (.075, 1.0), (.04, 1.04), (.065, 1.11), (0, 1.18)], 18), 1.2, x=sx - .20, z=zs + .52); R.door('andar', sx - .30, zs, -90)
+    R.add('darkwood', tube([[sx - .05, .97, zs + .52], [sx + (n - 1) * .28 + .1, .97 + (n - .4) * .175, zs + .52]], .036, 9), 1.3, walk=False); R.add('darkwood', lathe([(.075, 0), (.075, .18), (.05, .22), (.06, .82), (.075, .88), (.075, 1.0), (.04, 1.04), (.065, 1.11), (0, 1.18)], 18), 1.2, x=sx - .20, z=zs + .52); R.door('quarto7', sx - .30, zs, -90)
     R.solid(sx - .2, 4.7, 3.7, -3.7, zs + .6); R.solid(-4.7, x1, 1.1, zc - .3, zc + .3)
     # ---- where guests wait, and where the party and the funeral met
     rug(R, .35, 1.35, 3.2, 2.3, 0); armchair(R, -3.55, 2.75, 128, 'velvet', 1.05, .95); armchair(R, -2.05, 3.05, 188, 'velvet', 1.05, .95); side_table(R, -2.85, 2.95, .27, .54); table_lamp(R, -2.85, .54, 2.95, 1.1, .85)

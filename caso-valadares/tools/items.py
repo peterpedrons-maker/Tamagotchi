@@ -114,8 +114,27 @@ def santo(S):
     saint(S, lambda m, a=0, b=0, c=0, r=0, rx=0, rz=0: m.t(a, b, c, r, rx, rz), 1.); S.add('ink', lathe([(0, 0), (.036, 0)], 30).t(rx=180, y=-.0012), .8, two=True); S.add('wood', tube(ring(.037, -.0012), .0026, 6, caps=False), 1.0)
     m = plane(.050, .034, .006).t(rx=180).t(0, -.0032, .002, 14); S.node('tex_santo_ficha', (0, 0, 0)); S.add('tex', m, 1., cast=False); S.end(); S.mark('oco', (0, -.004, 0), (0, -1, 0)); S.mark('cera', (.030, .165, .020), (.6, .2, .8)); S.mark('livro', (0, .108, .055), (0, .1, 1))
 
+def relogio_bolso(S):
+    """Íris's own watch: a hunter case with the lid on a hinge, three hands that move, and a chain."""
+    r = .0245; S.add('gold', lathe([(0, -.0065), (.012, -.0062), (.0205, -.0040), (.0240, -.0010), (.0246, .0012), (.0236, .0030), (.0216, .0034), (.0212, .0024), (0, .0022)], 64).t(rx=90), 1.0)
+    S.many('gold', [box(.0011, .0034, .0012, .0002, base=False).t(np.sin(a) * .0245, np.cos(a) * .0245, .0004) .__class__((Rm(0, 0, -np.degrees(a)) @ box(.0011, .0012, .0034, .0002, base=False).v.T).T + [np.sin(a) * .0246, np.cos(a) * .0246, .0002], box(.0011, .0012, .0034, .0002, base=False).f) for a in np.linspace(0, 2 * np.pi, 60, endpoint=False)], [1.35] * 60)
+    S.node('tex_mostrador_bolso', (0, 0, 0)); S.add('tex', sheet(.0424, .0424, .004).t(0, 0, .0027), 1., cast=False); S.end()
+    hand = lambda pts, z: extrude(np.array(pts), .0004).t(0, 0, z)
+    S.node('segundo', (0, -.0098, .0031)); S.add('ink', hand([(-.0002, -.0014), (.0002, -.0014), (.0001, .0044), (-.0001, .0044)], .0030).t(0, -.0098, 0), 1., cast=False); S.end()
+    S.node('hora', (0, 0, .0036)); S.add('ink', hand([(-.0006, -.0022), (.0006, -.0022), (.0007, .0050), (.0018, .0070), (0, .0118), (-.0018, .0070), (-.0007, .0050)], .0034), 1., cast=False); S.end()
+    S.node('minuto', (0, 0, .0042)); S.add('ink', hand([(-.0005, -.0030), (.0005, -.0030), (.0006, .0105), (.0013, .0125), (0, .0180), (-.0013, .0125), (-.0006, .0105)], .0040), 1., cast=False); S.add('gold', ball(.0012, 2).t(0, 0, .0046), 1.); S.end()
+    S.add('gold', tube([[0, r, 0], [0, r + .0035, 0]], [.0026, .0022], 12), .9); S.add('gold', lathe([(0, 0), (.0030, .0002), (.0036, .0014), (.0036, .0036), (.0028, .0050), (0, .0054)], 16).t(0, r + .0032, 0), 1.2); S.add('gold', tube(np.c_[np.sin(np.linspace(-2.6, 2.6, 34)) * .0072, r + .0088 + np.cos(np.linspace(-2.6, 2.6, 34)) * .0072, 0 * np.linspace(0, 1, 34)], .00095, 8), 1.05)
+    P = curve([[0, r + .0160, 0], [.0100, r + .0170, .001], [.0230, r + .0080, 0], [.0330, -.0010 + r * .4, -.001], [.0350, -.0120, 0], [.0310, -.0260, .001], [.0200, -.0330, 0], [.0070, -.0345, 0]], 40)
+    for i in range(0, 39): d = P[i + 1] - P[i]; a = np.degrees(np.arctan2(d[1], d[0])); q = np.linspace(0, 2 * np.pi, 13); l = np.linalg.norm(d); S.add('gold', tube(np.c_[np.cos(q) * l * .72, np.sin(q) * (.00125 if i % 2 else .0004), np.sin(q) * (.0004 if i % 2 else .00125)], .00042, 5, caps=False).t(rz=a).t(*((P[i] + P[i + 1]) / 2)), 1.05)
+    S.add('gold', tube([[.0070 - .0035, -.0345 - .001, 0], [.0070 + .0035, -.0345 + .001, 0]], .0010, 8), 1.1)
+    # the lid, hinged on the left; her grandmother had a sentence put inside it
+    h = (-r - .0004, 0, .0032); S.node('lid', h); S.add('gold', lathe([(0, .0086), (.0090, .0083), (.0170, .0068), (.0222, .0044), (.0240, .0030), (.0236, .0026), (.0215, .0038), (.0165, .0060), (0, .0076)], 64).t(rx=90), 1.0, two=True); S.add('gold', tube(np.c_[np.sin(np.linspace(0, 6.2832, 60)) * .0176, np.cos(np.linspace(0, 6.2832, 60)) * .0176, np.full(60, .0067)], .00045, 6, caps=False), 1.35)
+    for k in range(6): a = k * np.pi / 3; v = blade(.0074, .0042, .12, .2, 6, .3); S.add('gold', M(np.c_[v.v[:, 0], v.v[:, 2] * np.sign(v.v[:, 2].sum() or 1), v.v[:, 1] * .3], v.f).t(0, .0022, .0080).t(rz=np.degrees(a)), 1.45, two=True)
+    S.add('gold', ball(.0016, 2).t(0, 0, .0086), 1.5); S.add('gold', tube([[-r - .0004, -.0045, .0030], [-r - .0004, .0045, .0030]], .0011, 8), .9)
+    S.node('tex_dedicatoria@lid', h); S.add('tex', sheet(.0330, .0330, .004).t(ry=180).t(0, 0, .0056), 1., cast=False); S.end()
+
 def itens():
     R = Set(); R.moon((0, -1, 0), 0.)
-    for id, fn, k in (('xicara', xicara, 1.), ('brinco', brinco, .95), ('luvas', luvas, 1.05), ('joia', joia, .95), ('joias', joias, 1.), ('sonifero', sonifero, .95), ('bloco', bloco, 1.), ('nota', nota, 1.), ('foto', fotoid, 1.), ('local', local, 1.), ('santo', santo, 1.05), ('bilhetes', lambda S: leafs(S, 'bilhetes', .20, .156, .05, (), seed=9), 1.), ('recorte', lambda S: leafs(S, 'recorte', .15, .20, .07, (0.,), ear=.06, seed=10), 1.), ('gravata', gravata, 1.05), ('pratinho', pratinho, 1.), ('mata', lambda S: leafs(S, 'mata', .21, .145, .10, (), seed=8), 1.),
+    for id, fn, k in (('xicara', xicara, 1.), ('brinco', brinco, .95), ('luvas', luvas, 1.05), ('joia', joia, .95), ('joias', joias, 1.), ('sonifero', sonifero, .95), ('bloco', bloco, 1.), ('nota', nota, 1.), ('foto', fotoid, 1.), ('local', local, 1.), ('santo', santo, 1.05), ('bilhetes', lambda S: leafs(S, 'bilhetes', .20, .156, .05, (), seed=9), 1.), ('recorte', lambda S: leafs(S, 'recorte', .15, .20, .07, (0.,), ear=.06, seed=10), 1.), ('relogio_bolso', relogio_bolso, 1.05), ('gravata', gravata, 1.05), ('pratinho', pratinho, 1.), ('mata', lambda S: leafs(S, 'mata', .21, .145, .10, (), seed=8), 1.),
                       ('carta', lambda S: leafs(S, 'carta', .15, .20, .06, (-.17, .17), seed=1), 1.), ('metade', lambda S: leafs(S, 'metade', .15, .20, .08, (-.17, .17), seed=3), 1.), ('vale', lambda S: leafs(S, 'vale', .19, .125, .10, (0.,), seed=5), 1.), ('recibo', lambda S: leafs(S, 'recibo', .20, .15, .05, (0.,), ear=.08, seed=6), 1.)): R.item(id, fn, k)
     return R
