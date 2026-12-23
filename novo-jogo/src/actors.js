@@ -1,4 +1,5 @@
 // Helena, o Enfermeiro Anselmo e os corpos.
+import {addFace} from './face.js';
 import {THREE,ps1,makeHead,canvasTex,clamp,lerp,rnd,pick,U} from './gfx.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import * as SK from 'three/addons/utils/SkeletonUtils.js';
 import {A} from './audio.js';import {POINTS,ROOMS} from './world.js';
@@ -44,7 +45,7 @@ export const mkBaroness=()=>{const a=new Actor('helena',{scale:1.17,blood:.34,he
 
 /* ---------- Helena ---------- */
 export class Player{
- constructor(G){this.G=G;this.act=mkHelena();G.scene.add(this.act.g);this.p={x:4,z:2};this.h=0;this.hp=3;this.st=1;this.panic=0;this.state='livre';this.step=0;this.light=true;this.noise=0;this.breath=1;this.v=0;this.idle=0}
+ constructor(G){this.G=G;this.act=addFace(mkHelena());G.scene.add(this.act.g);this.p={x:4,z:2};this.h=0;this.hp=3;this.st=1;this.panic=0;this.state='livre';this.step=0;this.light=true;this.noise=0;this.breath=1;this.v=0;this.idle=0}
  put(x,z,h){this.p.x=x;this.p.z=z;if(h!==undefined)this.h=h;this.sync()}
  sync(){this.act.g.position.set(this.p.x,this.y||0,this.p.z);this.act.g.rotation.y=this.h}
  get ctl(){return this.state==='livre'}
