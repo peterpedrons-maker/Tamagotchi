@@ -19,9 +19,23 @@ export function createOffice(X) {
   if (!D.cases.cap1 && best.get().stars) { const g = caseFile.get(), full = g?.solved > 0; D.cases.cap1 = { stars: best.get().stars, ...(full ? { clues: g.clues, ded: g.ded.length, found: g.found.length, miss: g.miss, time: g.time } : {}) }; }
 
   // ---------- clothes ----------
-  const met = n => !n || (n[0] === 'medalha' ? X.prizes.has(n[1]) : n[0] === 'caso' ? !!D.cases[n[1]] : D.choice === n[1]), kinds = Object.keys(O.clothes), piece = k => O.clothes[k].list.find(p => p.id === D.wear[k] && met(p.need)) || O.clothes[k].list[0];
-  function dress(over = {}) { const f = X.W?.player?.fig; if (!f?.look) return; f.plain ||= f.look.value.map(v => v.clone()); f.look.value.forEach((v, i) => v.copy(f.plain[i])); for (const k of kinds) { const p = over[k] || piece(k); for (const [m, l] of Object.entries(p.set)) { const i = f.META.mats.indexOf(m); if (i >= 0) f.look.value[i].set(...l); } } const i = f.META.mats.indexOf('coat'), c = f.look.value[i]; document.documentElement.style.setProperty('--coat', tint([c.x, c.y, c.z])); }
-  const unlocked = () => O.clothes.casaco.list.filter(p => met(p.need)).map(p => p.id);
+  const met = n => !n || (n[0] === 'medalha' ? X.prizes.has(n[1]) : n[0] === 'caso' ? !!D.cases[n[1]] : D.choice === n[1]), kinds = Object.keys(O.clothes);
+  const LISTS = { corte: O.outfits, cabelo: O.hair, cor: O.dye, ...O.clothes }, chose = (k, id) => LISTS[k].list.find(p => p.id === id && met(p.need)) || LISTS[k].list[0];
+  const cut = () => chose('corte', D.wear.corte), key = k => kinds.includes(k) && cut().set ? `${cut().id}.${k}` : k; // every outfit remembers its own colours
+  const piece = k => chose(k, D.wear[key(k)]), worn = () => ({ set: cut().set, hair: piece('cabelo').id });
+  /** what a piece looks like on the outfit she has on: [[material, look]] */
+  function cloth(k, p) {
+    if (k === 'casaco') { const t = p.set.trim; return [...Object.entries(p.set), ...(t ? [['satin', [t[0] * .92, 6, t[2], .8]]] : [])]; }
+    if (!O.clothes[k]) return Object.entries(p.set || {}); const fit = cut().fits[k], l = Object.values(p.set)[0]; return fit && l ? [[fit[1], [l[0], fit[2] ?? l[1], l[2], fit[3] ?? l[3]]]] : [];
+  }
+  function dress() {
+    const a = X.W?.player, f = a?.fig; if (!f?.look) return; f.plain ||= f.look.value.map(v => v.clone()); f.look.value.forEach((v, i) => v.copy(f.plain[i])); const M = f.META.mats;
+    for (const k of ['cor', ...kinds]) for (const [m, l] of cloth(k, piece(k))) { const i = M.indexOf(m); if (i >= 0) f.look.value[i].set(...l); }
+    a.locks.look.copy(f.look.value[M.indexOf('hair')]); const c = f.look.value[M.indexOf('coat')]; document.documentElement.style.setProperty('--coat', tint([c.x, c.y, c.z]));
+  }
+  /** Puts on the outfit and the hairstyle that were chosen. They are loaded when they are first needed. */
+  async function refit() { const w = worn(); try { await X.W.change(w.set, w.hair); return true; } catch { return false; } finally { dress(); } }
+  const unlocked = () => Object.values(LISTS).flatMap(L => L.list.filter(p => p.need && met(p.need)).map(p => p.id));
 
   // ---------- the room itself ----------
   function paint() {
@@ -30,7 +44,7 @@ export function createOffice(X) {
     for (const [n, on] of Object.entries({ m_estrela: won, m_taca: has('lince'), m_lupa: has('digital') || has('lupa'), m_relogio: has('noite') || has('cafe'), m_linha: has('ponto'), m_gato: has('gato'), m_vela: has('luz'), m_santo: D.choice })) show(n, on);
   }
   const due = () => { const old = caseFile.get(), fresh = !old?.began && !D.cases.cap1; if (fresh) return D.calls.includes('comeco') ? null : 'comeco'; if (D.choice && !D.calls.includes('segredo')) return D.choice === 'tell' ? 'segredo_barros' : 'segredo_severino'; if (D.cases.cap1 && !D.calls.includes('volta')) return 'volta'; return null; };
-  function enter() { paint(); dress(); ringing = due(); ringT = 1.4; S.cast('escritorio'); const now = unlocked(); if (D.coats && now.some(i => !D.coats.includes(i))) setTimeout(() => { if (X.hub) { X.toast(O.news.coat); S.fx('abrecasaco', { v: .6 }); } }, 2600); D.coats = now; save(); }
+  function enter() { paint(); refit(); ringing = due(); ringT = 1.4; S.cast('escritorio'); const now = unlocked(); if (D.coats && now.some(i => !D.coats.includes(i))) setTimeout(() => { if (X.hub) { X.toast(O.news.coat); S.fx('abrecasaco', { v: .6 }); } }, 2600); D.coats = now; save(); }
   function tick(dt) { if (!ringing || !X.hub) return; const f = X.W.room.nodes.fone, p = X.W.player.root.position, d = Math.hypot(p.x - 2.05, p.z + 1.15); if (X.state === 'walk' && !X.busy) { ringT -= dt; if (ringT < 0) { ringT = 3.6; S.fx('telefone', { v: Math.max(.45, 1 - d * .09), jitter: 0, air: .2 }); } } if (f) f.rotation.z = ringT > 1.9 && ringT < 3.5 && !X.quietly ? Math.sin(performance.now() * .09) * .035 : 0; }
   const goal = () => { const g = caseFile.get(); return ringing ? 'Atenda o telefone' : g?.began && !g.solved ? 'Volte ao caso pelo mapa da parede' : D.cases.cap1 ? 'Nenhum caso novo, por enquanto' : 'Escolha um caso no mapa da parede'; };
   const SPOTS = { telefone: ['phone', 'Telefone'], mapa: ['map', 'Mapa de Minas'], culpados: ['user', 'Culpados'], pontas: ['needle', 'Pontas soltas'], estante: ['medal', 'Estante'], guarda_roupa: ['bag', 'Guarda-roupa'], maquina: ['quill', 'Máquina de escrever'], radio: ['radio', 'Rádio'] };
@@ -123,24 +137,35 @@ export function createOffice(X) {
   }
 
   // ---------- the wardrobe ----------
-  let tab = 'casaco', yaw = 0;
+  let tab = 'corte', yaw = 0, trying = 0;
   async function closet() {
-    const W = X.W, a = W.player; await X.cut('closet', () => { W.stop(); a.setPose('stand'); a.speed = 0; a.place(-2.02, 0, 1.22, Math.PI + .25); yaw = a.heading; a.root.visible = true; W.mode = 'coat'; S.fx('range', { v: .7 }); a.mo.express('neutral'); for (let i = 0; i < 20; i++) a.update(1 / 30, null); draw(''); frame(60); W.cam.snap(); });
+    const W = X.W; let pages = null; tab = 'corte'; await X.cut('closet', () => { const a = W.player; W.stop(); a.setPose('stand'); a.speed = 0; a.place(-2.02, 0, 1.22, Math.PI + .25); yaw = a.heading; a.root.visible = true; W.mode = 'coat'; S.fx('range', { v: .7 }); a.mo.express('neutral'); for (let i = 0; i < 20; i++) a.update(1 / 30, null); draw(''); frame(60); W.cam.snap(); });
     W.glance = W.camera.position; frame(60);
-    function frame(k = 4) { const up = tab === 'cachecol'; W.cam.shot(new V3(up ? -1.85 : -1.62, up ? 1.42 : 1.22, up ? -.35 : -1.75), new V3(-2.06, up ? 1.26 : .90, 1.22), up ? 30 : 38, X.lift(), k); }
-    function draw(text) {
-      const L = O.clothes[tab], cur = piece(tab), r = X.panel('Guarda-roupa', '', text || cur.text || cur.name, [btn('Pronto', done, 'go', 'check')]), T = el('div', 'rail'), grid = el('div', 'cloths');
-      tabs(T, kinds.map(k => [k, O.clothes[k].label, { casaco: 'bag', blusa: 'user', cachecol: 'needle', calca: 'steps' }[k]]), tab, k => { tab = k; S.fx('pano', { v: .5 }); draw(''); frame(); });
-      const F = a.fig, base = m => F.plain[F.META.mats.indexOf(m)], MAIN = { casaco: ['coat', 'button'], blusa: ['sweater'], cachecol: ['scarf'], calca: ['trousers'] }[tab], val = (p, m) => p.set[m] || (b => [b.x, b.y, b.z, b.w])(base(m));
-      grid.append(...L.list.map(p => { const ok = met(p.need), c = val(p, MAIN[0]), b = el('button', `cl w${c[1]}` + (ok ? '' : ' shut'), el('i', '', ok ? MAIN[1] ? el('b') : null : icon('lock')), el('span', 'nm', ok ? p.name : '?')); b.type = 'button'; b.style.setProperty('--c', ok ? tint(c) : '#8d8069'); if (MAIN[1]) b.style.setProperty('--b', tint(val(p, 'button'))); b.setAttribute('aria-pressed', p === cur); b.setAttribute('aria-label', ok ? p.name : `Bloqueado. ${p.need[2]}`); b.addEventListener('click', () => { if (!ok) { S.fx('tranca', { v: .5 }); return draw(p.need[2] + '.'); } D.wear[tab] = p.id; save(); dress(); S.fx('fechacasaco', { v: .6, rate: 1.1 }); a.mo.jolt?.(.25); draw(p.text ? `${p.name}. ${p.text}` : p.name + '.'); }); return b; }));
-      r.o.before(T, grid); r.more(); frame();
+    function frame(k = 4) { const up = tab === 'cabelo'; W.cam.shot(new V3(up ? -1.88 : -1.62, up ? 1.52 : 1.22, up ? -.30 : -1.75), new V3(-2.06, up ? 1.40 : .90, 1.22), up ? 28 : 38, X.lift(), k); }
+    function tile(k, p, cur, look, mark = null) {
+      const ok = met(p.need), b = el('button', (look.nodeType ? 'cl pc' : `cl w${look[1]}`) + (ok ? '' : ' shut'), el('i', '', ok ? look.nodeType ? look : mark ? el('b') : null : icon('lock')), el('span', 'nm', ok ? p.label || p.name : '?')); b.type = 'button';
+      if (!look.nodeType) b.style.setProperty('--c', ok ? tint(look) : '#8d8069'); if (mark) b.style.setProperty('--b', tint(mark)); b.setAttribute('aria-pressed', p === cur); b.setAttribute('aria-label', ok ? p.label || p.name : `Bloqueado. ${p.need[2]}`);
+      b.addEventListener('click', () => { if (!ok) { S.fx('tranca', { v: .5 }); return draw(p.need[2] + '.'); } put(k, p, b); }); return b;
     }
-    async function done() { S.fx('range', { v: .5 }); await X.cut('walk', () => { W.glance = null; W.cam.s.yaw = a.heading + Math.PI + .3; }); }
+    async function put(k, p, b) {
+      const now = ++trying, back = D.wear[key(k)]; D.wear[key(k)] = p.id; const says = p.text ? `${p.name}. ${p.text}` : (p.label || p.name) + '.';
+      if (k === 'corte' || k === 'cabelo') { b.classList.add('wait'); const good = await refit(); if (now !== trying) return; if (!good) { D.wear[key(k)] = back; await refit(); if (X.state === 'closet') draw('Não deu para abrir essa gaveta. Confira a internet e tente de novo.'); return; } }
+      save(); dress(); if (X.state !== 'closet') return; S.fx(k === 'cabelo' || k === 'cor' ? 'pano' : 'fechacasaco', { v: .6, rate: 1.1 }); W.player.heading = yaw; W.player.mo.jolt?.(.25); draw(says);
+    }
+    function draw(text) {
+      const old = pages?.scrollTop, a = W.player, F = a.fig, look = m => { const v = F.plain[F.META.mats.indexOf(m)]; return [v.x, v.y, v.z, v.w]; }, set = cut(), T = el('div', 'rail'), grid = (...k) => el('div', 'cloths', ...k);
+      const first = { corte: 'corte', cabelo: 'cabelo', cores: 'casaco' }[tab], cur = piece(first), r = X.panel('Guarda-roupa', '', text || (tab === 'cores' ? 'Cada roupa guarda as cores dela.' : cur.text || cur.name), [btn('Pronto', done, 'go', 'check')]);
+      tabs(T, [['corte', 'Roupas', 'bag'], ['cabelo', 'Cabelo', 'user'], ['cores', 'Cores', 'brush']], tab, k => { const same = k === tab; tab = k; pages = null; S.fx('pano', { v: .5 }); draw(''); if (!same) frame(); });
+      const L = []; if (tab === 'corte') L.push(grid(...O.outfits.list.map(p => tile('corte', p, cur, pic('roupas', p.id))))); if (tab === 'cabelo') L.push(grid(...O.hair.list.map(p => tile('cabelo', p, cur, pic('cabelos', p.id)))), el('h3', 'sec', O.dye.label), grid(...O.dye.list.map(p => tile('cor', p, piece('cor'), p.set.hair || look('hair')))));
+      if (tab === 'cores') for (const k of kinds) { const fit = k === 'casaco' ? ['Casaco', 'coat'] : set.fits[k]; if (!fit) continue; L.push(el('h3', 'sec', fit[0]), grid(...O.clothes[k].list.map((p, i) => { const c = Object.fromEntries(cloth(k, p)), q = !i && (set.set || k !== 'casaco') ? { ...p, label: 'Original', ref: p } : p; return tile(k, q, piece(k) === p ? q : null, c[fit[1]] || look(fit[1]), k === 'casaco' ? c.button || look('button') : null); }))); }
+      r.o.before(T, ...L); pages = r.o.parentNode; if (old) pages.scrollTop = old; r.more();
+    }
+    async function done() { S.fx('range', { v: .5 }); await X.cut('walk', () => { W.glance = null; W.cam.s.yaw = W.player.heading + Math.PI + .3; }); }
   }
   const spin = dx => { yaw += dx * .011; X.W.player.heading = yaw; };
 
   return {
-    data: D, secrets: O.secrets, spots: SPOTS, enter, tick, use, goal, map, dress, spin, save, name: O.name,
+    data: D, secrets: O.secrets, spots: SPOTS, enter, tick, use, goal, map, dress, refit, worn, spin, save, name: O.name,
     get open() { return open; }, esc: () => { if (sewing) { sewing = false; first = null; board(); } else shut(); },
     /** something odd, put away: it waits on the second board */
     keep(id) { if (D.secrets.includes(id)) return false; D.secrets.push(id); save(); return true; },

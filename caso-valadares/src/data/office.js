@@ -67,6 +67,20 @@ export const OFFICE = {
   boardEmpty: 'Aqui ficam as pontas soltas: coisas estranhas que não ajudam caso nenhum. Por enquanto, só cortiça.',
 
   // ---- guarda-roupa: [tom, trama, paleta, brilho] de cada tecido; need = o que libera ----
+  // fits = em que peça deste conjunto entram a cor da blusa, do cachecol e da calça: [nome da aba, tecido, trama]
+  outfits: { label: 'Roupa', list: [
+    { id: 'sobretudo', set: '', name: 'Sobretudo', text: 'Gola alta, cachecol e bota. A roupa de sempre, com os bolsos de sempre.', fits: { blusa: ['Blusa', 'sweater'], cachecol: ['Cachecol', 'scarf'], calca: ['Calça', 'trousers'] } },
+    { id: 'trench', set: 'trench', name: 'Capa e gravata', text: 'Camisa, gravata e uma capa que já viu muito filme.', fits: { blusa: ['Camisa', 'shirt', 4], cachecol: ['Gravata', 'tie', 6, .5], calca: ['Calça', 'trousers'] } },
+    { id: 'saia', set: 'saia', name: 'Saia xadrez', text: 'Gola alta, saia rodada e um casaco que gira junto.', fits: { blusa: ['Blusa', 'sweater'], calca: ['Saia', 'skirt'] } },
+    { id: 'japona', set: 'japona', name: 'Japona curta', text: 'Casaco de marinheiro. Minas não tem mar, mas tem vento.', fits: { blusa: ['Blusa', 'sweater'], cachecol: ['Cachecol', 'scarf'], calca: ['Calça', 'trousers'] } },
+    { id: 'colete', set: 'colete', name: 'Três peças', text: 'Colete, gravata-borboleta e nenhuma vontade de sorrir para a foto.', need: ['medalha', 'digital', 'Medalha “Mão na massa”'], fits: { blusa: ['Camisa', 'shirt', 4], cachecol: ['Gravata', 'tie', 6, .8], calca: ['Calça', 'trousers'] } },
+    { id: 'gala', set: 'gala', name: 'Noite de festa', text: 'Vestido de veludo, pérolas e casaco longo. Os bolsos continuam fundos.', need: ['caso', 'cap1', 'Resolva “A Estrela de Minas”'], fits: { blusa: ['Vestido', 'dress', 5, .35] } }] },
+  hair: { label: 'Penteado', list: [
+    { id: 'wavy', name: 'Solto', text: 'Ondas soltas, repartido de lado.' }, { id: 'rabo', name: 'Rabo de cavalo', text: 'Preso no alto. Bom para correr atrás de alguém.' }, { id: 'coque', name: 'Coque baixo', text: 'Dois grampos e muita convicção.' }, { id: 'bob', name: 'Chanel', text: 'Franja reta e corte no queixo. Ninguém discute com esse cabelo.' },
+    { id: 'tranca', name: 'Trança', text: 'Por cima do ombro, bem apertada, como um bom álibi.', need: ['medalha', 'prosa', 'Medalha “Boa de prosa”'] }, { id: 'curto', name: 'Curtinho', text: 'Curto na nuca, atrevido na frente.', need: ['medalha', 'mentira', 'Medalha “Nariz comprido”'] }] },
+  dye: { label: 'Cor do cabelo', list: [
+    { id: 'castanho', name: 'Castanho', set: {} }, { id: 'preto', name: 'Preto', set: { hair: [.24, 0, 12, .62], brow: [.18, 0, 12, 0] } }, { id: 'ruivo', name: 'Ruivo', set: { hair: [.52, 0, 17, .55], brow: [.34, 0, 17, 0] } }, { id: 'loiro', name: 'Loiro', set: { hair: [.74, 0, 15, .50], brow: [.44, 0, 15, 0] } },
+    { id: 'vinho', name: 'Vinho', need: ['medalha', 'costura', 'Medalha “Alta-costura”'], set: { hair: [.40, 0, 3, .60], brow: [.28, 0, 17, 0] } }, { id: 'prata', name: 'Prata', need: ['medalha', 'noite', 'Medalha “A noite inteira”'], set: { hair: [.84, 0, 13, .40], brow: [.42, 0, 13, 0] } }] },
   clothes: {
     casaco: { label: 'Casaco', list: [
       { id: 'azul', name: 'O de sempre', text: 'Tweed azul. Já viu mais chuva do que o mar.', set: {} },
@@ -85,5 +99,5 @@ export const OFFICE = {
     calca: { label: 'Calça', list: [
       { id: 'grafite', name: 'Grafite', set: {} }, { id: 'marrom', name: 'Marrom', set: { trousers: [.56, 2, 11, 0] } }, { id: 'marinho', name: 'Marinho', set: { trousers: [.52, 2, 14, 0] } }, { id: 'risca', name: 'Risca de giz', set: { trousers: [.56, 7, 16, 0] } }, { id: 'areia', name: 'Areia', set: { trousers: [.78, 2, 15, 0] } }] },
   },
-  news: { coat: 'Chegou um casaco novo no guarda-roupa' },
+  news: { coat: 'Tem coisa nova no guarda-roupa' },
 };

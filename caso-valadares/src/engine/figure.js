@@ -4,17 +4,17 @@ import { createMask } from './mask.js';
 import { OUT, PAINT } from './ink.js';
 import { unpack } from './unpack.js';
 import { LOOKS, lookOf } from './looks.js';
-const PEOPLE = import.meta.glob(['../gen/*.js', '!../gen/room_*.js', '!../gen/pictures.js', '!../gen/hair.js']);
+const PEOPLE = import.meta.glob(['../gen/*.js', '!../gen/room_*.js', '!../gen/pictures.js', '!../gen/hair*.js']);
 
-export async function loadFigure(who, shared) {
-  const { META, DATA } = await PEOPLE[`../gen/${who}.js`](); const buf = await unpack(DATA);
+export async function loadFigure(who, shared, dressed = who) { // `dressed`: the same person in another outfit
+  const { META, DATA } = await PEOPLE[`../gen/${dressed}.js`](); META.wide = dressed !== who; META.skirt = ['iris_saia', 'iris_gala'].includes(dressed); const buf = await unpack(DATA);
   const bones = META.bones.map(([name]) => { const b = new THREE.Bone(); b.name = name; return b; });
   META.bones.forEach(([, p, h], i) => { const o = p < 0 ? [0, 0, 0] : META.bones[p][2]; bones[i].position.set(h[0] - o[0], h[1] - o[1], h[2] - o[2]); if (p >= 0) bones[p].add(bones[i]); });
   const root = new THREE.Group(); root.add(bones[0]); root.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(bones);
   const id = n => META.bones.findIndex(b => b[0] === n), rest = n => new THREE.Vector3(...META.bones[id(n)][2]);
   const own = { dim: { value: 1 }, warmth: { value: .5 }, keyDir: { value: new THREE.Vector3(.4, .8, .5).normalize() }, fillUp: { value: 1 }, caps: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, .01)) }, bend: { value: new THREE.Vector4() }, flap: { value: 0 }, shut: { value: 0 }, flow: { value: new THREE.Vector4() }, wrA: { value: new THREE.Vector4() }, wrB: { value: new THREE.Vector4() }, agape: { value: 1 }, crease: { value: new THREE.Vector4() }, breath: { value: 0 }, slackL: { value: new THREE.Vector3() }, slackR: { value: new THREE.Vector3() }, hinge: { value: new THREE.Vector4(rest('upperarm01.L').x * .93, 0, rest('upperarm01.L').y, META.kh) } };
   const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...own, ...PAINT, camPosW: shared.camPos, time: shared.time, flash: shared.flash,
-    look: { value: META.mats.map(m => { const l = lookOf(who, m); return new THREE.Vector4(...l); }) }, face: { value: new THREE.Vector4(...(LOOKS[who]?.face || [.5, 0, 0, 0])) }, lip: { value: new THREE.Vector4(...(LOOKS[who]?.lip || [.70, .30, .28, .5])) },
+    look: { value: META.mats.map(m => { const l = lookOf(dressed, m); return new THREE.Vector4(...l); }) }, face: { value: new THREE.Vector4(...(LOOKS[who]?.face || [.5, 0, 0, 0])) }, lip: { value: new THREE.Vector4(...(LOOKS[who]?.lip || [.70, .30, .28, .5])) },
     armA: { value: rest('upperarm01.L') }, armE: { value: rest('lowerarm01.L') }, armB: { value: rest('wrist.L') }, neckY: { value: rest('neck01').y }, eyeP: { value: rest('eye.L') }, hipY: { value: rest('root').y }, kneeP: { value: rest('lowerleg01.L') } };
   const buttons = !!META.groups.body?.shut, material = clothMaterial(META, uniforms), depth = depthMaterial(own), snug = buttons ? [clothMaterial(META, uniforms, true), depthMaterial(own, true)] : null, lo = META.lo, hi = META.hi, meshes = {}, skin = clothMaterial(META, uniforms, false, true); let mask = null;
   for (const [name, g] of Object.entries(META.groups)) {
@@ -31,7 +31,7 @@ export async function loadFigure(who, shared) {
   const capB = [['upperleg01', 'lowerleg01', .094, .074], ['lowerleg01', 'foot', .074, .062], ['lowerarm01', 'wrist', .052, .040]], tmp = new THREE.Vector3();
   function capsules() { let k = 0; const kh = META.kh; for (const s of ['L', 'R']) for (const [a, b, r0, r1] of capB) { B[`${a}.${s}`].getWorldPosition(tmp); own.caps.value[k++].set(tmp.x, tmp.y, tmp.z, r0 * kh); B[`${b}.${s}`].getWorldPosition(tmp); own.caps.value[k++].set(tmp.x, tmp.y, tmp.z, r1 * kh); } }
   return { look: uniforms.look, who, root, material, bones, skeleton, meshes, eyes, META, id, rest, B, own, capsules, mask, morph: (n, v) => mask?.set(n, v), kh: META.kh,
-    dispose() { root.removeFromParent(); for (const m of Object.values(meshes)) m.geometry.dispose(); skeleton.dispose(); } };
+    dispose() { root.removeFromParent(); for (const m of Object.values(meshes)) { m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial?.dispose(); } skeleton.dispose(); } };
 }
 
 // The left front of the coat turns on a line down the side of the body, like a door made of cloth.
@@ -45,7 +45,7 @@ function depthMaterial(own, snug = false) {
 }
 
 function clothMaterial(META, uniforms, snug = false, face = false) {
-  const D = META.mats.map((m, i) => `#define M_${m.toUpperCase()} ${i}`).join('\n');
+  const D = META.mats.map((m, i) => `#define M_${m.toUpperCase()} ${i}`).join('\n') + `\n#define SEAMS ${META.wide ? '0.' : '1.'}` + (META.skirt ? '\n#define WORN_SKIRT' : '');
   return new THREE.ShaderMaterial({
     lights: true, side: THREE.DoubleSide, uniforms,
     vertexShader: /* glsl */`
@@ -73,6 +73,11 @@ function clothMaterial(META, uniforms, snug = false, face = false) {
         else if (mt == M_TROUSERS) { vec3 e = rq - kneeP; float b = position.x > 0. ? bend.z : bend.w; float w = exp(-dot(e, e) / .0100) * b; transformed += normal * w * .0085 * sin(e.y * 115. + e.x * 40.); }
         #include <skinning_vertex>
         vec4 wp = modelMatrix * vec4(transformed, 1.);
+        #ifdef WORN_SKIRT
+        if (mt == M_SKIRT || mt == M_DRESS) { // a skirt under a coat: a leg that steps forward carries the cloth in front of it, however far it goes
+          vec3 g = normalize((modelMatrix * vec4(position.x, 0., position.z - .03, 0.)).xyz); float mv = 0.; for (int i = 0; i < 4; i++) { vec4 A = caps[i * 2], C = caps[i * 2 + 1]; vec3 d = C.xyz - A.xyz; float t = clamp(dot(wp.xyz - A.xyz, d) / dot(d, d), 0., 1.); vec3 o = wp.xyz - A.xyz - d * t; float r = mix(A.w, C.w, t) + .004, b = dot(o, g), q = length(o - g * b), s = sqrt(max(r * r - q * q, 0.)) - b; mv = max(mv, min(s, .5) * smoothstep(r * 2.8, r * .8, q)); }
+          wp.xyz += g * max(mv, 0.) * ext.y; } else
+        #endif
         if (ext.y > .004) for (int i = 0; i < 6; i++) { vec4 A = caps[i * 2], C = caps[i * 2 + 1]; vec3 d = C.xyz - A.xyz; float t = clamp(dot(wp.xyz - A.xyz, d) / dot(d, d), 0., 1.); vec3 o = wp.xyz - A.xyz - d * t; float l = length(o), r = mix(A.w, C.w, t) + (mt == M_COAT || mt == M_DRESS || mt == M_SKIRT ? 0. : .006); if (l < r + .03) { float k = l < r - .03 ? r - l : (r + .03 - l) * (r + .03 - l) / .12; wp.xyz += o / max(l, 1e-4) * k * ext.y; } }
         // a sleeve hangs from the arm inside it and swings a little late: only the side it hangs to moves away from the arm
         if (ext.w > .5 && mt != M_HAIR && mt != M_SKIN) { vec3 S = position.x > 0. ? slackL : slackR; float ln = length(S); if (ln > .0004) { vec3 nw = normalize((vec4(transformedNormal, 0.) * viewMatrix).xyz); float t = distance(rq, armA); wp.xyz += S * max(0., dot(nw, S / ln)) * smoothstep(.06, .20, t) * (1. - .55 * smoothstep(.03, .0, abs(t - .235))) * smoothstep(.40, .12, ext.x); } }
@@ -179,7 +184,7 @@ function clothMaterial(META, uniforms, snug = false, face = false) {
           // seams and stitching
           if (m == M_COAT && arm < .5) ink = max(ink, smoothstep(.0028, .0010, abs(vRest.x)) * step(vRest.z, .02) * .75);
           if ((m == M_COAT || m == M_SHIRT) && arm > .5) ink = max(ink, smoothstep(.0022, .0008, abs(uv.x + .083)) * .6 * near);
-          if (m == M_TROUSERS) ink = max(ink, smoothstep(.0022, .0010, abs(abs(uv.x) - .108)) * .7 * step(vRest.y, hipY - .05) * step(flap, .02));
+          if (m == M_TROUSERS) ink = max(ink, smoothstep(.0022, .0010, abs(abs(uv.x) - .108)) * .7 * step(vRest.y, hipY - .05) * step(flap, .02) * SEAMS);
           if (inside && m != M_FUR && m != M_TIE && m != M_SHIRT && m != M_DRESS && m != M_SWEATER) { albedo = min(albedo, .42) * .55; ramp = m == M_COAT ? 3. : ramp; }
           if (vLeaf > .01 && inside && m == M_COAT) { // the lining: wine satin, quilted, with stitched pockets and something in each of them
             float a = atan(vRest.x, vRest.z + .02), y = vRest.y / hipY; vec2 q = vec2(a, y * 5.2); albedo = .78; ramp = 3.; spec += .22 * pow(nh, 9.) + .16 * pow(fr, 2.); float dq = min(abs(fract((q.x + q.y) * 4.) - .5), abs(fract((q.x - q.y) * 4.) - .5)); albedo *= mix(.80, 1., smoothstep(0., .10, dq));

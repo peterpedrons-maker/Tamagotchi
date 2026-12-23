@@ -94,7 +94,7 @@ def morphs(v, eye, head):
     return names, np.stack(out, 1)
 
 def build(spec=None):
-    SHAPE, SHAPE_LR = (spec['shape'], spec['lr']) if spec else (globals()['SHAPE'], globals()['SHAPE_LR'])
+    SHAPE, SHAPE_LR = (spec['shape'], spec['lr']) if spec and 'shape' in spec else (globals()['SHAPE'], globals()['SHAPE_LR'])
     v, faces, groups = load_obj(f'{MH}/3dobjs/base.obj'); n = len(v)
     for t, w in SHAPE: target(v, t, w)
     for t, w in SHAPE_LR: both(v, t, w)

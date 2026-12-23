@@ -16,4 +16,12 @@ export const LOOKS = {
   barros: { face: [.80, .75, 0, 0.4], lip: [.70, .36, .30, .40], iris: [.40, .24, .12], skin: [.97, 0, 9, .08], hair: [.42, 0, 12, .4], coat: [.80, W.twill, 15, 0], trim: [.74, W.twill, 15, 0], trousers: [.50, W.twill, 11, 0], tie: [.55, W.satin, 2, .5], felt: [.50, W.felt, 11, 0] },
   augusto: { face: [.95, .15, 0, 1.0], lip: [.74, .40, .38, .40], iris: [.38, .52, .66], hair: [.95, 0, 13, .2], brow: [.86, 0, 13, 0], whisker: [.95, 0, 13, .2], coat: [.56, W.velvet, 3, .4], satin: [.38, W.satin, 16, 1.], trousers: [.48, W.twill, 16, 0], tie: [.44, W.satin, 5, .6] },
 };
+// what the other outfits of Iris are made of
+Object.assign(LOOKS, Object.fromEntries(Object.entries({
+  iris_trench: { coat: [.80, W.twill, 15, 0], trim: [.70, W.twill, 15, 0], shirt: [.98, W.poplin, 6, .02], tie: [.56, W.satin, 3, .5], trousers: [.50, W.twill, 16, 0], button: [.40, 0, 11, .5] },
+  iris_saia: { coat: [.66, W.tweed, 4, 0], trim: [.52, W.velvet, 4, .15], sweater: [.92, W.knit, 6, 0], skirt: [.72, W.tartan, 3, 0], trousers: [.34, 0, 16, .1], leather: [.36, 0, 11, .8] },
+  iris_japona: { coat: [.56, W.felt, 14, 0], trim: [.50, W.felt, 14, 0], sweater: [.84, W.knit, 6, 0], scarf: [.80, W.knit, 3, 0], trousers: [.74, W.twill, 15, 0], button: [.80, W.satin, 5, .8] },
+  iris_gala: { coat: [.50, W.felt, 12, .1], trim: [.42, W.satin, 12, 1.], satin: [.42, W.satin, 12, 1.], dress: [.58, W.velvet, 3, .35], button: [1.3, 0, 6, .9], leather: [.24, 0, 12, .9] },
+  iris_colete: { coat: [.62, W.pinstripe, 16, .05], trim: [.40, W.satin, 16, .8], satin: [.40, W.satin, 16, .8], vest: [.66, W.crepe, 5, .25], tie: [.40, W.satin, 3, .8], shirt: [.98, W.poplin, 6, .02], trousers: [.56, W.pinstripe, 16, 0] },
+}).map(([k, v]) => [k, { ...LOOKS.iris, ...v }])));
 export const lookOf = (who, mat) => LOOKS[who]?.[mat] || base[mat] || [.5, 0, 0, 0];

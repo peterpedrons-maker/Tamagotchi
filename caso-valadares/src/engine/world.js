@@ -25,7 +25,16 @@ export function createWorld(canvas, calm) {
 
   // ---------- loading ----------
   W.getRoom = n => rooms[n] || (rooms[n] = loadRoom(n, shared).then(r => { r.group.visible = false; scene.add(r.group); return r; }).catch(e => { delete rooms[n]; throw e; }));
-  W.getActor = n => actors[n] || (actors[n] = createActor(n, shared).then(a => { a.root.visible = false; cast.push(a); a.locks.share(hairs); scene.add(a.root); return a; }).catch(e => { delete actors[n]; throw e; }));
+  W.getActor = n => actors[n] || (actors[n] = createActor(n, shared, n === 'iris' ? W.wear : {}).then(a => { a.root.visible = false; cast.push(a); a.locks.share(hairs); scene.add(a.root); return a; }).catch(e => { delete actors[n]; throw e; }));
+
+  /** Iris changes: another outfit is another figure, which takes the place of the one on stage once it is ready. */
+  W.wear = { set: '', hair: 'wavy' }; let changing = Promise.resolve();
+  W.change = (set, hair) => changing = changing.catch(() => 0).then(async () => {
+    const now = W.wear, me = W.player; if (set === now.set && hair === now.hair) return me; W.wear = { set, hair }; if (!me) return null;
+    try { if (set === now.set) { await me.comb(hair); me.locks.share(hairs); return me; }
+      const a = await createActor('iris', shared, W.wear), p = me.root.position; a.locks.share(hairs); a.fig.floor = me.fig.floor; a.setPose(me.pose); a.place(p.x, p.y, p.z, me.heading); a.light(W.room ? W.room.META.lights : [], 0); a.root.visible = me.root.visible; for (let i = 0; i < 12; i++) a.update(1 / 30, null); scene.add(a.root); cast.splice(cast.indexOf(me), 1, a); actors.iris = Promise.resolve(a); W.player = a; me.locks.dispose(); me.fig.dispose(); return a;
+    } catch (e) { W.wear = now; throw e; }
+  });
 
   // ---------- movable parts ----------
   // [node, position|rotation, axis, how far, delay, seconds]. What has no delay follows the hand; the rest plays once it is done.

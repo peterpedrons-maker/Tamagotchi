@@ -7,10 +7,10 @@ import { unpack } from './unpack.js';
 import { lookOf } from './looks.js';
 const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), KIND = { side: 0, fringe: 1, tail: 2, held: 3, wisp: 4 };
 // [hairs per lock, segments, half width of a hair in mm, thickness of a lock in mm, waviness in mm, how wide a lock still is at its tip]
-const CUT = { wavy: [14, 22, .90, 6, 1.7, .52], bob: [13, 13, .92, 5, 1.0], tail: [11, 13, .85, 4, 2.0], bun: [9, 11, .80, 3, .8], slick: [11, 11, .85, 3.5, .8], sides: [6, 5, .85, 3, 1.4], crop: [5, 5, .90, 3.5, 1.2] };
+const CUT = { wavy: [14, 22, .90, 6, 1.7, .52], bob: [13, 13, .92, 5, 1.0], tail: [11, 13, .85, 4, 2.0], rabo: [14, 20, .90, 6, 1.7, .50], coque: [13, 14, .85, 3.2, 1.0, .60], tranca: [13, 34, .80, 2.6, .5, .80], curto: [13, 13, .88, 5, 1.5, .45], bun: [9, 11, .80, 3, .8], slick: [11, 11, .85, 3.5, .8], sides: [6, 5, .85, 3, 1.4], crop: [5, 5, .90, 3.5, 1.2] };
 // How heavy hair is: how firmly it goes back to its shape, how soon it stops, and how much of the movement of the head it follows at once.
 const HOLD = 12.5, SETTLE = 17, DRAG = .80, AIR = .45;
-let file = null;
+let file = null; const HERS = import.meta.glob('../gen/hair_*.js');
 
 const grow = K => /* glsl */`
   attribute vec4 hair; attribute vec3 own; uniform highp sampler2D tNode; uniform mat4 headM; uniform vec3 ctr; uniform vec4 cut; uniform float drawnH;
@@ -34,8 +34,8 @@ const grow = K => /* glsl */`
     float hw = cut.y * mix(.55, 1., smoothstep(0., .12, t)) * mix(1., .16, smoothstep(.62, 1., t)) * mix(1., .55, stray); hw = max(hw, 1.15 * distance(cameraPosition, W) * drawnH); vTg = Tw; W += ax * s * hw;
     N = normalize(O * .95 + S * hair.y * .55 + ax * s * .35 + V * .22); vIn = smoothstep(.25, -.35, dot(O, V)); return W; }`;
 
-export async function growHair(who, fig, shared) {
-  file ||= import('../gen/hair.js'); const { META, DATA } = (await file).HAIR[who], buf = await unpack(DATA), { n, k: K, lo, hi, at, skull } = META, cut = CUT[META.style], GROW = grow(K);
+export async function growHair(who, fig, shared, dressed = who, style = 'wavy') {
+  const { META, DATA } = who === 'iris' ? (await HERS[`../gen/hair_${dressed}.js`]()).HAIR[style] : (await (file ||= import('../gen/hair.js'))).HAIR[who], buf = await unpack(DATA), { n, k: K, lo, hi, at, skull } = META, cut = CUT[META.style], GROW = grow(K);
   const C0 = META.cloth, field = new Int8Array(buf, at[4], C0.n[0] * C0.n[1] * C0.n[2]);
   const u16 = new Uint16Array(buf, at[0], n * K * 3), free = new Uint8Array(buf, at[1], n * K), info = new Uint8Array(buf, at[2], n * 4), [ne, na] = skull.n, rad = Float32Array.from(new Uint8Array(buf, at[3], ne * na), v => v / 255 * .25);
   const rest = new Float32Array(n * K * 3); for (let i = 0; i < rest.length; i++) rest[i] = lo[i % 3] + u16[i] / 65535 * (hi[i % 3] - lo[i % 3]);
@@ -43,7 +43,7 @@ export async function growHair(who, fig, shared) {
 
   // ---- the hairs ----
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, H = [], O = [];
-  const order = [...Array(n).keys()]; for (const i of order) { const kind = info[i * 4 + 2], w = info[i * 4] * 1e-4, m = kind === KIND.wisp ? 2 : w < .006 && kind === KIND.fringe && META.style === 'wavy' ? 9 : Math.max(3, Math.round(cut[0] * clamp(w / .009, .6, 1.2))); for (let j = 0; j < m; j++) { const x = (j + .5) / m * 2 - 1 + (rnd() - .5) * .9 / m; H.push(i, x, (rnd() * 2 - 1) * Math.sqrt(Math.max(0, 1 - x * x * .8)), rnd()); O.push(1 - Math.pow(rnd(), 2.2) * (kind === KIND.held ? .10 : kind === KIND.tail ? .14 : .09), w, info[i * 4 + 1] / 127 * (.86 + .28 * rnd())); } }
+  const order = [...Array(n).keys()]; for (const i of order) { const kind = info[i * 4 + 2], w = info[i * 4] * 1e-4, m = kind === KIND.wisp ? 2 : w < .006 && kind === KIND.fringe && who === 'iris' ? 9 : Math.max(3, Math.round(cut[0] * clamp(w / .009, .6, 1.2))); for (let j = 0; j < m; j++) { const x = (j + .5) / m * 2 - 1 + (rnd() - .5) * .9 / m; H.push(i, x, (rnd() * 2 - 1) * Math.sqrt(Math.max(0, 1 - x * x * .8)), rnd()); O.push(1 - Math.pow(rnd(), 2.2) * (kind === KIND.held ? .10 : kind === KIND.tail ? .14 : .09), w, info[i * 4 + 1] / 127 * (.86 + .28 * rnd())); } }
   // shuffled, so that a lighter picture can simply draw fewer of them
   const N = O.length / 3, perm = [...Array(N).keys()]; for (let i = N - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
   const HA = new Float32Array(N * 4), OA = new Float32Array(N * 3); perm.forEach((p, i) => { for (let k = 0; k < 4; k++) HA[i * 4 + k] = H[p * 4 + k]; for (let k = 0; k < 3; k++) OA[i * 3 + k] = O[p * 3 + k]; });
@@ -129,5 +129,9 @@ export async function growHair(who, fig, shared) {
           p[o] = x; p[o + 1] = y; p[o + 2] = z; ux += (x - ux) * .3; uy += (y - uy) * .3; uz += (z - uz) * .3; off[o] = ux - tx; off[o + 1] = uy - ty; off[o + 2] = uz - tz; } } } // the cloth lifts a point, but the rest of the lock still wants to hang
     for (let i = 0; i < n * K; i++) { const o = i * 3, x = p[o] - e[12], y = p[o + 1] - e[13], z = p[o + 2] - e[14]; tex[i * 4] = e[0] * x + e[1] * y + e[2] * z; tex[i * 4 + 1] = e[4] * x + e[5] * y + e[6] * z; tex[i * 4 + 2] = e[8] * x + e[9] * y + e[10] * z; tex[i * 4 + 3] = near4[i]; } map.needsUpdate = true;
   }
-  return { mesh, step, count: N, guides: n, reset() { ready = false; }, /** Far away nobody sees it move. */ rest(v) { idle = v; }, share(k) { geo.instanceCount = Math.ceil(N * k); mine.cut.value.y = cut[2] * 1e-3 / Math.sqrt(k); }, dispose() { geo.dispose(); mat.dispose(); depth.dispose(); map.dispose(); cloth3.dispose(); } };
+  // ---- the ribbon that ties it: round a tail it stays on the head, round a plait it goes where the plait goes ----
+  const R = META.ribbon; let bow = null; const bv = new V3(), bq = new THREE.Quaternion(), bm = new THREE.Matrix4(), zz = new V3(0, 0, 1);
+  if (R) { bow = new THREE.Mesh(new THREE.TorusGeometry(R.r, R.r * .40, 8, 22), new THREE.ShaderMaterial({ uniforms: { ...PAINT, dim: fig.own.dim, keyDir: fig.own.keyDir, warmth: fig.own.warmth, tone: { value: new THREE.Vector2(.62, 3) } }, vertexShader: 'varying vec3 vN, vV; varying float vZ; void main(){ vec4 v = modelViewMatrix * vec4(position, 1.); vZ = -v.z; vV = normalize(-v.xyz); vN = normalMatrix * normal; gl_Position = projectionMatrix * v; }', fragmentShader: `${OUT} uniform float dim, warmth; uniform vec2 tone; uniform vec3 keyDir; varying vec3 vN, vV; varying float vZ; void main(){ vec3 n = normalize(vN), k = normalize((viewMatrix * vec4(keyDir, 0.)).xyz); float d = smoothstep(-.1, 1., dot(n, k)); emit(tone.x * (.34 + .70 * d) * max(dim, .1) + .35 * pow(max(dot(n, normalize(k + vV)), 0.), 24.), 0., tone.y, warmth, 1., n, vZ, .33); }` })); bow.scale.z = R.g < 0 ? 1.5 : 2.2; bow.castShadow = true; bow.frustumCulled = false; bow.matrixAutoUpdate = false; fig.root.add(bow); }
+  function tie() { if (!bow) return; bq.setFromUnitVectors(zz, bv.set(...R.ax).normalize()); let at = R.at; if (R.g >= 0) { const o = (R.g * K + Math.floor(R.k)) * 4, f = R.k % 1, m = i => tex[o + i] * (1 - f) + tex[o + 4 + i] * f; at = [m(0), m(1), m(2)]; bv.set(tex[o + 4] - tex[o - 4], tex[o + 5] - tex[o - 3], tex[o + 6] - tex[o - 2]).normalize(); bq.setFromUnitVectors(zz, bv); } bm.compose(bv.set(...at), bq, bow.scale); bow.matrixWorldNeedsUpdate = true; bow.matrix.copy(fig.root.matrixWorld).invert().multiply(mine.headM.value).multiply(bm); }
+  return { mesh, bow, look: mat.uniforms.look.value, step(dt, wind) { step(dt, wind); tie(); }, count: N, guides: n, reset() { ready = false; }, /** Far away nobody sees it move. */ rest(v) { idle = v; }, share(k) { geo.instanceCount = Math.ceil(N * k); mine.cut.value.y = cut[2] * 1e-3 / Math.sqrt(k); }, dispose() { mesh.removeFromParent(); bow?.removeFromParent(); geo.dispose(); mat.dispose(); depth.dispose(); map.dispose(); cloth3.dispose(); } };
 }

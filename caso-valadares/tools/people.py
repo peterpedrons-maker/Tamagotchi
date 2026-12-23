@@ -19,6 +19,30 @@ def person(name, **k):
 def iris(T):
     T.skin(); T.sweater(); T.trousers(); T.coat(straight=.92); T.scarf(); T.boots(); T.face(); T.hair('wavy'); T.jewels()
 
+# ---- what else hangs in her wardrobe. Every set has a coat that opens to the same side, with the same room for the pockets in its lining ----
+def head(T): T.face(); T.hair('wavy'); T.jewels()
+
+@person('iris_trench', spec=None)  # belted raincoat, shirt and necktie
+def iris_trench(T):
+    T.neat = True; T.skin(); T.shirt(); T.necktie(); T.trousers(long=True); T.coat(hem=.40, mat='coat', trim='trim', lapel=(.004, .034, .082, .092, .080, .050), buttons=((1.10, .19), (1.02, .17), (.94, .16)), belt=True, flare=.055, collar=.85, straight=.92); T.shoes(); head(T)
+
+@person('iris_saia', spec=dict(legmat='trousers'))  # turtleneck, plaid skirt, swing coat
+def iris_saia(T):
+    T.neat = True; T.skin(legs=T.Y(.62)); T.sweater(low=.030); T.parts[-2].tuck = T.Y(.995); T.rollneck(); T.coat(hem=.46, belt=False, pockets=True, flare=.070, straight=.92, collar=.8, buttons=((1.095, .15),)); T.underskirt(T.Y(.36), T.Y(1.0), 'skirt', .030, 1.8, .015); T.under(lambda: T.sash(T.Y(.995), 'leather', .015, .020)); T.boots(); head(T)
+
+@person('iris_japona', spec=None)  # short double-breasted jacket
+def iris_japona(T):
+    T.skin(); T.sweater(); T.trousers(long=True); T.coat(hem=.70, belt=False, pockets=.86, flare=.012, straight=.80, lapel=(.004, .040, .088, .096, .070, .050), buttons=((1.10, .20), (1.01, .18), (.92, .18), (.83, .20))); T.scarf(); T.shoes(); head(T)
+
+@person('iris_gala', spec=dict(legmat='skin'))  # velvet dress, evening coat with satin lapels, pearls
+def iris_gala(T):
+    T.neat = True; T.skin(legs=.12, neck=T.J('neck01')[1] - .075); T.sweater('dress', False, .06, .010, 40, False, T.J('neck01')[1] - .030); T.rollneck(); T.coat(hem=.34, trim='satin', belt=False, pockets=False, flare=.060, straight=.92, lapel=(.004, .040, .080, .092, .092, .070), buttons=((.99, .14),), collar=.7); T.underskirt(T.Y(.16), T.Y(1.02), 'dress', .035, 1.8, .010, .004); T.under(lambda: T.sash(T.Y(1.015))); T.shoes('pump'); T.necklace(); head(T)
+
+@person('iris_colete', spec=None)  # three pieces and a bow tie
+def iris_colete(T):
+    T.neat = True; T.skin(); T.shirt(); T.bowtie(); T.trousers(long=True, belt=False); T.coat(hem=.60, belt=False, pockets=.86, flare=.030, straight=.88, trim='satin', lapel=(.004, .034, .070, .078, .066, .046), buttons=((.99, .14),), collar=.55)
+    T.under(lambda: T.coat(hem=.86, gap=(.045, .012, .005, .005, .035, .050), mat='vest', trim='vest', name='vest', ease=.012, chains=False, lapel=None, buttons=((1.10, .06), (1.05, .06), (1.0, .06), (.95, .06)), pockets=False, belt=False, collar=False, sleeves=False, both=False, slim=.90)); T.shoes(); head(T)
+
 @person('lia', spec=dict(lowres=True, legmat='skin', **shape('female', dict(caucasian=.35, african=.45, asian=.2), 0, extra=[('minheight', .25), ('head/head-round', .35), ('nose/nose-scale-horiz-decr', .2), ('nose/nose-point-up', .35), ('nose/nose-scale-depth-decr', .2), ('mouth/mouth-upperlip-volume-incr', .3), ('mouth/mouth-lowerlip-volume-incr', .3), ('mouth/mouth-angles-up', .3), ('breast/female-young-averagemuscle-averageweight-mincup-averagefirmness', .4)], lr=[('eyes/@-eye-scale-incr', .8), ('eyes/@-eye-height2-incr', .3), ('cheek/@-cheek-volume-incr', .3)])))
 def lia(T):
     T.skin(legs=T.Y(.52), neck=T.J('neck01')[1] - .02); T.sweater('shirt', True, -.004, .009, 24, False, T.J('neck01')[1] + .045)

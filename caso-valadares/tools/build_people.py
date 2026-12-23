@@ -37,6 +37,9 @@ def still_chest(T, p):
     if p.mat not in ('sweater', 'shirt') and not whole: q = np.maximum(q, ss(y - .055 * k, y - .115 * k, p.v[:, 1]))
     m = a * q; w[:, arm] *= (1 - q)[:, None]; low = ss(y - .10 * k, y - .28 * k, p.v[:, 1]); w[:, T.B.idx['spine02']] += m * (1 - low); w[:, T.B.idx['spine04']] += m * low; return w
 
+def shut_all(T, T2, moves):
+    for p, q in zip(T.parts, T2.parts): q = q if moves(p) else p; p.shut = q.v; p.shutn = outfit.vnormals(q.v, q.f)
+
 def buttoned(T, B, k, f):
     """The same clothes with the coat buttoned up: every point of T learns where it goes (p.shut) and which way it then faces (p.shutn)."""
     T2 = Tailor(B, k['spec']); T2.closed = True; f(T2); drape.drape(T2, True); sm = outfit.sstep; coat = next(p for p in T.parts if p.name == 'coat'); ang = lambda v: np.arctan2(v[:, 0], v[:, 2] - T.zc(1.0)); C2 = next(p for p in T2.parts if p.name == 'coat'); left = (ang(coat.v) > 0) & (ang(coat.v) < 1.5)
@@ -52,34 +55,36 @@ def buttoned(T, B, k, f):
             m = ang(p.v) > 0 if p.name == 'hem' else np.median(ang(q.v)) > -.33 if p.name in ('button', 'hole') else np.median(ang(p.v)) > 0; mv = d[tree.query(p.v)[1]]; q.v = np.where(np.broadcast_to(np.atleast_1d(m), len(p.v))[:, None], q.v + (mv.mean(0) if p.name in ('button', 'hole') else mv), q.v)
     top = drape.Collider(); [top.add(q.v, q.f, 60000 if q is C2 else 8000) for q in T2.parts if q.group == 'coat' and q.name in ('coat', 'lapel', 'edgeL', 'edgeR', 'coatcollar', 'button')]
     # the scarf moves as a whole, both faces of the knitting together, just far enough to clear the coat
-    sc = [q for q in T2.parts if q.mat == 'scarf']; X = np.concatenate([q.v for q in sc]); low = sm(1.33, 1.25, X[:, 1]); need = np.einsum('ij,ij->i', top.out(X, .010) - X, dirs(X)).clip(0) * low; K = __import__('scipy.spatial', fromlist=['x']).cKDTree(X * [1, .6, 1]); nb = K.query(X * [1, .6, 1], k=400, distance_upper_bound=.045)[1]; pad = lambda a: np.r_[a, 0]
+    sc = [q for q in T2.parts if q.mat == 'scarf']
+    if not sc: return shut_all(T, T2, moves)
+    X = np.concatenate([q.v for q in sc]); low = sm(1.33, 1.25, X[:, 1]); need = np.einsum('ij,ij->i', top.out(X, .010) - X, dirs(X)).clip(0) * low; K = __import__('scipy.spatial', fromlist=['x']).cKDTree(X * [1, .6, 1]); nb = K.query(X * [1, .6, 1], k=400, distance_upper_bound=.045)[1]; pad = lambda a: np.r_[a, 0]
     need = pad(need)[nb].max(1)
     for _ in range(3): need = (pad(need)[nb].sum(1)) / (nb < len(X)).sum(1)
     X = X + dirs(X) * (need * low)[:, None]; o = 0
     for q in sc: q.v = X[o:o + len(q.v)]; o += len(q.v)
-    for p, q in zip(T.parts, T2.parts): q = q if moves(p) else p; p.shut = q.v; p.shutn = outfit.vnormals(q.v, q.f)
+    shut_all(T, T2, moves)
 
 def one(name):
-    k, f = people.CAST[name]; B = body.build(k['spec']); T = Tailor(B, k['spec']); f(T); drape.drape(T, name == 'iris')
-    if name == 'iris': buttoned(T, B, k, f)
-    drape.hide(T, name == 'iris'); hb = [c for ch in T.chains if ch['kind'] == 'coat' for c in ch['bones']]; P = Pack(); lo, hi = np.array([-.75, -.1, -.75]), np.array([.75, 2.1, .75]); meta = dict(mats=MATS, morphs=B.morphNames, groups={}, lo=lo.tolist(), hi=hi.tolist())
+    k, f = people.CAST[name]; B = body.build(k['spec']); T = Tailor(B, k['spec']); f(T); drape.drape(T, name.startswith('iris'))
+    if name.startswith('iris'): buttoned(T, B, k, f)
+    drape.hide(T, name.startswith('iris')); hb = [c for ch in T.chains if ch['kind'] == 'coat' for c in ch['bones']]; P = Pack(); lo, hi = np.array([-.75, -.1, -.75]), np.array([.75, 2.1, .75]); meta = dict(mats=MATS, morphs=B.morphNames, groups={}, lo=lo.tolist(), hi=hi.tolist())
     k0 = 0; Fs = []; occ = [p for p in T.parts if p.name not in ('lash', 'brow')]
     for p in occ: Fs.append(p.f + k0); k0 += len(p.v)
-    om = trimesh.Trimesh(np.concatenate([p.v for p in occ]), np.concatenate(Fs), process=False); snug = name == 'iris'
+    om = trimesh.Trimesh(np.concatenate([p.v for p in occ]), np.concatenate(Fs), process=False); snug = name.startswith('iris')
     if snug: om2 = trimesh.Trimesh(np.concatenate([p.shut for p in occ]), np.concatenate(Fs), process=False)
     for g, ps in (('body', [p for p in T.parts if p.morph is None]), ('head', [p for p in T.parts if p.morph is not None])):
         V, N, F, I, W, A, E = [], [], [], [], [], [], []; k0 = 0
         for p in ps:
             n = outfit.vnormals(p.v, p.f); w = still_chest(T, p); hr = getattr(p, 'hair', None)
             if hr is not None: n = outfit.norm(n * .45 + outfit.norm(p.v - p.center) * .8)  # locks share the roundness of the head
-            i = np.argsort(-w, 1)[:, :4]; x = np.take_along_axis(w, i, 1); x /= x.sum(1, keepdims=True).clip(1e-6); x = np.round(x * 255).astype(int); x[:, 0] += 255 - x.sum(1); V.append(p.v); N.append(n); F.append(p.f + k0); k0 += len(p.v); I.append(i); W.append(x); A.append(np.c_[np.round(p.tone.clip(0, 2) * 127), np.full(len(p.v), MATS.index(p.mat)), np.round(ao(p.v, n, om) * 255), np.round(p.nail * 255)]); hipy = T.J('root')[1] + .02; low = np.clip((hipy + .05 - p.v[:, 1]) / .08, 0, 1) if p.group == 'coat' and p.mat not in ('fur',) else np.zeros(len(p.v)); E.append(np.c_[np.round(p.cover * 255), np.round(low * 255), np.full(len(p.v), 255 * (p.group == 'coat')) if hr is None else np.round(hr[:, 0] * 255), np.full(len(p.v), 255 * (p.name in ('sleeve', 'cuff', 'shirtcuff', 'sweater'))) if hr is None else np.round(hr[:, 1] * 255)])
+            i = np.argsort(-w, 1)[:, :4]; x = np.take_along_axis(w, i, 1); x /= x.sum(1, keepdims=True).clip(1e-6); x = np.round(x * 255).astype(int); x[:, 0] += 255 - x.sum(1); V.append(p.v); N.append(n); F.append(p.f + k0); k0 += len(p.v); I.append(i); W.append(x); A.append(np.c_[np.round(p.tone.clip(0, 2) * 127), np.full(len(p.v), MATS.index(p.mat)), np.round(ao(p.v, n, om) * 255), np.round(p.nail * 255)]); hipy = T.J('root')[1] + .02; low = np.clip((hipy + .05 - p.v[:, 1]) / .08, 0, 1) if (p.group == 'coat' and p.mat not in ('fur',)) or p.name == 'skirt' else np.zeros(len(p.v)); E.append(np.c_[np.round(p.cover * 255), np.round(low * 255), np.full(len(p.v), 255 * (p.group == 'coat')) if hr is None else np.round(hr[:, 0] * 255), np.full(len(p.v), 255 * (p.name in ('sleeve', 'cuff', 'shirtcuff', 'sweater'))) if hr is None else np.round(hr[:, 1] * 255)])
         V, N, F, I, W, A, E = map(np.concatenate, (V, N, F, I, W, A, E)); q = np.round((V - lo) / (hi - lo) * 65535).clip(0, 65535).astype('<u2'); big = len(V) > 65535
         d = dict(n=len(V), t=len(F), pos=P.push(q), nor=P.push(np.c_[np.round(N * 127), 0 * N[:, :1]].astype('i1')), idx=P.push(F.astype('<u4' if big else '<u2').ravel()), big=big, bi=P.push(I.astype('u1')), bw=P.push(W.astype('u1')), att=P.push(A.astype('u1')), ext=P.push(E.astype('u1')))
         if g == 'head':
             M = np.concatenate([p.morph for p in ps]); d['morph'] = []; assert len(M) < 65536
             for k in range(M.shape[1]):  # only the points that move
                 i = np.nonzero(np.abs(M[:, k]).max(1) > 6e-5)[0]; sc = float(np.abs(M[i, k]).max()); d['morph'].append([len(i), P.push(i.astype('<u2')), P.push(np.round(M[i, k] / sc * 127).astype('i1')), round(sc, 7)])
-        if g == 'body' and name == 'iris': S = np.concatenate([p.shut for p in ps]) - V; S[np.abs(S).max(1) < 3e-4] = 0; sc = float(np.abs(S).max()); d.update(shut=P.push(np.round(S / sc * 32767).astype('<i2')), sscale=sc, shutn=P.push(np.c_[np.round(np.concatenate([p.shutn for p in ps]) * 127), np.round(np.concatenate([ao(p.shut, p.shutn, om2) for p in ps]) * 127)].astype('i1')))
+        if g == 'body' and name.startswith('iris'): S = np.concatenate([p.shut for p in ps]) - V; S[np.abs(S).max(1) < 3e-4] = 0; sc = float(np.abs(S).max()); d.update(shut=P.push(np.round(S / sc * 32767).astype('<i2')), sscale=sc, shutn=P.push(np.c_[np.round(np.concatenate([p.shutn for p in ps]) * 127), np.round(np.concatenate([ao(p.shut, p.shutn, om2) for p in ps]) * 127)].astype('i1')))
         meta['groups'][g] = d
     ev = [np.unique(np.concatenate([f for f, gg in zip(B.faces, B.groups) if gg == f'helper-{s}-eye'])) for s in 'lr']; r5 = lambda a: [round(float(x), 5) for x in a]
     meta.update(bones=[[b, int(p), r5(h)] for b, p, h in T.bones], chains=[dict(bones=c['bones'], tip=r5(c['tip']), kind=c['kind']) for c in T.chains], kh=round(float(T.kh), 4), eyes=[dict(bone=B.idx[f'eye.{s}'], c=r5(B.v[e].mean(0)), r=float(np.linalg.norm(B.v[e] - B.v[e].mean(0), axis=1).max().round(5))) for s, e in zip('LR', ev)])
@@ -87,4 +92,4 @@ def one(name):
 
 if __name__ == '__main__':
     os.makedirs(GEN, exist_ok=True)
-    with Pool(4) as p: p.map(one, sorted(sys.argv[1:] or people.CAST, key=lambda n: n != 'iris'), chunksize=1)
+    with Pool(4) as p: p.map(one, sorted(sys.argv[1:] or people.CAST, key=lambda n: not n.startswith('iris')), chunksize=1)

@@ -20,7 +20,7 @@ class Collider:
         p, n, ok = s.near(x) if hit is None else hit; h = ((x - p) * n).sum(1); push = np.where(ok & (h < d) & (h > -.045), d - h, 0); return x + n * push[:, None]
 
 def simulate(T, p, C, d, iters=170):
-    v0, f = p.v.copy(), p.f; n = len(v0); gl, gc, keep, grav, span = CUT[p.name]; e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1); u, inv, cnt = np.unique(e, axis=0, return_inverse=True, return_counts=True); inv = inv.ravel(); opp = np.concatenate([f[:, 2], f[:, 0], f[:, 1]]); o = np.argsort(inv, kind='stable'); st = np.r_[0, np.cumsum(cnt)[:-1]]; two = cnt == 2; bend = np.c_[opp[o[st[two]]], opp[o[st[two] + 1]]]
+    v0, f = p.v.copy(), p.f; n = len(v0); gl, gc, keep, grav, span = getattr(p, 'cut', None) or CUT[p.name]; e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1); u, inv, cnt = np.unique(e, axis=0, return_inverse=True, return_counts=True); inv = inv.ravel(); opp = np.concatenate([f[:, 2], f[:, 0], f[:, 1]]); o = np.argsort(inv, kind='stable'); st = np.r_[0, np.cumsum(cnt)[:-1]]; two = cnt == 2; bend = np.c_[opp[o[st[two]]], opp[o[st[two] + 1]]]
     # direction the cloth hangs along: the limb for sleeves, down for the rest
     ax = np.tile([0, 1., 0], (n, 1))
     if p.name != 'skirt':
@@ -83,6 +83,13 @@ def rest_on(T, names, moved, C=None):
     own = Collider(); [own.add(q.v, q.f, 26000) for q, _, _ in moved]
     for p in T.parts:
         if p.name not in names: continue
+        if hasattr(p, 'hold'):
+            p.v0 = p.v; A = adjacency(len(p.v), p.f); q0, h = p.sewn, p.hold[:, None]; dv = 0 * q0
+            for _ in range(4):
+                dv = own.out(q0 + dv, .0055) - q0
+                for _ in range(10): dv = .5 * dv + .5 * (A @ dv)
+                dv = dv * h
+            p.v = own.out(q0 + dv, .0035) * (h > .2) + (q0 + dv) * (h <= .2); continue
         p.v0 = p.v; A = adjacency(len(p.v), p.f); q0 = p.v; dv = own.out(p.v, .0045) - q0
         for _ in range(3):
             for _ in range(14 if p.name in ('coatcollar', 'lapel') else 4): dv = .5 * dv + .5 * (A @ dv)
@@ -117,7 +124,10 @@ def drape(T, fine=False):
     for p in sheets:
         if p.name in ('shirt', 'dress') and len(p.v) < 9000: p.v, p.f, p.W, t, nl, ik = subdiv(p.v, p.f, p.W, 1, (p.tone, p.nail, p.ink)); p.tone, p.nail, p.ink = t.ravel(), nl.ravel(), ik.ravel()
         if p.name in ('vest', 'coat', 'skirt') and not under: under = True; rest_on(T, ('belt', 'sash') if p.name != 'skirt' else (), moved, C)
-        x = simulate(T, p, C, dict(sweater=.006, shirt=.004, dress=.004, trousers=.005).get(p.name, .0055)); moved.append((p, p.v.copy(), x - p.v)); info.append((p.name, round(float(np.linalg.norm(x - p.v, axis=1).mean()) * 1000, 1))); p.v = x
+        x = simulate(T, p, C, dict(sweater=.006, shirt=.004, dress=.004, trousers=.005).get(p.name, .0055))
+        if getattr(p, 'tuck', None): w = sstep(p.tuck + .035, p.tuck, p.v[:, 1])[:, None]; x = x * (1 - w) + (p.v - vnormals(p.v, p.f) * .004) * w  # what goes into a skirt lies flat
+        if getattr(p, 'cut', None): h = T.J('root')[1]; w = sstep(h - .06, h + .02, p.v[:, 1])[:, None]; x = x * (1 - w) + p.v * w  # and the band of the skirt lies flat on it
+        moved.append((p, p.v.copy(), x - p.v)); info.append((p.name, round(float(np.linalg.norm(x - p.v, axis=1).mean()) * 1000, 1))); p.v = x
         C.add(p.v, p.f, 26000)
     # trimmings follow the cloth they are sewn to
     trees = [cKDTree(v) for _, v, _ in moved]; hard = ('skin', 'hair', 'brow', 'lash', 'whisker', 'felt', 'fur', 'glove', 'sole', 'metal', 'mouth')
@@ -147,6 +157,11 @@ def hide(T, open_side=False):
     open_side: keep what is under the left front of the coat, because that side can be opened."""
     def lay(p): return 1.6 if p.name in ('belt', 'sash', 'buckle') else 3 if p.group == 'coat' and p.mat not in ('vest', 'dress', 'skirt', 'fur') else 2 if p.name == 'skirt' else .5 if p.group == 'boots' else LAYER.get(p.mat, 1.2)
     k = np.arange(9) * 2.4; cone = np.r_[[[0, 0, 1.]], np.c_[np.cos(k) * .62, np.sin(k) * .62, np.full(9, .785)]]; gone = 0
+    for p in T.parts:
+        if getattr(p, 'front', False):
+            keep = (p.v[p.f][:, :, 2] > T.zc(T.Y(1.0)) - .045).any(1); u, i = np.unique(p.f[keep], return_inverse=True); p.f = i.reshape(-1, 3)
+            for k in ('v', 'W', 'tone', 'nail', 'ink', 'shut', 'shutn'):
+                if hasattr(p, k): setattr(p, k, getattr(p, k)[u])
     for p in T.parts: p.cover = np.zeros(len(p.v))
     for p in T.parts:
         L = lay(p)
@@ -164,7 +179,7 @@ def hide(T, open_side=False):
         s_ = c
         for _ in range(3): s_ = A @ s_
         p.cover = np.minimum(c, s_).clip(0, 1); keep = ~(e[p.f] > .5).all(1) | (p.group == 'coat' and p.name not in ('vest', 'skirt', 'coat')); gone += (~keep).sum()
-        if open_side and p.name in ('sweater', 'trousers', 'belt', 'sash', 'buckle'): keep |= (p.v[p.f][:, :, 0] > -.03).all(1)
+        if open_side and p.name in ('sweater', 'trousers', 'belt', 'sash', 'buckle', 'shirt', 'skirt', 'vest', 'dress', 'tie'): keep |= (p.v[p.f][:, :, 0] > -.03).all(1)
         if not keep.all() and keep.any():
             u, inv = np.unique(p.f[keep], return_inverse=True); p.f = inv.reshape(-1, 3); p.v, p.W, p.tone, p.nail, p.ink, p.cover = p.v[u], p.W[u], p.tone[u], p.nail[u], p.ink[u], p.cover[u]
             if p.morph is not None: p.morph = p.morph[u]

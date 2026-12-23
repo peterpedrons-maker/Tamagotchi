@@ -17,12 +17,14 @@ function pencil() { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.Cy
 function lamp() { const g = new THREE.Group(), tube = new THREE.Mesh(new THREE.CylinderGeometry(.017, .016, .15, 16), propMat(.55, 3, .4)), head = new THREE.Mesh(new THREE.CylinderGeometry(.030, .018, .045, 18), propMat(.8, 1, .5)), glass = new THREE.Mesh(new THREE.CylinderGeometry(.0265, .0265, .003, 18), new THREE.ShaderMaterial({ uniforms: { ...PAINT }, vertexShader: 'varying float vZ; void main(){ vec4 v = modelViewMatrix * vec4(position, 1.); vZ = -v.z; gl_Position = projectionMatrix * v; }', fragmentShader: `${OUT} varying float vZ; void main(){ emit(1.05, 0., 1., .9, 1., vec3(0., 0., 1.), vZ, .72); }` })); head.position.y = .095; glass.position.y = .119; g.add(tube, head, glass); const w = new THREE.Group(); g.rotation.x = Math.PI / 2; w.add(g); return w; }
 const HOLD = { lamp: [['R', lamp, [0, .012, .09], [.10, 0, 0]]], notes: [['L', notebook, [0, .035, .075], [-.35, 0, 0]], ['R', pencil, [.012, .035, .085], [.5, 0, -.35]]], glass: [['R', flute, [.0, .025, .085], [.06, 0, .05]]], toast: [['R', flute, [.0, .025, .085], [.05, 0, .05]]] };
 
-export async function createActor(who, shared) {
-  const fig = await loadFigure(who, shared), locks = await growHair(who, fig, shared), air = new THREE.Vector4(), mo = createMotion(fig), wind = new V3(), a = { who, fig, mo, locks, root: fig.root, heading: 0, speed: 0, turn: 0, held: [], pose: 'stand' };
+export async function createActor(who, shared, wear = {}) {
+  const dressed = wear.set ? `${who}_${wear.set}` : who, fig = await loadFigure(who, shared, dressed); let locks = await growHair(who, fig, shared, dressed, wear.hair); const air = new THREE.Vector4(), mo = createMotion(fig), wind = new V3(), a = { who, fig, mo, get locks() { return locks; }, root: fig.root, heading: 0, speed: 0, turn: 0, held: [], pose: 'stand' };
   const wq = new Q(), rq = new Q(), up = new V3(), tq = new Q(), eu = new THREE.Euler(), wp = new V3();
   fig.busy = s => a.held.some(h => h.s === s && a.pose !== 'notes') || (a.pose === 'notes' && s === 'L');
   a.setPose = name => { a.held.forEach(h => h.obj.removeFromParent()); a.held = []; a.pose = name; mo.setPose(POSES[name] || null); for (const [s, make, off, rot] of HOLD[name] || []) { const obj = make(); obj.traverse(o => { o.frustumCulled = false; }); fig.root.add(obj); a.held.push({ s, obj, off, rot }); } };
   let fresh = true; a.place = (x, y, z, yaw) => { fresh = true; a.root.position.set(x, y, z); a.heading = yaw; a.root.rotation.y = yaw; mo.resetCloth(); locks.reset(); };
+  /** another hairstyle on the same head */
+  a.comb = async style => { const n = await growHair(who, fig, shared, dressed, style); n.look.copy(locks.look); locks.dispose(); locks = n; locks.reset(); };
   // lamps add up to one soft key light; the moon fills in
   const key = new V3(), t = new V3();
   a.light = (lights, dt) => {
