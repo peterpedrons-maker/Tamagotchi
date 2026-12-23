@@ -14,5 +14,5 @@ const com=(f,ry,perto)=>(W,B,...a)=>{const n={},R=W.salas[W.id];if(!R||B!==W.B)r
  if(g)for(let i=g0;i<g.children.length;i++){const m=g.children[i];m.position.x+=dx;m.position.z+=dz;if(m.p0){m.p0.x+=dx;m.p0.z+=dz}}
  return r};
 /* com frente e costas: x,z,ry · sem frente: só não entra na parede */
-const RY='bed wardrobe shelf filecab chair armor roupa arca banco carrinho criado maca pia maquina escada berco contencao poltrona sofa aparador busto estatua desk'.split(' '),SO='vaso mala caixas caixote barril tambor cesto cavalinho coberto piano mesinha globo livros urna roda gaiola wheelchair biombo'.split(' ');
+const RY='bed curtain wardrobe shelf filecab chair armor roupa arca banco carrinho criado maca pia maquina escada berco contencao poltrona sofa aparador busto estatua desk'.split(' '),SO='vaso mala caixas caixote barril tambor cesto cavalinho coberto piano mesinha globo livros urna roda gaiola wheelchair biombo'.split(' ');
 export const encostados=O=>{const o={};for(const k of RY)if(O[k])o[k]=com(O[k],1,k==='chair'?.22:k==='desk'?.3:.5);for(const k of SO)if(O[k])o[k]=com(O[k],0,0);return o};

@@ -95,7 +95,7 @@ class Game{
  rostoY(N){const h=N.act.head,v=this._r??=new THREE.Vector3();if(!h)return 2;h.updateWorldMatrix(true,false);v.setFromMatrixPosition(h.matrixWorld);return v.y+.04}
  camera(dt){const c=this.cam,P=this.pl;if(this.cut){c.position.set(...this.cut.p);c.fov=this.cut.f;c.lookAt(...this.cut.l);return}
   if(P.state==='agarrada'||this.dead){const N=this.nurse,a=N.h,y=this.rostoY(N),q=N.act.head?this._r:null,hx=(q?q.x:N.p.x)+Math.sin(a)*.08,hz=(q?q.z:N.p.z)+Math.cos(a)*.08;P.act.g.visible=false;c.position.set(hx+Math.sin(a)*.86+Math.cos(a)*.1,y-.06,hz+Math.cos(a)*.86-Math.sin(a)*.1);c.fov=52;c.lookAt(hx,y-.03,hz);return}
-  if(P.state==='escondida'){const h=P.hide;this.lookV=lerp(this.lookV||0,this.input.x*-.85,1-Math.exp(-dt*5));const a=h.ry+this.lookV;c.position.set(h.eye[0],h.eye[1],h.eye[2]);c.fov=66;c.lookAt(h.eye[0]+Math.sin(a),h.eye[1]-(h.type==='cama'?-.02:.06),h.eye[2]+Math.cos(a));this.camYaw=a+Math.PI;return}
+  if(P.state==='escondida'){const h=P.hide;const[a,b,l]=this.espia(h,dt),x=h.eye[0]+Math.cos(h.ry)*l,z=h.eye[2]-Math.sin(h.ry)*l;c.position.set(x,h.eye[1],z);c.fov=66;c.lookAt(x+Math.sin(a),h.eye[1]-Math.tan(b),z+Math.cos(a));this.camYaw=a+Math.PI;return}
   if(this.opt.cam)return this.follow(dt);
   const z=this.zone,p=z[5],cx=(z[1]+z[3])/2,cz=(z[2]+z[4])/2;let tx=lerp(cx,P.p.x,.72),tz=lerp(cz,P.p.z,.72);const T=this.ct||(this.ct=new THREE.Vector3());if(this.camCut){T.set(tx,1,tz);this.camCut=false}else{const k=1-Math.exp(-dt*3.2);T.x=lerp(T.x,tx,k);T.z=lerp(T.z,tz,k);T.y=1}
   c.position.set(...p);const pd=Math.hypot(P.p.x-p[0],P.p.z-p[2]);c.fov=z[6]*clamp(1.12-pd*.05,.6,1.08)*(this.sc.aspect<1.4?1.15:1);c.lookAt(T);this.camYaw=Math.atan2(T.x-p[0],T.z-p[2])}
