@@ -3,7 +3,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), rnd = (a, b) => a + Math
 // a pair is [the side this person favours, the other side]
 const EX = {
   neutral: {},
-  happy: { smile: [.95, .80], cheek: [.70, .55], squint: .30, browOut: .30, browUp: .20, upper: .22, ee: .12 },
+  happy: { smile: [1.0, .88], cheek: [.80, .70], lid: [.95, .85], squint: .12, browOut: .10, grin: 1 },
   nervous: { browIn: [1, .85], squeeze: .55, browUp: .25, wide: .45, press: .45, frown: .30, ee: .18 },
   suspicious: { browDown: [.95, .10], squeeze: .30, browOut: [0, 1], browUp: [0, .45], squint: [.75, .20], cheek: [.35, 0], smile: [.28, 0], press: .30 },
   surprised: { wide: 1, browUp: 1.05, browOut: .75, browIn: .35, open: .30, ooh: .12 },
@@ -16,12 +16,14 @@ const BODY = { neutral: [0, 0, 0, 0, 0, 1, 1], happy: [-.05, .05, .12, -.04, .02
 const AVERT = { neutral: .22, happy: .16, nervous: .55, suspicious: .08, surprised: .05, sad: .60, angry: .04 };
 // how strongly each one shows things, which half of the face leads, what the face does when it does nothing
 const WHO = {
-  iris: { k: .92, side: 1, rest: { browOut: [.14, .02] }, hands: .8 }, lia: { k: 1.12, side: -1, rest: { smile: .14, browUp: .10, wide: .12 }, hands: 1.3 }, otavio: { k: 1.15, side: -1, rest: { smile: [.30, .04], browOut: [0, .22], cheek: [.12, 0] }, hands: 1.2 },
-  celeste: { k: 1.05, side: 1, rest: { browOut: .22, browUp: .06, press: .08 }, hands: .9, chin: -.05 }, severino: { k: .78, side: 1, rest: { browUp: [.02, .20], press: .22, frown: .08 }, hands: .6, chin: -.06 },
+  iris: { k: .92, side: 1, rest: { browOut: [.14, .02] }, hands: .8 }, lia: { k: 1.12, side: -1, grin: 1, rest: { smile: .14, browUp: .10, wide: .12 }, hands: 1.3 }, otavio: { k: 1.15, side: -1, grin: .8, rest: { smile: [.30, .04], browOut: [0, .22], cheek: [.12, 0] }, hands: 1.2 },
+  celeste: { k: 1.05, side: 1, grin: .35, rest: { browOut: .22, browUp: .06, press: .08 }, hands: .9, chin: -.05 }, severino: { k: .78, side: 1, rest: { browUp: [.02, .20], press: .22, frown: .08 }, hands: .6, chin: -.06 },
   barros: { k: 1.0, side: -1, rest: { browDown: .18, squeeze: .12, frown: .16 }, hands: 1. }, augusto: { k: 1.0, side: 1, rest: { smile: .16, cheek: .16, browIn: .10 }, hands: .9 },
 };
-const PAIR = new Set(['smile', 'sneer', 'cheek', 'browUp', 'browOut', 'browIn', 'browDown', 'wide', 'squint']), MOUTH = new Set(['open', 'purse', 'press', 'ee', 'ooh', 'upper', 'frown', 'sad']);
-const SPEED = k => k[0] === 'b' && k !== 'blink' ? 15 : k === 'squint' || k === 'wide' || k === 'blink' ? 20 : k === 'open' || k === 'ooh' || k === 'ee' || k === 'press' || k === 'upper' ? 26 : 11;
+// some people show their teeth when they smile, others keep it to the lips and the eyes
+const GRIN = { open: .07, upper: .42 };
+const PAIR = new Set(['smile', 'sneer', 'cheek', 'browUp', 'browOut', 'browIn', 'browDown', 'wide', 'squint', 'lid']), MOUTH = new Set(['open', 'purse', 'press', 'ee', 'ooh', 'upper', 'frown', 'sad']);
+const SPEED = k => k[0] === 'b' && k !== 'blink' ? 15 : k === 'squint' || k === 'lid' || k === 'wide' || k === 'blink' ? 20 : k === 'open' || k === 'ooh' || k === 'ee' || k === 'press' || k === 'upper' ? 26 : 11;
 
 export function createFace(fig, who) {
   const me = WHO[who] || { k: 1, side: 1, rest: {}, hands: 1 }, names = fig.META.morphs, C = names.map(n => { const s = /[LR]$/.test(n) && PAIR.has(n.slice(0, -1)) ? n.slice(-1) : '', b = s ? n.slice(0, -1) : n; return { n, b, s, x: 0, v: 0, w: SPEED(b), p: Math.random() * 9 }; }), idx = Object.fromEntries(C.map(c => [c.n, c]));
@@ -36,7 +38,7 @@ export function createFace(fig, who) {
     // a feeling arrives strong, then settles; what is left of it moves a little all the time
     const amp = asleep ? 1 : me.k * (o.mood === 'surprised' ? .55 + .50 * Math.exp(-Math.max(0, since - .9) * 1.1) : .74 + .34 * Math.exp(-Math.max(0, since - .8) * .55));
     for (const c of C) {
-      const live2 = 1 + .16 * Math.sin(t * .83 + c.p) * Math.sin(t * .37 + c.p * 2.1); let g = val(e, c) * amp * live2 + (asleep ? 0 : val(me.rest, c) * (o.mood === 'neutral' ? 1 : .5)); if (MOUTH.has(c.b)) g *= 1 - .80 * tk; else if (c.b === 'smile') g *= 1 - .22 * tk;
+      const live2 = 1 + .16 * Math.sin(t * .83 + c.p) * Math.sin(t * .37 + c.p * 2.1); let g = (val(e, c) + (e.grin && GRIN[c.b] ? GRIN[c.b] * (me.grin || 0) : 0)) * amp * live2 + (asleep ? 0 : val(me.rest, c) * (o.mood === 'neutral' ? 1 : .5)); if (MOUTH.has(c.b)) g *= 1 - .80 * tk; else if (c.b === 'smile') g *= 1 - .22 * tk;
       if (tk > .01) { if (c.b === 'open') g += L[0] * .66 * tk; else if (c.b === 'ooh') g += L[1] * .85 * tk; else if (c.b === 'ee') g += L[2] * .75 * tk; else if (c.b === 'press') g += L[3] * .85 * tk; else if (c.b === 'upper') g += (L[4] * .6 + L[0] * .15) * tk;
         else if (c.b === (o.mood === 'angry' ? 'browDown' : o.mood === 'sad' || o.mood === 'nervous' ? 'browIn' : 'browUp')) g += L[5] * .48 * me.k * tk * (c.s && (c.s === 'L') === (me.side > 0) ? 1 : .7); }
       const h = Math.min(dt, .034), z = c.w > 19 ? .9 : .62, n = Math.ceil(h / .012) || 1; for (let i = 0; i < n; i++) { c.v += ((g - c.x) * c.w * c.w - 2 * z * c.w * c.v) * h / n; c.x += c.v * h / n; } fig.morph(c.n, clamp(c.x, -.15, 1.35));
@@ -49,7 +51,7 @@ export function createFace(fig, who) {
     const q = 1 - Math.exp(-dt * 38), q2 = 1 - Math.exp(-dt * 4); if (asleep) lx = ly = 0; o.gx += (lx - o.gx) * q; o.gy += (ly - o.gy) * q; o.hx += (lx * (away ? .55 : .25) - o.hx) * q2; o.hy += (ly * (away ? .6 : .25) - o.hy) * q2;
     const B = BODY[o.mood], kb = 1 - Math.exp(-dt * (since < .6 && o.mood === 'surprised' ? 14 : 3.6)); for (let i = 0; i < 7; i++) { const z = i > 4 ? 1 : 0, g = z + (B[i] - z) * (i < 5 ? amp : 1); o.body[i] += (g * (i === 1 ? me.side : 1) - o.body[i]) * kb; }
     // the lines of the face
-    const x = n => idx[n]?.x || 0, a = fig.own.wrA.value, b = fig.own.wrB.value; a.set(x('browUpL') + .4 * x('browOutL'), x('browUpR') + .4 * x('browOutR'), Math.max(x('squeeze') * .8, Math.min(1, (x('browDownL') + x('browDownR')) * .5)), (x('browInL') + x('browInR')) * .5); b.set(x('smileL') + .45 * x('sneerL') + .3 * x('ee'), x('smileR') + .45 * x('sneerR') + .3 * x('ee'), Math.max(x('cheekL') + x('squintL'), x('cheekR') + x('squintR')) * .5, x('frown'));
+    const x = n => idx[n]?.x || 0, a = fig.own.wrA.value, b = fig.own.wrB.value; a.set(x('browUpL') + .4 * x('browOutL'), x('browUpR') + .4 * x('browOutR'), Math.max(x('squeeze') * .8, Math.min(1, (x('browDownL') + x('browDownR')) * .5)), (x('browInL') + x('browInR')) * .5); b.set(x('smileL') + .45 * x('sneerL') + .3 * x('ee'), x('smileR') + .45 * x('sneerR') + .3 * x('ee'), Math.max(x('cheekL') + x('squintL') + .5 * x('lidL'), x('cheekR') + x('squintR') + .5 * x('lidR')) * .42, x('frown'));
   };
   return o;
 }

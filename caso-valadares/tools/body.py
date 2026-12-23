@@ -60,21 +60,30 @@ class Body: pass
 U = 'expression/units/caucasian/'
 # '@' is a side of the face: such an expression becomes two, one for each half. Entries starting with '~' are soft pulls of our own, see PULL.
 MORPHS = {
-    'smile@': [('mouth-corner-puller', 1.05), ('~cheek', .45)], 'open': [('mouth-open', .75)], 'sad': [('mouth-depression', 1.1)], 'frown': [('mouth-depression', 1.5), ('neck-platysma', .35), ('mouth-compression', .25)],
+    'smile@': [('^smile', 1.), ('~cheek', .60)], 'open': [('mouth-open', .75)], 'sad': [('mouth-depression', 1.1)], 'frown': [('mouth-depression', 1.5), ('neck-platysma', .35), ('mouth-compression', .25)],
     'purse': [('mouth-pursing', .6), ('mouth-protusion', .3)], 'press': [('mouth-compression', .7), ('mouth-retraction', .5)], 'ee': [('mouth-retraction', 1.1), ('mouth-part-later', .40)], 'ooh': [('mouth-protusion', .55), ('mouth-pursing', .35)],
     'upper': [('mouth-elevation', 1.1), ('mouth-parling', .8)], 'sneer@': [('nose-left-elevation', 1.2), ('nose-right-elevation', 1.2), ('nose-left-dilatation', 1.), ('nose-right-dilatation', 1.), ('~sneer', 1.)], 'cheek@': [('~cheek', 1.)],
     'browUp@': [('~browUp', 1.)], 'browOut@': [('~browOut', 1.)], 'browIn@': [('~browIn', 1.)], 'browDown@': [('~browDown', 1.)], 'squeeze': [('~squeeze', 1.)],
-    'wide@': [('eye-left-opened-up', 1.2), ('eye-right-opened-up', 1.2)], 'squint@': [('eye-left-slit', 1.), ('eye-right-slit', 1.)], 'blink': [('eye-left-closure', 1.), ('eye-right-closure', 1.)],
+    'wide@': [('eye-left-opened-up', 1.2), ('eye-right-opened-up', 1.2)], 'lid@': [('~lid', 1.)], 'squint@': [('eye-left-slit', 1.), ('eye-right-slit', 1.)], 'blink': [('eye-left-closure', 1.), ('eye-right-closure', 1.)],
 }
 # where a muscle pulls, how far around it the skin follows (out, down, up) and which way it goes; measured from the eye, in half eye distances, x outwards
 PULL = {'browUp': ((.10, .70), (.75, .26, .75), (0, .25, .02)), 'browOut': ((.55, .72), (.42, .26, .65), (.03, .25, -.01)), 'browIn': ((-.50, .58), (.34, .26, .70), (-.03, .27, .03)), 'browDown': ((-.30, .60), (.52, .30, .60), (-.05, -.23, .03)),
-        'squeeze': ((-.62, .55), (.30, .34, .40), (-.11, -.03, .05)), 'cheek': ((.12, -1.05), (.55, .55, .42), (.03, .17, .10)), 'sneer': ((-.55, -1.60), (.30, .30, .60), (.02, .10, .02))}
+        'squeeze': ((-.62, .55), (.30, .34, .40), (-.11, -.03, .05)), 'lid': ((.04, -.30), (.62, .26, .16), (0, .13, .015)), 'cheek': ((.12, -1.05), (.55, .55, .42), (.03, .17, .10)), 'sneer': ((-.55, -1.60), (.30, .30, .60), (.02, .10, .02))}
+def smile(v, front):
+    """Both corners of the mouth travel back, out and up, the lips stretch thin along the way and the cheeks make room.
+    Measured in half mouths: x 0 in the middle, 1 at the corner."""
+    e = np.zeros_like(v); target(e, U + 'mouth-corner-puller'); c = int(np.argmax(np.linalg.norm(e, axis=1) * (v[:, 0] > 0) * (front > .5))); h = v[c, 0]; o = np.zeros_like(v); target(o, U + 'mouth-open')
+    x = np.abs(v[:, 0]) / h; y = (v[:, 1] - v[c, 1]) / h - .10 * (1 - np.clip(x, 0, 1) ** 2); out = np.exp(-(np.maximum(0, x - 1) / .62) ** 2); up = np.exp(-(y / np.where(y > 0, .95, .62)) ** 2) * front * (v[:, 2] > v[c, 2] - 1.3 * h)
+    lip = np.exp(-(y / .42) ** 4) * out; d = np.zeros_like(v); m = np.clip(x, 0, 1)
+    d[:, 0] = np.sign(v[:, 0]) * .36 * m ** 1.1 * out * up; d[:, 1] = (.50 * m ** 2.2 - .05) * out * up - .46 * y * lip * front; d[:, 2] = -(.05 + .15 * m ** 2) * out * up; return d * h
+
 def morphs(v, eye, head):
     """names, (points, shapes, 3): every expression of the face as offsets"""
     n = len(v); q = np.c_[(np.abs(v[:, 0]) - eye[0]), v[:, 1] - eye[1], v[:, 2] - eye[2]] / eye[0]; front = np.clip((q[:, 2] + 1.6) / .9, 0, 1) * (head > .5); out = []; names = []; half = np.clip(.5 + v[:, 0] / (.30 * eye[0]), 0, 1); half = half * half * (3 - 2 * half)
     for name, parts in MORPHS.items():
         d = np.zeros((n, 3))
         for u, w in parts:
+            if u[0] == '^': d += w * smile(v, front); continue
             if u[0] != '~': e = np.zeros((n, 3)); target(e, U + u, w * .1); d += e; continue
             (cx, cy), (sx, dn, up), mv = PULL[u[1:]]; y = q[:, 1] - cy; g = np.exp(-((q[:, 0] - cx) / sx) ** 2 - (y / np.where(y > 0, up, dn)) ** 2) * front * w * eye[0]; d += np.c_[g * mv[0] * np.sign(v[:, 0]), g * mv[1], g * mv[2]]
         if name[-1] == '@': names += [name[:-1] + 'L', name[:-1] + 'R']; out += [d * half[:, None], d * (1 - half)[:, None]]

@@ -109,9 +109,13 @@ class Tailor:
             if not len(ff): continue
             hd = nm == 'head'; v, ff, W, lp, cv, mo = compact(B.v, ff, B.W, B.lips, cavity, B.morphs.reshape(B.n, -1)); times = 1 if hd or nm == 'chest' or (nm == 'hands' and not s.lo) else 0
             if times: v, ff, W, lp, cv, mo = subdiv(v, ff, W, times, (lp, cv, mo))
-            lp, cv = lp.ravel(), cv.ravel(); tone = 1 - .06 * sstep(.25, .7, lp) - .30 * np.clip(cv, 0, 1); p = s.add(nm, mat, v, ff, W, tone=tone)
+            lp, cv = lp.ravel(), cv.ravel()
+            if hd:  # the rim of the lower lip that a smile brings to light is lip as well, all the way to the corners
+                stay = mo.reshape(len(v), -1, 3)[:, B.morphNames.index('open'), 1] > -.006; q = v[(lp > .34) & stay]; qh = np.abs(q[:, 0]).max(); e = np.linspace(0, qh, 21); edge = np.array([np.percentile(q[np.abs(np.abs(q[:, 0]) - x) < .0025, 1], 4) for x in e]); ax = np.abs(v[:, 0]); y0 = np.interp(ax, e, edge)
+                lp = np.maximum(lp, .62 * sstep(1.03, .97, ax / qh) * sstep(y0 - .0034, y0 - .0018, v[:, 1]) * (v[:, 1] < y0 + .001) * (v[:, 2] > q[:, 2].min() - .014))
+            tone = 1 - .06 * sstep(.25, .7, lp) - .30 * np.clip(cv, 0, 1); p = s.add(nm, mat, v, ff, W, tone=tone)
             if hd:  # the skin that folds in behind the lips is in the dark
-                q = v[lp > .3]; inside = sstep(.15, -.25, vnormals(v, ff)[:, 2]) * (cKDTree(q).query(v)[0] < .018) * (np.abs(v[:, 0]) < np.abs(q[:, 0]).max() * 1.04) * (v[:, 2] > q[:, 2].min() - .012); p.tone = tone * (1 - .78 * inside)
+                q = v[lp > .3]; inside = sstep(.15, -.25, vnormals(v, ff)[:, 2]) * (cKDTree(q).query(v)[0] < .018) * (np.abs(v[:, 0]) < np.abs(q[:, 0]).max() * 1.04) * (v[:, 2] > q[:, 2].min() - .012); p.tone = tone * (1 - .78 * inside) * (1 - .42 * np.exp(-((np.abs(v[:, 0]) - qh * .99) / .0042) ** 2 - ((v[:, 1] - edge[-1]) / .0026) ** 2) * (v[:, 2] > q[:, 2].min() - .012))
             if hd: p.morph = mo.reshape(len(v), -1, 3); p.nail = sstep(.34, .68, lp)  # on the head this channel marks the lips
             elif nm == 'hands' and mat == 'skin': p.nail = s.nails(v, vnormals(v, ff))
 
@@ -519,18 +523,25 @@ class Tailor:
         B = s.B; hw = s.headw(); hf = s.bt[(s.wHead > .4)[s.bt].all(1)]; hm = trimesh.Trimesh(B.v, hf, process=False); lips = B.lips > .25; lp = B.v[lips]; half = np.abs(lp[:, 0]).max()
         # the skin folds back inside the lips; the slit lies between what stays and what drops when the mouth opens
         near = np.zeros(B.n, bool); near[np.unique(hf)] = True; near &= (np.abs(B.v[:, 0]) < .004) & (B.v[:, 1] > lp[:, 1].min() - .012) & (B.v[:, 1] < lp[:, 1].max() + .008) & (B.v[:, 2] > lp[:, 2].min() - .012)
-        ids = np.nonzero(near)[0]; OP = B.morphNames.index('open'); drop = B.morphs[ids, OP, 1] < -.012; yc = (B.v[ids[drop], 1].max() + np.min([y for y in B.v[ids[~drop], 1] if y > B.v[ids[drop], 1].max() - .001])) / 2; zf = B.v[ids, 2].min(); low = B.morphs[ids[drop]].mean(0); keep = np.zeros((len(low), 3)); keep[:, 2] = np.minimum(low[:, 2], 0); keep[OP] = low[OP]; low = keep
+        ids = np.nonzero(near)[0]; OP = B.morphNames.index('open'); drop = B.morphs[ids, OP, 1] < -.012; yc = (B.v[ids[drop], 1].max() + np.min([y for y in B.v[ids[~drop], 1] if y > B.v[ids[drop], 1].max() - .001])) / 2; zf = B.v[ids, 2].min(); low = B.morphs[ids[drop]].mean(0); keep = np.zeros((len(low), 3)); keep[:, 2] = np.minimum(low[:, 2], 0); keep[OP] = low[OP]
+        for q in ('smileL', 'smileR'): keep[B.morphNames.index(q), 2] -= .0032  # the corners travel back when she smiles: the teeth make room
+        low = keep
         def behind(V, gap):  # nothing may come through the face
             o = np.c_[V[:, :2], np.full(len(V), zf - .035)]; loc, ri, _ = hm.ray.intersects_location(o, np.tile([0, 0, 1.], (len(o), 1)), multiple_hits=True); r = np.full(len(o), 9.); np.minimum.at(r, ri, loc[:, 2]); V[:, 2] = np.minimum(V[:, 2], r - gap); return V
+        def widen(p, teeth):  # the hollow and the teeth grow as wide as the smile that shows them, each side with its own corner
+            p.morph = p.morph.copy(); x = p.v[:, 0] / half
+            for q, side in (('smileL', 1), ('smileR', -1)):
+                i = B.morphNames.index(q); m = np.clip(x * side, 0, 1.2); p.morph[:, i, 0] += side * m * half * (.42 if teeth else .45); p.morph[:, i, 2] += .0036 * (1 - .5 * m) if teeth else .0036 - .0070 * m; p.morph[:, i, 1] += (.0035 if teeth else .004) * m ** 2
         def put(V, F, k, move):
             p = s.add('hole', 'mouth', V, F, np.repeat(hw[None], len(V), 0)); p.nail = np.full(len(V), k); p.morph = np.repeat(np.asarray(move)[None], len(V), 0)
+            widen(p, k == 1)
         a = np.linspace(-1.25, 1.25, 33); w = half * .98; zero = keep * [0, 0, 1.]; zero[OP] = 0
         for top, bot, back, move in ((.0100, -.0012, .0012, zero), (-.0040, -.0130, .0030, low)):
             rows = np.linspace(top, bot, 4); V = np.concatenate([np.c_[w * np.sin(a), yc + y - .0010 * np.cos(a) * (back < .002), zf - back - .018 * (1 - np.cos(a))] for y in rows]); V = behind(V, .0010); m = len(a)
             F = np.array([t for r in range(3) for c in range(m - 1) for t in ((r * m + c, (r + 1) * m + c, r * m + c + 1), (r * m + c + 1, (r + 1) * m + c, (r + 1) * m + c + 1))]); put(V, F, 1., move)
         b = trimesh.creation.icosphere(3); n = b.vertices; f = b.faces
         put(np.array([0, yc - .0085, zf - .016]) + n * [w * .62, .0050, .0125], f, .5, low * .72)
-        f2 = f[n[f].mean(1)[:, 2] < .30]; v, f2, _ = compact(np.array([0, yc - .003, zf - .008]) + n * [half * 1.35, .021, .026], f2, n); v = behind(v, .0015); far = np.abs(v[:, 0]) / half; v[:, 2] -= .012 * np.clip(far - .85, 0, 1); v[:, 0] = np.clip(v[:, 0], -half * 1.12, half * 1.12); p = s.add('hole', 'mouth', v, f2, np.repeat(hw[None], len(v), 0)); sink = sstep(yc + .004, yc - .012, v[:, 1]); p.morph = sink[:, None, None] * low[None]
+        f2 = f[n[f].mean(1)[:, 2] < .30]; v, f2, _ = compact(np.array([0, yc - .003, zf - .008]) + n * [half * 1.35, .021, .026], f2, n); v = behind(v, .0015); far = np.abs(v[:, 0]) / half; v[:, 2] -= .012 * np.clip(far - .85, 0, 1); v[:, 0] = np.clip(v[:, 0], -half * 1.12, half * 1.12); p = s.add('hole', 'mouth', v, f2, np.repeat(hw[None], len(v), 0)); sink = sstep(yc + .004, yc - .012, v[:, 1]); p.morph = sink[:, None, None] * low[None]; widen(p, False)
 
     def whiskers(s, style='thick'):
         B = s.B; hm = trimesh.Trimesh(B.v, s.bt[(s.wHead > .4)[s.bt].all(1)], process=False); hw = s.headw(); lp = B.v[B.lips > .25]; y0 = np.percentile(lp[:, 1], 92); half = np.abs(lp[:, 0]).max(); r0 = np.random.default_rng(5); n, L, w, up, lift = dict(thin=(26, .0085, .0015, .0100, .002), thick=(40, .019, .0030, .0110, .005), walrus=(46, .030, .0034, .0125, .007))[style]; Vs, Fs, k = [], [], 0

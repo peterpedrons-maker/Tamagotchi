@@ -18,10 +18,15 @@ if MODE!='clone':
     M.tts_model_type='base'; g=M.generate; cur={}
     def gen(**k): return g(instruct_ids=[m._tokenize_texts([m._build_instruct_text(i)])[0] for i in cur['i']],**k)
     M.generate=gen; M.generate_speaker_prompt=lambda p:[None]*len(p['ref_code'])
-jobs.sort(key=lambda j:len(j['text'])); t0=time.time(); tot=0
-for i in range(0,len(jobs),B):
-    b=jobs[i:i+B]; torch.manual_seed(b[0].get('seed',0)+i)
+T=M.speech_tokenizer; dec=T.decode
+def one_by_one(L): r=[dec([c]) for c in L]; return [w[0] for w,_ in r],r[0][1]   # sixteen long lines at once would not fit in memory
+T.decode=one_by_one
+jobs.sort(key=lambda j:len(j['text'])); t0=time.time(); tot=0; i=0
+while i<len(jobs):
+    n=1
+    while n<B and i+n<len(jobs) and (n+1)*(len(jobs[i+n]['text'])+90)<=2100: n+=1
+    b=jobs[i:i+n]; torch.manual_seed(b[0].get('seed',0)+i)
     if MODE!='clone': cur['i']=[j['instruct'] for j in b]
     w,sr=m.generate_voice_clone(text=[j['text'] for j in b],language=['Portuguese']*len(b),voice_clone_prompt=[P[j['ref']] for j in b],max_new_tokens=int(50+max(len(j['text']) for j in b)*1.35),**({'temperature':float(sys.argv[6])} if len(sys.argv)>6 else {}))
     for j,a in zip(b,w): sf.write(j['out']+'.tmp.wav',a,sr); os.replace(j['out']+'.tmp.wav',j['out']); tot+=len(a)/sr
-    print(i+len(b),'/',len(jobs),'audio',round(tot),'s wall',round(time.time()-t0),flush=True)
+    i+=n; print(i,'/',len(jobs),'audio',round(tot),'s wall',round(time.time()-t0),flush=True)
