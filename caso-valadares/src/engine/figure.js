@@ -6,8 +6,13 @@ import { unpack } from './unpack.js';
 import { LOOKS, lookOf } from './looks.js';
 const PEOPLE = import.meta.glob(['../gen/*.js', '!../gen/room_*.js', '!../gen/pictures.js', '!../gen/hair*.js']);
 
+const LIGHTER = import.meta.glob('../gen/lod/*.js');
+/** Which triangles to draw: 0 all of them, 1 a third, 2 a tenth. Reflections and shadows never need the lot. */
+export const DETAIL = { near: 3, far: 14, mirrored: false };
+async function lighter(who) { try { const { LOD, DATA } = await LIGHTER[`../gen/lod/${who}.js`](), b = new Uint8Array(await unpack(DATA)), out = {}; for (const [n, L] of Object.entries(LOD)) out[n] = L.map(([count, at]) => { const I = new Uint32Array(count); for (let i = 0, l = 0, p = at; i < count; i++) { let d = 0, s = 0, c; do { c = b[p++]; d |= (c & 127) << s; s += 7; } while (c > 127); l += d & 1 ? -((d + 1) >>> 1) : d >>> 1; I[i] = l; } return I; }); return out; } catch { return {}; } }
+
 export async function loadFigure(who, shared, dressed = who) { // `dressed`: the same person in another outfit
-  const { META, DATA } = await PEOPLE[`../gen/${dressed}.js`](); META.dressed = dressed; META.wide = dressed !== who; META.narrow = { iris: [0, .75], iris_trench: [0, 1], iris_saia: [.8, 1], iris_gala: [1, 1], iris_colete: [0, .35] }[dressed] || [0, 0]; META.hem = { iris_trench: .36, iris_saia: .43, iris_gala: .32, iris_japona: .66, iris_colete: .57 }[dressed] ?? .50; META.short = dressed === 'iris_japona'; META.skirt = ['iris_saia', 'iris_gala'].includes(dressed); const buf = await unpack(DATA);
+  const [{ META, DATA }, less] = await Promise.all([PEOPLE[`../gen/${dressed}.js`](), lighter(dressed)]); META.dressed = dressed; META.wide = dressed !== who; META.narrow = { iris: [0, .75], iris_trench: [0, 1], iris_saia: [.8, 1], iris_gala: [1, 1], iris_colete: [0, .35] }[dressed] || [0, 0]; META.hem = { iris_trench: .36, iris_saia: .43, iris_gala: .32, iris_japona: .66, iris_colete: .57 }[dressed] ?? .50; META.short = dressed === 'iris_japona'; META.skirt = ['iris_saia', 'iris_gala'].includes(dressed); const buf = await unpack(DATA);
   const bones = META.bones.map(([name]) => { const b = new THREE.Bone(); b.name = name; return b; });
   META.bones.forEach(([, p, h], i) => { const o = p < 0 ? [0, 0, 0] : META.bones[p][2]; bones[i].position.set(h[0] - o[0], h[1] - o[1], h[2] - o[2]); if (p >= 0) bones[p].add(bones[i]); });
   const root = new THREE.Group(); root.add(bones[0]); root.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(bones);
@@ -23,7 +28,8 @@ export async function loadFigure(who, shared, dressed = who) { // `dressed`: the
     geo.setIndex(new THREE.BufferAttribute(new (g.big ? Uint32Array : Uint16Array)(buf, g.idx, g.t * 3), 1));
     if (g.shut !== undefined) { const m = new Int16Array(buf, g.shut, g.n * 3), a = new Float32Array(g.n * 3); for (let i = 0; i < a.length; i++) a[i] = m[i] / 32767 * g.sscale; geo.setAttribute('shutP', new THREE.BufferAttribute(a, 3)); at('shutN', Int8Array, g.shutn, 4, true); }
     if (g.morph) mask = createMask(geo, META.morphs, g.morph, buf, META.mats.indexOf('skin'));
-    const own2 = g.shut !== undefined, m = new THREE.SkinnedMesh(geo, own2 ? snug[0] : g.morph ? skin : material); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = own2 ? snug[1] : depth; m.bind(skeleton, new THREE.Matrix4()); root.add(m); meshes[name] = m;
+    let part = null; if (less[name]) { const all = geo.index.array, L = [all, ...less[name]], I = new all.constructor(L.reduce((n, x) => n + x.length, 0)); let o = 0; part = L.map(x => { I.set(x, o); o += x.length; return [o - x.length, x.length]; }); geo.setIndex(new THREE.BufferAttribute(I, 1)); }
+    const own2 = g.shut !== undefined, m = new THREE.SkinnedMesh(geo, own2 ? snug[0] : g.morph ? skin : material); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = own2 ? snug[1] : depth; if (part) { m.onBeforeRender = (r, s, cam) => { const e = cam.matrixWorld.elements, w = bones[0].matrixWorld.elements, d = Math.hypot(e[12] - w[12], e[14] - w[14]) * (cam.fov ? cam.fov / 50 : 1); geo.setDrawRange(...part[DETAIL.mirrored ? 2 : d < DETAIL.near ? 0 : d < DETAIL.far ? 1 : 2]); }; m.onBeforeShadow = () => geo.setDrawRange(...part[DETAIL.near ? 1 : 2]); } m.bind(skeleton, new THREE.Matrix4()); root.add(m); meshes[name] = m;
   }
   const eyes = META.eyes.map(e => { const s = new THREE.Mesh(new THREE.SphereGeometry(e.r, 28, 20), eyeMaterial(shared, own, LOOKS[who]?.iris)); const h = META.bones[e.bone][2]; s.position.set(e.c[0] - h[0], e.c[1] - h[1], e.c[2] - h[2]); bones[e.bone].add(s); return s; });
   const B = Object.fromEntries(bones.map(b => [b.name, b]));

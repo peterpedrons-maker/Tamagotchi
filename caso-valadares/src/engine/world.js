@@ -8,6 +8,8 @@ import { createActor } from './actor.js';
 import { createCamera } from './camera.js';
 import { createStudio } from './studio.js';
 import { createReflect, REFLECT } from './reflect.js';
+import { createPace, LADDER } from './pace.js';
+import { DETAIL } from './figure.js';
 import { route, nearestFree, BODY, PERSON } from './nav.js';
 const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), D2R = Math.PI / 180, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -19,11 +21,12 @@ export function createWorld(canvas, calm) {
   const ink = createInk(renderer), cam = createCamera(camera), rooms = {}, actors = {}, W = { renderer, scene, camera, shared, ink, cam, actors, rooms, room: null, people: [], player: null, mode: 'walk', path: [], input: { x: 0, y: 0, run: false }, onStep: null, onThunder: null, onDoor: null, coarse }; W.reflect = createReflect(W);
 
   // ---------- picture size and quality: drawn pixels per screen point; slow phones get fewer ----------
-  let sharp = coarse ? 1.7 : 2, vw = 1, vh = 1, iw = 1, ih = 1; const dprOf = () => Math.min(devicePixelRatio || 1, 3);
-  W.resize = () => { vw = innerWidth; vh = innerHeight; const k = Math.min(sharp, dprOf()); iw = Math.ceil(vw * k); ih = Math.ceil(vh * k); renderer.setPixelRatio(1); renderer.setSize(iw, ih, false); ink.resize(iw, ih, Math.max(1, Math.round(k * .8))); };
-  let hairs = 1; const cast = []; const comb = k => { hairs = k; for (const a of cast) a.locks.share(k); }; // a lighter picture draws fewer, slightly thicker hairs
-  W.quality = q => { W.auto = q === 'auto'; comb(q === 'alta' ? 1 : q === 'leve' ? .45 : coarse ? .75 : 1); W.reflect.soft = q === 'leve'; W.reflect.floor = true; W.lush = q === 'alta' ? 1 : q === 'leve' ? .35 : coarse ? .7 : 1; W.loaded?.fachada?.yard?.set(W.lush); sharp = q === 'alta' ? 2.4 : q === 'leve' ? .9 : coarse ? 1.7 : 2; const sm = q === 'leve' ? 512 : coarse ? 1024 : 2048; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.setScalar(sm); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.resize(); }; W.auto = true;
-  let slow = 0; W.pace = dt => { if (!W.auto) return; slow = dt > .036 ? slow + dt : Math.max(0, slow - dt * .5); if (slow > 1.6 && hairs > .5 && Math.min(sharp, dprOf()) < 1.5) { comb(.45); slow = 0; } else if (slow > 1.6 && W.room?.yard?.density > .4) { W.lush = .4; W.room.yard.set(.4); slow = 0; } else if (slow > 1.6 && W.reflect.floor && Math.min(sharp, dprOf()) < 1.5) { W.reflect.floor = false; slow = 0; } else if (slow > 1.6 && sharp > .75) { sharp = Math.max(.75, Math.min(sharp, dprOf()) * .8); slow = 0; W.resize(); } };
+  let rung = LADDER[4], hairs = 1, vw = 1, vh = 1, iw = 1, ih = 1; const cast = [];
+  W.resize = () => { vw = innerWidth; vh = innerHeight; const k = Math.min(Math.min(devicePixelRatio || 1, 3), rung.px > 3 ? 2.4 : coarse ? 1.7 : 2, Math.sqrt(rung.px * 1e6 / (vw * vh))); iw = Math.ceil(vw * k); ih = Math.ceil(vh * k); renderer.setPixelRatio(1); renderer.setSize(iw, ih, false); ink.resize(iw, ih, Math.max(1, Math.round(k * .8))); };
+  W.pace = createPace(renderer, coarse, q => { rung = q; hairs = q.hair; for (const a of cast) a.locks.share(hairs); W.lush = q.lush; W.room?.yard?.set(q.lush); W.reflect.glass = q.glass; W.reflect.floor = q.floor; W.reflect.every = q.every; DETAIL.near = q.near; DETAIL.far = q.far; if (sun.shadow.mapSize.x !== q.sm) { sun.shadow.mapSize.setScalar(q.sm); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.resize(); });
+  W.quality = q => W.pace.choose(q);
+  /** The drawing programs of new scenery are prepared in the background, instead of all at once in the first picture. */
+  const ready = new WeakSet(), prepare = L => { L = L.filter(o => !ready.has(o)); L.forEach(o => ready.add(o)); return L.length && Promise.race([Promise.all(L.map(o => renderer.compileAsync(o, camera, scene))).catch(() => 0), new Promise(r => setTimeout(r, 9000))]); };
 
   // ---------- loading ----------
   W.getRoom = n => rooms[n] || (rooms[n] = loadRoom(n, shared).then(r => { r.group.visible = false; scene.add(r.group); return r; }).catch(e => { delete rooms[n]; throw e; }));
@@ -74,7 +77,7 @@ export function createWorld(canvas, calm) {
   // ---------- entering a room ----------
   let doorArmed = false; const tmp = new V3(), tmp2 = new V3();
   W.enter = async (name, { from = null, at = null, stage = null, done = {}, cast: who = null } = {}) => {
-    const R = await W.getRoom(name), cast = stage || who || R.META.people.filter(p => p.id !== 'iris'); let n = 1; const all = cast.length + 2, got = a => { W.onLoad?.(++n / all); return a; }; W.onLoad?.(1 / all); const people = await Promise.all(cast.map(async p => ({ ...p, at: [...p.at], actor: got(await W.getActor(p.id)) }))), me = got(await W.getActor('iris')); if (R.nodes.guarda_chuva) R.nodes.guarda_chuva.visible = false;
+    const R = await W.getRoom(name), cast = stage || who || R.META.people.filter(p => p.id !== 'iris'); let n = 1; const all = cast.length + 2, got = a => { W.onLoad?.(++n / all); return a; }; W.onLoad?.(1 / all); const people = await Promise.all(cast.map(async p => ({ ...p, at: [...p.at], actor: got(await W.getActor(p.id)) }))), me = got(await W.getActor('iris')); if (R.nodes.guarda_chuva) R.nodes.guarda_chuva.visible = false; await prepare([R.group, me.root, ...people.map(p => p.actor.root)]);
     if (W.room) W.room.group.visible = false; for (const p of W.people) p.actor.root.visible = false; W.room = R; W.loaded[name] = R; R.group.visible = true; R.yard?.set(W.lush ?? 1); W.people = people; W.player = me; W.path = []; doorArmed = false; if (R.nodes.joia) R.nodes.joia.visible = !!done.vaso;
     for (const id of Object.keys(PARTS)) if (done[id]) W.act(id, true); for (const q of [me, ...people.map(p => p.actor)]) q.fig.floor = R.ground;
     for (const p of people) { p.actor.gone = undefined; p.actor.setPose(p.pose); p.actor.place(p.at[0], 0, p.at[2], p.yaw * D2R); p.actor.speed = 0; p.actor.root.visible = true; p.actor.light(R.META.lights, 0); p.actor.mo.express(p.expr || (p.pose === 'sleep' ? 'sleep' : 'neutral')); }
@@ -110,7 +113,7 @@ export function createWorld(canvas, calm) {
     { const b = shared.brush.value, k = 1 - Math.exp(-dt * 7); b.x += (p.x - b.x) * k; b.y += (p.z - b.y) * k; b.w += (1 - b.w) * k; const L = nav.leafy(p.x, p.z); if (L && a.speed > .5 && (rustle -= dt * a.speed) < 0) { rustle = .55; W.onRustle?.(); } else if (!L) rustle = Math.min(rustle, .1); }
     const ph = Math.floor(a.mo.state.phase * 2); if (ph !== stepPhase && a.speed > .4) W.onStep?.(); stepPhase = ph;
     // camera drifts behind the player when nobody is steering it
-    if (top && !W.dragging && Date.now() - (W.dragAt || 0) > 900) cam.s.yaw += wrap(a.heading + Math.PI - cam.s.yaw) * (1 - Math.exp(-dt * (W.path.length ? 1.5 : .7))) * (Math.abs(wrap(a.heading + Math.PI - cam.s.yaw)) > 2.4 ? .15 : 1);
+    if (top && !W.mouse && !W.dragging && Date.now() - (W.dragAt || 0) > 900) cam.s.yaw += wrap(a.heading + Math.PI - cam.s.yaw) * (1 - Math.exp(-dt * (W.path.length ? 1.5 : .7))) * (Math.abs(wrap(a.heading + Math.PI - cam.s.yaw)) > 2.4 ? .15 : 1);
     if (W.mode === 'walk') { let near = null; for (const D of W.room.META.doors) { const y = D.yaw * D2R, q = Math.hypot(p.x - D.at[0] + Math.sin(y) * .30, p.z - D.at[2] + Math.cos(y) * .30); if (q < .50) near = D; } if (!near) doorArmed = true; else if (doorArmed && a.speed > .2 && !W.path.length) { doorArmed = false; W.onDoor?.(near.to); } }
   }
 
@@ -152,5 +155,5 @@ export function createWorld(canvas, calm) {
     const F = W.mode === 'talk' && W.partner ? W.partner : a; sun.target.position.set(F.root.position.x, .8, F.root.position.z); if (pair) sun.target.position.lerp(tmp.set(a.root.position.x, .8, a.root.position.z), .5); sun.position.copy(sun.target.position).addScaledVector(F.fig.own.keyDir.value, 5);
     if (W.mode === 'walk' && inside) { const p = a.root.position; camD.set(p.x, .95, p.z); const depth = -tmp.copy(camD).applyMatrix4(camera.matrixWorldInverse).z; const s = W.project([p.x, .95, p.z]); shared.cut.value.set(s.x / vw * iw, (1 - s.y / vh) * ih, ih * .62 / Math.max(.6, depth) / Math.tan(camera.fov * D2R / 2) / 2 * 1.15, depth); } else shared.cut.value.set(0, 0, 0, W.mode === 'walk' ? -1.2 : 0); // out of doors, whatever brushes the lens is simply not drawn
   };
-  W.size = () => [vw, vh]; W.studio = createStudio(W); W.table = false; W.render = () => { if (W.table) return W.studio.render(); shared.dot.value = Math.tan(camera.fov * D2R / 2) / ih; if (W.reflect.render(iw, ih)) renderer.shadowMap.autoUpdate = false; ink.render(scene, camera); renderer.shadowMap.autoUpdate = true; }; return W;
+  W.size = () => [vw, vh]; W.studio = createStudio(W); W.table = false; let drawn = -1; W.render = () => { if (W.table) return W.studio.render(); shared.dot.value = Math.tan(camera.fov * D2R / 2) / ih; const shade = !(++drawn % rung.every); if (W.reflect.render(iw, ih, shade) || !shade) renderer.shadowMap.autoUpdate = false; ink.render(scene, camera); renderer.shadowMap.autoUpdate = true; }; return W;
 }
