@@ -1,6 +1,6 @@
 // Capítulo 3: o andar de carne. Salas de cirurgia que a casa foi engolindo.
 import {addMap,wardrobe,curtain,shelf,filecab,desk,chair,papers,rubble,bed,arca,roupa,candle,iv,fire,pipes,ROOMS} from './world.js';import {rnd,pick,THREE,ps1} from './gfx.js';
-import * as O from './props.js';const {P}=O,PI=Math.PI,Q=PI/2;
+import * as O0 from './props.js';import {encostados} from './encosta.js';const O={...O0,...encostados(O0)},{P}=O,PI=Math.PI,Q=PI/2;
 const TB='tile_bw',BL='tile_blue',CA='carne',C2='conc2',WD='woodd',ME='metalp';
 const ROOMS3={
  lav:{n:'Lavatório',r:[0,0,8,6],h:3.4,f:TB,d:BL,w:C2,c:CA,ct:'#b4bdb4'},vest:{n:'Vestiário dos cirurgiões',r:[8,0,14,6],h:3.2,f:TB,d:BL,w:C2,ct:'#aab4aa'},anf:{n:'Anfiteatro anatômico',r:[14,0,24,9],h:6,f:TB,d:WD,w:'plaster',c:CA,ct:'#b8a898'},fri:{n:'Câmara fria',r:[24,0,30,9],h:3.2,f:C2,d:BL,w:C2,ct:'#a3b8c0'},

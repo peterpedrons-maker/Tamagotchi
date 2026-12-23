@@ -1,8 +1,12 @@
 // O que falta fazer agora, com pistas em três graus. Só vale o que a jogadora já poderia saber.
 const p=(ok,t,...d)=>({ok,t,d});const h=(G,k)=>(G.inv[k]||0)>0||!!(G.F.usada||{})[k],ab=(G,id)=>!G.W.over[id]?.locked;
+/* onde fica cada objetivo; [id] = lugar secreto, só aparece no mapa depois de todas as pistas */
+const ALVO={1:['planta','registro','doses','armario_rem','alavanca','caldeira','banheira','carta','orgao','altar',['cama13'],'quadro_mc','cabine'],2:['diario','relogio2','bonecas','velas','tumba','sino','elev'],3:['bomba','balanca','molde','chapa3','gaveta_f','veias','cofre3','porta_cor','arteria','saida3']};
 export const METAS={
 1:G=>{const F=G.F;return[
- p(F.registro||F.leitos||F.doses||h(G,'chave_cir'),'Olhar a recepção e descobrir quem é o Leito 13.','O livro de registro fica no balcão da entrada.','Pegue também a planta na parede: ela vira o seu mapa.'),
+ p(h(G,'mapa')||F.registro||F.doses||F.rem,'Pegar a planta da ala, na parede da recepção.','A planta vira o seu mapa. Nele, o círculo vermelho mostra aonde ir.'),
+ p(F.registro||F.leitos||F.doses||F.rem,'Ler o livro de registro, no balcão.','Se eu nasci aqui, meu nome está nesse livro.'),
+ p(F.doses||F.rem||h(G,'chave_cir'),'Descobrir na enfermaria quem cuidava do Leito 13.','Leia os papéis na mesa da enfermeira.','A partir daí você não estará mais sozinha. Repare onde dá para se esconder.'),
  p(F.rem,'Abrir o armário de remédios da enfermaria.','São quatro números. O bilhete preso com alfinete diz de quem.','Placas dos falecidos: quem morreu e quando. Papel dobrado: em que leito cada um dormia. Doses da noite: quantas gotas por leito.','Ponha os quatro mortos em ordem de data. Para cada um, ache o leito e depois as gotas daquele leito. As gotas, nessa ordem, são o segredo.'),
  p(F.alav,'Entrar na Cirurgia com a chave nova.','A porta da Cirurgia tem uma cruz gravada.','Procure entre os instrumentos, perto do corpo na mesa.'),
  p(F.ralo,'Esvaziar as banheiras da hidroterapia.','A caldeira controla o ralo. Ela precisa da alavanca.',`O tanque A tem de ficar com exatamente ${G.S.T?.[3]} litros.`,'Encha o menor com o do meio, devolva ao A e repita: a sobra que fica nos tanques é o que muda a conta.'),
@@ -32,4 +36,4 @@ export const METAS={
  p(F.porta3,'Levar as três partes à porta viva, na garganta.','O coração, a mão e o olho.'),
  p(F.morto,F.livre?'Cortar as três artérias do coração.':'Cortar as três artérias do coração. Ou antes ver o que há na gaveta do quarto.','Cada corte cobre você de sangue. A pia da garganta fica logo na saída.',F.livre?'Corte, saia, lave-se, volte.':'O bilhete perto da fornalha explica o que falta para isso acabar de verdade.'),
  p(0,'Sair pelo escoadouro.','Porta à direita do coração, no fundo. Não pare.')]}};
-export const meta=G=>{const L=METAS[G.cap](G);const i=L.findIndex(q=>!q.ok);return{i,...L[i<0?L.length-1:i],n:L.length}};
+export const meta=G=>{const L=METAS[G.cap](G);const i=L.findIndex(q=>!q.ok);const j=i<0?L.length-1:i,a=ALVO[G.cap][j];return{i,...L[j],n:L.length,a:Array.isArray(a)?a[0]:a,seg:Array.isArray(a)}};

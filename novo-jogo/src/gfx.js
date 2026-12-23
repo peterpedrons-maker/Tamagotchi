@@ -72,7 +72,7 @@ export class Screen{
     col+=(bayer(px)-.5)/34.;col=floor(col*39.+.5)/39.;col+=flash;col*=1.-fade;gl_FragColor=vec4(col,1.);}`});
   this.ps=new THREE.Scene();const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.pm);q.frustumCulled=false;this.ps.add(q);this.pc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.h=320;this.size()}
  size(){const W=innerWidth,H=innerHeight,h=Math.min(this.h,H),w=Math.round(h*W/H);this.w=w;this.hh=h;this.r.setSize(W,H,false);this.rt.setSize(w,h);this.u.res.value.set(w,h);U.snap.value.set(w/2.3,h/2.3);this.aspect=W/H}
- render(scene,cam){cam.aspect=this.aspect;cam.updateProjectionMatrix();this.r.setRenderTarget(this.rt);this.r.render(scene,cam);this.r.setRenderTarget(null);this.r.render(this.ps,this.pc)}}
+ render(scene,cam,over){cam.aspect=this.aspect;cam.updateProjectionMatrix();this.r.setRenderTarget(this.rt);this.r.render(scene,cam);if(over?.on){const r=this.r;r.autoClear=false;r.clearDepth();r.render(over.scene,over.cam);r.autoClear=true}this.r.setRenderTarget(null);this.r.render(this.ps,this.pc)}}
 
 /* ---------- sangue: um atlas 4x4 com respingos, poças, arrastos, mãos e escorridos ---------- */
 const BL=(a=1)=>`rgba(${70+rnd(45)|0},${rnd(7)|0},${4+rnd(8)|0},${a})`;

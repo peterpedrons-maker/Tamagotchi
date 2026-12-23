@@ -34,3 +34,5 @@ Todas de Kevin MacLeod (https://incompetech.com), licença Creative Commons Atri
   "SCP-x1x"                   Barão por perto (em laço)
   "SCP-x2x", "Shadowlands 4 - Breath"      exploração do capítulo 3
   "Symmetry"                  abertura do capítulo 3
+
+Animações da Helena e dos perseguidores: Universal Animation Library, de Quaternius (quaternius.com), CC0.

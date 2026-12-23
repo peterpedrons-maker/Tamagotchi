@@ -21,6 +21,9 @@ class Audio{
  ring(o){for(let k=0;k<2;k++)for(let j=0;j<13;j++)this.tone(j%2?1180:940,.05,{...o,delay:k*.75+j*.045,a:.003,v:(o.v||1)*1.1,parts:[[1,1,'triangle'],[2.7,.4,'sine']]})}
  tick(dt,o){if(!this.c)return;
   /* coração */const p=o.perigo||0;this.ht=Math.min(this.ht||0,1.3-p*.9)-dt;if(p>.1&&this.ht<=0){this.ht=1.3-p*.9;this.play('heart',{v:.2+p*.95,rate:.95+p*.4,dry:1,flat:1,dur:.55})}}
+ /* um instante de silêncio antes do susto; grave: pancada que se sente no peito */
+ cala(d){const C=this.c;if(!C||!this.out)return;const g=this.out.gain,t=C.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(this.vol*.04,t);g.setValueAtTime(this.vol*.04,t+d*.8);g.linearRampToValueAtTime(this.vol,t+d)}
+ grave(){const C=this.c;if(!C)return;const t=C.currentTime,s=C.createOscillator(),g=C.createGain();s.frequency.setValueAtTime(95,t);s.frequency.exponentialRampToValueAtTime(28,t+.7);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.9);s.connect(g).connect(this.out);s.start(t);s.stop(t+1)}
  /* pano pesado ou ferro arrastando no chão */
  arrasto(d,o={}){const C=this.c;if(!C)return;const p=this.spat(o);if(p.g<.004)return;if(!this.nz){const b=this.nz=C.createBuffer(1,C.sampleRate*2,C.sampleRate),q=b.getChannelData(0);let y=0;for(let i=0;i<q.length;i++){y=y*.6+(Math.random()*2-1)*.4;q[i]=y*(.6+.4*Math.sin(i*.0021)*Math.sin(i*.00083))}}const t=C.currentTime+(o.delay||0),s=C.createBufferSource(),f=C.createBiquadFilter(),g=C.createGain(),n=C.createStereoPanner();s.buffer=this.nz;s.loop=true;f.type='bandpass';f.Q.value=o.q||.8;f.frequency.setValueAtTime(Math.min(p.lp,o.f||900),t);f.frequency.linearRampToValueAtTime(Math.min(p.lp,(o.f||900)*.7),t+d);n.pan.value=p.pan;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(p.g,t+d*.35);g.gain.linearRampToValueAtTime(0,t+d);s.connect(f).connect(g).connect(n);n.connect(this.out);n.connect(this.rv);s.start(t,rnd(0,1.5));s.stop(t+d+.05)}
  /* respiração ofegante contínua: k 0..1 */
