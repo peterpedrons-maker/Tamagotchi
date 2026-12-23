@@ -30,7 +30,7 @@ export function createClock(X) {
     /** what one can do on a bed right now: [label, minute to wake up at] */
     options() { const m = clock.now, d = Math.floor(m / 1440) * 1440, h = (m - d) / 60, L = []; if (clock.part() === 'noite') L.push(['Dormir até de manhã', d + (h < 5.5 ? 0 : 1440) + 7 * 60, 'moon']); else L.push(['Descansar até a noite', d + 19 * 60, 'moon']); L.push(['Cochilar uma hora', m + 60, 'clock']); return L; },
     async rest(to, room, at) {
-      const a = clock.now; await X.cut('watch', async () => { X.W.player.root.visible = false; await stage(true); B.hidden = false; B.classList.add('still'); label(a); }); S.fx('pano', { v: .6 });
+      const a = clock.now; await X.cut('watch', async () => { X.W.player.root.visible = false; B.hidden = false; B.classList.add('still'); label(a); await stage(true); }); S.fx('pano', { v: .6 });
       if (!X.still && !X.quietly) await new Promise(done => { spin = { a, b: to, t: 0, d: 2.9, done, tick: 0 }; }); spin = null; clock.now = to; shown = to; label(to); X.W.studio.hands(to); await new Promise(r => setTimeout(r, X.still ? 0 : 650));
       await X.cut('walk', async () => { unstage(); B.classList.remove('still'); X.G.part = clock.part(); await X.home(room, at); clock.light(room); S.room(room); X.save(); }); X.banner(`${clock.date()}, ${clock.time()}`);
     },
@@ -43,7 +43,7 @@ export function createClock(X) {
   };
   const near = on => { const s = X.W.studio.s; s.tz = on ? 1.02 : 1.25; s.tpan.set(on ? .30 : -.04, 0, 0); };
   const label = m => { T.replaceChildren(el('strong', 'hh', clock.time(m)), el('p', 'dd', clock.date(m))); };
-  function layout() { if (!open) return; const w = innerWidth, h = innerHeight, wide = w > h * 1.15, r = T.parentElement.getBoundingClientRect(); X.W.studio.s.rect = B.classList.contains('still') ? [w * .15, h * .05, w * .7, h * .66] : wide ? [w * .02, h * .06, r.left - w * .03, h * .88] : [w * .04, h * .1, w * .92, r.top - h * .13]; }
+  function layout() { if (!open) return; const w = innerWidth, h = innerHeight, r = T.parentElement.getBoundingClientRect(), wide = r.left > w * .4; X.W.studio.s.rect = B.classList.contains('still') ? [w * .15, h * .04, w * .7, h * .62] : wide ? [w * .02, h * .06, r.left - w * .03, h * .88] : [w * .04, h * .09, w * .92, r.top - h * .11]; }
   async function stage(on) { const st = X.W.studio; await st.show({ model: 'relogio_bolso', view: [.10, .10], open: on }); shown = clock.now; st.hands(shown); X.W.table = true; open = true; near(on); layout(); }
   function unstage() { open = false; X.W.table = false; B.hidden = true; }
   /** takes the watch out; back = the coat it came from */

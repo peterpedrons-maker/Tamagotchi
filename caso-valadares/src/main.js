@@ -105,7 +105,7 @@ let tipT; function tip(t) { $('tip').textContent = t; $('tip').hidden = false; c
 function look(id) { $('notice').hidden = true;
   const s = W.room.META.spots[id], c = C.clues[id], l = C.looks[id]; state = 'look'; HUD(false); W.mode = 'close'; W.player.root.visible = false; hands.start(id, s); if (outside()) { umbrella = false; brolly?.show(false); }
   if (office.secrets[id]) { const s = office.secrets[id]; S.grab(id); panel(s.title, '', s.text, [btn('Guardar no bolso', () => { office.keep(id); pending = id; leave(); }, 'go', 'bag'), btn('Deixar aí', leave, 'half')]); }
-  else if (!c) { if (!G.looked.includes(id)) { G.looked.push(id); clock.spend(COST.look); save(); } S.tap(); const bed = clock.bed(id); panel(l[0], '', id === 'chave' ? G.dark === 1 ? l[3] : l[1] : G.done[id] && l[2] || l[1], [...(bed ? clock.options().map(([t, to, ic], i) => btn(t, () => clock.rest(to, bed, C.clock.wake), i ? '' : 'go', ic)) : []), btn('Voltar', leave, 'half')]); }
+  else if (!c) { if (!G.looked.includes(id)) { G.looked.push(id); clock.spend(COST.look); save(); } S.tap(); const bed = clock.bed(id); panel(l[0], '', id === 'chave' ? G.dark === 1 ? l[3] : l[1] : G.done[id] && l[2] || l[1], [...(bed ? clock.options().map(([t, to, ic], i) => btn(t, () => clock.rest(to, bed, C.clock.wake), i ? 'half' : 'go', ic)) : []), btn('Voltar', leave, 'half')]); }
   else { const fresh = !G.clues.includes(id); if (gain('clues', id, true)) { S.found(true); clock.spend(COST.clue); } else S.grab(id); cluePanel(id, fresh); }
   if (!G.tip && !still) { G.tip = 1; save(); tip(W.coarse ? 'Use os dedos: arraste para espiar de lado, e mexa no que parecer solto.' : 'Use o mouse: arraste para espiar de lado, e mexa no que parecer solto.'); }
   aim(id, s, [0, 0]);

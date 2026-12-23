@@ -22,7 +22,7 @@ export const CASE = {
   },
   when: {
     noite: { leta: null, tonico: null, jussara: null, vidal: null, anacleto: null, barros: null, fausto: ['praca', -1.9, 2.6, 60, 'stand'] },
-    dia: { leta: null, tonico: ['praca', 1.9, 1.2, -30, 'stand'], jussara: ['recepcao', 1.2, 1.3, 200, 'stand'], vidal: ['praca', -2.6, 3.4, 110, 'stand'], anacleto: null, barros: ['recepcao', -2.4, 1.0, 120, 'stand'], fausto: [] },
+    dia: { leta: null, tonico: ['praca', 1.0, -2.2, 25, 'stand'], jussara: ['recepcao', 1.2, 1.3, 200, 'stand'], vidal: ['praca', -2.6, 3.4, 110, 'stand'], anacleto: null, barros: ['recepcao', -2.4, 1.0, 120, 'stand'], fausto: [] },
   },
   at: { leta: 'recepcao', tonico: 'recepcao', jussara: 'velorio', vidal: 'velorio', anacleto: 'velorio', barros: 'velorio', fausto: 'praca' },
   hours: { // o que Íris pensa quando olha a hora
