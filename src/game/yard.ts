@@ -14,7 +14,7 @@ const RAIL = 8.45;
 const SHED_IN = [DEPOT_LAT - 6.2, DEPOT_LAT + 2.9];
 const YARD_R = DEPOT_LAT + 6;
 /** How exactly the truck must stand in the bay to finish the delivery. */
-export const BAY = { along: 6.5, across: 3.2 };
+export const BAY = { along: 6.5, across: 5 };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
 

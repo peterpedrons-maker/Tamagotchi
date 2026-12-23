@@ -52,7 +52,7 @@ que busca sempre a versão nova e guarda uma cópia para jogar sem internet). No
 use o botão "INSTALAR O JOGO" da tela de título; no iPhone, Compartilhar → Adicionar à
 Tela de Início.
 
-A direção é livre: volante e pedais na tela (ou setas/WASD, espaço para frear), câmbio
+A direção é livre: botões de virar (ou um volante, nas opções) e pedais na tela, ou setas/WASD e espaço para frear, câmbio
 automático de 7 marchas e ré segurando o freio parado. O caminhão tem peso: demora a
 embalar, sofre na subida, inclina e abre a curva se entrar rápido demais. O jogador sai
 do galpão, pega a rodovia e estaciona no galpão de destino. Ultrapassar rende um extra,
@@ -61,7 +61,8 @@ os caminhões e os enfeites da oficina.
 
 - Física de caminhão (`src/game/physics.ts`): modelo de bicicleta dinâmico com pneus que
   saturam, elipse de aderência, torque de diesel, arrasto, rampa, freio-motor, suspensão
-  (rolagem e arfagem) e semirreboque articulado; pátios e limites da pista em `src/game/yard.ts`
+  (rolagem e arfagem) e semirreboque articulado; com os botões, uma ajuda segura
+  parte da curva e endireita ao soltar (desligável); pátios e limites da pista em `src/game/yard.ts`
 - Three.js com materiais físicos (PBR), luz HDR, céu fotográfico, neblina, bloom e tom
   de cinema (`src/game/post.ts`); quatro níveis de gráficos nas opções e resolução automática
 - Texturas de chão, paredes e telhados feitas de fotos CC0 do [ambientCG](https://ambientcg.com)

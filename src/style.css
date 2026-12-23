@@ -238,6 +238,50 @@ body {
   display: none;
 }
 
+/* two arrow plates, lit when pressed; the wheel takes their place if chosen in the options */
+.arrows {
+  order: -1;
+  pointer-events: auto;
+  touch-action: none;
+  display: flex;
+  gap: 10px;
+  margin: -14px;
+  padding: 14px;
+  cursor: pointer;
+}
+
+.arrow {
+  width: 72px;
+  height: 100px;
+  display: grid;
+  place-items: center;
+  border: 3px solid #15161a;
+  border-radius: 18px;
+  background: linear-gradient(165deg, #3a3640, #1b1920 60%, #0f0e13);
+  box-shadow: 0 0 0 2px #d9dee5, 0 0 0 4px #15161a, 0 8px 0 3px rgba(0, 0, 0, 0.35);
+  transition: transform 0.07s, box-shadow 0.07s, background 0.07s;
+}
+
+.arrow svg {
+  width: 48px;
+  height: 48px;
+}
+
+.arrow.r svg {
+  transform: scaleX(-1);
+}
+
+.arrow.on {
+  transform: translateY(4px) scale(0.97);
+  background: radial-gradient(circle at 50% 45%, #ff5a48, #c8202a 60%, #7d0f16);
+  box-shadow: 0 0 0 2px #ffd23f, 0 0 0 4px #15161a, 0 2px 0 3px rgba(0, 0, 0, 0.35);
+}
+
+.hud.steer-wheel .arrows,
+.hud:not(.steer-wheel) .wheel-pad {
+  display: none;
+}
+
 .wheel-pad {
   pointer-events: auto;
   touch-action: none;
@@ -522,7 +566,7 @@ body {
 @media (orientation: landscape) {
   .hud:not(.keys) .hud-bottom {
     bottom: max(12px, env(safe-area-inset-bottom));
-    left: calc(max(10px, env(safe-area-inset-left)) + 164px);
+    left: calc(max(10px, env(safe-area-inset-left)) + 170px);
     right: calc(max(10px, env(safe-area-inset-right)) + 164px);
   }
 }
@@ -3273,4 +3317,31 @@ body {
   font-size: 10.5px;
   line-height: 1.5;
   color: #9aa3ad;
+}
+
+/* pause on a phone lying down: options side by side so everything fits */
+@media (orientation: landscape) and (max-height: 480px) {
+  .panel.pause-panel {
+    width: min(680px, 92vw);
+    max-width: none;
+    margin-inline: calc((100% - min(680px, 92vw)) / 2);
+  }
+
+  .pause-panel .sign-picto {
+    display: none;
+  }
+
+  .pause-opts {
+    display: flex;
+    gap: 8px;
+  }
+
+  .pause-opts .opt-row {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .pause-opts .or-ico {
+    display: none;
+  }
 }

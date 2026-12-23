@@ -20,6 +20,8 @@ export interface Controls {
   brake: number;
   /** -1 (left) .. 1 (right) */
   steer: number;
+  /** steered with buttons or keys: all or nothing, so the wheel is fed in progressively */
+  digital?: boolean;
 }
 
 export interface Road {
@@ -41,6 +43,11 @@ const SUB = 1 / 240;
 const CF = 5.6;
 const CR = 8;
 const MU = 0.64;
+/** understeer: extra steering angle per m/s² of cornering */
+const UNDER = (1 / CF - 1 / CR) / 9.81;
+/** steering help: how briskly it straightens up (1/s), and the share of a bend it holds with buttons */
+const STRAIGHTEN = 1.9;
+const BEND_HELP = 0.8;
 /** engines are a little livelier than in the brochure: nobody wants 40 s to 80 km/h */
 const BOOST = 1.45;
 
@@ -91,7 +98,7 @@ export class TruckPhysics {
   hit = 0;
   /** rubbing along a barrier */
   scraping = false;
-  /** straightens the truck gently when nobody holds the wheel */
+  /** straightens the truck when nobody steers, and with buttons leans part of the way into the bends */
   assist = true;
 
   // geometry (forward coordinates: metres ahead of the model's origin)
@@ -148,8 +155,7 @@ export class TruckPhysics {
   /** Largest angle of the front wheels at speed `v`: the lock when crawling, a gentle arc at speed. */
   private maxAngle(v: number): number {
     const lock = (this.spec.lock * Math.PI) / 180;
-    const under = (1 / CF - 1 / CR) / G;
-    return Math.min(lock, (this.base / Math.max(1, v * v) + under) * this.spec.grip);
+    return Math.min(lock, (this.base / Math.max(1, v * v) + UNDER) * this.spec.grip);
   }
 
   /** Lateral position of the middle of the body `x` metres ahead of the origin (behind it if negative). */
@@ -190,9 +196,11 @@ export class TruckPhysics {
     const go = (from: number, to: number, up: number, down: number) => (to > from ? Math.min(to, from + up * dt) : Math.max(to, from - down * dt));
     this.gas = go(this.gas, gas, 2.6, 6);
     this.brake = go(this.brake, brake, 3.4, 7);
-    const back = Math.sign(c.steer) !== Math.sign(this.wheel) || Math.abs(c.steer) < Math.abs(this.wheel);
-    const rate = this.spec.quick * (back ? 1.45 : 1) * dt;
-    this.wheel += clamp(c.steer - this.wheel, -rate, rate);
+    // a button is a whole turn of the wheel: at speed the driver does not use all of it
+    const steer = c.digital ? c.steer * (1 - 0.14 * smooth((Math.abs(this.v) - 6) / 12)) : c.steer;
+    const back = Math.sign(steer) !== Math.sign(this.wheel) || Math.abs(steer) < Math.abs(this.wheel);
+    const rate = this.spec.quick * (c.digital ? (back ? 2.2 : 0.75) : back ? 1.45 : 1) * dt;
+    this.wheel += clamp(steer - this.wheel, -rate, rate);
   }
 
   private engine(h: number): number {
@@ -257,8 +265,29 @@ export class TruckPhysics {
 
     // --- steering ---
     const w = this.wheel;
-    let angle = (0.5 * w + 0.5 * w * w * w) * this.maxAngle(speed);
-    if (this.assist && speed > 7 && Math.abs(c.steer) < 0.04) angle += clamp((-this.psi * 0.42 * this.base) / speed, -0.02, 0.02) * (1 - Math.min(1, Math.abs(w) * 4));
+    let most = this.maxAngle(speed);
+    // buttons in the yard: turn at a pace a thumb can follow
+    if (c.digital) most = Math.min(most, Math.atan((0.36 * this.base) / Math.max(0.5, speed)));
+    let turn = 0.5 * w + 0.5 * w * w * w;
+    if (this.assist && c.digital && this.v > 2.5) {
+      // holding a button settles into a steady diagonal, flatter the faster it goes and nil at the rail
+      const room = turn > 0 ? road.right(this.s, this.lat) - this.lat - this.half : this.lat - this.half - road.left(this.s, this.lat);
+      const slant = (3.3 / Math.max(6, speed)) * clamp(room / 1.4, 0.05, 1);
+      const k = smooth((this.v - 2.5) / 3);
+      turn *= 1 - k * smooth(((Math.sign(turn) * this.psi) / slant - 0.35) / 0.65);
+    }
+    let angle = turn * most;
+    if (this.assist && speed > 2.5 && this.v > 0) {
+      const on = smooth((speed - 2.5) / 5);
+      // close to a guard rail "straight" is a touch away from it
+      const edge = Math.max(0, this.lat + this.half - road.right(this.s, this.lat) + 1.1) - Math.max(0, road.left(this.s, this.lat) + 1.1 - this.lat + this.half);
+      const off = this.psi + clamp(edge * 0.06, -0.06, 0.06);
+      if (Math.abs(c.steer) < 0.04) angle += clamp((-off * STRAIGHTEN * this.base) / speed, -0.055, 0.055) * on * (1 - Math.min(1, Math.abs(w) * 3));
+      // buttons are for moving across the road: most of the bend itself is held for the player,
+      // never more than the tyres can do
+      if (c.digital) angle += kappa * (this.base + UNDER * speed * speed) * BEND_HELP * on * Math.max(0, Math.cos(this.psi * 2));
+      angle = clamp(angle, -most, most);
+    }
     // a folded semi-trailer holds the tractor back from folding any further
     if (this.pin !== null && this.v >= 0 && angle * this.hitch < 0) angle *= 1 - smooth((Math.abs(this.hitch) - 0.55) / 0.4);
     this.steerAngle = angle;

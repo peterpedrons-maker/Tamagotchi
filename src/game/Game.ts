@@ -44,7 +44,7 @@ import {
  */
 
 /** Shown on the title screen so a stale cached page is easy to spot. */
-const VERSION = "1.2 · volante";
+const VERSION = "1.3 · botões";
 
 /** Stations along the route ribbon: position, kanji, name. */
 
@@ -118,6 +118,8 @@ const WHEEL_SVG = (() => {
     <text x="60" y="66" text-anchor="middle" font-size="16" class="jp" fill="#7a0d12">道</text>
   </svg>`;
 })();
+
+const ARROW_SVG = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M31 6 11 24l20 18V31h7V17h-7z" fill="#ffd23f" stroke="#15161a" stroke-width="3" stroke-linejoin="round"/></svg>`;
 
 const BEND_SVG = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="11" y="11" width="42" height="42" rx="5" transform="rotate(45 32 32)" fill="#ffd21f" stroke="#15161a" stroke-width="2.6"/><rect x="14.5" y="14.5" width="35" height="35" rx="3" transform="rotate(45 32 32)" fill="none" stroke="#15161a" stroke-width="1.6"/><path class="arrow" d="M27 49V35c0-7 4-10 9-10h1v-6l11 9.5L37 38v-6c-3 0-4 1-4 4v13z" fill="#15161a"/></svg><span><b>80</b><small>km/h</small></span>`;
 
@@ -280,6 +282,10 @@ export class Game {
   /** touch controls: steering wheel -1..1 (null when let go) and the pedals */
   private hand: { id: number; a: number; at: number } | null = null;
   private handSteer = 0;
+  /** what the left thumb holds: arrow buttons (the usual way) or a wheel to turn */
+  private steering: "buttons" | "wheel" = "buttons";
+  /** arrow button held down */
+  private turn = 0;
   private feet = { gas: false, brake: false };
   /** furthest point reached: what the freight is paid for */
   private far = 0;
@@ -367,6 +373,7 @@ export class Game {
 
     try {
       this.phys.assist = localStorage.getItem("dekotora-assist") !== "0";
+      if (localStorage.getItem("dekotora-steering") === "wheel") this.setSteering("wheel");
       this.stageIdx = Math.min(this.unlocked - 1, Math.max(0, Number(localStorage.getItem(STAGE_KEY)) || 0));
     } catch {
       this.stageIdx = 0;
@@ -481,9 +488,7 @@ export class Game {
     this.camPsi = this.camPull = 0;
     this.phase = "depart";
     this.missed = false;
-    this.hand = null;
-    this.feet.gas = this.feet.brake = false;
-    this.keys.clear();
+    this.letGo();
   }
 
   private skyToken = 0;
@@ -626,6 +631,7 @@ export class Game {
     const brake = el("button", "pedal brake", pedals, `<i></i><span>FREIO</span>`);
     const gas = el("button", "pedal gas", pedals, `<i></i><span>ACELERA</span>`);
     this.bindWheel(pad, wheel);
+    this.bindArrows(el("div", "arrows", ctrl, `<div class="arrow l">${ARROW_SVG}</div><div class="arrow r">${ARROW_SVG}</div>`));
     for (const [b, k] of [
       [gas, "gas"],
       [brake, "brake"],
@@ -692,6 +698,57 @@ export class Game {
     for (const t of ["pointerup", "pointercancel", "lostpointercapture"] as const) pad.addEventListener(t, drop);
   }
 
+  /** The two arrow buttons are one pad, so the thumb can slide from one to the other. */
+  private bindArrows(pad: HTMLElement): void {
+    let id = -1;
+    const set = (dir: number) => {
+      if (dir && dir !== this.turn) navigator.vibrate?.(8);
+      this.turn = dir;
+      pad.children[0].classList.toggle("on", dir < 0);
+      pad.children[1].classList.toggle("on", dir > 0);
+    };
+    const aim = (e: PointerEvent) => {
+      const r = pad.getBoundingClientRect();
+      set(e.clientX < r.left + r.width / 2 ? -1 : 1);
+    };
+    pad.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      // the newest finger wins
+      id = e.pointerId;
+      pad.setPointerCapture(id);
+      aim(e);
+    });
+    pad.addEventListener("pointermove", (e) => {
+      if (e.pointerId === id) aim(e);
+    });
+    for (const t of ["pointerup", "pointercancel", "lostpointercapture"] as const)
+      pad.addEventListener(t, (e) => {
+        if (e.pointerId !== id) return;
+        id = -1;
+        set(0);
+      });
+    this.letGo = () => {
+      id = -1;
+      set(0);
+      this.hand = null;
+      this.feet.gas = this.feet.brake = false;
+      this.keys.clear();
+    };
+  }
+
+  /** Takes hands and feet off everything (pause, new trip, arrival). */
+  private letGo = () => {};
+
+  private setSteering(how: "buttons" | "wheel"): void {
+    this.steering = how;
+    this.hudEl.classList.toggle("steer-wheel", how === "wheel");
+    try {
+      localStorage.setItem("dekotora-steering", how);
+    } catch {
+      /* storage unavailable */
+    }
+  }
+
   /** What the driver is doing right now, from the touch controls and the keyboard. */
   private controls(): Controls {
     const k = this.keys;
@@ -699,7 +756,8 @@ export class Game {
     return {
       gas: this.feet.gas || on("arrowup", "w") ? 1 : 0,
       brake: this.feet.brake || on("arrowdown", "s", " ") ? 1 : 0,
-      steer: this.hand ? this.handSteer : (on("arrowright", "d") ? 1 : 0) - (on("arrowleft", "a") ? 1 : 0),
+      steer: this.hand ? this.handSteer : Math.max(-1, Math.min(1, this.turn + (on("arrowright", "d") ? 1 : 0) - (on("arrowleft", "a") ? 1 : 0))),
+      digital: !this.hand && (this.steering === "buttons" || this.hudEl.classList.contains("keys")),
     };
   }
 
@@ -1332,6 +1390,10 @@ export class Game {
     this.showMain();
   }
 
+  private steerRow(): string {
+    return `<button class="opt-row cyc" data-a="steer"><span class="or-ico">${ICON.wheel}</span><span class="or-label">Virar com</span><b><i>${ICON.chevL}</i> ${this.steering === "wheel" ? "VOLANTE" : "BOTÕES"} <i>${ICON.chevR}</i></b></button>`;
+  }
+
   private showOptions(animate = true): void {
     this.screen(
       "options",
@@ -1341,7 +1403,8 @@ export class Game {
         <button class="opt-row" data-a="sound"><span class="or-ico">${this.sfx.muted ? ICON.soundOff : ICON.soundOn}</span><span class="or-label">Som e música</span>${sw(!this.sfx.muted)}</button>
         <button class="opt-row" data-a="retro"><span class="or-ico">${ICON.tv}</span><span class="or-label">Filtro PS1 <small>imagem de TV antiga</small></span>${sw(this.retroOn)}</button>
         <button class="opt-row cyc" data-a="gfx"><span class="or-ico">${ICON.star}</span><span class="or-label">Gráficos <small>menos = mais rápido</small></span><b><i>${ICON.chevL}</i> ${GFX_LABEL[this.quality]} <i>${ICON.chevR}</i></b></button>
-        <button class="opt-row" data-a="assist"><span class="or-ico">${ICON.wheel}</span><span class="or-label">Volante firme <small>endireita ao soltar, nas retas</small></span>${sw(this.phys.assist)}</button>
+        ${this.steerRow()}
+        <button class="opt-row" data-a="assist"><span class="or-ico">${ICON.road}</span><span class="or-label">Ajuda na direção <small>endireita ao soltar, ajuda na curva</small></span>${sw(this.phys.assist)}</button>
         <button class="opt-row" data-a="howto"><span class="or-ico">${ICON.help}</span><span class="or-label">Como jogar</span><span class="or-go">${ICON.chevR}</span></button>
         <div class="opt-credits">Músicas: PeriTune (CC BY 4.0) · 音楽：魔王魂<br>Fotos: ambientCG e Poly Haven (CC0)<br>Motorista: Microsoft Rocketbox (MIT)</div>
         <div class="install-slot"></div>
@@ -1359,6 +1422,10 @@ export class Game {
         gfx: () => {
           const all = Object.keys(GFX_LABEL) as Quality[];
           this.setQuality(all[(all.indexOf(this.quality) + 1) % all.length]);
+          this.showOptions(false);
+        },
+        steer: () => {
+          this.setSteering(this.steering === "wheel" ? "buttons" : "wheel");
           this.showOptions(false);
         },
         assist: () => {
@@ -1384,7 +1451,7 @@ export class Game {
       `<div class="panel">
         ${plate("遊び方", "COMO JOGAR")}
         <ul class="howto">
-          <li>${ICON.wheel}<span><b>Volante:</b> segure e gire com o polegar esquerdo; ele volta sozinho quando você solta</span></li>
+          <li>${ICON.wheel}<span><b>Virar:</b> segure ◀ ou ▶. Toque curto ajusta, segurar muda de faixa. Nas opções dá para trocar por um <b>volante</b></span></li>
           <li>${ICON.gears}<span><b>Pedais:</b> segure para acelerar ou frear. Parado, continue no freio para dar <b>ré</b>. O câmbio é automático</span></li>
           <li>${ICON.truck}<span>Caminhão é pesado: freie <b>antes</b> da curva. A placa amarela mostra a velocidade segura</span></li>
           <li>${ICON.parking}<span><b>Chegada:</b> depois do pórtico, siga as setas e pare dentro do galpão, na vaga pintada</span></li>
@@ -1508,7 +1575,7 @@ export class Game {
     const tips = [
       ...(this.hudEl.classList.contains("keys")
         ? [`${ICON.gears} SETAS OU WASD: ACELERAR, FREAR E VIRAR`]
-        : [`${ICON.gears} SEGURE O PEDAL DA DIREITA PARA ACELERAR`, `${ICON.wheel} GIRE O VOLANTE COM O POLEGAR ESQUERDO`]),
+        : [`${ICON.gears} SEGURE O PEDAL DA DIREITA PARA ACELERAR`, this.steering === "wheel" ? `${ICON.wheel} GIRE O VOLANTE COM O POLEGAR ESQUERDO` : `${ICON.wheel} VIRE COM AS SETAS DA ESQUERDA`]),
       `${ICON.road} SIGA AS SETAS DO PÁTIO ATÉ A RODOVIA`,
       `${ICON.truck} FREIE ANTES DAS CURVAS: O CAMINHÃO É PESADO`,
     ];
@@ -1526,9 +1593,7 @@ export class Game {
   private pause(): void {
     if (this.state !== "play" || this.paused) return;
     this.paused = true;
-    this.hand = null;
-    this.feet.gas = this.feet.brake = false;
-    this.keys.clear();
+    this.letGo();
     this.sfx.pause(true);
     this.hudEl.classList.add("paused");
     this.showPause(true);
@@ -1545,8 +1610,9 @@ export class Game {
         <div class="sign-picto">${ICON.cup}${ICON.fuel}${ICON.parking}</div>
         <div class="sign-dest"><span>${this.mode === "career" ? `Etapa ${this.stageIdx + 1} · ` : ""}<span class="jp">${st.to[0]}</span> ${st.to[1]}</span><b>${left.toFixed(1)} km</b></div>
         <button class="menu-btn primary" data-a="resume"><span class="mb-main">${ICON.play} CONTINUAR</span></button>
-        <button class="opt-row" data-a="sound"><span class="or-ico">${this.sfx.muted ? ICON.soundOff : ICON.soundOn}</span><span class="or-label">Som e música</span>${sw(!this.sfx.muted)}</button>
+        <div class="pause-opts"><button class="opt-row" data-a="sound"><span class="or-ico">${this.sfx.muted ? ICON.soundOff : ICON.soundOn}</span><span class="or-label">Som e música</span>${sw(!this.sfx.muted)}</button>
         <button class="opt-row" data-a="retro"><span class="or-ico">${ICON.tv}</span><span class="or-label">Filtro PS1</span>${sw(this.retroOn)}</button>
+        ${this.hudEl.classList.contains("keys") ? "" : this.steerRow()}</div>
         <div class="pause-row">
           <button class="menu-btn" data-a="restart"><span class="mb-main">${ICON.restart} REINICIAR</span></button>
           <button class="menu-btn" data-a="quit"><span class="mb-main">${ICON.torii} MENU</span></button>
@@ -1554,6 +1620,10 @@ export class Game {
       </div>`,
       {
         resume: () => this.resume(),
+        steer: () => {
+          this.setSteering(this.steering === "wheel" ? "buttons" : "wheel");
+          this.showPause(false);
+        },
         sound: () => {
           this.toggleMute();
           this.showPause(false);
@@ -1632,8 +1702,7 @@ export class Game {
 
   private end(): void {
     this.state = "over";
-    this.hand = null;
-    this.feet.gas = this.feet.brake = false;
+    this.letGo();
     this.sfx.stopEngine();
     this.sfx.menuMusic();
     this.hudEl.classList.add("ended");
@@ -1964,7 +2033,11 @@ export class Game {
         this.s = track.arriveS + 7;
         phys.v = Math.min(0, phys.v);
       }
-      if (phys.hit > 0.9) this.bump(null, phys.hit);
+      if (phys.hit > 0.9) {
+        // manoeuvring in the yard is free; so is brushing a rail
+        if (this.phase === "road" && phys.hit > 1.4) this.bump(null, phys.hit);
+        else this.shake = Math.max(this.shake, 0.2);
+      }
       // leaning on the rail is one dent, however long it lasts
       if (phys.scraping) this.bumpWait = Math.max(this.bumpWait, 0.9);
       if (phys.scraping && Math.abs(phys.v) > 3) {
