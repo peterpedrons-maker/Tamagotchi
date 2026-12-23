@@ -119,7 +119,7 @@ export function createStory(X) {
 
   // ---------- one tick of the walk ----------
   function tick(dt) {
-    const g = G(), w = W(); if (X.state !== 'walk' || X.busy || !w.room) return; if (!g.dark && g.clues.length >= DARK_AT && !g.solved && !['fachada', 'adega'].includes(w.room.name)) { if ((storm += dt) > 7) { storm = 0; return out(); } } else storm = 0;
+    const g = G(), w = W(); if (X.state !== 'walk' || X.busy || !w.room) return; if (Object.keys(C.dark).length && !g.dark && g.clues.length >= DARK_AT && !g.solved && !['fachada', 'adega'].includes(w.room.name)) { if ((storm += dt) > 7) { storm = 0; return out(); } } else storm = 0;
     if (w.room.name !== 'fachada') stroll(dt);
   }
   const api = { /** tests stop time here */ hold: null, place, pass, cast, folk, talkIn, interrupt, listen, sore, lied, accuse, lights, restore, out, page, solved, tick, get where() { return who => `${ART(place(who))} ${C.rooms[place(who)].toLowerCase()}`; }, get all() { return N.rows.length; } }; return api;

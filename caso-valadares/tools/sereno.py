@@ -159,7 +159,13 @@ def cartorio(R):
     R.spot('poleiro', [sx, 1.25, sz], [sx - 1.05, 1.82, sz + .92], [sx, .72, sz], 54, [sx - .85, sz + .30])
     # ---- for those who wait: a bench, a coat stand with his other hat, coffee, the plant he waters himself
     P = at(2.55, 0, D - .36, 180); R.add('darkwood', P(box(1.5, .06, .44, .012), 0, .42, 0), 1.3); [R.add('darkwood', P(box(.06, .42, .40, .008), a, 0, 0), 1.1) for a in (-.66, .66)]; R.add('darkwood', P(box(1.5, .40, .035, .010).t(rx=-8), 0, .56, -.19), 1.15); R.add('dye', P(cushion(1.30, .07, .38, 5, 24), 0, .50, .02), 2.38, walk=False)
-    hook_rack(R, L, .62, 1.80, .62, (('hat', 5.7), ('coat', 5.62))); R.wspot('cabide', L, .62, 1.70, 1.4, 36); R.spots['cabide']['stand'] = [-W + 1.15, D - .75]
+    hook_rack(R, L, .62, 1.80, .62, (('hat', 5.84), ('coat', 5.80))); cx = .775; cy = 1.30
+    # the coat hangs open by a hand: one front folds back, and in the lining somebody has sewn in a hurry
+    R.add('dye', L(box(.200, .56, .010, .004, base=False), cx - .005, cy, .174), 2.36, walk=False, cast=False); R.add('dye', L(box(.128, .008, .004, .001, base=False), cx - .005, cy + .060, .2005), 4.6, walk=False, cast=False)
+    R.many('dye', [L(box(.013, .004, .004, .001, base=False).t(rz=24 if i % 2 else -18), cx - .066 + i * .0122, cy + .060 + .003 * (-1) ** i, .2030) for i in range(11)], [4.85] * 11, walk=False)
+    R.node('tex_folha47', P0(L, cx - .005, cy + .02, .190)); R.add('tex', L(sheet(.125, .17, .03).t(rz=3), cx - .005, cy + .02, .1905), 1., walk=False, cast=False); R.end(); R.add('dye', L(box(.200, .33, .012, .004, base=False), cx - .005, cy - .115, .1935), 2.42, walk=False, cast=False)
+    fl = np.array([(0, -.30), (.215, -.32), (.222, -.05), (.215, .285), (0, .285)]); hg = P0(L, cx - .115, cy, .207); R.node('aba47', hg); R.add('dye', L(extrude(fl, .010), cx - .115, cy, .206), 5.82, walk=False, cast=False); R.add('dye', L(extrude(np.array([(.105, .285), (.214, -.03), (.236, .14), (.200, .16), (.222, .285)]), .008), cx - .115, cy, .216), 5.90, walk=False, cast=False); R.many('gold', [L(ball(.011, 2), cx + .085, cy - .08 - .10 * j, .220) for j in range(3)], [1.] * 3, walk=False); R.end()
+    R.wspot('cabide', L, .72, 1.42, 1.15, 36); R.spots['cabide']['stand'] = [-W + 1.15, D - .75]
     plant(R, 3.28, 1.32, 0, 'palm', .95, seed=8, potmat='china'); plant(R, -.35, D - .38, 0, 'fern', .85, seed=5, potmat='terracotta')
     c = 6.35; R.add('darkwood', F(lathe([(0, .03), (.20, .03), (.235, .02), (.25, 0)], 30).t(rx=90), c, 2.25, .01), 1.3, walk=False); R.node('tex_relogio2', P0(F, c, 2.25, .05)); R.add('tex', F(sheet(.36, .36, .05), c, 2.25, .045), 1., walk=False); R.end(); picture(R, F, c, 1.55, .50, .62, 'santo_antonio'); rug(R, 1.95, 1.55, 2.4, 1.7, 0)
     picture(R, B, 5.75, 2.12, 1.35, 1.00, 'garimpo'); R.add('gold', B(tube([[-.24, 0, .22], [.24, 0, .22]], .024, 10), 5.75, 2.82), 1., walk=False); R.light(*P0(B, 5.75, 2.75, .6), .7, .15)

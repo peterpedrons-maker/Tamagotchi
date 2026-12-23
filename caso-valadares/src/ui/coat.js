@@ -2,15 +2,15 @@
 // and a red thread sews one piece of evidence to another. A small notebook keeps conclusions and suspects.
 import { $, el, icon, btn, pic, tabs } from './kit.js';
 import { options } from '../save.js';
-const DOUBT = ['Sem suspeita', 'De olho', 'Suspeita forte'], NS = 'http://www.w3.org/2000/svg', PLACE = ['augusto', 'bandeja', 'relogio', 'quadro'];
+const DOUBT = ['Sem suspeita', 'De olho', 'Suspeita forte'], NS = 'http://www.w3.org/2000/svg';
 
 export function createCoat(X) {
-  const { C, S } = X; let sewing = false, first = null, msg = '', page = 'conclusoes', cur = null, list = [], back = null, brush = false, spots = [], note = null, open = false, say = '', opening = false, glintT = 0;
+  const { C, S } = X, KIT = C.kit, PLACE = KIT.photos, PAPER = KIT.papers, THING = KIT.things, LATE = KIT.late; let sewing = false, first = null, msg = '', page = 'conclusoes', cur = null, list = [], back = null, brush = false, spots = [], note = null, open = false, say = '', opening = false, glintT = 0;
   const G = () => X.G, loose = id => X.office?.secrets[id], clue = id => C.clues[id] || loose(id), details = id => (C.details[id] || loose(id)?.details || []), log = id => loose(id) ? X.office.data.found : G().found, total = Object.values(C.details).flat().length, key = (id, d) => `${id}.${d.key}`, found = id => details(id).filter(d => log(id).includes(key(id, d))).length;
   // which object stands for a clue right now
-  const form = id => { const done = G().done[id]; return { augusto: ['local', 'f_augusto'], bandeja: ['local', 'f_bandeja'], relogio: ['local', done ? 'f_relogio2' : 'f_relogio'], quadro: ['local', done ? 'f_quadro2' : 'f_quadro'], vaso: done ? ['joia'] : ['local', 'f_vaso'], gaveta: done ? ['recibo'] : ['local', 'f_gaveta'] }[id] || [id]; };
-  const VIEW = { santo: [.45, .12],  xicara: [.45, .5], joias: [.5, .5], sonifero: [.35, .6], pratinho: [.3, .75], joia: [.35, .5], luvas: [0, .05], brinco: [.25, .15], local: [.18, 0] };
-  const thumb = id => C.notes[id] ? pic('people', C.notes[id].who) : pic('items', { vaso: G().done.vaso ? 'joia' : 'f_vaso', gaveta: G().done.gaveta ? 'recibo' : 'f_gaveta', joias: G().done.joias ? 'joias2' : 'joias', sonifero: G().done.sonifero ? 'sonifero2' : 'sonifero' }[id] || (form(id)[0] === 'local' ? form(id)[1] : id), 'cut');
+  const form = id => { const f = KIT.form[id], n = f ? G().done[id] && f[1] || f[0] : id; return n.startsWith('f_') ? ['local', n] : [n]; };
+  const VIEW = { estrela: [.35, .5], feijao: [.3, .35], lenco: [.1, .1],  santo: [.45, .12],  xicara: [.45, .5], joias: [.5, .5], sonifero: [.35, .6], pratinho: [.3, .75], joia: [.35, .5], luvas: [0, .05], brinco: [.25, .15], local: [.18, 0] };
+  const thumb = id => C.notes[id] ? pic('people', C.notes[id].who) : pic('items', KIT.thumb[id]?.[G().done[id] ? 1 : 0] || form(id).at(-1), 'cut');
   const text = id => { const c = X.entry(id) || loose(id); return G().done[id] && c.after ? c.after : c.text; };
   const isNew = id => !(G().seen ||= []).includes(id), seen = id => { if (!loose(id) && isNew(id)) { G().seen.push(id); X.save(); } };
   const fresh = () => [...G().clues, ...G().notes].filter(isNew).length;
@@ -37,8 +37,7 @@ export function createCoat(X) {
   }
 
   // ---------- the lining ----------
-  const PAPER = ['carta', 'metade', 'bloco', 'nota', 'vale', 'foto', 'mata', 'gaveta'], THING = ['xicara', 'gravata', 'brinco', 'luvas', 'joias', 'sonifero', 'vaso'];
-  const where = id => PLACE.includes(id) || ['vaso', 'gaveta'].includes(id) && !G().done[id] ? 'fotos' : PAPER.includes(id) ? 'papeis' : 'objetos';
+  const where = id => PLACE.includes(id) || LATE.includes(id) && !G().done[id] ? 'fotos' : PAPER.includes(id) ? 'papeis' : 'objetos';
   function pocket(id, kind) {
     const isNote = !!C.notes[id], n = isNote ? 0 : details(id).length, f = isNote ? 0 : found(id), b = el('button', `pk ${kind}`, el('span', 'it', thumb(id)), el('span', 'cloth', el('span', 'nm', X.name(id)), n ? el('span', 'dots', ...details(id).map((_, i) => el('i', i < f ? 'on' : ''))) : null)); b.type = 'button'; b.dataset.id = id; if (isNew(id)) b.append(el('b', 'new', 'Novo'));
     b.setAttribute('aria-label', isNote ? `${X.name(id)}, fala` : `${X.name(id)}. Detalhes: ${f} de ${n}.`); if (sewing) b.setAttribute('aria-pressed', first === id); b.addEventListener('click', e => { if (e.detail && b._drag) { b._drag = false; return; } pickUp(id); }); return b;
@@ -49,7 +48,7 @@ export function createCoat(X) {
   function draw() {
     const have = G().clues, by = { papeis: [], objetos: [], fotos: [] }; for (const id of have) by[where(id)].push(id); const y = $('bagPage').scrollTop;
     // empty pockets show how much is still out there, without saying what
-    const left = { papeis: PAPER.filter(i => C.clues[i] && i !== 'gaveta' && !have.includes(i)).length + (!C.clues.gaveta || G().done.gaveta ? 0 : 1), objetos: THING.filter(i => C.clues[i] && i !== 'vaso' && !have.includes(i)).length + (!C.clues.vaso || G().done.vaso ? 0 : 1), fotos: PLACE.filter(i => C.clues[i] && !have.includes(i)).length };
+    const out = L => L.filter(i => LATE.includes(i) ? !G().done[i] : !have.includes(i)).length, left = { papeis: out(PAPER), objetos: out(THING), fotos: PLACE.filter(i => C.clues[i] && !have.includes(i)).length };
     const sec = (kind, tag, cells) => el('section', `sec ${kind}`, el('h3', 'tag', tag), el('div', 'row', ...cells)); const notes = G().notes, slips = Object.keys(C.notes).length - notes.length;
     L.replaceChildren(el('div', 'side1', X.clock.on ? sec('relogio', 'Bolso do relógio', [watch()]) : null, sec('fotos', 'Presas com alfinete', [...by.fotos.map(i => pocket(i, 'foto')), ...Array.from({ length: left.fotos }, () => empty('foto'))]), sec('papeis', 'Bolso de dentro', [...by.papeis.map(i => pocket(i, 'papel')), ...Array.from({ length: left.papeis }, () => empty('papel'))])),
       el('div', 'side2', sec('objetos', 'Bolsinhos', [...by.objetos.map(i => pocket(i, 'obj')), ...Array.from({ length: left.objetos }, () => empty('obj'))]), sec('falas', 'Bilhetes do que disseram', [...notes.map(i => pocket(i, 'slip')), ...Array.from({ length: slips }, () => empty('slip'))])));
@@ -98,7 +97,7 @@ export function createCoat(X) {
   const lead = t => el('p', 'lead', t), PAGES = [['conclusoes', 'Conclusões', 'needle'], ['falas', 'Falas', 'quote'], ['noite', 'A noite', 'clock'], ['suspeitos', 'Suspeitos', 'user']];
   function book(t = page) { page = t; const K = $('book'); if (K.hidden) S.fx('livro', { v: .9 }); K.hidden = false; tabs($('bookTabs'), PAGES, page, k => { S.page(); book(k); }); $('bookPage').replaceChildren(...{ conclusoes, falas, suspeitos, noite: () => X.story.page(() => { const y = $('bookPage').scrollTop; book('noite'); $('bookPage').scrollTop = y; }) }[page]()); $('bookPage').scrollTop = 0; }
   const shut = () => { $('book').hidden = true; S.fx('livro', { v: .8, rate: .9 }); draw(); $('openBook').focus({ preventScroll: true }); }; $('openBook').addEventListener('click', () => { book(); $('book').querySelector('.close').focus({ preventScroll: true }); }); $('book').querySelector('.close').addEventListener('click', shut);
-  function falas() { if (!G().notes.length) return [lead('Nenhuma fala importante ainda. Converse com a família e mostre as provas que encontrar.')]; return G().notes.map(id => { const n = C.notes[id]; seen(id); return el('article', 'quote', pic('people', n.who), el('div', '', el('h3', '', n.title), el('p', '', n.text))); }); }
+  function falas() { if (!G().notes.length) return [lead('Nenhuma fala importante ainda. ' + C.ask)]; return G().notes.map(id => { const n = C.notes[id]; seen(id); return el('article', 'quote', pic('people', n.who), el('div', '', el('h3', '', n.title), el('p', '', n.text))); }); }
   function conclusoes() {
     const n = G().ded.length, need = C.needDeductions; return [lead(n >= need ? 'Já dá para acusar alguém. Acertar quem é outra história.' : `${n ? `${n} de ${need}.` : 'Nada ainda.'} Costure no casaco duas provas ou falas que se explicam. O Inspetor Barros só ouve acusações com ${need} conclusões.`), ...G().ded.map(id => { const d = C.deductions[id], p = pairOf(id); return el('article', 'quote ded', el('div', 'duo', el('span', 'patch', thumb(p[0])), el('span', 'patch', thumb(p[1]))), el('div', '', el('h3', '', d.title), el('p', '', d.text))); })];
   }
@@ -150,7 +149,7 @@ export function createCoat(X) {
     },
     up(x, y, tap) {
       const q = h; h = null; if (!q || !T().item) return; if (q.mode === 'lid') { const on = T().s.open > .45; T().open(on ? 1 : 0); S.fx(cur === 'joias' ? 'caixa' : 'lata', { v: .8 }); if (on) unlid(); return; }
-      if (!tap) { if (q.mode === 'turn' && q.d > 130 && form(cur)[0] !== 'joia') S.fx(PAPER.includes(cur) || PLACE.includes(cur) ? 'papel' : 'toque', { v: .35 }); return; } if (note) { note = null; T().reset(); return sheet(); }
+      if (!tap) { if (q.mode === 'turn' && q.d > 130 && !['joia', 'estrela'].includes(form(cur)[0])) S.fx(PAPER.includes(cur) || PLACE.includes(cur) ? 'papel' : 'toque', { v: .35 }); return; } if (note) { note = null; T().reset(); return sheet(); }
       const { m, near } = T().touch(x, y); if (m) return find(m); if (T().lid && T().s.to < .5 && T().onLid(x, y)) { S.fx('bate', { v: .6 }); T().s.open = .12; return; } miss(x, y, near);
     },
     /** keyboard: Enter looks at the middle, O works the lid, F turns it round, P takes the brush */

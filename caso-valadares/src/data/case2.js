@@ -259,6 +259,12 @@ export const CASE = {
   },
 
   // ---- provas ---- (item = nome depois de mexer; lock = o que segura a peça até a hora certa)
+  kit: {
+    photos: ['caixao', 'cortina7', 'livro1912', 'codigo', 'agrimensor', 'oratorio'], papers: ['telegrama', 'escrivaninha', 'contas', 'fornalha', 'escrituras', 'luz', 'mataborrao', 'cabide', 'mastro'], things: ['gaveta7', 'papagaio', 'replica', 'feijao'], late: ['gaveta7', 'fornalha', 'cabide', 'papagaio'],
+    form: { caixao: ['f_caixao', 'f_caixao2'], cortina7: ['f_cortina7', 'f_cortina72'], livro1912: ['f_livro1912'], codigo: ['f_codigo'], agrimensor: ['f_agrimensor'], oratorio: ['f_oratorio', 'f_oratorio2'], gaveta7: ['f_gaveta7', 'lenco'], fornalha: ['f_fornalha', 'rascunhos'], cabide: ['f_cabide', 'folha47'], papagaio: ['f_papagaio', 'estrela'], escrivaninha: ['conta7'], contas: ['acougue'], escrituras: ['escritura'], luz: ['contraluz'], mastro: ['testamento'], replica: ['joia'] }, thumb: {},
+  },
+  ask: 'Converse com quem está na praça e no hotel, e mostre as provas que encontrar.', bench: 'lampiao',
+  voices: { augusto: { name: 'Dr. Augusto', role: 'Recém-chegado' }, celeste: { name: 'Dona Celeste', role: 'Recém-chegada' } },
   clues: {
     telegrama: { room: 'praca', title: 'Telegrama', text: '“V. Valadares. Velório hoje, 20h. Traga o casaco.” Sem assinatura. Quem escreveu me conhece um pouco e pagou por palavra.' },
     caixao: { room: 'velorio', title: 'Caixão', item: 'O morto', text: 'Madeira boa, alças de bronze. A tampa está meio palmo torta. Quem fecha um caixão com esse capricho todo não erra a tampa.', after: 'Dentro do paletó não há ninguém. Há feijão. Sessenta quilos, em três sacos, com uma gravata em cima. É o velório mais nutritivo a que eu já vim.' },
@@ -291,9 +297,9 @@ export const CASE = {
       { key: 'texto', uv: [.45, .52], title: '“Traga o casaco”', text: 'Faz frio, mas ninguém gasta três palavras de telegrama com o tempo. Quem escreveu sabe o que eu guardo no forro.' },
       { key: 'verso', uv: [.50, .45], back: true, title: 'Carimbo da agência', text: '“Sereno do Mato Dentro, 12 de junho, 15h10.” Ontem à tarde. O Seu V. só foi morrer às dez da noite.' }],
     caixao: [
-      { key: 'gravata', uv: [.50, .40], title: 'Nó da gravata', text: 'Um nó perfeito, feito em cima de um saco. Alguém vestiu este feijão com respeito.' },
-      { key: 'graos', uv: [.66, .78], title: 'Grãos espalhados', text: 'Um punhado caiu para fora do saco e outro para fora do caixão. Quem esbarrou aqui levou um susto. Talvez tenha levado um pouco do morto também.' }],
-    cortina7: [{ key: 'chapeu', uv: [.50, .22], title: 'Chapéu sem dono', text: 'Forro limpo, sem uma marca de suor. E um fio de lã preso na aba: alguém passou por aqui no escuro, com pressa, e quase o derrubou.' }],
+      { key: 'gravata', uv: [0.77, 0.49], title: 'Nó da gravata', text: 'Um nó perfeito, feito em cima de um saco. Alguém vestiu este feijão com respeito.' },
+      { key: 'graos', uv: [0.54, 0.46], title: 'Grãos espalhados', text: 'Um punhado caiu para fora do saco e outro para fora do caixão. Quem esbarrou aqui levou um susto. Talvez tenha levado um pouco do morto também.' }],
+    cortina7: [{ key: 'chapeu', uv: [0.5, 0.29], title: 'Chapéu sem dono', text: 'Forro limpo, sem uma marca de suor. E um fio de lã preso na aba: alguém passou por aqui no escuro, com pressa, e quase o derrubou.' }],
     gaveta7: [
       { key: 'flor', uv: [.72, .70], title: 'Uma violeta', text: 'Cinco pétalas, fio azul, ponto de criança caprichosa. Dona Celeste tem esta mesma flor no fecho dos brincos.' },
       { key: 'verso', uv: [.30, .62], back: true, title: 'O avesso do bordado', text: 'Quem borda com a mão direita puxa o arremate para a direita. Aqui todos os nós estão do outro lado.' }],
@@ -314,18 +320,18 @@ export const CASE = {
     mataborrao: [
       { key: 'gasto', uv: [.80, .30], title: 'Do pior para o melhor', text: 'Os riscos do canto de cima são tortos. Os de baixo, perfeitos. Isto não é uma carta. É um treino.' },
       { key: 'verso', uv: [.45, .45], back: true, title: 'Pelo avesso', text: 'Contra a luz, as letras se endireitam: “V. Valadares”. Nove vezes. Ninguém precisa treinar o próprio nome.' }],
-    livro1912: [{ key: 'corte', uv: [.50, .52], title: 'O toquinho', text: 'O corte está branco, e o resto do livro é amarelo. Esta folha saiu daqui há poucos meses, não em 1912.' }],
+    livro1912: [{ key: 'corte', uv: [0.525, 0.33], title: 'O toquinho', text: 'O corte está branco, e o resto do livro é amarelo. Esta folha saiu daqui há poucos meses, não em 1912.' }],
     cabide: [
       { key: 'nome', uv: [.45, .44], title: 'O nome inteiro', text: '“Lote 8: Violeta Valadares, solteira, dezenove anos, que assina por si.” V. nunca foi ele.' },
       { key: 'assinatura', uv: [.62, .70], title: 'A assinatura de 1912', text: 'Ela assinou “V. Valadares”, com a tinta toda arrastada para a direita. Ao lado, o escrivão anotou: “canhota, e não aceita ajuda”.' },
       { key: 'verso', uv: [.45, .45], back: true, title: 'Conta a lápis', text: '“4 lotes. Se não existe, não reclama.” A letra é redonda, simpática, de quem assina batistério.' }],
-    codigo: [{ key: 'fora', uv: [.75, .90], title: '“De fora!”', text: 'Escrito à mão na margem, com um borrão para a direita. Quem leu isto não estava estudando. Estava escolhendo.' }],
+    codigo: [{ key: 'fora', uv: [0.64, 0.53], title: '“De fora!”', text: 'Escrito à mão na margem, com um borrão para a direita. Quem leu isto não estava estudando. Estava escolhendo.' }],
     agrimensor: [
-      { key: 'horta', uv: [.42, .52], title: 'A minha horta', text: 'O borrão desce por cima da pergunta. É a letra das contas da cozinha.' },
-      { key: 'data', uv: [.30, .90], title: 'Março de 1957', text: 'Requerente: Cia. Boa Vista de Terras. Foi assim que a dona da casa soube que tinha vendido a própria casa.' }],
+      { key: 'horta', uv: [0.53, 0.43], title: 'A minha horta', text: 'O borrão desce por cima da pergunta. É a letra das contas da cozinha.' },
+      { key: 'data', uv: [0.34, 0.62], title: 'Março de 1957', text: 'Requerente: Cia. Boa Vista de Terras. Foi assim que a dona da casa soube que tinha vendido a própria casa.' }],
     oratorio: [
-      { key: 'legenda', uv: [.45, .95], title: '“Augusto e eu, 1899”', text: 'Na adega dos Valadares, a legenda dizia “Augusto e V.”. Esta cópia é de quem não precisava dizer a própria inicial.' },
-      { key: 'gravata', uv: [.66, .40], title: 'A criança da direita', text: 'A gravata é emprestada e está pelo avesso. Por baixo da gola aparece a renda de um vestido.' }],
+      { key: 'legenda', uv: [0.48, 0.61], title: '“Augusto e eu, 1899”', text: 'Na adega dos Valadares, a legenda dizia “Augusto e V.”. Esta cópia é de quem não precisava dizer a própria inicial.' },
+      { key: 'gravata', uv: [0.53, 0.41], title: 'A criança da direita', text: 'A gravata é emprestada e está pelo avesso. Por baixo da gola aparece a renda de um vestido.' }],
     mastro: [
       { key: 'nome', uv: [.40, .40], title: 'O fim de um nome', text: '“…oleta Valadares, de próprio punho e em perfeito juízo.” A primeira metade virou fumaça.' },
       { key: 'lacre', uv: [.70, .66], title: 'Lacre partido', text: 'Um V em cera vermelha, quebrado antes de queimar. Alguém abriu, leu e só depois jogou no fogo.' }],
@@ -428,7 +434,7 @@ export const CASE = {
     ],
     proofAsk: ['suspicious', 'Agora uma prova. Uma que ele não possa abraçar e chamar de afilhada.'], proofs: ['cabide', 'feijao', 'luz', 'mataborrao'], proofMiss: 'É boa, mas ele tem conversa para isso. Por sorte, há alguém nesta recepção que não aceita conversa.',
   },
-  finale: { room: 'recepcao', at: [1.6, 2.6, Math.PI], end: [[2.4, 1.75, 2.9], [-.4, 1.1, 0], 46], music: 'praca' },
+  finale: { room: 'recepcao', at: [1.6, 2.6, Math.PI], end: [[2.4, 1.75, 2.9], [-.4, 1.1, 0], 46], other: ['barros'] },
   stage: [
     { id: 'fausto', at: [.35, 0, .55], yaw: 10, pose: 'stand' }, { id: 'leta', at: [-1.05, 0, .35], yaw: 45, pose: 'hands' }, { id: 'barros', at: [1.55, 0, .35], yaw: -50, pose: 'stand' },
     { id: 'vidal', at: [-1.75, 0, 1.45], yaw: 80, pose: 'clasp' }, { id: 'augusto', at: [-.35, 0, 2.35], yaw: 200, pose: 'stand' }, { id: 'celeste', at: [.45, 0, 2.55], yaw: 200, pose: 'clasp' }],
@@ -438,7 +444,7 @@ export const CASE = {
     ['iris', '', 'Não houve estrela azul. O senhor abriu o testamento, leu um nome de mulher e esbarrou na tampa. Passou a noite com um pedaço do morto no sapato.'],
     ['fausto', 'neutral', 'Dona Íris, com todo o carinho. O homem morreu. Não há quem reclame de assinatura nenhuma.'],
     ['leta', 'neutral', 'Há, sim.'],
-    ['leta', 'angry', 'Eu reclamo. Lote 2, lote 5, lote 8 e a minha horta. V. Valadares sou eu. Violeta. Pode escrever por extenso.'],
+    ['leta', 'angry', 'Eu reclamo. Lote 6, lote 7, a nascente e a minha horta. V. Valadares sou eu. Violeta. Pode escrever por extenso.'],
     ['fausto', 'surprised', 'A senhora? Mas… quarenta e cinco anos. Por que nunca disse?'],
     ['leta', 'neutral', 'Em 1912 cheguei ao garimpo assinando o nome inteiro, e me mandaram lavar roupa. Assinei só o V., e me chamaram de senhor. Vocês inventaram o homem. Eu só costurei o paletó.'],
     ['fausto', 'nervous', 'Isso… isso ninguém prova! Quem é que vai testemunhar contra mim nesta cidade? São todos meus afilhados!'],

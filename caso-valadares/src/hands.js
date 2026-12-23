@@ -3,11 +3,11 @@
 const LOOSE = {
   quadro: ['swing', 'arrasta', 'bate'], retrato_familia: ['swing', 'arrasta', 'bate'], casamento: ['swing', 'arrasta', 'bate'], relogio: ['swing', 'range', 'vidro'], cama: ['swing', 'pano', 'pano'],
   chave: ['swing', 'range', 'lata'],
-  fornalha: ['swing', 'range', 'bate'], oratorio: ['swing', 'range', 'caixa'], confessionario: ['swing', 'pano', 'pano'], cortina7: ['swing', 'pano', 'pano'], armario7: ['swing', 'range', 'bate'], gaveta7: ['pull', 'arrasta', 'gaveta'], gaveta: ['pull', 'arrasta', 'gaveta'], joias: ['lift', 'range', 'caixa'], mala: ['lift', 'range', 'caixa'], sonifero: ['lift', 'lata', 'lata'], vaso: ['dig', 'terra', 'perola'], globo: ['spin', 'range', ''],
+  fornalha: ['swing', 'range', 'bate'], oratorio: ['swing', 'range', 'caixa'], confessionario: ['swing', 'pano', 'pano'], cortina7: ['swing', 'pano', 'pano'], armario7: ['swing', 'range', 'bate'], gaveta7: ['pull', 'arrasta', 'gaveta'], caixao: ['swing', 'arrasta', 'bate'], cabide: ['swing', 'pano', 'pano'], papagaio: ['dig', 'terra', 'perola'], gaveta: ['pull', 'arrasta', 'gaveta'], joias: ['lift', 'range', 'caixa'], mala: ['lift', 'range', 'caixa'], sonifero: ['lift', 'lata', 'lata'], vaso: ['dig', 'terra', 'perola'], globo: ['spin', 'range', ''],
 }, REACH = { swing: 165, pull: 120, lift: 110, dig: 950 };
 
 /** X: shared context. frame(view): puts the camera on the close-up again. opened(id): something came loose for good. */
-export function createHands(X, { aim, opened }) {
+export function createHands(X, { aim, opened, held = () => '' }) {
   const { S } = X; let id = null, spot = null, lean = [0, 0], g = null, spin = 0, n = 0, disc = false, purr = 0;
   const loose = () => LOOSE[id] && (id !== 'chave' || X.G.dark === 1) && (LOOSE[id][0] === 'spin' || !X.G.done[id]) ? LOOSE[id] : null;
   const on = (x, y, pad = 14) => { const b = loose() && X.W.partBox(id); return b && x > b.x0 - pad && x < b.x1 + pad && y > b.y0 - pad && y < b.y1 + pad; };
@@ -21,7 +21,7 @@ export function createHands(X, { aim, opened }) {
   return {
     get playing() { return disc; },
     start(i, s) { id = i; spot = s; lean = [0, 0]; g = null; spin = 0; purr = 0; }, stop() { if (g) X.W.dropPart(id, g.u); if (purr) S.loop('ronrom', 0, .6); id = null; g = null; purr = 0; }, left() { disc = false; },
-    down(x, y) { if (!id) return; const q = loose(); if (q && on(x, y)) { X.W.grabPart(id); g = { u: 0, s: 0, way: q[0] === 'spin' ? [1, 0] : X.W.partWay(id) }; n = 0; } },
+    down(x, y) { if (!id) return; const q = loose(); if (q && on(x, y) && !held(id)) { X.W.grabPart(id); g = { u: 0, s: 0, way: q[0] === 'spin' ? [1, 0] : X.W.partWay(id) }; n = 0; } },
     move(x, y, dx, dy) {
       if (!id) return; if (!g) { lean[0] = Math.max(-.34, Math.min(.34, lean[0] - dx * .0024)); lean[1] = Math.max(-.16, Math.min(.26, lean[1] + dy * .0020)); return aim(id, spot, lean); }
       const [kind, noise] = LOOSE[id], step = Math.hypot(dx, dy); n += step; const every = kind === 'dig' ? 44 : kind === 'spin' ? 90 : 38; if (n > every) { n = 0; S.fx(noise, { v: kind === 'dig' ? .8 : .55, pan: x / innerWidth - .5 }); }

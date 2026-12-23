@@ -15,6 +15,12 @@ export const CASE = {
   rooms: { hall: 'Hall de entrada', biblioteca: 'Biblioteca', salao: 'Salão de festas', jantar: 'Sala de jantar', lavabo: 'Lavabo', corredor: 'Corredor de cima', banheiro: 'Banheiro', adega: 'Adega', cozinha: 'Cozinha', jardim: 'Jardim de inverno', quarto: 'Quarto de Dona Celeste', fachada: 'Jardim da frente' },
 
   // ---- pistas: after = o que se descobre depois de mexer no objeto ----
+  // como cada prova é guardada: foto (local), papel ou objeto; `form` = [antes, depois] de mexer
+  kit: {
+    photos: ['augusto', 'bandeja', 'relogio', 'quadro'], papers: ['carta', 'metade', 'bloco', 'nota', 'vale', 'foto', 'mata', 'gaveta'], things: ['xicara', 'gravata', 'brinco', 'luvas', 'joias', 'sonifero', 'vaso'], late: ['vaso', 'gaveta'],
+    form: { augusto: ['f_augusto'], bandeja: ['f_bandeja'], relogio: ['f_relogio', 'f_relogio2'], quadro: ['f_quadro', 'f_quadro2'], vaso: ['f_vaso', 'joia'], gaveta: ['f_gaveta', 'recibo'] }, thumb: { joias: ['joias', 'joias2'], sonifero: ['sonifero', 'sonifero2'] },
+  },
+  finale: { room: 'biblioteca', at: [.6, 2.2, Math.PI], end: [[2.6, 1.75, 2.7], [-1.0, 1.0, .9], 46], other: ['barros', 'lia'] }, ask: 'Converse com a família e mostre as provas que encontrar.',
   clues: {
     augusto: { room: 'biblioteca', title: 'Dr. Augusto, dormindo', text: 'Pulso calmo, ronco de barítono, bigode com cheiro de camomila. Setenta anos hoje, e passou metade da festa assim.' },
     xicara: { room: 'biblioteca', title: 'Xícara derrubada', text: 'Chá de camomila, já frio. No pires, uns grãozinhos brancos que não chegaram a derreter.' },

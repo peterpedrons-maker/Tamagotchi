@@ -133,8 +133,27 @@ def relogio_bolso(S):
     S.add('gold', ball(.0016, 2).t(0, 0, .0086), 1.5); S.add('gold', tube([[-r - .0004, -.0045, .0030], [-r - .0004, .0045, .0030]], .0011, 8), .9)
     S.node('tex_dedicatoria@lid', h); S.add('tex', sheet(.0330, .0330, .004).t(ry=180).t(0, 0, .0056), 1., cast=False); S.end()
 
+def estrela(S):
+    """The real stone: the same cut as the glass one, without the bubble, with chaff on its edge."""
+    a = lambda n, r, y, o=0.: np.c_[np.sin(np.arange(n) * 2 * np.pi / n + o) * r, np.full(n, y), np.cos(np.arange(n) * 2 * np.pi / n + o) * r]
+    P = np.r_[a(8, .54, .34, np.pi / 8), a(8, .80, .22), a(16, 1., .03, np.pi / 16), a(16, 1., -.02, np.pi / 16), a(8, .56, -.44, np.pi / 8), a(8, .74, -.24), [[0, -.86, 0]]]; h = trimesh.convex.convex_hull(P); S.add('gem', M(h.vertices, h.faces).hard(), 1.45, tess=None); g = np.random.default_rng(5)
+    S.many('straw', [M(ball(.060, 1).v * [1, .45, 1.7], ball(.060, 1).f).t(ry=g.uniform(0, 180), rz=g.uniform(-30, 30)).t(np.sin(q) * 1.0, g.uniform(-.10, .08), np.cos(q) * 1.0) for q in g.uniform(.5, 1.5, 7)], [1.3] * 7); S.mark('limpa', (.10, .35, .06), (0, 1, 0)); S.mark('casca', (.86, 0, .50), (.86, .1, .5))
+def feijao(S):
+    m = ball(1., 5); x, y, z = m.v.T; k = np.exp(-(x / .42) ** 2) * np.clip(z, 0, 1); S.add('dye', M(np.c_[x * 1.0, y * .60, z * .62 - .26 * k + .12 * x * x], m.f), .05)
+    S.add('ivory', M(ball(.13, 3).v * [1.35, .62, .22] + [0, 0, .375], ball(.13, 3).f), 1.2); S.add('ink', M(ball(.05, 2).v * [1.9, .5, .3] + [0, 0, .402], ball(.05, 2).f), 1.); g = np.random.default_rng(4)
+    S.many('ivory', [ball(g.uniform(.006, .015), 1).t(-.42 + g.normal(0, .15), .565 + g.uniform(-.05, .0), g.normal(0, .12)) for _ in range(22)], [1.3] * 22); S.mark('polvilho', (-.42, .56, 0), (-.2, 1, .1))
+def lenco(S):
+    """A square of old linen, folded in four and opened again."""
+    n = 40; u, v = np.meshgrid(np.linspace(-.5, .5, n), np.linspace(-.5, .5, n)); z = .020 * np.exp(-np.abs(u) * 22) + .020 * np.exp(-np.abs(v) * 22) + .010 * np.sin(u * 13 + 1) * np.sin(v * 9) + .035 * np.cos(u * 3.) ; w = .24; V = np.c_[(u * w).ravel(), (-v * w).ravel(), (z * w * 1.6).ravel()]; f = grid_f(n, n); UV = np.c_[(u + .5).ravel(), (v + .5).ravel()]; f = orient(V, f, np.tile([0, 0, 1.], (n * n, 1))); S.sheet = [w, w]
+    S.node('tex_lenco', (0, 0, 0)); S.add('tex', M(V, f, False, UV), 1., cast=False); S.end(); S.node('tex_lenco_b', (0, 0, 0)); S.add('tex', M(V - [0, 0, .0012], f[:, ::-1], False, np.c_[1 - UV[:, 0], UV[:, 1]]), 1., cast=False); S.end()
+PAPERS2 = [('telegrama', 'telegrama', .20, .143, dict(bend=.05, folds=(0.,), seed=11)), ('conta7', 'conta7', .20, .15, dict(bend=.04, folds=(), seed=12)), ('acougue', 'acougue', .15, .22, dict(bend=.05, folds=(.1,), seed=13)), ('rascunhos', 'rascunhos', .20, .146, dict(bend=.08, folds=(-.1, .2), seed=14)), ('escritura', 'escritura3', .17, .229, dict(bend=.03, folds=(-.17, .17), seed=15)),
+           ('contraluz', 'contraluz', .21, .15, dict(bend=.02, folds=(), seed=16)), ('mataborrao', 'mataborrao', .22, .14, dict(bend=.02, folds=(), thick=.003, seed=17)), ('folha47', 'folha47', .165, .225, dict(bend=.06, folds=(-.25, 0., .25), seed=18)), ('testamento', 'testamento', .19, .163, dict(bend=.09, folds=(.1,), seed=19))]
+
 def itens():
     R = Set(); R.moon((0, -1, 0), 0.)
     for id, fn, k in (('xicara', xicara, 1.), ('brinco', brinco, .95), ('luvas', luvas, 1.05), ('joia', joia, .95), ('joias', joias, 1.), ('sonifero', sonifero, .95), ('bloco', bloco, 1.), ('nota', nota, 1.), ('foto', fotoid, 1.), ('local', local, 1.), ('santo', santo, 1.05), ('bilhetes', lambda S: leafs(S, 'bilhetes', .20, .156, .05, (), seed=9), 1.), ('recorte', lambda S: leafs(S, 'recorte', .15, .20, .07, (0.,), ear=.06, seed=10), 1.), ('relogio_bolso', relogio_bolso, 1.05), ('gravata', gravata, 1.05), ('pratinho', pratinho, 1.), ('mata', lambda S: leafs(S, 'mata', .21, .145, .10, (), seed=8), 1.),
                       ('carta', lambda S: leafs(S, 'carta', .15, .20, .06, (-.17, .17), seed=1), 1.), ('metade', lambda S: leafs(S, 'metade', .15, .20, .08, (-.17, .17), seed=3), 1.), ('vale', lambda S: leafs(S, 'vale', .19, .125, .10, (0.,), seed=5), 1.), ('recibo', lambda S: leafs(S, 'recibo', .20, .15, .05, (0.,), ear=.08, seed=6), 1.)): R.item(id, fn, k)
+    # chapter 2
+    for id, tex, w, h, o in PAPERS2: R.item(id, lambda S, t=tex, w=w, h=h, o=o: leafs(S, t, w, h, **o), 1.)
+    for id, fn in (('estrela', estrela), ('feijao', feijao), ('lenco', lenco)): R.item(id, fn, 1. if id != 'feijao' else .8)
     return R
