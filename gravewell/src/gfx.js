@@ -1,18 +1,23 @@
 // Visual de PS1: baixa resolução, vértices "tremidos", pontilhado, sangue e rostos.
 import * as THREE from 'three';import {Ar} from './ar.js';
 export {THREE};
-export const U={snap:{value:new THREE.Vector2(160,120)},time:{value:0}};
+/* snap: grade grossa dos personagens; snapM: grade fina do cenário, para peças encostadas não brigarem */
+export const U={ref:{value:null},refM:{value:new THREE.Matrix4()},refK:{value:0},cubo:{value:null},snap:{value:new THREE.Vector2(160,120)},snapM:{value:new THREE.Vector2(160,120)},time:{value:0}};
 /* luz pintada nos vértices (rico.js). bk = cor + número da sala; quem não tem, recebe a luz do lugar onde Helena está */
 const BV='attribute vec4 bk;uniform float uSala[24];uniform vec3 uPers;varying vec3 vBk;\n',BC='vBk=bk.w>.999?uPers:bk.rgb*bk.rgb*4.*uSala[int(bk.w*255.+.5)];',LF='#include <lights_fragment_end>',bku=s=>{s.uniforms.uSala=U.sala;s.uniforms.uPers=U.pers};
 export const rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 export const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
 export const pick=a=>a[Math.random()*a.length|0];
 
+/* quadradinho nítido com a borda suavizada na largura de um ponto da tela */
+const NIT='vec2 nit(vec2 u,sampler2D t){vec2 z=vec2(textureSize(t,0)),q=u*z,w=max(fwidth(q),vec2(1e-4)),s=floor(q+.5);return(s+clamp((q-s)/w,-.5,.5))/z;}\n';
 /* encaixa os vértices numa grade grosseira e pinta sangue no corpo dos personagens */
-export function ps1(m,o={}){m.onBeforeCompile=s=>{s.uniforms.uSnap=U.snap;const bl=s.fragmentShader.includes(LF);if(bl){bku(s);s.fragmentShader='varying vec3 vBk;\n'+s.fragmentShader.replace(LF,LF+'\nreflectedLight.indirectDiffuse+=vBk*diffuseColor.rgb;')}if(o.blood)s.uniforms.uBlood=o.blood;
-  s.vertexShader=(bl?BV:'')+'uniform vec2 uSnap;\n'+(o.blood?'varying vec3 vBP;\n':'')+s.vertexShader
+/* sombra dos personagens (sombra.js), ligada depois que o módulo carrega */const SB={u:'',un:()=>{}};export const ligaSombra=(u,un)=>{SB.u=u;SB.un=un};
+const SBF='{float sbq=sbTudo(vWs,normalize(cross(dFdx(vWs),dFdy(vWs))));reflectedLight.indirectDiffuse*=sbq;reflectedLight.directDiffuse*=sbq;reflectedLight.directSpecular*=sbq;}';
+export function ps1(m,o={}){m.onBeforeCompile=s=>{s.uniforms.uSnap=o.blood||o.pele||o.pix||o.viva?U.snap:U.snapM;const bl=s.fragmentShader.includes(LF),cen=bl&&!(o.blood||o.pele||o.pix||o.viva);if(o.nit)s.fragmentShader=NIT+s.fragmentShader.replace('#include <map_fragment>','vec4 sampledDiffuseColor=textureGrad(map,nit(vMapUv,map),dFdx(vMapUv),dFdy(vMapUv));diffuseColor*=sampledDiffuseColor;');if(bl){bku(s);s.fragmentShader='varying vec3 vBk;\n'+s.fragmentShader.replace(LF,LF+'\nreflectedLight.indirectDiffuse+=vBk*diffuseColor.rgb;'+(cen?SBF:''));if(cen){SB.un(s);s.fragmentShader='varying vec3 vWs;\n'+SB.u+s.fragmentShader}}if(o.blood)s.uniforms.uBlood=o.blood;
+  s.vertexShader=(bl?BV:'')+(cen?'varying vec3 vWs;\n':'')+'uniform vec2 uSnap;\n'+(o.blood?'varying vec3 vBP;\n':'')+s.vertexShader
    .replace('#include <begin_vertex>','#include <begin_vertex>\n'+(o.blood?'vBP=position;':''))
-   .replace('#include <project_vertex>','#include <project_vertex>\n'+(bl?BC:'')+'if(gl_Position.w>0.){vec2 q=gl_Position.xy/gl_Position.w;gl_Position.xy=floor(q*uSnap+.5)/uSnap*gl_Position.w;}');
+   .replace('#include <project_vertex>','#include <project_vertex>\n'+(cen?'vWs=(modelMatrix*vec4(transformed,1.)).xyz;':'')+(bl?BC:'')+'if(gl_Position.w>0.){vec2 q=gl_Position.xy/gl_Position.w;gl_Position.xy=floor(q*uSnap+.5)/uSnap*gl_Position.w;}');
   if(o.blood)s.fragmentShader=`uniform float uBlood;varying vec3 vBP;
    float h3(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
    float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -21,7 +26,7 @@ export function ps1(m,o={}){m.onBeforeCompile=s=>{s.uniforms.uSnap=U.snap;const 
    float bm=smoothstep(1.06-uBlood*.46,1.12-uBlood*.46,bn+.28);diffuseColor.rgb*=.8+.4*n3(vBP*13.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.003,.005)*(.55+bn),bm*.95);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    {vec3 q=vBP*vec3(24.,7.,24.);float a0=n3(q),a1=n3(vBP*70.);normal=normalize(normal+vec3(n3(q+vec3(.4,0.,0.))-a0,n3(q+vec3(0.,.4,0.))-a0,n3(q+vec3(0.,0.,.4))-a0)*${o.pele?'.22':'1.5'});${o.pele?'float b1=n3(vBP*9.);diffuseColor.rgb*=.95+.1*a1;diffuseColor.rgb*=mix(vec3(1.06,.9,.86),vec3(1.),smoothstep(.25,.6,b1));':'diffuseColor.rgb*=.86+.28*a1;diffuseColor.rgb*=mix(.62,1.,smoothstep(.0,.45,a0));'}}`)};
  if(o.pix){const f0=m.onBeforeCompile;m.onBeforeCompile=s=>{f0(s);s.fragmentShader=s.fragmentShader.replace('varying vec3 vBP;','varying vec3 vBP;\n#define vBP vPx\nvec3 vPx;').replace('varying vec3 vBP;\n#define','varying vec3 vBQ;\n#define').replace('#include <color_fragment>',`vPx=(floor(vBQ*${o.pix==='Skin'?'130.':'96.'})+.5)/${o.pix==='Skin'?'130.':'96.'};\n#include <color_fragment>`).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n{'+PINT[o.pix]+'}');s.vertexShader=s.vertexShader.replace('varying vec3 vBP','varying vec3 vBQ').replace('vBP=position','vBQ=position')}}
- m.customProgramCacheKey=()=>'ps1'+(o.blood?'b':'')+(o.pele?'p':'')+(o.pix||'');return m}
+ m.customProgramCacheKey=()=>'ps1'+(o.nit?'n':'')+(o.blood||o.pele||o.pix||o.viva?'':'c')+(o.blood?'b':'')+(o.pele?'p':'')+(o.pix||'');return m}
 /* textura pintada à mão, em quadradinhos, como nos personagens de PS1. vBP = ponto do corpo em repouso (m) */
 const PINT={
  Skin:`vec3 q=vec3(abs(vBP.x),vBP.yz);float ol=smoothstep(.03,.012,distance(q,vec3(.046,1.69,.15)));diffuseColor.rgb*=mix(vec3(1.),vec3(.7,.56,.54),ol);
@@ -40,16 +45,20 @@ const PINT={
 /* superfície do cenário: relevo e brilho da textura, quina chanfrada e gasta, sujeira em volta do rodapé.
    ab = posição na face em metros + tamanho da face (zero quando não é caixa) */
 let NZ;const nz=()=>NZ??=(()=>{const n=128,d=new Uint8Array(n*n*4),o=[];for(let c=4;c<=64;c*=2)o.push([c,Float32Array.from({length:c*c},Math.random)]);for(let y=0;y<n;y++)for(let x=0;x<n;x++){let v=0,a=.5;for(const[c,g]of o){const u=x/n*c,w=y/n*c,i=u|0,j=w|0,s=t=>t*t*(3-2*t),f=s(u-i),q=s(w-j),G=(p,r)=>g[(r%c)*c+p%c];v+=a*((G(i,j)*(1-f)+G(i+1,j)*f)*(1-q)+(G(i,j+1)*(1-f)+G(i+1,j+1)*f)*q);a*=.55}const k=(y*n+x)*4;d[k]=d[k+1]=d[k+2]=Math.min(255,v*235);d[k+3]=255}const t=new THREE.DataTexture(d,n,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t})();
-export function surf(map,nrm,o={}){const m=new THREE.MeshPhongMaterial({map,normalMap:nrm,vertexColors:true,shininess:o.sh||30,specular:new THREE.Color(o.sp??.35,o.sp??.35,(o.sp??.35)*.95)});m.normalScale.setScalar(o.ns??1);
- m.onBeforeCompile=s=>{s.uniforms.uSnap=U.snap;s.uniforms.uNz={value:nz()};bku(s);
+const TXS=new Set();
+export function surf(map,nrm,o={}){const m=new THREE.MeshPhongMaterial({map,normalMap:nrm,vertexColors:true,shininess:o.sh||30,specular:new THREE.Color(o.sp??.35,o.sp??.35,(o.sp??.35)*.95)});m.normalScale.setScalar(o.ns??1);/* a borda do quadradinho é suavizada no programa (nit), por isso filtro linear */for(const q of[map,nrm])if((q.image?.width||0)>1){q.magFilter=THREE.LinearFilter;q.minFilter=THREE.LinearMipmapLinearFilter;q.anisotropy=2;q.needsUpdate=true;TXS.add(q)}
+ m.onBeforeCompile=s=>{s.uniforms.uSnap=U.snapM;s.uniforms.uRef=U.ref;s.uniforms.uRefM=U.refM;s.uniforms.uRefK=U.refK;s.uniforms.uRf={value:o.rf||0};s.uniforms.uNz={value:nz()};bku(s);SB.un(s);
   s.vertexShader=BV+'uniform vec2 uSnap;attribute vec4 ab;varying vec4 vAb;varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>','vAb=ab;vW=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>\n'+BC+'if(gl_Position.w>0.){vec2 q=gl_Position.xy/gl_Position.w;gl_Position.xy=floor(q*uSnap+.5)/uSnap*gl_Position.w;}');
-  s.fragmentShader='uniform sampler2D uNz;varying vec3 vBk;varying vec4 vAb;varying vec3 vW;\n'+s.fragmentShader.replace(LF,LF+'\nreflectedLight.indirectDiffuse+=vBk*diffuseColor.rgb*clamp(1.+(mN.y+mN.x)*.75,.25,1.9);').replace('#include <normal_fragment_maps>',`
-   vec3 nm=texture2D(normalMap,vNormalMapUv).xyz;float glo=nm.z;vec3 mN=vec3((nm.xy*2.-1.)*normalScale,0.);mN.z=sqrt(max(.12,1.-dot(mN.xy,mN.xy)));
+  s.fragmentShader='uniform sampler2D uNz,uRef;uniform mat4 uRefM;uniform float uRefK,uRf;varying vec3 vBk;varying vec4 vAb;varying vec3 vW;\n'+SB.u+NIT+s.fragmentShader.replace('#include <map_fragment>','vec2 uvN=nit(vMapUv,map);vec4 sampledDiffuseColor=textureGrad(map,uvN,dFdx(vMapUv),dFdy(vMapUv));diffuseColor*=sampledDiffuseColor;').replace(LF,LF+'\nreflectedLight.indirectDiffuse+=vBk*diffuseColor.rgb*clamp(1.+(mN.y+mN.x)*.75,.25,1.9);'+SBF.replaceAll('vWs','vW')).replace('#include <normal_fragment_maps>',`
+   vec3 nm=textureGrad(normalMap,nit(vNormalMapUv,normalMap),dFdx(vNormalMapUv),dFdy(vNormalMapUv)).xyz;float glo=nm.z;vec3 mN=vec3((nm.xy*2.-1.)*normalScale,0.);mN.z=sqrt(max(.12,1.-dot(mN.xy,mN.xy)));
    float g1=texture2D(uNz,vec2(vW.x+vW.z,vW.y*.8)*.21+vW.xz*.07).r,g2=texture2D(uNz,vec2(vW.x-vW.z,vW.y)*.9).r;
    if(vAb.z>0.){vec2 bw=max(min(vec2(.02),vAb.zw*.3),fwidth(vAb.xy)*1.1);vec2 a=smoothstep(bw,vec2(0.),vAb.xy),b=smoothstep(bw,vec2(0.),vAb.zw-vAb.xy);mN.xy+=(b-a)*.85;float e=max(max(a.x,b.x),max(a.y,b.y));diffuseColor.rgb*=1.+e*(g2*1.35-.12)*min(1.,min(vAb.z,vAb.w)*14.);}
    normal=normalize(tbn*normalize(mN));
    float suj=smoothstep(.52,.85,g1*.62+g2*.3+.26*smoothstep(.55,0.,vW.y));diffuseColor.rgb*=mix(1.08,.5,suj)*mix(vec3(1.),vec3(1.03,.97,.86),g1);
-   specularStrength=glo*glo*(1.-.75*suj);`)};
+   specularStrength=glo*glo*(1.-.75*suj);`).replace('#include <opaque_fragment>',`
+   /* piso: reflete a sala; na sujeira some, na poça fica nítido */
+   if(uRefK*uRf>0.&&vW.y<.03&&vW.y>-.01&&normalize(cross(dFdx(vW),dFdy(vW))).y>.9){vec3 vd=normalize(cameraPosition-vW);float fr=.07+.93*pow(1.-clamp(vd.y,0.,1.),2.4),poca=smoothstep(.5,.68,g1*.7+g2*.3)*clamp(uRefK-1.,0.,1.);vec4 pr=uRefM*vec4(vW,1.);vec2 ru=pr.xy/pr.w+mN.xy*.03*(1.-poca*.85);vec3 rc=texture2D(uRef,ru).rgb*.5+(texture2D(uRef,ru+vec2(0.,.012)).rgb+texture2D(uRef,ru-vec2(0.,.012)).rgb)*.25;float ks=min(1.,uRf*min(uRefK,2.)*fr*mix(glo*(1.-.7*suj),1.35,poca));outgoingLight=outgoingLight*(1.-.55*ks-.25*poca)+rc*ks;}
+#include <opaque_fragment>`)};
  m.customProgramCacheKey=()=>'surf';return m}
 
 /* reduz uma textura carregada para poucos pixels, bem marcados: n = lado em pixels; cor = realça e corta em menos tons */
@@ -78,11 +87,11 @@ export class Screen{
     col+=(bayer(px)-.5)/34.;col=floor(col*39.+.5)/39.;col+=flash;col*=1.-fade;gl_FragColor=vec4(col,1.);}`});
   this.ps=new THREE.Scene();const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.pm);q.frustumCulled=false;this.ps.add(q);this.pc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.h=320;this.nv=0;this.nq=0;r.shadowMap.autoUpdate=false;this.size()}
  /* peso do desenho: 0 normal, 1 econômico, 2 leve. Não troca os programas de vídeo, só o tamanho e a frequência das sombras */
- peso(n){this.nv=n;this.h=[320,270,240][n];this.size()}
+ peso(n){if((this.nv>0)!==(n>0))for(const q of TXS){/* no modo leve, filtro barato */q.anisotropy=n?1:2;q.minFilter=n?THREE.LinearMipmapNearestFilter:THREE.LinearMipmapLinearFilter;q.needsUpdate=true}this.nv=n;this.h=[320,270,240][n];this.size()}
  /* compila no formato em que o jogo desenha de verdade; devolve promessa que não trava a página */
  prepara(scene,cam,alvo){const r=this.r,o=r.getRenderTarget();r.setRenderTarget(this.rt);const p=r.compileAsync(scene,cam,alvo);r.setRenderTarget(o);return p}
- size(){const W=innerWidth,H=innerHeight,h=Math.min(this.h,H),w=Math.round(h*W/H);this.w=w;this.hh=h;const k=Math.min(1,(this.nv?w*2:1920)/W);this.r.setSize(Math.round(W*k),Math.round(H*k),false);this.rt.setSize(w,h);this.ar.size(w,h);this.u.res.value.set(w,h);U.snap.value.set(w/2.3,h/2.3);this.aspect=W/H}
- render(scene,cam,over,L){cam.aspect=this.aspect;cam.updateProjectionMatrix();this.r.shadowMap.needsUpdate=this.nq++%[1,2,3][this.nv]===0;this.r.setRenderTarget(this.rt);this.r.render(scene,cam);if(over?.on){const r=this.r;r.autoClear=false;r.clearDepth();r.shadowMap.needsUpdate=true;r.render(over.scene,over.cam);r.autoClear=true}const ov=over?.on,nv=this.nv;if(nv<2){this.u.t.value=this.ar.faz(cam,ov?null:L,{passos:nv?6:12});this.u.bk.value=.55}else{this.u.t.value=this.rt.texture;this.u.bk.value=0}this.r.setRenderTarget(null);this.r.render(this.ps,this.pc)}}
+ size(){const W=innerWidth,H=innerHeight,h=Math.min(this.h,H),w=Math.round(h*W/H);this.w=w;this.hh=h;const k=Math.min(1,(this.nv?w*2:1920)/W);this.r.setSize(Math.round(W*k),Math.round(H*k),false);this.rt.setSize(w,h);this.ar.size(w,h);this.u.res.value.set(w,h);U.snap.value.set(w/2.3,h/2.3);U.snapM.value.set(w,h);this.aspect=W/H}
+ render(scene,cam,over,L){this.antes?.(scene,cam);cam.aspect=this.aspect;cam.updateProjectionMatrix();this.r.shadowMap.needsUpdate=this.nq++%[1,2,3][this.nv]===0;this.r.setRenderTarget(this.rt);this.r.render(scene,cam);if(over?.on){const r=this.r;r.autoClear=false;r.clearDepth();r.shadowMap.needsUpdate=true;r.render(over.scene,over.cam);r.autoClear=true}const ov=over?.on,nv=this.nv;if(nv<2){this.u.t.value=this.ar.faz(cam,ov?null:L,{passos:nv?6:12});this.u.bk.value=.55}else{this.u.t.value=this.rt.texture;this.u.bk.value=0}this.r.setRenderTarget(null);this.r.render(this.ps,this.pc)}}
 
 /* ---------- sangue: um atlas 4x4 com respingos, poças, arrastos, mãos e escorridos ---------- */
 const BL=(a=1)=>`rgba(${70+rnd(45)|0},${rnd(7)|0},${4+rnd(8)|0},${a})`;

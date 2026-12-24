@@ -1,5 +1,5 @@
 // Helena, o Enfermeiro Anselmo e os corpos.
-import {addFace} from './face.js';
+import {cruza,ladoDe} from './portas.js';import {addFace} from './face.js';
 import {THREE,ps1,clamp,lerp,rnd,pick} from './gfx.js';import {cabeca,veste,mkNurse,mkBaroness,mkGrita,mkBarao,mkMulher} from './monstros.js';export {mkNurse,mkBaroness,mkGrita,mkBarao};
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import * as SK from 'three/addons/utils/SkeletonUtils.js';
 import {A} from './audio.js';import {poeCorpo} from './corpos.js';import {M as Mus} from './music.js';import {POINTS,ROOMS} from './world.js';
@@ -34,10 +34,11 @@ export class Player{
  /* o som nasce do pé que pousa na animação */pisa(){const G=this.G,run=this.v>1.95,snk=this.snk,K=this.act.corpo;if(this.state!=='livre')return;K.lado=!K.lado;A.play('step'+(Math.random()*5|0),{v:run?.75:snk?.1:this.tired?.42:.34,rate:(run?1.06:.97)*(K.lado?1:.95),x:this.p.x,z:this.p.z,r:30});if(this.tired&&K.lado&&!run)A.arrasto?.(.22,{x:this.p.x,z:this.p.z,r:14,v:.12,f:1500,q:1.4});G.steps?.(this)}
  put(x,z,h){this.p.x=x;this.p.z=z;if(h!==undefined)this.h=h;this.sync()}
  sync(){this.act.g.position.set(this.p.x,this.y||0,this.p.z);this.act.g.rotation.y=this.h}
- get ctl(){return this.state==='livre'}
+ get ctl(){return this.state==='livre'&&!this.porta}
  /* a coragem segura a subida; com medo alto, a calma demora mais */addPanic(v){if(v>0)v*=this.G.medo.freio;else v*=[1,.7,.4,.4][this.G.medo.nv];this.panic=clamp(this.panic+v,0,1)}
  update(dt){const G=this.G,I=G.input,W=G.W;this.noise=0;let mv=0,run=false,snk=false,dir=0;
-  if(this.state==='livre'){let m=I.mag,a=I.ang;
+  if(this.porta&&this.state!=='livre')this.porta=null;if(this.porta)G.naPorta(dt);
+  else if(this.state==='livre'){let m=I.mag,a=I.ang;
    run=I.run&&m>.3;snk=I.sneak||(I.stick&&m<.45);
    if(m>.12){mv=1;dir=a;if(this.st<=0)this.tired=true;const nv=G.medo.nv,q=G.time;
     /* fôlego: cheia corre solta, abaixo de um terço ofega, no zero se arrasta */let sp=this.tired?(snk?.75:1.15):run?(this.st<.35?2.55:2.85):snk?.82:1.36;if(this.por>0){/* empurrar a porta segura o passo */this.por-=dt;sp=Math.min(sp,run?1.5:.8)}if(this.hp===1)sp*=.95;if(this.tired)run=false;
@@ -52,13 +53,15 @@ export class Player{
   if(this.v>.05&&this.state==='livre'){const ox=this.p.x,oz=this.p.z;this.p.x+=Math.sin(this.h)*this.v*dt;this.p.z+=Math.cos(this.h)*this.v*dt;W.push(this.p,.31);const md=Math.hypot(this.p.x-ox,this.p.z-oz);if(md<this.v*dt*.3)this.stuck=(this.stuck||0)+dt;else this.stuck=0;
    this.step+=md;this.md=md/Math.max(dt,.001);const stride=run?1.1:snk?.62:.72;if(this.step>stride){this.step=0;this.noise=run?(this.tired?8:10):snk?0:3.2;
     /* apavorada e correndo, tropeça */if(run&&G.medo.nv>1&&!(this.trop>0)&&Math.random()<[0,0,.05,.13][G.medo.nv]*(this.st<.35?1.6:1)){this.trop=.55;this.noise=9;this.act.tropeca();A.play('hit6',{v:.35,rate:1.3});A.play('hurt1',{v:.35,rate:1.25});if(!G.F.tutT){G.F.tutT=1;G.say('Minhas pernas não obedecem...',2.4)}}}}
-  this.snk=snk;if(this.state==='livre'||this.state==='entrando')this.corpo(dt,snk)
+  this.snk=snk;if(this.state==='livre'||this.state==='entrando'||this.state==='saindo')this.corpo(dt,snk)
   /* pânico: perto dele sobe, longe dele desce */const N=G.nurse;let d=99;if(N.on){d=Math.hypot(N.p.x-this.p.x,N.p.z-this.p.z);const see=d<13&&W.los(N.p.x,N.p.z,this.p.x,this.p.z);this.addPanic(dt*(N.state==='caca'?(see?.05:.028):see?.075:d<6?.03:-.014))}else this.addPanic(-dt*.03);if(this.state==='escondida'&&d>5)this.addPanic(-dt*.03);this.panic=clamp(this.panic,0,1);this.nd=d;
   this.sync();if(!G.cine?.on)this.act.face.tick(dt);this.act.blood.value=lerp(this.act.blood.value,[.8,.62,.4,this.G.stain||0][this.hp],dt*2);this.act.update(dt)}
  /* o que o corpo mostra: ritmo, medo, ferida, para onde ela olha */
- corpo(dt,snk){const G=this.G,N=G.nurse,K=this.act.corpo,W=G.W;const real=this.state==='entrando'?this.vz||0:this.v>.05?Math.min(this.v,Math.max(this.md||0,this.v*.45)):0;K.vira=lerp(K.vira,aang(this.hv??this.h,this.h)/Math.max(dt,.004),1-Math.exp(-dt*10));this.hv=this.h;K.medo=clamp(this.panic*1.05+(N.on&&this.nd<7?.25:0),0,1);K.fere=this.hp===1?1:this.hp===2?.35:0;K.cansa=this.cs||0;
+ corpo(dt,snk){const G=this.G,N=G.nurse,K=this.act.corpo,W=G.W;const real=this.state==='entrando'||this.state==='saindo'?this.vz||0:this.porta?this.md||0:this.v>.05?Math.min(this.v,Math.max(this.md||0,this.v*.45)):0;K.vira=lerp(K.vira,aang(this.hv??this.h,this.h)/Math.max(dt,.004),1-Math.exp(-dt*10));this.hv=this.h;K.medo=clamp(this.panic*1.05+(N.on&&this.nd<7?.25:0),0,1);K.fere=this.hp===1?1:this.hp===2?.35:0;K.cansa=this.cs||0;
   /* correndo dele, espia por cima do ombro; parada, olha o que dá para usar ou o que a assusta */let o=null;if(N.on&&this.nd<16){const v=(this.ve=(this.ve||0)+dt);if(this.v>1.8&&N.state==='caca'){if(v%3.4<.75)o={x:N.p.x,y:1.6,z:N.p.z,tras:1}}else if(this.nd<11&&W.los(N.p.x,N.p.z,this.p.x,this.p.z))o={x:N.p.x,y:1.6,z:N.p.z}}
   if(!o&&G.tg&&this.v<1.2){const t=G.tg,d=t.door||t.hide||t;o={x:d.x,y:t.door?1.05:t.hide?1:t.y??1,z:d.z}}K.olha=o;this.act.loco(real,snk,dt)}
+ /* esbarrou num móvel: o corpo cede para o lado contrário e o passo falha */
+ esbarra(nx,nz,f){if(this.esT>this.G.time-.7)return;this.esT=this.G.time;const c=Math.cos(this.h),s=Math.sin(this.h),lado=nx*c-nz*s,fr=nx*s+nz*c;this.act.esbarra(lado,fr,f);this.trop=Math.max(this.trop||0,.16+f*.26);this.v*=.45;if(f>.6)A.play('hurt1',{v:.16+f*.1,rate:1.35})}
  /* alcança com a mão; o que está baixo faz ela se curvar */
  usa(x,y,z){const a=this.act;this.h=Math.hypot(x-this.p.x,z-this.p.z)>.15?Math.atan2(x-this.p.x,z-this.p.z):this.h;if(y<.72)a.gesto('ajoelha',{d:.95,i:1.2,r:.8,e:.3,s:.35});a.alcanca(x,clamp(y,.15,1.75),z,y<.72?.9:.65)}
 }
@@ -80,9 +83,9 @@ export class Nurse{
  chase(){if(this.state==='caca')return;this.wind=this.state==='tonto'?0:1.05;this.state='caca';this.lost=0;this.rp=0;this.ct=0;this.G.onChase();A.play(pick(['growl2','growl1']),{x:this.p.x,z:this.p.z,v:1.2,rate:.55,r:24});A.play('hit6',{v:.7})}
  move(dt,sp){const W=this.G.W;sp*=RIT;this.sp=lerp(this.sp,sp,1-Math.exp(-dt*3.6));if(!this.path||this.pi>=this.path.length)return false;
   /* atalho: segue reto até o ponto mais longe que der */while(this.pi<this.path.length-1&&W.walkable(this.p.x,this.p.z,...this.path[this.pi+1]))this.pi++;const q=this.path[this.pi],dx=q[0]-this.p.x,dz=q[1]-this.p.z,d=Math.hypot(dx,dz);if(d<.22){this.pi++;return this.pi<this.path.length}this.h+=aang(this.h,Math.atan2(dx,dz))*(1-Math.exp(-dt*7));
-  for(const D of W.doors){const e=Math.hypot(D.x-this.p.x,D.z-this.p.z);if(e<1.25&&!D.locked&&D.want<.5){const c=this.state==='caca';this.G.openDoor(D,this.p,c);if(D.chv>0){D.chv=D.trc=0;A.play('key2',{x:D.x,z:D.z,v:.8})}this.act.faz(c?'soca':'abre',c?{r:1.5,i:.12,d:.6}:{r:1.5,i:.25,d:1});if(c)this.wait=.55;else this.wait=.5}else if(e>1.6&&e<2.2&&D.by==='enf'&&D.want>0&&this.state!=='caca')this.G.closeDoor(D);if(e<.75)this.pas=D;else if(this.pas===D&&e>1.45){this.pas=null;if(this.state==='caca')this.aoPassar(D)}}
+  for(const D of W.doors){const e=Math.hypot(D.x-this.p.x,D.z-this.p.z);if(e<1.25&&!D.locked&&D.want<.5&&cruza(D,this.p,this.path,this.pi)){const c=this.state==='caca';this.G.openDoor(D,this.p,c);if(D.chv>0){D.chv=D.trc=0;A.play('key2',{x:D.x,z:D.z,v:.8})}this.act.faz(c?'soca':'abre',c?{r:1.5,i:.12,d:.6}:{r:1.5,i:.25,d:1});this.wait=c?.95:.55}/* atravessou: bate a porta atrás de si */const l=ladoDe(D,this.p.x,this.p.z);if(e<.8&&D.want>.5){if(this.pas!==D){this.pas=D;this.pl0=e>.3?l:-ladoDe(D,q[0],q[1])}}else if(this.pas===D&&e>.98){this.pas=null;if(l!==this.pl0&&this.on){if(this.state!=='caca'){if(!this.G.naFolha(D,this.G.pl.p.x,this.G.pl.p.z,.4))this.G.closeDoor(D,2.4)}else if(this.aoPassar(D)){this.wait=.5;this.act.faz('abre',{r:1.9,i:.3,d:.5})}}}}
   if(this.wait>0){this.wait-=dt;this.sp*=.6}const s=Math.min(this.sp*dt,d);this.p.x+=dx/d*s;this.p.z+=dz/d*s;this.step+=s;if(pisou(this.act)){this.step=0;this.pes(sp>2.5,{x:this.p.x,z:this.p.z,r:sp>2.5?24:19,occ:W.roomAt(this.p.x,this.p.z)===this.G.room?0:900});if(this.G.heat>1&&Math.random()<.4)this.G.footprint(this.p.x,this.p.z,this.h)}return true}
-/* na caçada, bate e tranca a porta por onde passou */aoPassar(D){this.G.trancaAtras(D)}
+/* na caçada, bate e tranca a porta por onde passou */aoPassar(D){return this.G.trancaAtras(D)||this.G.bateAtras(D)}
  /* bota pesada, perna de ferro que arrasta, chaves */
  pes(run,o){const k=this.pk=!this.pk;A.play('hstep'+(5+(Math.random()*3|0)),{...o,v:run?1.9:1.45,rate:k?.74:.62});if(k){A.play('metal2',{...o,v:run?.5:.34,rate:1.5,dur:.3});if(!run)A.arrasto(.42,{...o,v:.55,f:1900,q:2.4,delay:.22})}A.play('jingle',{...o,v:.5,rate:rnd(.95,1.2)})}
  canSee(){const P=this.G.pl;if(P.state==='escondida')return 0;const d=this.dist(),W=this.G.W;const R=(P.light?12.5:8.5)*(this.G.seeK);if(d>R)return 0;const a=Math.abs(aang(this.h,Math.atan2(P.p.x-this.p.x,P.p.z-this.p.z)));if(a>(this.state==='caca'?1.5:1)&&d>1.5)return 0;if(!W.los(this.p.x,this.p.z,P.p.x,P.p.z))return 0;return clamp(1.25-d/R,.25,1)}
@@ -127,7 +130,7 @@ export class Nurse{
 /* A Baronesa: cega, desliza sem passos. Percebe movimento e respiração; quem para e prende o ar some para ela. */
 export class Baroness extends Nurse{
  make(){return mkBaroness()}
- aoPassar(){}
+ aoPassar(D){return this.G.bateAtras(D)}
  truque(dt,s,d){return truqueBar(this,dt,s,d)}
  constructor(G){super(G);this.bx=0}
  leave(){super.leave();this.den=0;this.t=Math.max(14,rnd(24,42)-this.G.heat*3)}
@@ -147,7 +150,7 @@ export class Baroness extends Nurse{
 
 /* O Barão: quase cego, nunca corre e nunca cansa. Segue o cheiro do sangue nas mãos de Helena. */
 export class Barao extends Nurse{
- aoPassar(){}
+ aoPassar(D){return this.G.bateAtras(D)}
  truque(dt,s,d){return truqueCir(this,dt,s,d)}
  sync(){super.sync();const a=this.act,k=this.alto||0,g=a.g;g.rotation.order='YXZ';g.rotation.x=k*1.5;a.alto=k;if(k){const q=k*1.05;g.position.x-=Math.sin(this.h)*q;g.position.z-=Math.cos(this.h)*q;g.position.y=lerp(0,(this.hT||3)-.62,k);this.lt.y=(this.hT||3)-.9}}
  make(){const a=mkBarao();a.tique=i=>{if(this.on&&Math.random()<.5)A.play(i%2?'metal1':'pick',{x:this.p.x,z:this.p.z,v:.22,rate:rnd(1.5,2.2),r:12,dur:.2})};return a}
@@ -177,7 +180,7 @@ export class Grita{
  pronta(){const G=this.G,P=G.pl,N=G.nurse;return G.active&&(G.cap>1||G.heat>1)&&P.state==='livre'&&P.p&&!G.cut&&!G.dead&&!G.ended&&!(N.on&&(N.state==='caca'||N.state==='agarra'||N.state==='tonto'||N.dist()<9))&&!G.medo.v&&!G.ui.open&&!(G.freezeT>0)}
  nasce(){const G=this.G,W=G.W,P=G.pl.p;let b=null;for(let k=0;k<60&&!b;k++){const a=rnd(6.283),d=rnd(8,14),x=P.x+Math.sin(a)*d,z=P.z+Math.cos(a)*d;if(!W.roomAt(x,z)||W.los(x,z,P.x,P.z))continue;const q=W.path(x,z,P.x,P.z);if(!q||q.length<8||q.length>60)continue;b=[x,z]}if(!b)return false;[this.p.x,this.p.z]=b;this.on=true;this.f='vem';this.t=0;this.rp=0;this.g0=1.7;this.act.g.visible=true;A.play('scream1',{x:b[0],z:b[1],v:1.5,rate:.72,r:30,occ:1300});if(!G.F.tutG){G.F.tutG=1;G.say('Tem mais alguém aqui. E está correndo.',3)}return true}
  pes(v){A.play('step'+(Math.random()*5|0),{x:this.p.x,z:this.p.z,r:24,v:1.7,rate:1.45,occ:this.G.W.roomAt(this.p.x,this.p.z)===this.G.room?0:1100})}
- anda(dt,sp){const W=this.G.W;if(!this.path||this.pi>=this.path.length)return false;while(this.pi<this.path.length-1&&W.walkable(this.p.x,this.p.z,...this.path[this.pi+1]))this.pi++;const q=this.path[this.pi],dx=q[0]-this.p.x,dz=q[1]-this.p.z,d=Math.hypot(dx,dz);if(d<.2){this.pi++;return this.pi<this.path.length}this.h+=aang(this.h,Math.atan2(dx,dz))*(1-Math.exp(-dt*11));for(const D of W.doors)if(!D.locked&&D.want<.5&&Math.hypot(D.x-this.p.x,D.z-this.p.z)<1.2){D.chv=0;this.G.openDoor(D,this.p,1)}const s=Math.min(sp*dt,d);this.p.x+=dx/d*s;this.p.z+=dz/d*s;this.v=sp;if(pisou(this.act))this.pes();return true}
+ anda(dt,sp){const W=this.G.W;if(!this.path||this.pi>=this.path.length)return false;while(this.pi<this.path.length-1&&W.walkable(this.p.x,this.p.z,...this.path[this.pi+1]))this.pi++;const q=this.path[this.pi],dx=q[0]-this.p.x,dz=q[1]-this.p.z,d=Math.hypot(dx,dz);if(d<.2){this.pi++;return this.pi<this.path.length}this.h+=aang(this.h,Math.atan2(dx,dz))*(1-Math.exp(-dt*11));for(const D of W.doors)if(!D.locked&&D.want<.5&&Math.hypot(D.x-this.p.x,D.z-this.p.z)<1.2&&cruza(D,this.p,this.path,this.pi)){D.chv=0;this.G.openDoor(D,this.p,1)}const s=Math.min(sp*dt,d);this.p.x+=dx/d*s;this.p.z+=dz/d*s;this.v=sp;if(pisou(this.act))this.pes();return true}
  update(dt){const G=this.G,P=G.pl,W=G.W,a=this.act;if(!this.on){if(this.pronta()&&(this.t-=dt)<=0&&!this.nasce())this.t=4;return}
   this.t+=dt;this.v=0;const N=G.nurse,d=Math.hypot(P.p.x-this.p.x,P.p.z-this.p.z);
   if(this.f==='vem'){if((this.g0-=dt)<0){if((this.rp-=dt)<0){this.rp=.3;const q=P.state==='escondida'?P.back:[P.p.x,P.p.z];this.path=W.path(this.p.x,this.p.z,...q);this.pi=1}this.anda(dt,4)}

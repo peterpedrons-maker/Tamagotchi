@@ -20,9 +20,9 @@ const face=(s,k=.4)=>{s.fragmentShader=s.fragmentShader.replace('#include <norma
 const grao=(s,k=90,f=.42)=>{if(!/varying vec3 vGr/.test(s.vertexShader)){s.vertexShader='varying vec3 vGr;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGr=position;');s.fragmentShader='varying vec3 vGr;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
  {vec3 q=floor(vGr*${k.toFixed(1)}+.01);float a=fract(sin(dot(q,vec3(12.9,78.2,37.7)))*43758.5),b=fract(sin(dot(floor(q/3.),vec3(39.3,11.1,83.1)))*24634.6);diffuseColor.rgb*=${(1-f/2).toFixed(2)}+${f.toFixed(2)}*(a*.55+b*.45);}`)}};
 /* peça com textura pintada */
-const esc=(n,o={},b)=>mais(ps1(new THREE.MeshPhongMaterial({map:TX[n],shininess:12,specular:new THREE.Color(1,1,.93).multiplyScalar((o.sp??.6)*.16),color:o.c||'#fff',emissive:o.e||'#000',side:o.side||0}),b?{blood:b}:{}),s=>{face(s);dose(s)},'e'+(o.k||''));
+const esc=(n,o={},b)=>mais(ps1(new THREE.MeshPhongMaterial({map:TX[n],shininess:12,specular:new THREE.Color(1,1,.93).multiplyScalar((o.sp??.6)*.16),color:o.c||'#fff',emissive:o.e||'#000',side:o.side||0}),b?{blood:b}:{viva:1}),s=>{face(s);dose(s)},'e'+(o.k||''));
 /* rosto: altura vira relevo, sangue brilha, a mandíbula gira pela dobradiça */
-const rosto=(n,jaw)=>mais(ps1(new THREE.MeshPhongMaterial({map:TX[n],shininess:12,specular:new THREE.Color(.1,.09,.085)})),s=>{s.uniforms.uJaw=jaw;s.vertexShader='varying vec3 vHd;uniform float uJaw;attribute float aJ;\n'+s.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+const rosto=(n,jaw)=>mais(ps1(new THREE.MeshPhongMaterial({map:TX[n],shininess:12,specular:new THREE.Color(.1,.09,.085)}),{viva:1}),s=>{s.uniforms.uJaw=jaw;s.vertexShader='varying vec3 vHd;uniform float uJaw;attribute float aJ;\n'+s.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
   float jj=aJ*uJaw;objectNormal.yz=vec2(objectNormal.y*cos(jj)-objectNormal.z*sin(jj),objectNormal.y*sin(jj)+objectNormal.z*cos(jj));`).replace('#include <project_vertex>',`vHd=position;{vec2 q=position.yz-vec2(-.012,.018);transformed.yz=vec2(q.x*cos(jj)-q.y*sin(jj),q.x*sin(jj)+q.y*cos(jj))+vec2(-.012,.018);}\n#include <project_vertex>`);face(s,.5);dose(s);if(n==='gri')s.fragmentShader='varying vec3 vHd;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
  float cb=smoothstep(.052,.075,vHd.y+.16*max(0.,.05-vHd.z)+.012*sin(vHd.x*190.));cb=max(cb,smoothstep(.0,-.025,vHd.z)*smoothstep(-.09,-.06,vHd.y));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.01,.011),cb);`)},'j'+n);
 /* tecido real projetado no corpo pelos três eixos, na pose de repouso */
@@ -32,7 +32,7 @@ export function veste(m,tex,o={}){const T=MT?.[tex];if(!T)return m;return mais(m
   vec3 tn=(texture2D(tN,tp.zy).xyz*bw.x+texture2D(tN,tp.xz).xyz*bw.y+texture2D(tN,tp.xy).xyz*bw.z);`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   normal=normalize(normal+(tn.x*2.-1.)*uVe[1]*normalize(dFdx(vViewPosition)+1e-6)*-1.+(tn.y*2.-1.)*uVe[1]*normalize(dFdy(vViewPosition)+1e-6)*-1.);`)},'v')}
 export const pano=(c,tex,b,o={})=>veste(ps1(new THREE.MeshPhongMaterial({color:c,flatShading:true,shininess:o.sh||14,specular:new THREE.Color(o.sp||.12,o.sp||.12,o.sp||.12),side:o.side??0}),{blood:b||{value:0}}),tex,o);
-const M=(c,o={})=>mais(ps1(new THREE.MeshPhongMaterial({color:c,specular:new THREE.Color(.3,.3,.3),...o,shininess:16,flatShading:true})),s=>{grao(s);dose(s)},'d');
+const M=(c,o={})=>mais(ps1(new THREE.MeshPhongMaterial({color:c,specular:new THREE.Color(.3,.3,.3),...o,shininess:16,flatShading:true}),{viva:1}),s=>{grao(s);dose(s)},'d');
 const aco=()=>M('#83807a',{shininess:60,specular:new THREE.Color(.9,.9,.88)}),ferro=()=>M('#54483e',{shininess:24}),preto=()=>M('#1b1512');
 const Box=(x,y,z)=>new THREE.BoxGeometry(x,y,z),Cy=(r,q,h,n=8)=>new THREE.CylinderGeometry(r,q,h,n),Me=(g,m,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{const q=new THREE.Mesh(g,m);q.position.set(x,y,z);q.rotation.set(rx,ry,rz);q.castShadow=true;return q};
 /* ---------- cabeças ---------- */

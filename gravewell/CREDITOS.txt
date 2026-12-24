@@ -37,7 +37,7 @@ Todas de Kevin MacLeod (https://incompetech.com), licença Creative Commons Atri
   "SCP-x1x"                   Barão por perto (em laço)
   "Symmetry"                  abertura do capítulo 3
 
-Animações da Helena e gestos dos perseguidores: Universal Animation Library, de Quaternius (quaternius.com), CC0.
-Jeito de andar, correr e ficar parado dos perseguidores: captura de movimento "100STYLE Dataset", de Ian Mason,
+Gestos da Helena e gestos dos perseguidores: Universal Animation Library, de Quaternius (quaternius.com), CC0.
+Jeito de andar e correr da Helena, e de andar, correr e ficar parado dos perseguidores: captura de movimento "100STYLE Dataset", de Ian Mason,
   Sebastian Starke e Taku Komura (https://zenodo.org/records/8127870), licença Creative Commons Atribuição 4.0,
   recortada, posta em laço e adaptada aos corpos do jogo.

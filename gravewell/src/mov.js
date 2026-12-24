@@ -11,7 +11,7 @@ export async function loadMov(){const b=await fetch('mon/mov.bin').then(r=>r.arr
   /* quanto da passada já foi quando o pé direito pousa: quem manca pousa fora do meio */if(c.esq.length){const a=c.esq[0],z=c.esq[1]??a+1;c.meio=c.dir.length?clamp((((c.dir.find(x=>x>a)??c.dir[0]+1)-a))/(z-a),.25,.75):.5}
   CL[c.n]=Object.assign(new THREE.AnimationClip(c.n,c.d,tr),{info:c});if(!c.v&&/^[eh]_/.test(c.n))CL[c.n+'_up']=Object.assign(new THREE.AnimationClip(c.n+'_up',c.d,tr.filter(q=>!BAIXO.test(q.name))),{info:c})}}
 /* instante do clipe para a passada p (número inteiro = pé esquerdo no chão) */
-const noTempo=(c,p)=>{const E=c.esq,n=E.length,k=((Math.floor(p)%n)+n)%n,f=p-Math.floor(p),a=E[k],b=k+1<n?E[k+1]:E[0]+1;return((a+(b-a)*f)%1)*c.d};
+export const noTempo=(c,p)=>{const E=c.esq,n=E.length,k=((Math.floor(p)%n)+n)%n,f=p-Math.floor(p),a=E[k],b=k+1<n?E[k+1]:E[0]+1;return((a+(b-a)*f)%1)*c.d};
 const TIPO={
  ans:{r:'e_',anda:'ans_ronda',meio:'ans_manca',corre:'ans_caca',para:'ans_parada',busca:'ans_procura',v1:1.5,v2:2.5,manca:.2},
  bao:{r:'e_',anda:'bao_ronda',meio:'bao_ronda',corre:'bao_caca',para:'bao_parada',busca:'bao_parada',olha:'bao_procura',v1:1.7,v2:2.6},
