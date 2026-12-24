@@ -9,14 +9,18 @@ export const S = { plain: 0, wood: 1, plaster: 2, tile: 3, straw: 4, leaf: 5, st
 export const SUN = new V3(-.38, .74, .56).normalize();
 const shared = { sun: { value: SUN } };
 /** cls 1 is drawn like a person (heavier outline), .5 like the scenery. */
-export function paintMat(env, { cls = .5, own = {} } = {}) {
-  return new THREE.ShaderMaterial({ lights: true, side: THREE.DoubleSide, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, ...shared, time: env.time, camPosW: env.camPos, hurt: { value: 0 }, gone: { value: 0 }, glow: { value: 1 }, spot: { value: new THREE.Vector2(16, .55) }, ...own },
+export function paintMat(env, { cls = .5, own = {}, see = false } = {}) {
+  return new THREE.ShaderMaterial({ lights: true, side: THREE.DoubleSide, defines: see ? { SEE: 1 } : {}, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, ...shared, eye: env.eye || { value: new THREE.Vector4() }, time: env.time, camPosW: env.camPos, hurt: { value: 0 }, gone: { value: 0 }, glow: { value: 1 }, spot: { value: new THREE.Vector2(16, .55) }, ...own },
     vertexShader: /* glsl */`
       #include <common>
       #include <shadowmap_pars_vertex>
       attribute vec4 pa; attribute vec2 pb; uniform float time; varying vec3 vN, vW, vO, vON; varying vec4 vP; varying float vZ, vAO;
-      void main(){ vec3 p = position; vec4 worldPosition = modelMatrix * vec4(p, 1.); if (pb.y > 0.) { float g = sin(time * 1.3 + worldPosition.x * .7 + worldPosition.z * .5) + .5 * sin(time * 3.1 + worldPosition.x * 2.1); worldPosition.xz += vec2(.022, .010) * g * pb.y; worldPosition.y += .006 * sin(time * 4.3 + worldPosition.x * 9. + worldPosition.z * 7.) * pb.y; }
-        vec3 wn = normalize(mat3(modelMatrix) * normal); vec3 transformedNormal = normalize((viewMatrix * vec4(wn, 0.)).xyz); vec4 mv = viewMatrix * worldPosition; gl_Position = projectionMatrix * mv;
+      void main(){ mat4 MM = modelMatrix;
+      #ifdef USE_INSTANCING
+        MM = modelMatrix * instanceMatrix;
+      #endif
+        vec3 p = position; vec4 worldPosition = MM * vec4(p, 1.); if (pb.y > 0.) { float g = sin(time * 1.3 + worldPosition.x * .7 + worldPosition.z * .5) + .5 * sin(time * 3.1 + worldPosition.x * 2.1); worldPosition.xz += vec2(.022, .010) * g * pb.y; worldPosition.y += .006 * sin(time * 4.3 + worldPosition.x * 9. + worldPosition.z * 7.) * pb.y; }
+        vec3 wn = normalize(mat3(MM) * normal); vec3 transformedNormal = normalize((viewMatrix * vec4(wn, 0.)).xyz); vec4 mv = viewMatrix * worldPosition; gl_Position = projectionMatrix * mv;
         #include <shadowmap_vertex>
         vN = wn; vW = worldPosition.xyz; vO = p; vON = normal; vP = pa; vZ = -mv.z; vAO = pb.x; }`,
     fragmentShader: /* glsl */`
@@ -26,12 +30,15 @@ export function paintMat(env, { cls = .5, own = {} } = {}) {
       #include <shadowmap_pars_fragment>
       #include <shadowmask_pars_fragment>
       ${OUT}
-      uniform vec3 sun, camPosW; uniform float hurt, gone, time, glow; uniform vec2 spot; varying vec3 vN, vW, vO, vON; varying vec4 vP; varying float vZ, vAO;
+      uniform vec3 sun, camPosW; uniform float hurt, gone, time, glow; uniform vec4 eye; uniform vec2 spot; varying vec3 vN, vW, vO, vON; varying vec4 vP; varying float vZ, vAO;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
       void main(){
         vec3 n = normalize(vN), V = normalize(camPosW - vW), a = abs(vON); if (dot(n, V) < 0.) n = -n; int k = int(vP.z + .5); float alb = vP.x, ramp = vP.y, ink = 0., spec = 0.;
         vec2 q = a.y > .7 ? vO.xz : a.x > a.z ? vO.zy : vO.xy; float w1 = vn(q * 3.1 + vP.w * 40.), w2 = vn(q * 17. + vP.w * 90.);
+        #ifdef SEE
+        { vec3 ray = eye.xyz - camPosW; float far = length(ray); ray /= far; vec3 to = vW - camPosW; float al = dot(to, ray); if (al < far - .75 && vW.y > .55 && length(to - ray * al) < eye.w + .16 * vn(vW.xy * 5. + vW.z * 3.)) discard; }
+        #endif
         if (gone > 0. && vn(q * 14. + 3.) < gone * 1.05) discard;
         if (k == 1) { vec2 g = a.y > .7 ? q * vec2(3., 26.) : q * vec2(26., 3.); alb *= .80 + .22 * vn(g + vP.w * 70.) + .14 * w1; }
         else if (k == 2) { alb *= .90 + .14 * w1; alb *= mix(.80, 1., smoothstep(.0, .5, vO.y + .25 * w1)); }

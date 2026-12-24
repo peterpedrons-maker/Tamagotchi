@@ -8,7 +8,7 @@ export const RITMO = { corrida: 6, horaEmSegundos: 33, passo: 230 };
 export const MUNDO = { x0: 0, x1: 220, z0: -8, z1: 165 }, SITIO0 = [27, 122];
 
 export const TELAS = {
-  sitio: { nome: 'Sítio da Íris', r: [0, 92, 62, 165], fala: 'Seu pedaço de terra na beira da lagoa. Começa com mato, uma casa velha e 6 canteiros.' },
+  sitio: { nome: 'Sítio da Íris', r: [0, 92, 62, 165], fala: 'Seu pedaço de terra na beira da lagoa. Começa com uma casa velha e um campo grande tomado pelo mato: 240 canteiros para abrir aos poucos.' },
   cafe: { nome: 'Morro do Café', r: [0, 48, 62, 92], fala: 'Morro em degraus, com café, pomar e o terreiro de secar grãos. Aqui se compram mudas.' },
   mata: { nome: 'Mata das Ruínas', r: [0, -8, 44, 48], perigo: 1, fala: 'O único lugar com combate, só para quem quiser. Dá madeira rara e peças antigas.' },
   nascente: { nome: 'Nascente', r: [44, -8, 92, 48], fala: 'Onde a água nasce: cachoeira, gruta com minério e uma bica quente que devolve o fôlego.' },
@@ -67,8 +67,10 @@ export const CASAS = [
   ['barracao', 'Barracão da festa', 109, 71.6, 9, 4.4, 'palha', 'aberta', 2],
 ];
 
-/** fields: x0, z0, x1, z1, stage, crop */
-export const ROCAS = [[29.6, 120.2, 33, 125.6, 1, 0], [30, 129.8, 41, 135, 2, 1], [6, 130.6, 18, 139.4, 3, 2], [30, 138, 48, 143.2, 4, 3], [30, 146, 48, 151.2, 4, 1], [8, 143, 26, 150, 4, 0]];
+/** the great field in front of the house, there from the first day: x0, z0, x1, z1, side of a bed (the 3D game reads it from here) */
+export const CAMPO = [30, 130.8, 48, 150, 1.2];
+/** other fields: x0, z0, x1, z1, stage, crop */
+export const ROCAS = [];
 export const CAFE = [[2, 65, 28, 73.4], [39, 65.6, 53, 73.4], [18, 49.6, 36, 56], [2, 91.4, 21, 97]], POMAR = [[2, 101, 18, 108, 3], [40, 78.6, 52, 87, 1]], ARROZ = [[98, 153, 111, 163], [112.4, 153, 125, 163]];
 export const CERCAS = [[[16.4, 120], [16.4, 127.4], [21.6, 127.4], [21.6, 125], 2], [[21.6, 122.6], [21.6, 120], [21, 120], 2], [[34, 119], [34, 126], [37, 126], 2], [[39.4, 126], [40.4, 126], [40.4, 119], [40, 119], 2], [[43, 115], [54, 115], [56, 119], [56, 125.6], [43, 125.6], [43, 122], 3], [[43, 119.4], [43, 115], 3],
   [[176, 24], [176, 21], [195, 21], [195, 32], [176, 32], [176, 27.4], 1], [[201, 21], [214, 21], [214, 27], [201, 27], [201, 25.6], 2], [[201, 23], [201, 21], 2]];

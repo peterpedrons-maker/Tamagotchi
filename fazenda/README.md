@@ -1,22 +1,27 @@
 # Íris na roça
 
-Jogo de fazenda em visão isométrica, com criação de animais, melhoria de construções e combate à noite. Sem história: é o ciclo clássico de plantar, criar, vender, melhorar e defender.
+Jogo de fazenda em visão isométrica. Começa num sítio abandonado na beira de uma lagoa, com 60 moedas, as ferramentas simples, nenhum bicho e um campo de 240 canteiros tomado pelo mato. Dali se constrói tudo.
+
+O sítio é o mesmo do mapa em `mapa/`: medidas, caminhos, árvores, margem e lugar de cada construção saem de `mapa/mundo.js`.
 
 ## Como se joga
 
-- **De dia:** arar, plantar, regar e colher; pegar ovos, dar milho e feno, tirar leite e fazer carinho nos bichos. O que se colhe vai para a caixa, e a caixa se leva até a venda.
-- **Venda:** sementes (cenoura, beterraba, mandioca), ração, galinhas, vacas e ferramentas melhores.
-- **Placas com martelo:** casa, galinheiro, curral, cata-vento e roça têm níveis, e cada nível muda a construção na tela.
-- **De noite:** a partir das 20h os espantalhos se levantam e vão para as plantas. Íris puxa o facão do bolso quando um chega perto. Dormir em casa passa o dia; às 2h da manhã, ou sem vida, ela apaga e perde umas moedas.
+- **Limpar:** mato (foice), galhos, pedras (marreta) e tocos (machado). Galhos e tocos dão madeira, pedras dão pedra. O campo inteiro pode ser usado desde o primeiro dia, mas não precisa.
+- **Plantar:** arar, semear, regar e colher. O regador se enche no poço ou na lagoa. As plantas crescem de noite, se a terra estiver molhada.
+- **Vender:** a colheita vai no bolso até a caixa vermelha, e o dinheiro chega na manhã seguinte.
+- **Comprar:** a canoa do mercado encosta no píer das 7h às 18h, com sementes, ração, bichos, madeira, pedra e ferramentas melhores.
+- **Construir:** as placas com martelo erguem galinheiro, curral, cata-vento, celeiro, queijaria, pomar e estufa, e a casa tem três níveis. Custa moedas, madeira e pedra.
+- **Fôlego:** o trabalho pesado cansa, e dormir recupera. Às 2h da manhã ela cai no sono sozinha e acorda cansada.
+- **Combate:** o sítio é sempre seguro. Por enquanto a luta fica em "Treinar o combate", na abertura, até a mata existir.
 
 | | Teclado e mouse | Toque |
 |---|---|---|
 | Andar | WASD ou setas | arrastar o dedo na tela |
-| Fazer o que a etiqueta diz | E, J, espaço ou clique | botão grande |
+| Fazer o que a etiqueta diz (segurar continua) | E, J, espaço ou clique | botão grande |
 | Escolher a semente | 1, 2, 3 | botões das sementes |
-| Atacar (três golpes) | J ou clique, três vezes | Facão |
-| Golpe com salto | K, ou segurar J ou o clique | Salto |
-| Esquiva | espaço, L ou botão direito | Esquiva |
+| Treino: atacar (três golpes) | J ou clique, três vezes | Facão |
+| Treino: golpe com salto | K, ou segurar J ou o clique | Salto |
+| Treino: esquiva | espaço, L ou botão direito | Esquiva |
 
 O jogo se salva sozinho no navegador (`localStorage`). "Ver a fazenda pronta" abre tudo no nível máximo, sem salvar.
 
@@ -29,10 +34,10 @@ Não há etapa de compilação, mas os módulos precisam de um servidor: `python
 - `js/game.js`: preços, dias, níveis das construções, missões, painéis e o salvamento. É aqui que se ajusta o equilíbrio.
 - `js/lida.js`: o que dá para fazer perto da Íris, o caminho até lá e o efeito de cada movimento.
 - `js/work.js`: os movimentos do trabalho (`WORK`) e as ferramentas. As mãos são medidas a partir do chão.
-- `js/plot.js`: canteiros, plantas, colheita e caixa. `js/bicho.js`: como galinhas e vacas vivem e se movem. `js/pele.js`: pelo, penas e couro delas. `js/build.js`: construções, venda e placas.
+- `js/plot.js`: o campo, o que está largado nele, as plantas e a colheita. `js/bicho.js`: como galinhas e vacas vivem e se movem. `js/pele.js`: pelo, penas e couro delas. `js/build.js`: construções, placas e a canoa do mercado.
 - `js/hero.js`: os golpes da Íris (`ACTS`), escritos como poses no tempo, com alcance e força.
-- `js/foe.js`: os espantalhos. `js/farm.js`: a fazenda. `js/fx.js`: rastro do facão, palha e poeira.
-- `js/main.js`: câmera, céu e luz, a noite dos espantalhos e os controles.
+- `js/foe.js`: os espantalhos. `js/sitio.js`: o sítio (chão, lagoa, píer, árvores, poço, cercas), com as medidas do mapa. `js/bando.js`: desenha de uma vez muitas cópias da mesma coisa, só as que estão perto. `js/fx.js`: rastro do facão, palha e poeira.
+- `js/main.js`: câmera, céu e luz, o treino de combate e os controles.
 - `engine/motion.js`: como o corpo obedece a esses golpes. `limb` cuida dos braços e `step` das pernas, os dois com limites de junta (ombro, cotovelo, pulso, quadril, tornozelo), então uma pose exagerada em `ACTS` é contida em vez de deformar a personagem.
 - `engine/` e `gen/`: motor de desenho e a personagem, copiados do Pocketful of Lies (branch `ccr-bd622982-lr3dvy`, pasta `caso-valadares/`), com ajustes para golpes de corpo inteiro.
 
@@ -42,4 +47,4 @@ Com `#quadro` no endereço o relógio para, e a cena avança por `__jogo.G.tick(
 
 - Música: "Moil", de Ruskerdax (CC0). Efeitos: gravações CC0 do OpenGameArt.
 - Three.js (licença MIT, em `vendor/LICENSE-three.txt`).
-- `tools/`: a argila digital de onde saem os corpos dos animais (`gen/vaca.js` e `gen/galinha.js`). Para mudar um deles: `npm i meshoptimizer` fora do projeto, `MESHOPT=<pasta>/node_modules/meshoptimizer/index.js node tools/vaca.mjs`. O jogo não usa esta pasta.
+- `tools/`: a argila digital de onde saem os corpos dos animais (`gen/vaca.js` e `gen/galinha.js`). Para mudar um deles: `npm i meshoptimizer` fora do projeto, `MESHOPT=<pasta>/node_modules/meshoptimizer/index.js node tools/vaca.mjs`. `tools/sitio.mjs` lê o mapa e escreve `gen/sitio.js` (árvores, caminhos, margem): rode `node tools/sitio.mjs` depois de mudar o mapa. O jogo não usa esta pasta.
