@@ -168,6 +168,7 @@ function stuffMaterial(META, uniforms, snug, face, stuff) {
       float sleeveFolds(vec3 p, float t, float a){ float b = p.x > 0. ? crease.x : crease.y; return b * .0030 * sin(t * 105. + a * 1.6 + vnoise(vec2(a * 2., t * 20.)) * 2.4) * smoothstep(.02, .06, t) * smoothstep(.17, .09, t); }
       float line(float d, float w){ float a = fwidth(d) * 1.1; return smoothstep(w + a, w * .25, abs(d)); }
       void main(){
+        if (dim > 0. && dim < .025) { /* only the arms: a hand out of the dark */ vec3 q = vec3(abs(vRest.x), vRest.yz) - armA, d = normalize(armB - armA); float t = dot(q, d); if (t < .03 || length(q - d * t) > .17) discard; }
         int m = int(vMat + .5); vec4 lk = look[m]; vec3 n = normalize(vN), V = normalize(camPosW - vW); bool inside = !gl_FrontFacing && vPart.y < .5 && m != M_SATIN; vec3 ar = vec3(abs(vRest.x), vRest.yz); if (!gl_FrontFacing && vLeaf < .02 && (m == M_COAT || m == M_TRIM) && (distance(ar, armA) < (vPart.y > .5 ? .30 : .17) || vPart.y < .5 && ar.x > armA.x * .82 && ar.y > armA.y - .32)) discard; if (vLeaf > .02 && flap > .35 && (m == M_BUTTON || m == M_METAL || (m == M_TRIM || m == M_LACE) && atan(vRest.x, vRest.z + .02) > .50)) discard; if (m == M_INK && flap > .02 && vRest.x > .0 && vRest.y < armA.y - .10 && vPart.y < .5) discard; if (flap > 1.1 && vPart.y > .5 && vRest.x > (m == M_SWEATER ? armA.x * .97 : 0.) && m != M_SKIN && m != M_INK && distance(ar, armA) > .035 && distance(ar, armA) < .24) discard; if (dot(n, V) < 0.) n = -n; float arm; vec2 uv = clothUV(vRest, arm); float near = smoothstep(3.6, 1.0, vZ); int wv = int(lk.y + .5);
         //[fabric
         float hf = vZ > 6. ? 0. : arm > .5 ? sleeveFolds(vRest, uv.y, uv.x * 18.) : m == M_TROUSERS || m == M_FELT || vRest.y > neckY ? 0. : folds(vRest); vec3 px = dFdx(vW), py = dFdy(vW); vec2 dh = vec2(dFdx(hf), dFdy(hf));
@@ -245,7 +246,7 @@ function eyeMaterial(shared, own, iris = [.36, .22, .14]) {
     fragmentShader: /* glsl */`
       ${OUT}
       uniform float time, warmth, dim; uniform vec3 col; varying vec3 vP; varying float vZ;
-      void main(){
+      void main(){ if (dim > 0. && dim < .025) discard; 
         float r = length(vP.xy), a = atan(vP.y, vP.x), aw = fwidth(r) + .004; float lidS = 1. - .50 * smoothstep(.12, .62, vP.y) - .10 * smoothstep(.55, 1., r);
         vec3 c = vec3(.99, .95, .93) * lidS; c = mix(c, c * vec3(1., .84, .82), smoothstep(.55, .9, r) * .6);
         float rays = .5 + .5 * sin(a * 23. + sin(a * 7.) * 2.); vec3 ir = col * (.62 + .50 * rays * smoothstep(.20, .34, r) + .75 * smoothstep(.15, -.35, vP.y)); ir *= 1. - .75 * smoothstep(.36, .455, r); ir *= mix(1., lidS, .7); ir = mix(ir, vec3(.03, .02, .05), smoothstep(.215 + aw, .215 - aw, r));

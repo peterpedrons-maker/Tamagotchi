@@ -69,7 +69,7 @@ export async function growHair(who, fig, shared, dressed = who, style = 'wavy') 
       #include <shadowmask_pars_fragment>
       ${OUT}
       uniform vec4 look; uniform vec3 keyDir, camPosW; uniform float fillUp, warmth, flash, dim; varying vec3 vN, vW, vTg; varying float vTone, vZ, vT, vR, vIn, vS;
-      void main(){
+      void main(){ if (dim > 0. && dim < .025) discard; 
         vec3 n = normalize(vN), V = normalize(camPosW - vW), H = normalize(keyDir + V); float sh = max(mix(getShadowMask(), 1., .15), .35), d = dot(n, keyDir), k = smoothstep(-.12, 1., d) * sh, fill = .5 + .5 * dot(n, V), up = .5 + .5 * n.y, fr = 1. - max(dot(n, V), 0.), rim = pow(fr, 3.);
         float ao = mix(.62, 1., smoothstep(-1., .5, vS)) * mix(1., .50, vIn), back = pow(max(dot(n, normalize(vec3(-keyDir.x, .35, -keyDir.z))), 0.), 1.5);
         float L = (.12 + .16 * up + .20 * fill) * ao * fillUp + .66 * k * mix(.6, 1., ao) + .18 * back * ao + flash * .5 * up; L = (L * .9 + .05) * max(dim, dim > 0. ? .02 : .10); if (dim < 0. && fract(sin(dot(floor(gl_FragCoord.xy / 3.), vec2(12.9898, 78.233))) * 43758.5) < -dim - .02) discard;

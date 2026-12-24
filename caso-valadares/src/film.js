@@ -56,7 +56,7 @@ export function createFilm(X) {
       X.umbrella(false); S.weather('fora'); S.room('fachada'); S.music('casa', .5); S.far(520); clip('festa', { v: .5, hz: 420, loop: true }); for (const k of ['a', 'b']) W.room.group.add(shade[k]); 
     },
     tick(s, dt) { // eased to a rush at the end, straight into the light
-      const k = s / 7, r = k * k * (1.9 - .9 * k), e = [mix(1.5, -2.76, Math.pow(k, .8)), mix(1.0, 2.36, k), mix(9.6, -3.15, r)]; look(e, [mix(-1.2, -2.78, ss(0, .7, k)), mix(2.5, 2.38, k), -4.3], mix(44, 32, k));
+      const k = s / 7, r = k * k * (1.9 - .9 * k), e = [mix(1.5, -2.76, Math.pow(k, .8)), mix(1.15, 2.36, k), mix(8.2, -3.15, r)]; look(e, [mix(-1.2, -2.78, ss(0, .7, k)), mix(2.5, 2.38, k), -4.3], mix(44, 32, k));
       const a = s * 1.25, c = who('celeste').actor, m = who('augusto').actor, ox = .10 * Math.sin(s * .8), oz = 40, bob = .012 * Math.abs(Math.sin(s * 3.6)); for (const [p, q] of [[m, 0], [c, Math.PI]]) { p.root.position.set(ox + Math.sin(a + q) * .225, bob, oz + Math.cos(a + q) * .225); p.heading = a + q + Math.PI; p.speed = .28; } shadows(); W.wild = s;
       paint('#f0dba6', ss(5.95, 6.85, s));
     }, leave() { for (const k of ['a', 'b']) shade[k].removeFromParent(); },
@@ -103,7 +103,7 @@ export function createFilm(X) {
         const roll = dial * .55 * ss(4.6, 4.8, s) * ss(6.9, 6.7, s); H.palm = [-.35 - .5 * Math.sin(roll), -.90, .2 * Math.sin(roll)]; const g = ss(9.0, 9.35, s); H.curl = s < 8.2 ? [.75, .80, .85, .9] : [mix(.35, 1.0, g), mix(.35, 1.05, g), mix(.35, 1.1, g), mix(.35, 1.1, g)]; props.gem(s > 7.0, g, s, a);
         const G = props.at, glow = ss(7.05, 7.9, s) * (1 - ss(9.2, 9.6, s)); W.candles = null; W.torch = glow > .02 ? G : [3.95, 1.70, -.10]; W.shared.torch.value.w = Math.max(.32, .9 * glow);
       }
-      a.fig.own.dim.value = .03; W.shared.power.value = 0; paint(s > 1 ? '#0c0907' : '#fffdf6', s > 1 ? ss(10.55, 11.15, s) : 1 - ss(0, .7, s));
+      a.fig.own.dim.value = s > 2.6 ? .02 : .03; W.shared.power.value = 0; paint(s > 1 ? '#0c0907' : '#fffdf6', s > 1 ? ss(10.55, 11.15, s) : 1 - ss(0, .7, s));
     }, leave() { shade.w.removeFromParent(); W.torch = null; },
   }, {
   // ---------- 5. happy birthday to a chair ----------
@@ -120,7 +120,7 @@ export function createFilm(X) {
       let note = null; for (const n of NOTES) if (s >= n[0] - .02 && s < n[0] + n[1]) note = n;
       for (const [id, p] of Object.entries(P)) { const a = p.actor, sings = s > .25 && s < LAST[id]; if (sings && !a.sing) { a.sing = 1; a.mo.talk(LAST[id] - s, () => { const f = clamp((t - note_[0]) / note_[1]); return [note_[1] ? (.30 + .55 * Math.sin(Math.PI * Math.pow(f, .55))) * (id === 'barros' ? 1.25 : 1) : 0, note_[2], 0, 0, 0, 0]; }); }
         const O = a.own; if (O && !O.still && a.pose === 'f_palmas') { const b = ((s - .30) / (BEAT * 3)) % 1, c = s > .2 && s < LAST[id] - 1 && s < 10 ? Math.abs(Math.sin(Math.PI * b)) ** .7 : .12; O.L.at[0] = O.R.at[0] = .042 + .085 * c; O.L.at[1] = O.R.at[1] = 1.18; }
-        a.light([{ p: [-1.2, 1.25, -3.35], power: 1.5, kind: 'warm' }], dt); a.fig.own.dim.value = clamp(1.02 - .20 * (Math.hypot(p.at[0] + 1.2, p.at[2] + 3.35) - 1.1)) * flick; a.fig.own.warmth.value = .95; }
+        a.light([{ p: [-1.2, 1.25, -3.35], power: 1.12, kind: 'warm' }], dt); a.fig.own.dim.value = clamp(1.02 - .20 * (Math.hypot(p.at[0] + 1.2, p.at[2] + 3.35) - 1.1)) * flick; a.fig.own.warmth.value = .95; }
       note_ = note ? [note[0], note[1], NOTES.indexOf(note) % 3 === 0 ? .7 : .15] : [0, 0, 0]; paint('#0c0907', Math.max(1 - ss(0, .5, s), ss(15.75, 15.98, s)));
     }, leave() { for (const p of Object.values(P)) p.actor.sing = 0; W.candles = null; },
   }, {
