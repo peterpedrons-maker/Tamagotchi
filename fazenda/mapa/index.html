@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mapa da vila</title>
+<meta name="claude:search" content="Protótipo do mapa completo de um jogo de fazenda, ilustrado e visto de cima: sítio, estrada, praça, ruas, rancho, estação, rio, mata, cachoeira e mirante, cada um numa tela separada. Dá para passear com a personagem trocando de tela, mudar a hora e ver onde cada um dos 40 moradores está, e avançar as etapas do jogo.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17120f">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600&family=Limelight&display=swap">
+<style>
+:root{color-scheme:light;--ink:#17120f;--paper:#f1e7d0;--claro:#fffaf0;--red:#b8332a;--amber:#e3a63c;--leaf:#4c7429;--mudo:#66553f;--display:Jost,"Century Gothic","Trebuchet MS",sans-serif;--title:Limelight,Jost,Georgia,serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--ink);font:500 16px/1.4 var(--display);-webkit-tap-highlight-color:transparent}
+body{display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) 350px;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:600 15px/1.1 var(--display);color:var(--ink);background:var(--claro);border:2px solid var(--ink);border-radius:8px;min-height:44px;padding:0 13px;cursor:pointer;touch-action:manipulation}
+button:hover{background:#f8dfa6}button[aria-pressed=true],button[aria-selected=true]{background:var(--ink);color:var(--paper)}
+:is(button,input):focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#palco{position:relative;overflow:hidden;background:#dccba4}
+#tela{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#topo{position:absolute;left:14px;top:12px;right:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}#topo>*{pointer-events:auto}
+h1{font:400 30px/1 var(--title);margin:0 8px 0 0;pointer-events:none!important;color:var(--ink);-webkit-text-stroke:6px var(--paper);paint-order:stroke fill}
+#dica{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:var(--ink);color:var(--paper);border-radius:8px;padding:7px 13px;font-size:15px;pointer-events:none;width:max-content;max-width:calc(100% - 28px);text-align:center;transition:opacity .4s}
+#veu{position:absolute;inset:0;background:var(--ink);opacity:0;pointer-events:none;transition:opacity .22s;display:grid;place-items:center;color:var(--paper);font:400 34px/1.1 var(--title);text-align:center}#veu.on{opacity:1}
+#barra{grid-column:1;background:var(--paper);border-top:2.5px solid var(--ink);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:9px 14px}
+#relogio{display:flex;align-items:center;gap:10px;flex:1 1 300px}#hora{font-size:19px;font-weight:600;width:3.2em;font-variant-numeric:tabular-nums}#toca{width:48px;padding:0;font-size:17px}
+input[type=range]{flex:1;accent-color:var(--red);height:44px;margin:0;cursor:pointer}
+.grupo{display:flex;align-items:center;gap:0}.grupo span{margin-right:8px;color:var(--mudo);font-size:14px}.grupo button{border-radius:0;margin-left:-2px;padding:0 11px}.grupo button:first-of-type{border-radius:8px 0 0 8px}.grupo button:last-of-type{border-radius:0 8px 8px 0}
+aside{grid-column:2;grid-row:1/3;background:var(--paper);border-left:2.5px solid var(--ink);display:flex;flex-direction:column;overflow:hidden}
+#abas{display:flex;border-bottom:2.5px solid var(--ink);flex:none}#abas button{flex:1;border:0;border-radius:0;background:none;padding:0 4px;min-height:48px}#abas button[aria-selected=true]{background:var(--ink)}
+#corpo{overflow:auto;padding:14px 16px 22px;flex:1;overscroll-behavior:contain}
+h2{font:400 26px/1.05 var(--title);margin:0 0 6px}h3{font-size:15px;margin:18px 0 4px;color:var(--red)}p{margin:0 0 8px}
+ul{list-style:none;margin:0;padding:0}li>button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-bottom:1.5px solid #cdbd98;border-radius:0;background:none;padding:7px 4px;font-weight:600}li>button:hover{background:#fbf1d6}li small{display:block;font-size:14px;font-weight:500;color:var(--mudo);line-height:1.25}
+.cor{width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);flex:none;background:linear-gradient(var(--k) 50%,var(--c) 50%)}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:8px 0}dt{color:var(--mudo)}dd{margin:0;font-weight:600}
+ol{list-style:none;margin:6px 0;padding:0}ol li{display:flex;gap:12px;padding:6px 8px;border-radius:6px}ol li b{width:2.6em;font-weight:600}ol .ja{background:var(--amber)}
+#busca{width:100%;min-height:44px;font:500 16px var(--display);border:2px solid var(--ink);border-radius:8px;padding:0 12px;background:var(--claro);color:var(--ink);margin-bottom:8px}
+.linha{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.volta{border:0;background:none;padding:0;color:var(--red);min-height:36px}.fechado{color:var(--red);font-weight:600}.aberto{color:var(--leaf);font-weight:600}
+@media(max-width:900px){body{grid-template:minmax(0,1fr) auto minmax(0,35%)/minmax(0,1fr)}aside{grid-column:1;grid-row:3;border-left:0;border-top:2.5px solid var(--ink)}#barra{grid-row:2;padding:6px 12px;gap:4px 12px}h1{font-size:24px}#relogio{flex-basis:220px}#abas button{min-height:44px}}
+@media(max-width:520px){#dias span{display:none}#barra .grupo span{margin-right:5px}#barra{padding:6px 8px}#barra .grupo button{padding:0 8px;font-size:14px}#etapas button{min-width:32px}#barra{gap:4px 8px}h1{flex-basis:100%}#dica{font-size:14px;padding:5px 10px;bottom:6px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="palco">
+  <canvas id="tela" aria-label="Mapa ilustrado da vila visto de cima"></canvas>
+  <div id="topo"><h1>Mapa da vila</h1><button id="b-mapa" aria-pressed="true">Mapa inteiro</button><button id="b-anda" aria-pressed="false">Passear com a Íris</button></div>
+  <div id="dica" role="status"></div><div id="veu"></div>
+</main>
+<div id="barra">
+  <div id="relogio"><button id="toca" aria-label="Passar o tempo">▶</button><b id="hora"></b><input id="tempo" type="range" min="5" max="24" step="0.05" aria-label="Hora do dia"></div>
+  <div class="grupo" id="dias"><span>Dia</span><button data-v="semana">Comum</button><button data-v="domingo">Domingo</button><button data-v="chuva">Chuva</button></div>
+  <div class="grupo" id="etapas"><span>Etapa</span><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div>
+</div>
+<aside aria-label="Detalhes"><div id="abas" role="tablist"><button role="tab" data-v="telas">Telas</button><button role="tab" data-v="lugares">Lojas</button><button role="tab" data-v="gente">Moradores</button><button role="tab" data-v="festas">Festas</button></div><div id="corpo"></div></aside>
+<script type="module" src="./mapa.js"></script>
+</body>
+</html>
