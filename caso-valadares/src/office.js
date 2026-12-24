@@ -223,7 +223,7 @@ export function createOffice(X) {
     /** the wrong person was taken: it hangs on the wall for good */
     fail(id, who) { if (D.cases[id]) return; (D.fell ||= {})[id] ||= who; save(); },
     /** a new game: the office as it was on the first day */
-    keep: save, wipe() { for (const k of Object.keys(D)) delete D[k]; Object.assign(D, { secrets: [], found: [], links: [], choice: null, wear: {}, calls: [], cases: {}, coats: null, rules: 2 }); chosen = shown = 'cap1'; ringing = null; },
+    store: save, wipe() { for (const k of Object.keys(D)) delete D[k]; Object.assign(D, { secrets: [], found: [], links: [], choice: null, wear: {}, calls: [], cases: {}, coats: null, rules: 2 }); chosen = shown = 'cap1'; ringing = null; },
     solve(id, r) { const o = D.cases[id]; if (!o || !o.clues || r.stars > o.stars || r.stars === o.stars && r.clues.length >= o.clues.length) D.cases[id] = { ...r, stars: Math.max(r.stars, o?.stars || 0) }; save(); },
   };
 }

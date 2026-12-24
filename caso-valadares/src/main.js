@@ -110,7 +110,7 @@ async function desk() {
 /** The opening scene: the party, the photograph, the empty chair. The title of the game comes over the office, and the telephone is already ringing. */
 const due = () => !!film && !calm && !still && !office.data.calls.length && !office.data.opened; let grand = false; async function overture() {
   busy = true; HUD(false); closePanel(); hands.left(); S.start(); wide.enter(); S.fx('novocaso', { v: .5, jitter: 0 }); await dark(true); $('title').hidden = true; const slow = setTimeout(() => { loading(''); }, film.ready ? 5000 : 350);
-  try { await film.stock(); state = 'opening'; clearTimeout(slow); $('load').hidden = true; cine(true); const P = film.play(); if (office.data.opened !== undefined || options.opening) film.ask(); while (film.on && film.scene < 0) await wait(20); await wait(120); dark(false); await P; office.data.opened = 1; office.keep(); options.opening = 1; saveOptions(); grand = true; } catch (e) { console.error(e); clearTimeout(slow); $('load').hidden = true; }
+  try { await film.stock(); state = 'opening'; clearTimeout(slow); $('load').hidden = true; cine(true); const P = film.play(); if (office.data.opened !== undefined || options.opening) film.ask(); while (film.on && film.scene < 0) await wait(20); await wait(120); dark(false); await P; office.data.opened = 1; office.store(); options.opening = 1; saveOptions(); grand = true; } catch (e) { console.error(e); clearTimeout(slow); $('load').hidden = true; }
   fade = fadeTo = 1; W.ink.mat.uniforms.fade.value = 1; document.getElementById('veil').hidden = true; cine(false); state = 'cut'; busy = false;
 }
 /** The office at night, the telephone, the name of the game; then the walk begins without a cut. */
