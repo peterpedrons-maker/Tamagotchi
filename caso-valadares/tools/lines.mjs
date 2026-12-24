@@ -10,6 +10,8 @@ for (const d of C.duets) for (const [who, t] of d) add(who, who, '', t);
 for (const [id, p] of Object.entries(C.people)) { say(id, id, p.hurt); for (const t of p.closed || []) add(id, id, 'suspicious', t); for (const q of p.ask) say(id, id, q.lie?.caught); if (C.dark[id]) add(id, id, '', C.dark[id]); }
 for (const e of C.ears) { for (const [who, mood, t] of e.lines) add(who || 'noite', who || 'narra', mood, t); for (const [who, t] of e.hush) add(who, who, '', t); }
 for (const r of C.night.rows) add('noite', 'narra', '', r.text); add('noite', 'narra', '', C.night.done[1]); add('noite', 'narra', '', C.night.wrong);
+// the train: what happens at each station, told by Íris
+for (const s of C.stops || []) for (const t of [s.lead, s.wire.text, ...s.cards.map(c => c.say), s.after]) add('parada', 'iris', '', t);
 const A = C.accuse, B = 'barros'; say(B, B, A.ask); for (const w of Object.values(A.wrong)) say(B, B, w); say(B, B, A.stunned); for (const s of A.steps) { say(B, B, s.ask); say(B, B, ['suspicious', s.miss]); } say(B, B, A.proofAsk); say(B, B, ['suspicious', A.proofMiss]); say(B, B, ['neutral', A.wait]);
 for (const [who, mood, t] of C.ending) add('final', who || 'narra', mood, t);
 // the wrong ending

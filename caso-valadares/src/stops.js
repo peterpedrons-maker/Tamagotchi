@@ -7,7 +7,7 @@ const V3 = THREE.Vector3;
 export function createStops(X) {
   const { C, S } = X, L = () => C.stops || [], n = () => X.G.stop || 0; let calm = 0, running = false;
   const pause = ms => new Promise(r => setTimeout(r, X.still ? 0 : ms)), missed = i => L()[i]?.cards.filter(c => !X.G.clues.includes(c.gain)) || [];
-  const say = (title, sub, text, buttons, voice) => { S.near(true); const dur = voice === false ? 0 : S.speak('', text); const r = X.panel(title, sub, text, buttons, null, dur); X.W.cam.s.wantShift = X.lift(); return r; };
+  const say = (title, sub, text, buttons, voice) => { S.near(true); const dur = voice === false ? 0 : S.speak('iris', text); const r = X.panel(title, sub, text, buttons, null, dur); X.W.cam.s.wantShift = X.lift(); return r; };
   const next = (title, sub, text, voice) => new Promise(r => say(title, sub, text, [btn('Continuar', () => r(), 'go', 'next')], voice));
   const cam = ([e, l, f], k) => { X.W.mode = 'close'; X.W.cam.shot(new V3(...e), new V3(...l), f, X.lift(), k); };
   const whistle = (v = 1) => { S.whistle(v); };

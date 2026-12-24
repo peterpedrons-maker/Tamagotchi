@@ -28,6 +28,20 @@ export const OFFICE = {
       ['suspicious', 'Isso eu não sei. Eu sei que o meu vizinho de leito evaporou. A cama dele está feita. Ninguém faz a cama antes de evaporar.'],
       ['iris', 'Estou indo.'],
       ['neutral', 'A senhorita já almoçou? Não venha sem almoçar. …Irmã! Eu estava só… limpando o telefone.']] },
+    chamado4: { who: 'barros', where: 'Ao telefone, de uma estação', lines: [
+      ['neutral', 'Detetive. Falo da estação de Boa Vista. O carro não pega. Eu falei com ele, e nada.'],
+      ['iris', 'O Noturno sai às dez e quarenta, inspetor.'],
+      ['suspicious', 'Uma passagem em nome de Ninguém. E a senhorita vai viajar com ela.'],
+      ['iris', 'Alguém comprou esse leito para alguém. Eu quero saber quem bate à porta.'],
+      ['sad', 'Vá na frente. Eu alcanço o trem na estrada. Deixei um embrulho na sua cabine.'],
+      ['iris', 'Pamonha?'],
+      ['neutral', 'São três. A do meio é minha. É para eu ter um motivo para chegar.']] },
+    volta4: { who: 'barros', where: 'Ao telefone', lines: [
+      ['sad', 'Detetive, hoje às oito eu liguei o rádio. Puseram uma marcha no lugar da novela.'],
+      ['iris', 'O senhor está bem?'],
+      ['neutral', 'Estou. Só fiquei sentado um pouco. O menino de Santa Rita do Pinhal ganhou manta nova. Dona Filó mandou retrato.'],
+      ['suspicious', 'Uma coisa não me sai da cabeça. O caminhão dizia Colégio. Quem é que manda um santo para a escola?'],
+      ['iris', 'Alguém que gosta de criança, inspetor. Ou que quer que a gente pense isso.']] },
     volta3: { who: 'barros', where: 'Ao telefone', lines: [
       ['happy', 'Detetive! Recebi alta. O doutor me olhou de óculos novos e disse: “O senhor é o Barros? Achei que fosse maior.”'],
       ['iris', 'E o coração?'],
@@ -52,6 +66,7 @@ export const OFFICE = {
   type2: ['Máquina de escrever', 'Relatório do caso Valadares, última linha: “Ladrão: a vítima. Vítima: a mesma. Prejuízo: um bolo.” O arquivo devolveu com um ponto de interrogação.'],
   type3: ['Máquina de escrever', 'Relatório de Sereno, última linha: “Vítima: sessenta quilos de feijão. Testemunha: um papagaio.” Desta vez o arquivo devolveu sem ponto de interrogação. Acho que desistiram.'],
   type4: ['Máquina de escrever', 'Relatório da serra, última linha: “Réu: em pé. Vítima: um hospital inteiro. Prova: um raio X do que não estava lá.” O arquivo mandou perguntar se eu estou dormindo bem.'],
+  type5: ['Máquina de escrever', 'Relatório do Noturno, última linha: “Passageiros no quadro: oito. Pessoas: seis. Atraso: quatro minutos, por decisão do chefe.” O arquivo perguntou se o neném vai depor.'],
 
   // ---- o mural: um retrato por caso ----
   cases: [
@@ -64,7 +79,7 @@ export const OFFICE = {
     { id: 'cap3', n: 3, title: 'O Leito 9', town: 'Sanatório Boa Vista', at: [420, 330], date: '19 de julho de 1957', need: 'cap2', room: 'portaria', text: 'Um paciente recebeu visita a semana inteira e sumiu da cama. Ninguém concorda sobre a cara dele.', who: 'Comendador Aristeu', role: 'Paciente, contador de histórias e dono da Companhia Boa Vista', face: 'aristeu',
       why: 'Sarou em 1949 e não havia ninguém à espera dele na porta. Ficou. Depois descobriu que um homem deitado pode comprar uma serra inteira sem ninguém desconfiar.',
       how: 'Trocou o remédio dos outros por água com açúcar, vendeu as ampolas com o nome de batatas e comprou a água de que o sanatório vivia. Tudo a menos de trinta e dois passos da cama.', end: 'O leito 9 agora é de quem precisar.', verdict: 'Preso em pé, por conta própria' },
-    { id: 'cap4', n: 4, title: 'O Noturno', town: 'Em algum ponto da linha do trem', at: [235, 505], soon: true, date: '26 de julho de 1957', need: 'cap3', room: 'bagagem', text: 'Uma passagem de vagão-leito em nome de Ninguém, doze caixas de batata que não levam batata e um trem que nunca atrasou.', who: 'Glória Magnani', role: 'Estrela do rádio, viúva nas horas vagas', face: 'gloria',
+    { id: 'cap4', n: 4, title: 'O Noturno', town: 'Em algum ponto da linha do trem', at: [235, 505], date: '25 de julho de 1957', need: 'cap3', room: 'bagagem', text: 'Uma passagem de vagão-leito em nome de Ninguém, doze caixas de batata que não levam batata e um trem que nunca atrasou.', who: 'Glória Magnani', role: 'Estrela do rádio, viúva nas horas vagas', face: 'gloria',
       why: 'A novela acabou e ninguém telefonou, a não ser um homem muito educado. Ele oferecia uma viagem por mês, um véu e um papel. Era o único papel que restava.',
       how: 'Comprou dois leitos com uma porta no meio e trocou de pessoa em quatro minutos. Desceu do trem para cem fãs e subiu por trás para ninguém. O bagageiro viu as etiquetas novas. Ela chorou, serviu um café e o pregou numa caixa com três furos.', end: 'Onze santos voltaram para casa. Um neném também.', verdict: 'Presa por um erro de dicção, que não foi dela' },
   ],

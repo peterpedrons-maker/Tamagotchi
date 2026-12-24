@@ -108,7 +108,7 @@ STAR = shape('female', dict(caucasian=.70, african=.20, asian=.10), .16, extra=[
 @person('gloria', spec=dict(lowres=True, legmat='skin', **STAR))
 def gloria(T):  # incognito: a cream coat, a fur, pearls and a hat one can see from Rio
     T.skin(legs=T.Y(.52), neck=T.J('neck01')[1] - .07); T.sweater('dress', True, .03, .010, 60, False, T.J('neck01')[1] - .010); T.skirt(T.Y(.34), T.Y(1.01), 'dress', .055, 1.6, .010, .008); T.sash(T.Y(1.005))
-    T.coat(hem=.36, gap=(.190, .165, .140, .130, .120, .070), mat='coat', trim='satin', ease=.030, chains=True, lapel=(.004, .036, .076, .088, .084, .060), buttons=((1.02, .15),), pockets=.80, belt=False, flare=.085, slim=.95, collar=.6); T.stole(9, .030); T.shoes('pump'); T.face(.85); T.hair('curto'); T.necklace(); T.jewels(); mole(T); straw(T, .088, 'felt', .066, (-8, -10), .022, True)
+    T.coat(hem=.36, gap=(.190, .165, .140, .130, .120, .070), mat='coat', trim='satin', ease=.030, chains=True, lapel=None, buttons=((1.02, .15),), pockets=.80, belt=False, flare=.085, slim=.95, collar=False); T.stole(9, .030); T.shoes('pump'); T.face(.85); T.hair('curto'); T.necklace(); T.jewels(); mole(T); straw(T, .088, 'felt', .066, (-8, -10), .022, True)
 
 @person('eulalia', spec=dict(lowres=True, legmat='skin', **STAR))
 def eulalia(T):  # the same steps, the same shoulders, and twenty metres of black

@@ -65,12 +65,10 @@ def escritorio(R):
     R.add('china', lathe([(0, 0), (.030, 0), (.040, .07), (.037, .07), (.026, .006), (0, .006)], 20), 1.1, x=x - .28, y=y + .012, z=z + .27, walk=False); R.add('ink', lathe([(0, 0), (.036, 0)], 18), 1., x=x - .28, y=y + .068, z=z + .27, walk=False)
     chair(R, x + .05, z - .72, 8); R.spot('telefone', P0(T, 0, .08, 0), P0(T, .10, .62, .85), P0(T, 0, .06, 0), 30, [x + .62, z + .80]); R.spot('maquina', [x, y + .1, z - .1], [x + .02, 1.62, z + .72], [x, y + .10, z - .06], 34, [x, z + .80])
     # the wall of the culprits, the map, the board of loose ends
-    q = 3.62; cork(R, L, q, 1.62, 2.10, 1.18); R.wspot('culpados', L, q, 1.60, 2.05, 40)
-    for i in range(3):
-        a = q - .66 + i * .66; R.node(f'tex_vaga{i + 1}', P0(L, a, 1.66, .034)); R.add('tex', L(sheet(.40, .50, .1), a, 1.66, .034), 1., walk=False, cast=False); R.end()
-    pinned(R, L, 'tex_preso1', q - .66, 1.66, .42, .52, .040, 3); pinned(R, L, 'tex_manchete1', q - .62, 1.24, .30, .20, .038, -5, 0)
-    pinned(R, L, 'tex_preso2', q, 1.66, .42, .52, .040, -2); pinned(R, L, 'tex_manchete2', q + .05, 1.235, .30, .20, .038, 4, 0)
-    pinned(R, L, 'tex_preso3', q + .66, 1.66, .42, .52, .040, 2); pinned(R, L, 'tex_manchete3', q + .70, 1.24, .30, .20, .038, -4, 0)
+    q = 3.62; cork(R, L, q, 1.60, 2.14, 1.30); R.wspot('culpados', L, q, 1.58, 2.12, 40); SEEN = 4 # ten places, two rows of five; a photograph and a headline for each chapter that exists
+    for i in range(10):
+        a = q - .81 + i % 5 * .405; y0 = 1.965 - i // 5 * .575; R.node(f'tex_vaga{i + 1}', P0(L, a, y0, .034)); R.add('tex', L(sheet(.28, .35, .1), a, y0, .034), 1., walk=False, cast=False); R.end()
+        if i < SEEN: pinned(R, L, f'tex_preso{i + 1}', a, y0, .30, .371, .040, (3, -2, 2, -3, 2)[i % 5]); pinned(R, L, f'tex_manchete{i + 1}', a + (.02, -.01)[i % 2], y0 - .262, .27, .18, .038, (-4, 3, -3, 4, -2)[i % 5], 0)
     a = 1.42; R.add('darkwood', L(frame(1.42, 1.26, .06, .035), a, 1.66, .010), 1.35, walk=False); R.node('tex_minas', P0(L, a, 1.66, .02)); R.add('tex', L(sheet(1.42, 1.26, .12), a, 1.66, .022), 1., walk=False); R.end(); R.wspot('mapa', L, a, 1.64, 1.75, 42)
     b = 1.72; cork(R, B, b, 1.66, 1.62, .98); R.wspot('pontas', B, b, 1.64, 1.70, 40); PT = [(-.50, .14, -4), (.02, -.14, 3), (.50, .12, 5)]
     for (dx, dy, rz), n in zip(PT, ('santo', 'bilhetes', 'recorte')): pinned(R, B, 'tex_ponta_' + n, b + dx, 1.66 + dy, .46 if n == 'bilhetes' else .32, .36 if n == 'bilhetes' else .42 if n == 'recorte' else .38, .036, rz)
