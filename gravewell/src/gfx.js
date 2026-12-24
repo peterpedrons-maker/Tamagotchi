@@ -2,15 +2,17 @@
 import * as THREE from 'three';import {Ar} from './ar.js';
 export {THREE};
 export const U={snap:{value:new THREE.Vector2(160,120)},time:{value:0}};
+/* luz pintada nos vértices (rico.js). bk = cor + número da sala; quem não tem, recebe a luz do lugar onde Helena está */
+const BV='attribute vec4 bk;uniform float uSala[24];uniform vec3 uPers;varying vec3 vBk;\n',BC='vBk=bk.w>.999?uPers:bk.rgb*bk.rgb*4.*uSala[int(bk.w*255.+.5)];',LF='#include <lights_fragment_end>',bku=s=>{s.uniforms.uSala=U.sala;s.uniforms.uPers=U.pers};
 export const rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 export const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
 export const pick=a=>a[Math.random()*a.length|0];
 
 /* encaixa os vértices numa grade grosseira e pinta sangue no corpo dos personagens */
-export function ps1(m,o={}){m.onBeforeCompile=s=>{s.uniforms.uSnap=U.snap;if(o.blood)s.uniforms.uBlood=o.blood;
-  s.vertexShader='uniform vec2 uSnap;\n'+(o.blood?'varying vec3 vBP;\n':'')+s.vertexShader
+export function ps1(m,o={}){m.onBeforeCompile=s=>{s.uniforms.uSnap=U.snap;const bl=s.fragmentShader.includes(LF);if(bl){bku(s);s.fragmentShader='varying vec3 vBk;\n'+s.fragmentShader.replace(LF,LF+'\nreflectedLight.indirectDiffuse+=vBk*diffuseColor.rgb;')}if(o.blood)s.uniforms.uBlood=o.blood;
+  s.vertexShader=(bl?BV:'')+'uniform vec2 uSnap;\n'+(o.blood?'varying vec3 vBP;\n':'')+s.vertexShader
    .replace('#include <begin_vertex>','#include <begin_vertex>\n'+(o.blood?'vBP=position;':''))
-   .replace('#include <project_vertex>','#include <project_vertex>\nif(gl_Position.w>0.){vec2 q=gl_Position.xy/gl_Position.w;gl_Position.xy=floor(q*uSnap+.5)/uSnap*gl_Position.w;}');
+   .replace('#include <project_vertex>','#include <project_vertex>\n'+(bl?BC:'')+'if(gl_Position.w>0.){vec2 q=gl_Position.xy/gl_Position.w;gl_Position.xy=floor(q*uSnap+.5)/uSnap*gl_Position.w;}');
   if(o.blood)s.fragmentShader=`uniform float uBlood;varying vec3 vBP;
    float h3(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
    float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -39,9 +41,9 @@ const PINT={
    ab = posição na face em metros + tamanho da face (zero quando não é caixa) */
 let NZ;const nz=()=>NZ??=(()=>{const n=128,d=new Uint8Array(n*n*4),o=[];for(let c=4;c<=64;c*=2)o.push([c,Float32Array.from({length:c*c},Math.random)]);for(let y=0;y<n;y++)for(let x=0;x<n;x++){let v=0,a=.5;for(const[c,g]of o){const u=x/n*c,w=y/n*c,i=u|0,j=w|0,s=t=>t*t*(3-2*t),f=s(u-i),q=s(w-j),G=(p,r)=>g[(r%c)*c+p%c];v+=a*((G(i,j)*(1-f)+G(i+1,j)*f)*(1-q)+(G(i,j+1)*(1-f)+G(i+1,j+1)*f)*q);a*=.55}const k=(y*n+x)*4;d[k]=d[k+1]=d[k+2]=Math.min(255,v*235);d[k+3]=255}const t=new THREE.DataTexture(d,n,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t})();
 export function surf(map,nrm,o={}){const m=new THREE.MeshPhongMaterial({map,normalMap:nrm,vertexColors:true,shininess:o.sh||30,specular:new THREE.Color(o.sp??.35,o.sp??.35,(o.sp??.35)*.95)});m.normalScale.setScalar(o.ns??1);
- m.onBeforeCompile=s=>{s.uniforms.uSnap=U.snap;s.uniforms.uNz={value:nz()};
-  s.vertexShader='uniform vec2 uSnap;attribute vec4 ab;varying vec4 vAb;varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>','vAb=ab;vW=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>\nif(gl_Position.w>0.){vec2 q=gl_Position.xy/gl_Position.w;gl_Position.xy=floor(q*uSnap+.5)/uSnap*gl_Position.w;}');
-  s.fragmentShader='uniform sampler2D uNz;varying vec4 vAb;varying vec3 vW;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+ m.onBeforeCompile=s=>{s.uniforms.uSnap=U.snap;s.uniforms.uNz={value:nz()};bku(s);
+  s.vertexShader=BV+'uniform vec2 uSnap;attribute vec4 ab;varying vec4 vAb;varying vec3 vW;\n'+s.vertexShader.replace('#include <project_vertex>','vAb=ab;vW=(modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>\n'+BC+'if(gl_Position.w>0.){vec2 q=gl_Position.xy/gl_Position.w;gl_Position.xy=floor(q*uSnap+.5)/uSnap*gl_Position.w;}');
+  s.fragmentShader='uniform sampler2D uNz;varying vec3 vBk;varying vec4 vAb;varying vec3 vW;\n'+s.fragmentShader.replace(LF,LF+'\nreflectedLight.indirectDiffuse+=vBk*diffuseColor.rgb*clamp(1.+(mN.y+mN.x)*.75,.25,1.9);').replace('#include <normal_fragment_maps>',`
    vec3 nm=texture2D(normalMap,vNormalMapUv).xyz;float glo=nm.z;vec3 mN=vec3((nm.xy*2.-1.)*normalScale,0.);mN.z=sqrt(max(.12,1.-dot(mN.xy,mN.xy)));
    float g1=texture2D(uNz,vec2(vW.x+vW.z,vW.y*.8)*.21+vW.xz*.07).r,g2=texture2D(uNz,vec2(vW.x-vW.z,vW.y)*.9).r;
    if(vAb.z>0.){vec2 bw=max(min(vec2(.02),vAb.zw*.3),fwidth(vAb.xy)*1.1);vec2 a=smoothstep(bw,vec2(0.),vAb.xy),b=smoothstep(bw,vec2(0.),vAb.zw-vAb.xy);mN.xy+=(b-a)*.85;float e=max(max(a.x,b.x),max(a.y,b.y));diffuseColor.rgb*=1.+e*(g2*1.35-.12)*min(1.,min(vAb.z,vAb.w)*14.);}
