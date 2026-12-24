@@ -53,7 +53,7 @@ export function createReflect(W) {
     // Íris is always there for the glass, even when the picture leaves her out; then she casts no shadow
     const who = W.player.root, was = who.visible; if (!was) { who.visible = true; who.traverse(o => { if (o.castShadow) { o.castShadow = false; hidden.push(o); } }); }
     const cut = shared.cut.value.w, at = shared.camPos.value; shared.cut.value.w = 0; shared.camPos.value = cam.position; R.tMir.value.fill(null); R.tFloor.value = null; let first = shade; const once = () => { renderer.shadowMap.autoUpdate = first; first = false; };
-    const made = L.map(([m, px], i) => { once(); return throughGlass(m, i, px); }); if (floor) { once(); DETAIL.mirrored = true; polished(iw, ih); DETAIL.mirrored = false; }
+    const extras = W.staged ? W.people.filter(p => p.extra && p.actor.root.visible) : []; for (const p of extras) p.actor.root.visible = false; /* in a filmed scene the glass is far away: the guests are drawn once */ const made = L.map(([m, px], i) => { once(); return throughGlass(m, i, px); }); for (const p of extras) p.actor.root.visible = true; if (floor) { once(); DETAIL.mirrored = true; polished(iw, ih); DETAIL.mirrored = false; }
     L.forEach(([m], i) => { R.tMir.value[i] = made[i]; R.mirO.value[i].set(m.o.x, m.o.y, m.o.z, 1); R.mirU.value[i].set(m.u.x, m.u.y, m.u.z, m.hu); R.mirV.value[i].set(m.v.x, m.v.y, m.v.z, m.hv); }); if (floor) R.floorK.value = room.gloss; R_.count = L.length;
     shared.cut.value.w = cut; shared.camPos.value = at; if (!was) { who.visible = false; for (const o of hidden) o.castShadow = true; hidden.length = 0; renderer.shadowMap.autoUpdate = true; } return had = true;
   };
