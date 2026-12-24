@@ -1,25 +1,32 @@
-# O arco inteiro, até o fim (rascunho 1)
+# O arco inteiro, até o fim (rascunho 2)
 
 > **Atenção: este arquivo conta o final do jogo, inclusive quem morre.** Nada disto está no jogo ainda.
 
 ## A ideia
 O título é uma promessa: todo mundo mente, e Íris guarda as mentiras dos outros no casaco. No último capítulo a última mentira é dela, dita por amor, e não há bolso para ela.
 
-São **seis capítulos**. Os cinco primeiros são casos fechados, leves, com culpado próprio. Por baixo corre um fio só: alguém compra o que é dos outros (terras, remédios, santos) sem nunca aparecer.
+São **dez capítulos em três partes**. Até o nono são casos fechados, com culpado próprio. Por baixo corre um fio só: alguém compra o que é dos outros (terras, remédios, santos, gente) sem nunca aparecer. Os capítulos do meio (5, 6 e 7) podem trocar de ordem, sair ou ganhar companhia sem quebrar o fio; o 4, o 8, o 9 e o 10 não.
 
-| Cap. | Lugar | O fio |
-|---|---|---|
-| 1 | A casa Valadares | Severino, o “Sacristão”, devolve santos roubados. Faltam três. |
-| 2 | Sereno | Quem comprou as terras foi a Companhia Boa Vista. Faltam dois. |
-| 3 | O sanatório | O dono da Companhia só vendia. As caixas seguem no noturno. Falta um. |
-| 4 | O trem noturno | As caixas levam santos, e o destinatário tem sempre um nome diferente. |
-| 5 | A escola | Uma escola inteira mantida por um benfeitor. As crianças sabem mais do que os adultos. O benfeitor ganha um rosto, e é um rosto querido. |
-| 6 | O último bolso | A casa do colecionador. O último santo. O fim. |
+| Cap. | Lugar | O jeito novo de investigar | O fio |
+|---|---|---|---|
+| **Parte 1: casos soltos** | | | |
+| 1 | A casa Valadares | reconstituição | Severino, o “Sacristão”, devolve santos roubados. Faltam três. |
+| 2 | Sereno | comparar assinaturas | Quem comprou as terras foi a Companhia Boa Vista. Faltam dois. |
+| 3 | O sanatório | radiografias contra a luz | O dono da Companhia só vendia. As caixas seguem no noturno. Continuam faltando dois. |
+| **Parte 2: o fio aparece** | | | |
+| 4 | O trem noturno | o lugar anda: a cada estação alguém desce, e a prova pode descer junto | As caixas levam santos, e o destinatário tem sempre um nome diferente. |
+| 5 | A escola | testemunhas crianças: desenhos, bilhetes e segredos trocados | Uma escola inteira mantida por um benfeitor que ninguém viu. |
+| 6 | O circo | desmontar truques de mágica | Um truque esconde a carga. Severino recupera o santo das Mercês. Falta um, o menor de todos. |
+| 7 | A rádio, durante a novela ao vivo | ouvir: separar sons numa gravação | O benfeitor ganha uma voz. O jogador já a ouviu antes, sem saber. |
+| **Parte 3: o fio aperta** | | | |
+| 8 | A ilha do farol, com tempestade | sem telefone e sem o Barros: Íris fica sozinha | Primeiro ensaio da falta dele. Ela o contradiz em voz alta, e ninguém responde. |
+| 9 | O Carnaval | máscaras: reconhecer gente pelo jeito, e não pela cara | Voltam pessoas dos casos antigos. O benfeitor ganha um rosto, e é um rosto querido. O Barros é afastado da polícia por ficar do lado dela. |
+| 10 | O último bolso | tudo o que se aprendeu, sem ajuda | A casa do colecionador. O último santo. O fim. |
 
 ## Quem morre
-**Severino**, no começo do capítulo 6. Devolveu o último santo, o da igreja onde foi batizado. Íris o encontra sentado no primeiro banco, de luvas brancas dobradas no colo. É quinta-feira. Ninguém o matou: ele tinha terminado. É uma morte triste e em paz, e prepara a outra.
+**Severino**, no começo do capítulo 10. Devolveu o último santo, o da igreja onde foi batizado. Íris o encontra sentado no primeiro banco, de luvas brancas dobradas no colo. É quinta-feira. Ninguém o matou: ele tinha terminado. É uma morte triste e em paz, e prepara a outra.
 
-**O Inspetor Barros**, no fim. Entra na frente de um tiro que era para Íris. É uma bala de 32, a mesma da história que ele ouviu o Comendador contar cem vezes no capítulo 3 e que lá era mentira. Ele faz a piada antes dela. Depois pergunta: “Dessa vez eu prendi o certo?” Não prendeu, o homem está fugindo pelo corredor. Íris diz: “Prendeu.”
+**O Inspetor Barros**, no fim do capítulo 10. Já não tem distintivo e veio mesmo assim. Entra na frente de um tiro que era para Íris. É uma bala de 32, a mesma da história que ele ouviu o Comendador contar cem vezes no capítulo 3 e que lá era mentira. Ele faz a piada antes dela. Depois pergunta: “Dessa vez eu prendi o certo?” Não prendeu, o homem está fugindo pelo corredor. Íris diz: “Prendeu.”
 
 ## Depois
 - Íris pega o culpado sozinha, sem piada, na acusação mais curta do jogo.
@@ -38,3 +45,7 @@ São **seis capítulos**. Os cinco primeiros são casos fechados, leves, com cul
 - **Cap. 3:** ele pergunta se ela já comeu. Passa a perguntar em todos.
 - **Cap. 4:** Severino pede a Íris que guarde as luvas de reserva.
 - **Cap. 5:** o Barros promete a uma criança voltar para a festa de fim de ano.
+- **Cap. 6:** um mágico faz sumir a caderneta e devolve. O Barros não acha graça, e é a única vez que ele não ri.
+- **Cap. 7:** a voz dele fica gravada num disco da rádio. Volta no escritório, depois do fim.
+- **Cap. 8:** ele não está. O jogador precisa sentir falta e ficar aliviado quando ele volta, com um guarda-chuva quebrado.
+- **Cap. 9:** sem distintivo, ele continua se apresentando como inspetor. Ninguém corrige.
