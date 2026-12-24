@@ -87,9 +87,9 @@ export function createFilm(X) {
   }, {
   // ---------- 4. the library, while nobody is looking ----------
     dur: 11.2, async enter() {
-      W.dark = true; S.still = true; await set('biblioteca', { augusto: [3.40, -.42, 90, 'f_cofre', 'neutral'] }); W.shared.power.value = 0; W.beam = { p: [0, 0, 0], d: [0, 0, 1], w: 0 }; hide('item_brinco', 'item_pratinho', 'tex_carta', 'item_xicara', 'tex_jornal'); S.room('biblioteca'); S.music(null, .1); W.room.group.add(shade.w); props.safe(W.room.nodes.cofre_porta);
-      for (const n of ['quadro', 'cofre_porta']) keep(W.room.nodes[n], 'rotation'); W.flash(1.15); at(.5, () => W.flash(1)); at(.45, () => S.thunder(1)); at(1.55, () => W.flash(.85)); at(2.7, () => S.fx('range', { v: .7, rate: .8 }));
-      for (const [s, r] of [[4.9, 1], [5.2, 1.1], [5.75, .95], [6.15, 1.05]]) at(s, () => S.fx('trinco', { v: .55, rate: 1.5 * r })); at(6.75, () => S.fx('tranca', { v: .9 })); at(7.0, () => S.fx('range', { v: .5, rate: 1.1 })); at(9.35, () => S.fx('perola', { v: .7, rate: .8 }));
+      W.dark = true; S.still = true; await set('biblioteca', { augusto: [3.40, -.42, 90, 'f_cofre', 'neutral'] }); W.shared.power.value = 0; W.beam = { p: [0, 0, 0], d: [0, 0, 1], w: 0 }; hide('item_brinco', 'item_pratinho', 'tex_carta', 'item_xicara', 'tex_jornal'); S.room('biblioteca'); S.music(null, .1); clip('festa', { v: .9, hz: 380, loop: true }); /* the party goes on behind the wall */ W.room.group.add(shade.w); props.safe(W.room.nodes.cofre_porta);
+      for (const n of ['quadro', 'cofre_porta']) keep(W.room.nodes[n], 'rotation'); W.flash(1.15); at(.5, () => W.flash(1)); at(.45, () => { S.thunder(1); S.fx('trovao', { v: .7, air: 0, late: .3 }); }); at(1.55, () => W.flash(.85)); at(2.7, () => S.fx('range', { v: 1.2, rate: .8 }));
+      for (const [s, r] of [[4.9, 1], [5.2, 1.1], [5.75, .95], [6.15, 1.05]]) at(s, () => S.fx('trinco', { v: 1.1, rate: 1.5 * r })); at(6.75, () => S.fx('tranca', { v: 1.4 })); at(7.0, () => S.fx('range', { v: .9, rate: 1.1 })); at(9.35, () => S.fx('perola', { v: 1.1, rate: .8 }));
     },
     tick(s, dt) {
       const N = W.room.nodes, a = who('augusto').actor, wide = s < 2.75, first = s < 1.5; a.root.visible = true; paint('#fffdf6', 1 - ss(0, .7, s)); shade.w.visible = wide; const U = shade.w.material.uniforms; U.k.value = W.shared.flash.value > .02 ? clamp(W.shared.flash.value * 2.4) : 0;
@@ -127,7 +127,7 @@ export function createFilm(X) {
   // ---------- 6. the library again ----------
     dur: 6.6, async enter() {
       W.dark = true; const R = await W.getRoom('biblioteca'), d = R.META.people[0]; await set('biblioteca', { augusto: [d.at[0], d.at[2], d.yaw, 'sleep', 'sleep'], severino: [2.02, 3.62, 180, 'hands', 'neutral'] }); W.shared.power.value = 0; hide('item_brinco', 'alem_hall'); S.room('biblioteca'); S.still = true; S.music(null, .1); W.beam = { p: [2.0, 1.75, 5.2], d: [.36, -.19, -1], w: 0 };
-      const N = W.room.nodes; for (const n of ['quadro', 'cofre_porta', 'porta_hall_a']) keep(N[n], 'rotation'); N.quadro.rotation.y = -2.0; N.cofre_porta.rotation.y = -1.35; at(.45, () => S.fx('trinco', { v: .8 })); at(.65, () => S.fx('porta', { v: .8 })); at(3.35, () => { W.flash(.9); S.thunder(.9); }); at(4.35, () => clip('ronco', { v: .9 }));
+      const N = W.room.nodes; for (const n of ['quadro', 'cofre_porta', 'porta_hall_a']) keep(N[n], 'rotation'); N.quadro.rotation.y = -2.0; N.cofre_porta.rotation.y = -1.35; at(.45, () => S.fx('trinco', { v: .8 })); at(.65, () => S.fx('porta', { v: .8 })); at(3.35, () => { W.flash(.9); S.thunder(.9); }); at(4.35, () => clip('ronco', { v: 1.3 }));
       gaze('severino', 4.17, 1.6, -.2); props.halo(W.room);
     },
     tick(s, dt) {
