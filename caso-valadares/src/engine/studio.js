@@ -43,6 +43,7 @@ export function createStudio(W) {
     drag(dx, dy) { s.ty += dx * .0095 / Math.sqrt(s.zoom); s.tp = clamp(s.tp + dy * .0085 / Math.sqrt(s.zoom), -1.55, 1.55); s.vy = dx * .0095; s.idle = -1e9; if (s.tpan.lengthSq() > 0) s.tpan.multiplyScalar(.94); },
     zoom(f) { s.tz = clamp(s.tz * f, .7, 3.6); s.idle = -1e9; if (s.tz < 1.15) s.tpan.set(0, 0, 0); },
     reset() { const [y, p] = cur.view; s.ty += Math.atan2(Math.sin(y - s.ty), Math.cos(y - s.ty)); s.tp = p; s.tz = 1; s.tpan.set(0, 0, 0); s.vy = 0; },
+    get marks() { return cur?.marks || []; },
     /** a mark's place and direction right now, following the lid if it is on one */
     place(m) { if (!m.lid) return m; m.lid.updateMatrix(); return { p: m.p.clone().sub(m.lid.userData.at).applyMatrix4(m.lid.matrix), n: m.n.clone().transformDirection(m.lid.matrix) }; },
     focus(k) { const m = this.place(k), y = -Math.atan2(m.n.x, m.n.z); s.ty += Math.atan2(Math.sin(y - s.ty), Math.cos(y - s.ty)); if (Math.abs(m.n.y) > .97) s.ty = 0; s.tp = clamp(Math.atan2(m.n.y, Math.hypot(m.n.x, m.n.z)), -1.55, 1.55) * .92; s.tz = 2.1; s.vy = 0; s.idle = -1e9; s.tpan.copy(m.p).applyQuaternion(new THREE.Quaternion().setFromAxisAngle(X, s.tp).multiply(new THREE.Quaternion().setFromAxisAngle(Y, s.ty))).negate(); s.tpan.z = 0; },

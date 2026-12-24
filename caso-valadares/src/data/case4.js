@@ -5,7 +5,7 @@
 const at = n => (G, k = G.stop || 0) => k >= n;
 export const CASE = {
   id: 'cap4', chapter: 'Capítulo 4', title: 'O Noturno', start: 'bagagem', tape: 'c4_', first: ['passagem9'], startAt: [1.55, .35, -Math.PI / 2],
-  goal: G => !G.met.includes('quirino') ? 'Fale com Seu Quirino, no vagão de bagagem' : (G.stop || 0) > 2 && !G.met.includes('barros') ? 'Fale com o Inspetor Barros, no vagão-restaurante' : (G.stop || 0) > 2 ? 'Descubra quem pregou Quirino na caixa 7' : `Descubra quem pregou Quirino na caixa 7 (próxima parada: ${['Pedra Miúda, 0h20', 'Santo Antônio do Atraso, 2h10', 'Volta do Cágado, 3h50'][G.stop || 0]})`,
+  goal: G => !G.met.includes('quirino') ? 'Fale com Seu Quirino, no vagão de bagagem' : (G.stop || 0) > 2 && !G.met.includes('barros') ? 'Fale com o Inspetor Barros, no vagão-restaurante' : (G.stop || 0) > 2 ? 'Descubra quem pregou Quirino na caixa 7' : `Descubra quem pregou Quirino na caixa 7 (próxima parada: ${['0h20', '2h10', '3h50'][G.stop || 0]})`,
   intro: [
     'O Noturno, algum lugar da serra, 25 de julho de 1957. A passagem veio na Caixa Postal 9. No lugar do nome, está escrito: Ninguém.',
     'Às onze e quinze da noite, a gansa gritou. Dentro da caixa de batatas número 7, pregada por fora, dormia o bagageiro.',
@@ -314,10 +314,10 @@ export const CASE = {
 
   details: {
     passagem9: [
-      { key: 'coracao', uv: [.66, .29], title: 'O picote', text: 'Um coração. O alicate do chefe é antigo, e ele jura que veio assim. Passo a noite inteira dizendo que sou Ninguém, e alguém me fura com carinho.' },
+      { key: 'coracao', uv: [.69, .74], title: 'O picote', text: 'Um coração. O alicate do chefe é antigo, e ele jura que veio assim. Passo a noite inteira dizendo que sou Ninguém, e alguém me fura com carinho.' },
       { key: 'verso', uv: [.45, .45], back: true, title: 'No verso', text: '“Batem três vezes. Não diga nada. Receba.” Não é um convite. É a instrução de um emprego.' }],
     envelope9: [
-      { key: 'ordens', uv: [.45, .62], back: true, title: 'As ordens', text: '“Doze volumes. Mudar para V. do Cágado: a polícia espera na Capital. O 12 segue. Queira perdoar o adiantado da hora.” Foi entregue na porta errada. Mas quem devia obedecer já sabia.' },
+      { key: 'ordens', uv: [.45, .62], back: true, title: 'As ordens', text: '“Doze volumes. Descer em V. do Cágado: a polícia espera na Capital. O 12 segue. Queira perdoar o adiantado da hora.” Foi entregue na porta errada. Mas quem devia obedecer já sabia.' },
       { key: 'nove', uv: [.50, .20], title: '“Ao 9”', text: 'Só um número. Quem escreve não sabe quem dorme aqui, e quem dorme aqui não sabe quem escreve. É um jeito limpo de fazer coisa suja.' }],
     roteiro: [
       { key: 'quarta', uv: [.42, .37], title: '“Feliz sem necessidade”', text: '“Ele morreu numa terça. Eu soube na quinta.” Está no papel, no capítulo 112. Foi ao ar ontem às oito.' },

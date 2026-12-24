@@ -2,7 +2,7 @@
 /** what is on the other side of each paper of the train */
 export const backs = ({ c, base, lines, HAND, TYPE, stamp }) => ({
   passagem_ninguem: (g, w, h) => { lines(g, HAND, 27, 60, 78, 48, ['Batem três vezes.', 'Não diga nada.', 'Receba.'], .20, 7); },
-  envelope_ninguem: (g, w, h) => { base(g, w, h, .96); lines(g, HAND, 22, 22, 44, 34, ['Doze volumes. Mudar para V. do', 'Cágado: a polícia espera na Capital.', 'O 12 segue.', '', 'Queira perdoar', 'o adiantado da hora.'], .18, 7); },
+  envelope_ninguem: (g, w, h) => { base(g, w, h, .96); lines(g, HAND, 21, 22, 40, 32, ['Doze volumes. Descer em V.', 'do Cágado: a polícia espera', 'na Capital. O 12 segue.', '', 'Queira perdoar', 'o adiantado da hora.'], .18, 7); },
   roteiro112: (g, w, h) => { lines(g, TYPE, 21, 40, 70, 0, ['CAPÍTULO 113: não foi ao ar'], .34, 3); lines(g, TYPE, 22, 40, 140, 38, ['EULÁLIA (tremor)', '“Quem ama não fecha', 'a porta. Encosta.”', '', '(três segundos.', 'NÃO CORRER.)', '', '(soluço pequeno)'], .16); lines(g, HAND, 25, 40, 510, 0, ['sem pressa, Glória!'], .34, 3); },
   retrato_finado: (g, w, h) => { stamp(g, w * .5, h * .30, -.07, ['DEVOLVER'], [.40, 3]); lines(g, TYPE, 17, 22, 170, 28, ['Rádio Alvorada, arquivo', '“O Marido Morto”', 'figurante'], .18); lines(g, HAND, 20, 22, 280, 0, ['terças e quintas'], .24, 7); },
   etiqueta_dupla: (g, w, h) => { g.fillStyle = c(.84, 5); for (const [x, y, a, b] of [[120, 80, 92, 40], [300, 110, 110, 46], [190, 210, 140, 44]]) { g.beginPath(); g.ellipse(x, y, a, b, .1, 0, 7); g.fill(); } g.strokeStyle = c(.10, 6); g.lineWidth = 3; g.lineCap = 'round'; for (let i = 0; i < 11; i++) { const x = 160 + i * 9; g.beginPath(); g.moveTo(x, 150 - Math.sin(i / 10 * 3.14) * 10); g.quadraticCurveTo(x + (i - 5) * 1.2, 132 - Math.sin(i / 10 * 3.14) * 12, x + (i - 5) * 3, 118 - Math.sin(i / 10 * 3.14) * 14); g.stroke(); } g.beginPath(); g.moveTo(154, 152); g.quadraticCurveTo(206, 132, 258, 152); g.stroke(); },
@@ -11,7 +11,7 @@ export const backs = ({ c, base, lines, HAND, TYPE, stamp }) => ({
   toalha_altar: () => 0, recibos12: (g, w, h) => { lines(g, HAND, 34, 60, 160, 60, ['À Caixa Postal 9.', 'Boa Vista da Serra'], .18, 7); stamp(g, w * .66, h * .72, -.10, ['VOLTA DO CÁGADO', '25 JUL 1957'], [.34, 7]); },
   laudo_branco: (g, w, h) => { lines(g, HAND, 27, 44, 190, 74, ['Não assinar mais.', 'Não assinar mais.', 'Não assinar mais.'], .22, 7); lines(g, HAND, 22, 44, 480, 0, ['março de 1957'], .34, 7); },
   carta_circo: (g, w, h) => { lines(g, HAND, 26, 44, 180, 52, ['Ovo: resolvido.', 'Pomba: resolvida.', 'Chefe: não sei.'], .22, 7); },
-  foto_gloria: (g, w, h) => { lines(g, HAND, 21, 20, 80, 42, ['1. Tirar o véu ANTES', 'do bigode dele cair.', '2. Sapato: o mesmo.', '3. Tosse, pausa, tosse.', '4. Chá.'], .22, 7); },
+  foto_gloria: (g, w, h) => { lines(g, HAND, 20, 20, 66, 38, ['1. Tirar o véu', 'ANTES do bigode', 'dele cair.', '2. Sapato: o mesmo.', '3. Tosse, pausa,', 'tosse.', '4. Chá.'], .22, 7); },
   telegrama_barros4: (g, w, h) => { stamp(g, w * .5, h * .44, -.08, ['S. A. DO ATRASO', '26 JUL 1957  2h05'], [.34, 7]); },
 });
 const book = (c, base, f) => [480, 360, (g, w, h) => { base(g, w, h, .96); g.strokeStyle = c(.84, 7); g.lineWidth = 1.5; for (let x = 24; x < w; x += 24) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 24; y < h; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.strokeStyle = g.fillStyle = c(.20, 7); g.lineWidth = 4; g.lineCap = g.lineJoin = 'round'; f(g, w, h); }];

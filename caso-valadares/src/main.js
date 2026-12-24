@@ -48,7 +48,7 @@ function overlay(kind, node, on) { if (on) { hush(); $('toast').hidden = true; i
 
 // ---------- the case so far ----------
 const short = () => Math.max(0, honor.need() - G.clues.length), plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-function objective() { if (!hub && G.met.includes('barros')) { const t = purpose(); return t.startsWith('Descubra') ? `${t} (${short() ? `${short() === 1 ? 'falta' : 'faltam'} ${plural(short(), 'prova', 'provas')} para poder acusar` : 'já dá para acusar'})` : t; } return purpose(); }
+function objective() { if (!hub && G.met.includes('barros')) { const t = purpose(); return t.startsWith('Descubra') ? `${t.endsWith(')') ? t.slice(0, -1) + ';' : t + ' ('}${t.endsWith(')') ? ' ' : ''}${short() ? `${short() === 1 ? 'falta' : 'faltam'} ${plural(short(), 'prova', 'provas')} para poder acusar` : 'já dá para acusar'})` : t; } return purpose(); }
 function purpose() { return hub ? office.goal() : C.goal ? C.goal(G) : !G.rooms.includes('hall') ? 'Siga até a porta do casarão' : G.dark === 1 ? 'Religue a luz da casa' : !G.met.includes('barros') ? `Fale com o Inspetor Barros, ${story.where('barros').replace(' de entrada', '')}` : 'Descubra quem levou a Estrela de Minas'; }
 let lastGoal = ''; function goal(flash) { const t = objective(), base = t.replace(/ \(.*/, ''); $('goalText').textContent = t; if ((flash || base !== lastGoal) && lastGoal && !calm && !still) $('goal').animate([{ transform: 'translateX(-10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'ease-out' }); lastGoal = base; }
 

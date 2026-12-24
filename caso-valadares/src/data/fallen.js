@@ -91,7 +91,7 @@ export const FALLEN = {
       gloria: [['barros', 'sad', 'A viúva desceu do trem no meu braço, detetive. Todo mundo abriu caminho.'], ['iris', '', 'Foi ela.'], ['barros', 'sad', 'Eu acredito na senhora. Mas eu só trouxe um lenço molhado, e o lenço era meu.']],
     },
     last: [['iris', '', 'Oito leitos no quadro. Eu contei. E alguma coisa não fecha.'], ['barros', 'sad', 'Deve ser a porta, detetive. Neste trem elas fecham sozinhas.'], ['', '', 'Na Capital, doze caixas trocaram de mão. Às oito da noite, uma viúva chorou no rádio como nunca.']],
-    room: 'restaurante', at: [-.55, .20, -Math.PI / 2], me: [-2.35, 0, .12, 90], him: [-1.60, 0, .42, -110], seen: [[1.10, 0, .30, -90], [-4.30, 0, .35, 90], [-3.65, 0, -.05, 80]], end: [[1.7, 1.75, .25], [-2.2, 1.1, .1], 50],
+    room: 'restaurante', at: [-.55, .20, -Math.PI / 2], me: [-2.35, 0, .12, 90], him: [-1.60, 0, .42, -110], seen: [[1.10, 0, .30, -90], [-4.30, 0, .35, 90], [-3.65, 0, -.05, 80]], end: [[.6, 1.75, .1], [-2.4, 1.15, .1], 50],
     date: 'Capital, sexta-feira, 26 de julho de 1957',
     news: {
       abilio: ['Chefe do Noturno é preso. Trem perde a hora', 'Dezenove anos sem um atraso acabam na delegacia', 'O chefe do trem foi levado com o relógio na mão. A viúva do leito 5 lamentou, com muita dor. O bagageiro continua sem saber quem o pregou na caixa.'],
