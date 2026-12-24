@@ -34,7 +34,7 @@ export function createHonor(X) {
       const f = H.favors[id], k = going(); if (!f || !k || D().spent?.[id]) return null; const g = caseFile.get(k), Q = CASES[k]; let out;
       if (f.kind === 'chance') { g.extra = 1; out = [...f.done, 'Mais uma acusação neste caso']; }
       if (f.kind === 'alibi') { const ok = who !== Q.accuse.culprit && who !== f.murky[k]; g.alibi = { who, ok }; out = [...(ok ? f.yes : f.no), ok ? 'Álibi confirmado' : 'Sem álibi']; }
-      if (f.kind === 'proof') { const left = Object.entries(Q.clues).filter(([c, v]) => !v.hidden && !v.dark && !g.clues.includes(c) && !Q.lock?.[c]).map(([c]) => c); if (!left.length) return ['neutral', 'Você já achou tudo o que dava para achar. Guarde este favor.', '', true]; const c = left.find(c => Q.accuse.proofs.includes(c)) || left[0]; g.clues.push(c); out = [...f.done, `Nova prova: ${Q.clues[c].title}`]; }
+      if (f.kind === 'proof') { const left = Object.entries(Q.clues).filter(([c, v]) => !v.hidden && !v.dark && v.room !== 'plataforma' && !(Q.later?.[c] && !Q.later[c](g)) && !g.clues.includes(c) && !Q.lock?.[c]).map(([c]) => c); if (!left.length) return ['neutral', 'Você já achou tudo o que dava para achar. Guarde este favor.', '', true]; const c = left.find(c => Q.accuse.proofs.includes(c)) || left[0]; g.clues.push(c); out = [...f.done, `Nova prova: ${Q.clues[c].title}`]; }
       caseFile.put(k, g); (D().spent ||= {})[id] = k; X.office.save(); return out;
     },
   };

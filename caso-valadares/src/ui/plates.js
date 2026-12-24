@@ -65,5 +65,5 @@ export function createPlates(X) {
   return { ask: 'Pôr chapas no vidro', icon: 'bulb', show, hide, layout, turn, metal, judge, get open() { return open; }, get can() { return have().length > 0; }, lay: id => lay(FILMS.find(s => s.id === id)), onto() { if (on.length > 1) { on[1].x = on[0].x; on[1].y = on[0].y; draw(); } },
     key(c) { if (c === 'KeyV') { turn(); return true; } const d = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[c]; if (!d || !top()) return false; move(...d); settle(); draw(); return true; } };
 }
-/** Whatever table this case has: the lamp of Sereno or the glass of the sanatorium. */
-export const benches = (papers, plates, C) => new Proxy({}, { get: (_, k) => { const t = C.bench === 'negatoscopio' ? plates : papers, v = t[k]; return v; } });
+/** Whatever table this case has: the lamp of Sereno, the glass of the sanatorium or the berths of the night train. */
+export const benches = (papers, plates, berths, C) => new Proxy({}, { get: (_, k) => { const t = C.bench === 'negatoscopio' ? plates : C.berths ? berths : papers, v = t[k]; return v; } });

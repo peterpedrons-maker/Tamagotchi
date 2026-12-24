@@ -64,7 +64,9 @@ export const OFFICE = {
     { id: 'cap3', n: 3, title: 'O Leito 9', town: 'Sanatório Boa Vista', at: [420, 330], date: '19 de julho de 1957', need: 'cap2', room: 'portaria', text: 'Um paciente recebeu visita a semana inteira e sumiu da cama. Ninguém concorda sobre a cara dele.', who: 'Comendador Aristeu', role: 'Paciente, contador de histórias e dono da Companhia Boa Vista', face: 'aristeu',
       why: 'Sarou em 1949 e não havia ninguém à espera dele na porta. Ficou. Depois descobriu que um homem deitado pode comprar uma serra inteira sem ninguém desconfiar.',
       how: 'Trocou o remédio dos outros por água com açúcar, vendeu as ampolas com o nome de batatas e comprou a água de que o sanatório vivia. Tudo a menos de trinta e dois passos da cama.', end: 'O leito 9 agora é de quem precisar.', verdict: 'Preso em pé, por conta própria' },
-    { id: 'cap4', n: 4, title: 'O Noturno', town: 'Em algum ponto da linha do trem', at: [235, 505], soon: true, room: null, text: 'Uma passagem de vagão-leito em nome de ninguém, e caixas de batata que não levam batata.' },
+    { id: 'cap4', n: 4, title: 'O Noturno', town: 'Em algum ponto da linha do trem', at: [235, 505], soon: true, date: '26 de julho de 1957', need: 'cap3', room: 'bagagem', text: 'Uma passagem de vagão-leito em nome de Ninguém, doze caixas de batata que não levam batata e um trem que nunca atrasou.', who: 'Glória Magnani', role: 'Estrela do rádio, viúva nas horas vagas', face: 'gloria',
+      why: 'A novela acabou e ninguém telefonou, a não ser um homem muito educado. Ele oferecia uma viagem por mês, um véu e um papel. Era o único papel que restava.',
+      how: 'Comprou dois leitos com uma porta no meio e trocou de pessoa em quatro minutos. Desceu do trem para cem fãs e subiu por trás para ninguém. O bagageiro viu as etiquetas novas. Ela chorou, serviu um café e o pregou numa caixa com três furos.', end: 'Onze santos voltaram para casa. Um neném também.', verdict: 'Presa por um erro de dicção, que não foi dela' },
   ],
 
   // ---- pontas soltas: coisas que não ajudam caso nenhum ----

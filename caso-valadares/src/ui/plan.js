@@ -25,14 +25,20 @@ const WARD = { title: 'Mapa do sanatório', AT: { portaria: [0, 0, 0, 'terreo'],
   GAPS: { terreo: [[5.25, .5, .72, 1.5], [-5.25, -1.4, .72, .96], [-5.25, 2.1, .72, .96], [3.5, -4.55, .98, .72, 1], [21.6, -3.75, .98, .72, 1], [22.95, .5, .72, 1.5]], capela: [] },
   WAYS: [['portaria', -3.5, -3.7, 'capela', 'Capela', 'Porta para a capela'], ['capelas', -1.5, 4, 'terreo', 'Portaria', 'Porta para a portaria']],
   SHORT: { portaria: 'Portaria', enfermaria: 'Enfermaria', raiosx: 'Raio X', farmacia: 'Farmácia', diretoria: 'Diretoria', capelas: 'Capela', varanda: 'Varanda', rouparia: 'Rouparia' } };
-const MAPS = { cap1: HOUSE, cap2: TOWN, cap3: WARD }, NEAR = 26; let { title: TITLE, AT, FLOORS, GAPS, WAYS, SHORT } = HOUSE;
+// the night train: the sleeping car, the dining car and the baggage car in a row, and the platform where it stands now and then
+const TRAIN = { title: 'Mapa do Noturno', AT: { carro: [0, 0, 0, 'leitos'], cabine4: [-4.45, -2.88, 0, 'leitos', null, [0, 1]], cabine5: [-.72, -2.88, 0, 'leitos', null, [0, 1]], cabine9: [4.72, -2.88, 0, 'leitos', null, [0, 1]], varandat: [8.15, 0, 0, 'leitos', [6.75, -2.1, 10.35, 2.1]], restaurante: [0, 0, 0, 'frente'], copa: [-9.15, 0, 0, 'frente'], bagagem: [-17.3, 0, 0, 'frente'], plataforma: [0, 0, 0, 'estacao'] },
+  FLOORS: { leitos: ['Carro-leito', [-6.7, -5.3, 10.8, 2.7]], frente: ['Frente do trem', [-23, -2.6, 6.7, 2.7]], estacao: ['Estação', [-9.8, -3.1, 9.8, 3.1]] },
+  GAPS: { leitos: [[-4.15, -1.1, .78, .5, 1], [-1.03, -1.1, .78, .5, 1], [4.37, -1.1, .78, .5, 1], [-2.6, -1.96, .5, .74], [6.52, 0, .6, .86]], frente: [[-6.52, .3, .6, .86], [-11.78, .3, .6, .86]], estacao: [] },
+  WAYS: [['carro', -5.6, 0, 'frente', 'Restaurante', 'Porta para o vagão-restaurante'], ['carro', 5.5, .35, 'estacao', 'Desce', 'Saída para a plataforma'], ['restaurante', 5.0, .3, 'leitos', 'Leitos', 'Porta para o corredor dos leitos'], ['plataforma', 1.15, 1.7, 'leitos', 'Sobe', 'Porta do trem']],
+  SHORT: { cabine9: 'Cabine 9', cabine4: 'Cabine 4', cabine5: 'Cabine 5', carro: 'Corredor', restaurante: 'Restaurante', copa: 'Copa', bagagem: 'Bagagem', varandat: 'Varanda', plataforma: 'Plataforma' } };
+const MAPS = { cap1: HOUSE, cap2: TOWN, cap3: WARD, cap4: TRAIN }, NEAR = 26; let { title: TITLE, AT, FLOORS, GAPS, WAYS, SHORT } = HOUSE;
 const svg = (t, a = {}, ...k) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const n in a) e.setAttribute(n, a[n]); e.append(...k); return e; };
 const house = (id, x, z) => { const [cx, cz, q] = AT[id]; return q > 0 ? [cx + z, cz - x] : q < 0 ? [cx - z, cz + x] : [cx + x, cz + z]; }, local = (id, X, Z) => { const [cx, cz, q] = AT[id]; return q > 0 ? [cz - Z, X - cx] : q < 0 ? [Z - cz, cx - X] : [X - cx, Z - cz]; };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function createPlan(X) {
   const { C, S } = X, box = $('map'), view = $('plan'), card = $('planCard'), tabs = $('floors'); let P = null, sheet, pins, lv = 'terreo', sel = null, aim = null, open = false, of = 'cap1'; const v = { x: 0, y: 0, k: 20 }, inked = new Set();
-  const seen = id => X.G.rooms.includes(id), clues = id => Object.entries(C.clues).filter(([, c]) => c.room === id && !c.hidden && (!c.dark || X.G.dark === 2)).map(([k]) => k), got = id => clues(id).filter(k => X.G.clues.includes(k)), room = id => C.rooms[id], person = id => C.people[id]?.name || 'Dr. Augusto';
+  const seen = id => X.G.rooms.includes(id), clues = id => Object.entries(C.clues).filter(([k, c]) => c.room === id && !c.hidden && !X.stops.lost(k) && (!C.later?.[k] || C.later[k](X.G)) && (!c.dark || X.G.dark === 2)).map(([k]) => k), got = id => clues(id).filter(k => X.G.clues.includes(k)), room = id => C.rooms[id], person = id => C.people[id]?.name || 'Dr. Augusto';
   const folk = id => X.story.folk(id, P[id].people);
   const BOUNDS = () => FLOORS[lv][1], rooms = () => Object.keys(AT).filter(id => AT[id][3] === lv), LV = id => AT[id][3];
   /** the part of the sheet a room takes */
@@ -97,7 +103,7 @@ export function createPlan(X) {
     show(el('h3', '', room(id)), el('p', 'sum', known ? !t ? 'Nenhuma prova por aqui.' : G.length === t ? 'Você já encontrou tudo daqui.' : `Provas encontradas: ${G.length} de ${t}.` : 'Você ainda não entrou aqui.'),
       G.length ? el('div', 'finds', ...G.map(k => knob('mini', X.name(k), () => item(id, k), X.bag.thumb(k)))) : null,
       ...folk_.map(w => el('div', 'folk', pic('people', w, met(w) ? '' : 'dim'), el('b', '', met(w) ? person(w) : 'Quem é?'), w !== 'augusto' ? btn('Conversar', () => go(() => X.walkTo(id, null, w)), who === w ? 'go' : '') : null)),
-      at ? el('p', 'sum', 'Você está aqui. Toque no chão do desenho para ir até um ponto.') : btn(`Ir para ${/^(Bib|Coz|Sala |Ade|Pra|Rec|Cap|Por|Enf|Far|Dir|Var|Rou)/.test(room(id)) ? 'a' : 'o'} ${(id === 'fachada' ? room(id) : SHORT[id] || room(id)).toLowerCase()}`, () => go(() => X.travel(id)), who ? '' : 'go', 'steps')); marks(); fit(frame(id));
+      at ? el('p', 'sum', 'Você está aqui. Toque no chão do desenho para ir até um ponto.') : btn(`Ir para ${/^(Cab|Copa|Pla|Vagão de bag|Bib|Coz|Sala |Ade|Pra|Rec|Cap|Por|Enf|Far|Dir|Var|Rou)/.test(room(id)) ? 'a' : 'o'} ${(id === 'fachada' ? room(id) : SHORT[id] || room(id)).toLowerCase()}`, () => go(() => X.travel(id)), who ? '' : 'go', 'steps')); marks(); fit(frame(id));
   }
   function item(id, k) { if (LV(id) !== lv) lay(LV(id)); sel = id; aim = null; show(el('div', 'one', X.bag.thumb(k), el('h3', '', X.name(k))), el('p', 'sum', `Encontrado em: ${room(id)}.`), btn('Examinar', () => { S.click(); close(); X.bag.exam(k, X.G.clues, null); }, 'go', 'lens'), btn('Ir até o lugar', () => go(() => X.walkTo(id, P[id].spots[k])), '', 'steps'), btn('Voltar ao cômodo', () => choose(id), '', 'prev')); marks(); if (v.k <= NEAR) fit(frame(id)); }
   function point(id, x, z) { aim = { id, x, z }; const near = Object.entries(P[id].spots).length; S.tap(); show(el('h3', '', room(id)), el('p', 'sum', near ? 'Ir até o ponto marcado?' : ''), btn('Ir até aqui', () => go(() => X.walkTo(id, [x, z])), 'go', 'steps'), btn('Voltar ao cômodo', () => choose(id), '', 'prev')); marks(); }

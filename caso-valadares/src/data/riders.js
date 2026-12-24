@@ -16,4 +16,4 @@ export const RIDERS = {
   ],
 };
 /** Who is in a room, ready for the stage. */
-export const riders = (room, town = 0) => { const L = RIDERS[room]; return !L ? [] : (Array.isArray(L[0][0]) ? L[town] : L).map(([id, x, z, yaw, pose, expr]) => ({ id, at: [x, 0, z], yaw, pose, expr, extra: true })); };
+export const riders = (room, town = 0) => { /* the soldier gets off at the second stop */ const L = RIDERS[room]; return !L ? [] : (Array.isArray(L[0][0]) ? L[town] : L.filter(p => town < 2 || p[0] !== 'recruta')).map(([id, x, z, yaw, pose, expr]) => ({ id, at: [x, 0, z], yaw, pose, expr, extra: true })); };

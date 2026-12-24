@@ -94,6 +94,14 @@ export function createSound() {
     /** where she stands in the storm: 'menu', 'fora' or 'coreto' */ weather,
     /** the lights are out: no gramophone, only the rain */ still: false,
     /** 0 night .. 1 day: by day the bonfire is out */ day: 0,
+    /** The engine asks for the road: a steam whistle of four notes that slide up into place, and the breath behind them. */
+    whistle(v = 1) {
+      if (!ac || !on) return; const near = (place === 'plataforma' ? .10 : .055) * v, F = ac.createBiquadFilter(), w = ac.createGain(); F.type = 'lowpass'; F.frequency.value = place === 'plataforma' ? 3400 : 1500; w.gain.value = .5; F.connect(out); F.connect(w).connect(verb);
+      const N = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = N.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      for (const [a, l] of v < .5 ? [[.1, 1.1]] : [[.1, 1.5], [1.85, .55]]) { const t = ac.currentTime + a, env = (g, k) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(k, t + .13); g.gain.setValueAtTime(k * .92, t + l); g.gain.exponentialRampToValueAtTime(1e-4, t + l + .42); };
+        for (const [f, k] of [[293.7, 1], [349.2, .8], [440, .7], [587.3, .42]]) { const o = ac.createOscillator(), h = ac.createOscillator(), g = ac.createGain(), q = ac.createGain(); o.type = 'triangle'; h.type = 'sine'; for (const [x, r] of [[o, 1], [h, 3.01]]) { x.frequency.setValueAtTime(f * r * .93, t); x.frequency.exponentialRampToValueAtTime(f * r, t + .16); x.frequency.setValueAtTime(f * r, t + l); x.frequency.exponentialRampToValueAtTime(f * r * .95, t + l + .4); x.start(t); x.stop(t + l + .5); } q.gain.value = .16; env(g, near * k); o.connect(g); h.connect(q).connect(g); g.connect(F); }
+        const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = N; s.loop = true; b.type = 'bandpass'; b.frequency.value = 1700; b.Q.value = .7; env(g, near * .55); s.connect(b).connect(g).connect(F); s.start(t); s.stop(t + l + .5); }
+    },
     /** The chapel of Sereno strikes the hour: a bronze bell, made of the partials bells have. */
     bell(n) { if (!ac || !on) return; const near = place === 'praca' ? .13 : .05; for (let k = 0; k < n; k++) for (const [r, v, d] of [[.5, .55, 5.5], [1, 1, 4.2], [1.19, .62, 3.2], [1.5, .40, 2.4], [2, .66, 2.0], [2.53, .24, 1.2], [3.01, .20, .9], [4.1, .12, .5]]) { const t = ac.currentTime + .5 + k * 1.75, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 392 * r * (1 + (k % 2) * .0006); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(near * v, t + .006); g.gain.exponentialRampToValueAtTime(1e-4, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .05); } },
     /** which case the voices belong to: '' or 'c2_' */ tape: '',

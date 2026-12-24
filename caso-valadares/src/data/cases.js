@@ -2,8 +2,11 @@
 import { CASE as cap1 } from './case1.js';
 import { CASE as cap2 } from './case2.js';
 import { CASE as cap3 } from './case3.js';
+import { CASE as cap4 } from './case4.js';
+import { riders } from './riders.js';
 import { FALLEN } from './fallen.js';
-export const CASES = { cap1, cap2, cap3 }, CASE = {};
+export const CASES = { cap1, cap2, cap3, cap4 }, CASE = {};
+cap4.riders = riders;
 for (const k in CASES) CASES[k].fallen = FALLEN[k];
 const KEY = 'valadares-atual', last = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 export function take(id) {

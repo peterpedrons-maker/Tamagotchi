@@ -11,12 +11,13 @@ export function createStory(X) {
 
   // ---------- who is where ----------
   /** The place somebody has taken up by now: [room, x, z, yaw, pose], or null for where the house first put them. */
-  const spot = (who, ph = G().phase || 0) => { if (C.when) return C.when[G().part || 'noite'][who]; let s = null; for (let i = 0; i < ph; i++) s = C.life[i][1][who] || s; return s; };
+  const spot = (who, ph = G().phase || 0) => { if (C.when) return X.honor.inside(who) ? [] : C.when[G().part || first()][who]; let s = null; for (let i = 0; i < ph; i++) s = C.life[i][1][who] || s; return s; };
+  const first = () => Object.keys(C.when)[0] === 'p0' ? 'p0' : 'noite';
   const place = who => { const s = spot(who); return s ? s[0] : C.at[who]; }; // [] is nowhere to be seen
   const due = () => C.life.filter(([n]) => G().clues.length >= n).length;
   /** Time passes only while Íris is between two rooms, and nobody she has just left is waiting in the next one. */
   function pass(from, to) {
-    if (C.when) { const g = G(), now = X.clock.part(), old = g.part || 'noite', at = (w, p) => { const s = C.when[p][w]; return s ? s[0] : C.at[w]; }; if (now !== old && !Object.keys(C.people).some(w => at(w, old) === from && at(w, now) === to)) g.part = now; return; }
+    if (C.when) { const g = G(), now = X.clock.part(), old = g.part || first(), at = (w, p) => { const s = C.when[p][w]; return s ? s[0] : C.at[w]; }; if (now !== old && !Object.keys(C.people).some(w => at(w, old) === from && at(w, now) === to)) g.part = now; return; }
     const g = G(), d = due(); if (d <= (g.phase || 0) || g.dark === 1) return; const next = (g.phase || 0) + 1;
     if (Object.keys(C.people).some(w => { const a = place(w), b = spot(w, next)?.[0] || C.at[w]; return a !== b && a === from && b === to; })) return; g.phase = next;
   }
@@ -105,7 +106,7 @@ export function createStory(X) {
     for (const [r, s] of rows) {
       if (away) break; const [x, z, yaw] = N.marks[s.room], good = s.who === r.who && s.room === r.room; let a;
       await X.cut('film', async () => {
-        w.dark = false; await w.enter(s.room, { cast: [{ id: s.who, at: [x, 0, z], yaw, pose: good ? r.pose : 'stand', expr: 'neutral' }] }); w.staged = true; w.mode = 'close'; p.root.visible = false; w.memory(1); a = w.people[0].actor; const y = yaw * D2R + .42, [hx, hz] = w.room.META.size.map(q => q / 2 - .25), cl = (v, m) => Math.max(-m, Math.min(m, v));
+        w.dark = false; X.stops.ride(s.room); if (r.town !== undefined) w.town = r.town; await w.enter(s.room, { cast: [{ id: s.who, at: [x, 0, z], yaw, pose: good ? r.pose : 'stand', expr: 'neutral' }] }); w.staged = true; w.mode = 'close'; p.root.visible = false; w.memory(1); a = w.people[0].actor; const y = yaw * D2R + .42, [hx, hz] = w.room.META.size.map(q => q / 2 - .25), cl = (v, m) => Math.max(-m, Math.min(m, v));
         const e = side => { const q = y + side, d = SCENE[0]; return new V3(cl(x + Math.sin(q) * d, hx), SCENE[1], cl(z + Math.cos(q) * d, hz)); }; w.cam.shot(e(.14), new V3(x, 1.12, z), 46, .13, 99); w.cam.snap(); w.cam.shot(e(-.10), new V3(x, 1.18, z), 41, .13, .35);
       }, 0);
       stopBtn.hidden = false; X.banner(r.h); S.fx('toque', { v: .7, rate: .7 });

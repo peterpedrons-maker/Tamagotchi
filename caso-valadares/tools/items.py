@@ -109,10 +109,10 @@ def gravata(S):
     for x, y in pins: S.add('metal', tube([[x - .020, y + .006, .012], [x + .020, y - .006, .013]], .0009, 6), 1.25); S.add('ivory', ball(.0034, 2).t(x - .021, y + .0065, .012), 1.3)
     m = sheet(.052, .036, .008).t(ry=180).t(-.004, -.045, -.0135); S.node('tex_etiqueta', (0, 0, 0)); S.add('tex', m, 1., cast=False); S.end(); S.mark('alfinete', (-.004, .030, .013), (0, 0, 1)); S.mark('etiqueta', (-.004, -.045, -.0135), (0, 0, -1)); S.mark('dobra', (.012, -.180, .008), (0, -.1, 1))
 
-def santo(S):
+def santo(S, card='santo_ficha'):
     from office import saint
     saint(S, lambda m, a=0, b=0, c=0, r=0, rx=0, rz=0: m.t(a, b, c, r, rx, rz), 1.); S.add('ink', lathe([(0, 0), (.036, 0)], 30).t(rx=180, y=-.0012), .8, two=True); S.add('wood', tube(ring(.037, -.0012), .0026, 6, caps=False), 1.0)
-    m = plane(.050, .034, .006).t(rx=180).t(0, -.0032, .002, 14); S.node('tex_santo_ficha', (0, 0, 0)); S.add('tex', m, 1., cast=False); S.end(); S.mark('oco', (0, -.004, 0), (0, -1, 0)); S.mark('cera', (.030, .165, .020), (.6, .2, .8)); S.mark('livro', (0, .108, .055), (0, .1, 1))
+    m = plane(.050, .034, .006).t(rx=180).t(0, -.0032, .002, 14); S.node('tex_' + card, (0, 0, 0)); S.add('tex', m, 1., cast=False); S.end(); S.mark('oco', (0, -.004, 0), (0, -1, 0)); S.mark('cera', (.030, .165, .020), (.6, .2, .8)); S.mark('livro', (0, .108, .055), (0, .1, 1))
 
 def relogio_bolso(S):
     """Íris's own watch: a hunter case with the lid on a hinge, three hands that move, and a chain."""
@@ -174,9 +174,12 @@ def ampola(S):
     S.many('ink', [join(ball(.0032, 1), ball(.0024, 1).t(.0050), ball(.0028, 1).t(-.0052)).t(0, 0, 0, 0, 0, r).t(np.sin(a) * .032, y, np.cos(a) * .032, np.degrees(a)).t(rz=-18) for a, y, r in ((.75, .050, 70), (-.5, .038, 20), (1.6, .045, 110))], [1.] * 3)
     S.mark('gruda', A(M([[np.sin(.62) * .031, .036, np.cos(.62) * .031]], [[0, 0, 0]])).v[0], (.58, .1, .8)); S.mark('solda', A(M([[0, .108, .010]], [[0, 0, 0]])).v[0], (.3, .6, .75))
 
+PAPERS4 = [('passagem_ninguem', 'passagem_ninguem', .20, .092, dict(bend=.03, folds=(), seed=40)), ('envelope_ninguem', 'envelope_ninguem', .20, .12, dict(bend=.03, folds=(), seed=41)), ('roteiro112', 'roteiro112', .165, .2279, dict(bend=.05, folds=(), ear=.06, seed=42)), ('retrato_finado', 'retrato_finado', .165, .2094, dict(bend=.02, folds=(), seed=43)), ('etiqueta_dupla', 'etiqueta_dupla', .20, .1333, dict(bend=.09, folds=(), seed=44)), ('livro_carga', 'livro_carga', .22, .1578, dict(bend=.03, folds=(), seed=45)),
+           ('telegrama_barros4', 'telegrama_barros4', .20, .136, dict(bend=.05, folds=(0.,), seed=46)), ('chapa_est', 'chapa_est', .20, .165, dict(bend=.035, folds=(), seed=47)), ('toalha_altar', 'toalha_altar', .20, .20, dict(bend=.10, folds=(-.2, .2), seed=48)), ('recibos12', 'recibos12', .20, .1429, dict(bend=.04, folds=(), seed=49)), ('laudo_branco', 'laudo_branco', .165, .2213, dict(bend=.04, folds=(-.17, .17), seed=50)), ('carta_circo', 'carta_circo', .165, .2175, dict(bend=.05, folds=(0.,), seed=51)), ('foto_gloria', 'foto_gloria', .155, .2146, dict(bend=.03, folds=(), seed=52)),
+           ('fala_soldado', 'fala_soldado', .20, .15, dict(bend=.04, folds=(), seed=53)), ('fala_telefone', 'fala_telefone', .20, .15, dict(bend=.04, folds=(), seed=54)), ('dois_leitos', 'dois_leitos', .20, .15, dict(bend=.04, folds=(), seed=55)), ('menino_madeira', 'menino_madeira', .20, .15, dict(bend=.04, folds=(), seed=56))]
 def itens():
     R = Set(); R.moon((0, -1, 0), 0.)
-    for id, fn, k in (('xicara', xicara, 1.), ('brinco', brinco, .95), ('luvas', luvas, 1.05), ('joia', joia, .95), ('joias', joias, 1.), ('sonifero', sonifero, .95), ('bloco', bloco, 1.), ('nota', nota, 1.), ('foto', fotoid, 1.), ('local', local, 1.), ('santo', santo, 1.05), ('bilhetes', lambda S: leafs(S, 'bilhetes', .20, .156, .05, (), seed=9), 1.), ('recorte', lambda S: leafs(S, 'recorte', .15, .20, .07, (0.,), ear=.06, seed=10), 1.), ('relogio_bolso', relogio_bolso, 1.05), ('gravata', gravata, 1.05), ('pratinho', pratinho, 1.), ('mata', lambda S: leafs(S, 'mata', .21, .145, .10, (), seed=8), 1.),
+    for id, fn, k in (('xicara', xicara, 1.), ('brinco', brinco, .95), ('luvas', luvas, 1.05), ('joia', joia, .95), ('joias', joias, 1.), ('sonifero', sonifero, .95), ('bloco', bloco, 1.), ('nota', nota, 1.), ('foto', fotoid, 1.), ('local', local, 1.), ('santo', santo, 1.05), ('santo4', lambda S: santo(S, 'santo_ficha4'), 1.05), ('bilhetes', lambda S: leafs(S, 'bilhetes', .20, .156, .05, (), seed=9), 1.), ('recorte', lambda S: leafs(S, 'recorte', .15, .20, .07, (0.,), ear=.06, seed=10), 1.), ('relogio_bolso', relogio_bolso, 1.05), ('gravata', gravata, 1.05), ('pratinho', pratinho, 1.), ('mata', lambda S: leafs(S, 'mata', .21, .145, .10, (), seed=8), 1.),
                       ('carta', lambda S: leafs(S, 'carta', .15, .20, .06, (-.17, .17), seed=1), 1.), ('metade', lambda S: leafs(S, 'metade', .15, .20, .08, (-.17, .17), seed=3), 1.), ('vale', lambda S: leafs(S, 'vale', .19, .125, .10, (0.,), seed=5), 1.), ('recibo', lambda S: leafs(S, 'recibo', .20, .15, .05, (0.,), ear=.08, seed=6), 1.)): R.item(id, fn, k)
     # chapter 2
     for id, tex, w, h, o in PAPERS2: R.item(id, lambda S, t=tex, w=w, h=h, o=o: leafs(S, t, w, h, **o), 1.)
@@ -184,4 +187,6 @@ def itens():
     # chapter 3
     for id, tex, w, h, o in PAPERS3: R.item(id, lambda S, t=tex, w=w, h=h, o=o: leafs(S, t, w, h, **o), 1.)
     for id, fn in (('chapas3', chapas3), ('chinelos', chinelos), ('ampola', ampola)): R.item(id, fn, 1.)
+    # chapter 4
+    for id, tex, w, h, o in PAPERS4: R.item(id, lambda S, t=tex, w=w, h=h, o=o: leafs(S, t, w, h, **o), 1.)
     return R

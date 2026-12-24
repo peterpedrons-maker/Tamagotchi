@@ -2,7 +2,7 @@
 import { $, el, icon } from './kit.js';
 const KEY = 'valadares-conquistas', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window */ } };
 export function createPrizes(X) {
-  const { C, S } = X, clues = () => Object.keys(C.clues).length, deds = () => Object.keys(C.deductions).length, all = G => Object.values(G.night || {}).filter(s => s.ok).length >= C.night.rows.length, asked = G => Object.entries(G.asked).reduce((n, [k, v]) => n + (k.endsWith('+') ? 0 : v.length), 0);
+  const { C, S } = X, clues = () => Object.keys(C.clues).length - (C.spare || 0), deds = () => Object.keys(C.deductions).length, all = G => Object.values(G.night || {}).filter(s => s.ok).length >= C.night.rows.length, asked = G => Object.entries(G.asked).reduce((n, [k, v]) => n + (k.endsWith('+') ? 0 : v.length), 0);
   // [id, icon, title, what to do, test(G), secret, case]: without a case it belongs to chapter 1; secrets belong to the office
   const LIST = [
     ['chegada', 'door', 'Pé molhado', 'Entre no casarão.', G => G.began], ['prova', 'lens', 'Primeira prova', 'Encontre algo que não devia estar ali.', G => G.clues.length > 0],

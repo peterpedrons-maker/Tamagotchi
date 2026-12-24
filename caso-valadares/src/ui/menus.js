@@ -35,7 +35,7 @@ export function createMenus(X) {
 
   // ---------- title ----------
   function title() {
-    const old = caseFile.get(), going = old?.began && !old.solved && !old.fallen, all = Object.keys(C.clues).length, T = $('titleMenu');
+    const old = caseFile.get(), going = old?.began && !old.solved && !old.fallen, all = Object.keys(C.clues).length - (C.spare || 0), T = $('titleMenu');
     const round = (ic, text, fn, n) => { const b = el('button', 'round', el('i', '', icon(ic)), el('span', '', text), n ? el('b', 'num', n) : null); b.type = 'button'; b.addEventListener('click', () => { S.click(); fn(); }); return b; }, room = going && (C.rooms[old.room] ? old.room : C.id === 'cap1' ? 'hall' : C.start); let slot = null;
     if (going) { const m = el('i', 'meter', el('b')); m.firstChild.style.width = old.clues.length / all * 100 + '%'; slot = el('button', 'slot', pic('rooms', room), el('span', 'info', el('strong', '', 'Continuar'), el('span', '', C.rooms[room]), m, el('small', '', `${old.clues.length} de ${all} provas, ${clock(old.time)}`)), el('i', 'goon', icon('play'))); slot.type = 'button'; slot.addEventListener('click', () => { S.click(); X.begin(false); }); }
     document.getElementById('rib').textContent = C.title; T.replaceChildren(...[slot, btn(old?.began || best.get().stars || X.office.data.calls.length ? 'Ir para o escritório' : 'Começar', () => X.desk(), going ? '' : 'go', going ? 'house' : 'play'), el('nav', 'rounds', round('book', 'Capítulos', chapters), round('medal', 'Conquistas', prizes), round('gear', 'Opções', () => settings()), round('help', 'Ajuda', () => help()), round('quill', 'Créditos', credits))].filter(Boolean));
