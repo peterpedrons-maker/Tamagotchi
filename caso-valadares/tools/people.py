@@ -135,3 +135,5 @@ def inacio(T):  # the habit was cut for a shorter friar
 @person('barros_pijama', spec=CAST['barros'][0]['spec'])
 def barros_pijama(T):  # admitted against his will. The hat stays
     T.skin(neck=T.J('neck01')[1] - .29); U.pyjama(T); T.shoes('pump', 'felt'); T.face(1.9, False, .002, 1.15); T.whiskers('thick'); T.hair('crop'); T.fedora()
+
+import riders  # chapter 4: the night train

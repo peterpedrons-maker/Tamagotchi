@@ -11,6 +11,14 @@ export const POSES = {
 // sitting up in bed, legs out in front under the covers, hands on the blanket
 POSES.leito = { seat: { y: .665, z: -.36, lean: -.24, feet: [.10, .50, .56, -.9], curl: .10, head: [.16, 0, 0] }, L: { at: [.10, .82, .02], hand: [-.8, -.25, .55], palm: [-.1, -.95, -.2], curl: .35, lift: 2 }, R: { at: [.16, .82, .06], hand: [-.45, -.2, .85], palm: [-.1, -.97, -.1], curl: .32, lift: 2 } };
 POSES.awake = { ...POSES.sleep, seat: { ...POSES.sleep.seat, lean: -.20, head: [.12, .0, 0] } };
+// on the train: at a table, behind a newspaper, over a piece of knitting, with something small in the arms
+const TABLE = { lap: true, y: .60, z: -.06, lean: .02, feet: [.10, .33], curl: .06 };
+POSES.mesa = { seat: TABLE, L: { at: [.12, .815, .30], hand: [-.72, -.06, .69], palm: [-.05, -.99, -.05], curl: .30, lift: 2 }, R: { at: [.15, .815, .32], hand: [-.50, -.06, .86], palm: [-.05, -.99, -.05], curl: .34, lift: 2 } };
+POSES.xicara = { seat: { ...TABLE, lean: .05 }, L: POSES.mesa.L, R: { ...POSES.glass.R, at: [.115, .965, .300], lift: 1.5 } };
+POSES.jornal = { seat: { ...TABLE, lean: -.05, head: [.16, 0, 0] }, L: { at: [.300, .975, .270], hand: [-.30, .55, .78], palm: [-.90, .10, -.42], curl: .95, thumb: .9, lift: 1.5 }, R: { at: [.300, .975, .270], hand: [-.30, .55, .78], palm: [-.90, .10, -.42], curl: .95, thumb: .9, lift: 1.5 } };
+POSES.trico = { seat: { ...TABLE, lean: -.04, head: [.30, 0, 0] }, L: { at: [.075, .905, .255], hand: [-.70, .02, .71], palm: [-.35, -.80, -.45], curl: .85, thumb: .8, lift: 1.5 }, R: { at: [.085, .915, .250], hand: [-.70, .02, .71], palm: [-.35, -.80, -.45], curl: .85, thumb: .8, lift: 1.5 } };
+POSES.cochilo = { seat: { ...TABLE, lean: -.12, curl: .10, head: [.55, .06, .30] }, L: { at: [.055, .800, .20], hand: [-.90, -.25, .35], palm: [-.05, -.80, -.55], curl: .45, lift: 2 }, R: { at: [.050, .835, .215], hand: [-.90, -.25, .30], palm: [-.05, -.80, -.55], curl: .45, lift: 2 } };
+POSES.colo = { busy: 'LR', L: { at: [-.030, 1.005, .275], hand: [-.95, .10, .22], palm: [.05, .93, -.36], curl: .45, thumb: .3, pole: [.72, -.62, .05] }, R: { at: [.115, 1.075, .345], hand: [-.90, .30, -.10], palm: [-.10, .10, -.98], curl: .35, thumb: .3, pole: [.80, -.58, .05] } };
 // one side of the coat: the left hand takes the front edge and carries it round, the right hand goes to an inside pocket
 POSES.hang = { at: [.215, .84, .07], hand: [.05, -1, .15], palm: [-.9, 0, -.2], curl: .4, thumb: .2 };
 POSES.edge = { at: [.085, 1.02, .205], hand: [-.92, .22, .10], palm: [-.10, .05, -1], curl: .92, thumb: .8 }; // `at` is the edge itself; the wrist rides outside the cloth

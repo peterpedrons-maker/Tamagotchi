@@ -106,7 +106,7 @@ export function createMotion(ch) {
   function face(dt, watching) { talkT = Math.max(0, talkT - dt); talkA += ((talkT > 0 ? 1 : 0) - talkA) * (1 - Math.exp(-dt * 14)); F.update(dt, talkT > 0, talkT > 0 && heard ? heard() : null, watching); st.shut = F.shut; }
   // ---- hands that speak: now and then one of them, or both, takes part in what is being said ----
   const SAYS = { neutral: ['tell', 'tell', 'point', 'low'], happy: ['tell', 'shrug', 'heart', 'low'], nervous: ['wring', 'heart', 'tell'], sad: ['heart', 'low', 'wring'], suspicious: ['point', 'tell'], surprised: ['shrug', 'heart'], angry: ['fist', 'point', 'fist'] }; const G = { def: null, side: 'R', w: 0, t: 0, len: 0, rest: .25 };
-  const free = s => pose?.busy !== s && !pose?.live && !pose?.seat && !(ch.busy?.(s));
+  const free = s => !pose?.busy?.includes(s) && !pose?.live && !pose?.seat && !(ch.busy?.(s));
   function gesture(dt, T, m) {
     const on = talkA > .5 && m < .05; G.t += dt; if (G.def && (!on || G.t > G.len)) { G.w = Math.max(0, G.w - dt / .55); if (!G.w) { G.def = null; G.rest = (.35 + Math.random() * 1.5) / F.hands; } } else if (G.def) G.w = Math.min(1, G.w + dt / .42);
     else if (on && (G.rest -= dt) < 0) { const L_ = SAYS[F.mood] || SAYS.neutral, n = L_[Math.floor(Math.random() * L_.length)], both = POSES.say[n].both, R = free('R'), Lf = free('L'); if (both ? R && Lf : R || Lf) { G.def = POSES.say[n]; G.side = both ? 'LR' : R && (!Lf || Math.random() < .68) ? 'R' : 'L'; G.t = 0; G.len = 1.1 + Math.random() * 1.9; } else G.rest = 1; }

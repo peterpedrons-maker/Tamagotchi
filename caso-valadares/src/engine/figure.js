@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createMask } from './mask.js';
 import { OUT, PAINT } from './ink.js';
 import { unpack } from './unpack.js';
-import { LOOKS, lookOf } from './looks.js';
+import { LOOKS, DOUBLES, lookOf } from './looks.js';
 const PEOPLE = import.meta.glob(['../gen/*.js', '!../gen/room_*.js', '!../gen/pictures.js', '!../gen/hair*.js']);
 
 const LIGHTER = import.meta.glob('../gen/lod/*.js');
@@ -11,8 +11,21 @@ const LIGHTER = import.meta.glob('../gen/lod/*.js');
 export const DETAIL = { near: 3, far: 14, mirrored: false };
 async function lighter(who) { try { const { LOD, DATA } = await LIGHTER[`../gen/lod/${who}.js`](), b = new Uint8Array(await unpack(DATA)), out = {}; for (const [n, L] of Object.entries(LOD)) out[n] = L.map(([count, at]) => { const I = new Uint32Array(count); for (let i = 0, l = 0, p = at; i < count; i++) { let d = 0, s = 0, c; do { c = b[p++]; d |= (c & 127) << s; s += 7; } while (c > 127); l += d & 1 ? -((d + 1) >>> 1) : d >>> 1; I[i] = l; } return I; }); return out; } catch { return {}; } }
 
+const TWINS = new Map(); // passengers who share a body share its points too: the graphics card keeps them once
+// How a skirt sits down. Standing, it hangs from bones of its own; on a chair it goes with the legs: over the lap, round the knees and down the shins.
+const SEATED = ['position', 'skinIndex', 'skinWeight'];
+function seated(geo, META) {
+  const n = geo.attributes.position.count, P = Float32Array.from(geo.attributes.position.array), I = Uint8Array.from(geo.attributes.skinIndex.array), Wt = Uint8Array.from(geo.attributes.skinWeight.array), id = b => META.bones.findIndex(q => q[0] === b), rest = b => META.bones[id(b)][2], coat = META.bones.map(b => b[0].startsWith('coat')), st = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const H = rest('upperleg01.L'), K = rest('lowerleg01.L'), F = rest('foot.L'), R = id('root'), T = ['L', 'R'].map(s => id(`upperleg01.${s}`)), S = ['L', 'R'].map(s => id(`lowerleg01.${s}`)); let any = false;
+  for (let i = 0; i < n; i++) { let cw = 0; const w = new Map(), put = (b, v) => v > 0 && w.set(b, (w.get(b) || 0) + v); for (let k = 0; k < 4; k++) { const b = I[i * 4 + k], v = Wt[i * 4 + k] / 255; if (coat[b]) cw += v; else put(b, v); } if (cw < .02) continue; any = true;
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], t = st(H[1] + .03, H[1] - .13, y), s = st(K[1] + .06, K[1] - .06, y), l = st(-.07, .07, x), u = Math.max(0, Math.min(1, (H[1] - y) / (H[1] - K[1]))), v = Math.max(0, Math.min(1, (K[1] - y) / (K[1] - F[1]))), lx = (H[0] + (K[0] - H[0]) * u + (F[0] - K[0]) * v) * Math.sign(x), lz = H[2] + (K[2] - H[2]) * u + (F[2] - K[2]) * v;
+    put(R, cw * (1 - t)); put(T[0], cw * t * (1 - s) * l); put(T[1], cw * t * (1 - s) * (1 - l)); put(S[0], cw * t * s * l); put(S[1], cw * t * s * (1 - l));
+    if (Math.abs(x) > Math.abs(lx)) P[i * 3] = lx + (x - lx) * (1 - t * .45); const dz = z - lz; P[i * 3 + 2] = lz + dz * (1 - t * (dz < 0 ? .48 : .22));
+    const L = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = L.reduce((q, e) => q + e[1], 0); let left = 255; for (let k = 0; k < 4; k++) { const e = L[k]; I[i * 4 + k] = e ? e[0] : 0; const q = e ? k === L.length - 1 ? left : Math.min(left, Math.round(e[1] / sum * 255)) : 0; Wt[i * 4 + k] = q; left -= q; } }
+  return any && { position: new THREE.BufferAttribute(P, 3), skinIndex: new THREE.BufferAttribute(I, 4), skinWeight: new THREE.BufferAttribute(Wt, 4, true) };
+}
 export async function loadFigure(who, shared, dressed = who) { // `dressed`: the same person in another outfit
-  const [{ META, DATA }, less] = await Promise.all([PEOPLE[`../gen/${dressed}.js`](), lighter(dressed)]); META.dressed = dressed; META.wide = dressed !== who; META.narrow = { iris: [0, .75], iris_trench: [0, 1], iris_saia: [.8, 1], iris_gala: [1, 1], iris_colete: [0, .35] }[dressed] || [0, 0]; META.hem = { iris_trench: .36, iris_saia: .43, iris_gala: .32, iris_japona: .66, iris_colete: .57 }[dressed] ?? .50; META.short = dressed === 'iris_japona'; META.skirt = ['iris_saia', 'iris_gala'].includes(dressed); const buf = await unpack(DATA);
+  const file = DOUBLES[dressed]?.as || dressed, [{ META: M0, DATA }, less] = await Promise.all([PEOPLE[`../gen/${file}.js`](), lighter(file)]), META = M0.crowd ? { ...M0 } : M0; META.dressed = file; META.wide = dressed !== who; META.narrow = { iris: [0, .75], iris_trench: [0, 1], iris_saia: [.8, 1], iris_gala: [1, 1], iris_colete: [0, .35] }[dressed] || [0, 0]; META.hem = { iris_trench: .36, iris_saia: .43, iris_gala: .32, iris_japona: .66, iris_colete: .57 }[dressed] ?? .50; META.short = dressed === 'iris_japona'; META.skirt = ['iris_saia', 'iris_gala'].includes(dressed); const buf = await unpack(DATA);
   const bones = META.bones.map(([name]) => { const b = new THREE.Bone(); b.name = name; return b; });
   META.bones.forEach(([, p, h], i) => { const o = p < 0 ? [0, 0, 0] : META.bones[p][2]; bones[i].position.set(h[0] - o[0], h[1] - o[1], h[2] - o[2]); if (p >= 0) bones[p].add(bones[i]); });
   const root = new THREE.Group(); root.add(bones[0]); root.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(bones);
@@ -27,20 +40,23 @@ export async function loadFigure(who, shared, dressed = who) { // `dressed`: the
     const at = (n, A, off, s, norm) => geo.setAttribute(n, new THREE.BufferAttribute(new A(buf, off, g.n * s), s, norm)); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); at('normal', Int8Array, g.nor, 4, true); at('skinIndex', Uint8Array, g.bi, 4); at('skinWeight', Uint8Array, g.bw, 4, true); at('att', Uint8Array, g.att, 4); at('ext', Uint8Array, g.ext, 4, true);
     geo.setIndex(new THREE.BufferAttribute(new (g.big ? Uint32Array : Uint16Array)(buf, g.idx, g.t * 3), 1));
     if (g.shut !== undefined) { const m = new Int16Array(buf, g.shut, g.n * 3), a = new Float32Array(g.n * 3); for (let i = 0; i < a.length; i++) a[i] = m[i] / 32767 * g.sscale; geo.setAttribute('shutP', new THREE.BufferAttribute(a, 3)); at('shutN', Int8Array, g.shutn, 4, true); }
+    if (META.crowd) { const k = file + name, T = TWINS.get(k); if (T) for (const n of ['position', 'normal', 'skinIndex', 'skinWeight', 'att', 'ext']) geo.setAttribute(n, T[n]); else TWINS.set(k, { ...geo.attributes }); }
     if (g.morph) mask = createMask(geo, META.morphs, g.morph, buf, META.mats.indexOf('skin'));
     // the triangles, level by level (whole, a third, a tenth) and in each level by what they are made of
     const all = geo.index.array, L = [all, ...(less[name] || [])], A = geo.attributes.att.array, kind = META.mats.map(stuffOf), I = new all.constructor(L.reduce((n, x) => n + x.length, 0)), part = []; let o = 0;
     for (const x of L) { const P = [o]; for (let k = 0; k < 3; k++) { for (let i = 0; i < x.length; i += 3) if (kind[A[x[i] * 4 + 1]] === k) { I[o++] = x[i]; I[o++] = x[i + 1]; I[o++] = x[i + 2]; } P.push(o); } part.push(P); }
     geo.setIndex(new THREE.BufferAttribute(I, 1)); const use = NAMES.map((n, k) => k).filter(k => part.some(P => P[k + 1] > P[k])); use.forEach((k, i) => geo.addGroup(part[0][k], part[0][k + 1] - part[0][k], i));
     const level = l => { const P = part[Math.min(l, part.length - 1)]; use.forEach((k, i) => { geo.groups[i].start = P[k]; geo.groups[i].count = P[k + 1] - P[k]; }); }, whole = l => { const P = part[Math.min(l, part.length - 1)]; geo.groups.forEach((q, i) => { q.start = P[0]; q.count = i ? 0 : P[3] - P[0]; }); };
-    const own2 = g.shut !== undefined, kinds = own2 ? snug[0] : g.morph ? skin : material, m = new THREE.SkinnedMesh(geo, use.map(k => kinds[k])); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = own2 ? snug[1] : depth; m.onBeforeRender = (r, s, cam) => { const e = cam.matrixWorld.elements, w = bones[0].matrixWorld.elements, d = Math.hypot(e[12] - w[12], e[14] - w[14]) * (cam.fov ? cam.fov / 50 : 1); level(DETAIL.mirrored ? 2 : d < DETAIL.near ? 0 : d < DETAIL.far ? 1 : 2); }; m.onBeforeShadow = () => whole(DETAIL.near ? 1 : 2); m.bind(skeleton, new THREE.Matrix4()); root.add(m); meshes[name] = m;
+    const own2 = g.shut !== undefined, kinds = own2 ? snug[0] : g.morph ? skin : material, m = new THREE.SkinnedMesh(geo, use.map(k => kinds[k])); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = own2 ? snug[1] : depth; m.onBeforeRender = (r, s, cam) => { const e = cam.matrixWorld.elements, w = bones[0].matrixWorld.elements, d = Math.hypot(e[12] - w[12], e[14] - w[14]) * (cam.fov ? cam.fov / 50 : 1) * (META.crowd ? name === 'head' ? 1.6 : 2.2 : 1); level(DETAIL.mirrored ? 2 : d < DETAIL.near ? 0 : d < DETAIL.far ? 1 : 2); }; m.onBeforeShadow = () => whole(DETAIL.near && !META.crowd ? 1 : 2); m.bind(skeleton, new THREE.Matrix4()); root.add(m); meshes[name] = m;
   }
   const eyes = META.eyes.map(e => { const s = new THREE.Mesh(new THREE.SphereGeometry(e.r, 28, 20), eyeMaterial(shared, own, LOOKS[who]?.iris)); const h = META.bones[e.bone][2]; s.position.set(e.c[0] - h[0], e.c[1] - h[1], e.c[2] - h[2]); bones[e.bone].add(s); return s; });
   const B = Object.fromEntries(bones.map(b => [b.name, b]));
   // legs and forearms push the hanging cloth away, vertex by vertex
   const capB = [['upperleg01', 'lowerleg01', .094, .074], ['lowerleg01', 'foot', .074, .062], ['lowerarm01', 'wrist', .052, .040]], tmp = new THREE.Vector3();
   function capsules() { let k = 0; const kh = META.kh; for (const s of ['L', 'R']) for (const [a, b, r0, r1] of capB) { B[`${a}.${s}`].getWorldPosition(tmp); own.caps.value[k++].set(tmp.x, tmp.y, tmp.z, r0 * kh); B[`${b}.${s}`].getWorldPosition(tmp); own.caps.value[k++].set(tmp.x, tmp.y, tmp.z, r1 * kh); } }
-  return { look: uniforms.look, who, root, material, bones, skeleton, meshes, eyes, META, id, rest, B, own, capsules, mask, morph: (n, v) => mask?.set(n, v), kh: META.kh, /** How much the clothes hold the legs back: 0 (free) to 1. */ get tight() { return Math.max(META.narrow[0], META.narrow[1] * own.shut.value); },
+  let sat = false; const ways = {};
+  const sit = on => { if (on === sat || !META.bones.some(b => b[0].startsWith('coat'))) return; sat = on; for (const [name, m] of Object.entries(meshes)) { if (name === 'head') continue; const g = m.geometry, k = file + name + ':sit'; ways[name] ||= { up: Object.fromEntries(SEATED.map(n => [n, g.attributes[n]])), down: TWINS.get(k) || seated(g, META) }; if (META.crowd && !TWINS.has(k)) TWINS.set(k, ways[name].down); const A = on ? ways[name].down : ways[name].up; if (A) for (const n of SEATED) g.setAttribute(n, A[n]); } };
+  return { sit, crowd: !!META.crowd, look: uniforms.look, who, root, material, bones, skeleton, meshes, eyes, META, id, rest, B, own, capsules, mask, morph: (n, v) => mask?.set(n, v), kh: META.kh, /** How much the clothes hold the legs back: 0 (free) to 1. */ get tight() { return Math.max(META.narrow[0], META.narrow[1] * own.shut.value); },
     dispose() { root.removeFromParent(); for (const m of Object.values(meshes)) { m.geometry.dispose(); m.material.forEach(q => q.dispose()); m.customDepthMaterial?.dispose(); } skeleton.dispose(); } };
 }
 
@@ -129,7 +145,7 @@ function stuffMaterial(META, uniforms, snug, face, stuff) {
       vec2 weave(int w, vec2 uv, float near){
         if (w == 1) { float z = uv.x * 52.; float s = (uv.y * 140.) + (step(.5, fract(z * .5)) * 2. - 1.) * fract(z) * 2.4; return vec2(stripe(s, .40) * .36 + .10 * hash(floor(uv * 900.)), stripe(s + .25, .4)); }
         if (w == 2) { float s = (uv.x + uv.y * .9) * 175.; return vec2(stripe(s, .38) * .20 + .05 * vnoise(uv * 420.), stripe(s + .25, .4)); }
-        if (w == 3) { float rib = uv.x * 95.; float c = abs(fract(rib) - .5) * 2.; float v = stripe(uv.y * 105. + c * .9, .32); return vec2(v * .30 + smoothstep(.75, 1., c) * .30, c); }
+        if (w == 3) { float rib = uv.x * 95.; float c = abs(fract(rib) - .5) * 2.; float v = stripe(uv.y * 105. + c * .9, .32), far = smoothstep(.42, .16, fwidth(uv.x * 95.) < .5 ? fwidth(uv.x * 95.) : .5) * smoothstep(.45, .18, fwidth(uv.y) * 105.); return vec2(mix(.13, v * .30 + smoothstep(.75, 1., c) * .30, far), mix(.5, c, far)); }
         if (w == 4) { return vec2(.05 * stripe(uv.x * 380., .4) + .05 * stripe(uv.y * 380., .4) + .04 * vnoise(uv * 60.), 0.); }
         if (w == 5) { return vec2(.12 * vnoise(uv * 260.) + .10 * vnoise(uv * vec2(70., 18.)), 0.); }
         if (w == 6) { return vec2(.05 * stripe(uv.y * 420., .4), 0.); }

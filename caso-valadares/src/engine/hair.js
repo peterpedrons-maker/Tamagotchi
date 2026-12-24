@@ -4,14 +4,14 @@
 import * as THREE from 'three';
 import { OUT, PAINT } from './ink.js';
 import { unpack } from './unpack.js';
-import { lookOf } from './looks.js';
+import { lookOf, DOUBLES } from './looks.js';
 const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), KIND = { side: 0, fringe: 1, tail: 2, held: 3, wisp: 4 };
 // [hairs per lock, segments, half width of a hair in mm, thickness of a lock in mm, waviness in mm, how wide a lock still is at its tip]
 const CUT = { wavy: [14, 22, .90, 6, 1.7, .52], bob: [13, 13, .92, 5, 1.0], tail: [11, 13, .85, 4, 2.0], rabo: [14, 20, .90, 6, 1.7, .50], coque: [13, 14, .85, 3.2, 1.0, .60], tranca: [13, 34, .80, 2.6, .5, .80], curto: [13, 13, .88, 5, 1.5, .45], bun: [9, 11, .80, 3, .8], slick: [11, 11, .85, 3.5, .8], sides: [6, 5, .85, 3, 1.4], crop: [5, 5, .90, 3.5, 1.2] };
 // How heavy hair is: how firmly it goes back to its shape, how soon it stops, and how much of the movement of the head it follows at once.
 const FIRM = { bob: 1.7, curto: 1.5, coque: 1.4 }; // short hair keeps its shape better
 const HOLD = 12.5, SETTLE = 17, DRAG = .80, AIR = .45;
-let file = null; const SERENO = ['leta', 'fausto', 'tonico', 'jussara', 'vidal', 'anacleto']; const SERRA = ['aristeu', 'norma', 'heitor', 'olimpia', 'inacio'], BALD = ['custodia']; const HERS = import.meta.glob('../gen/hair_*.js');
+let file = null; const SERENO = ['leta', 'fausto', 'tonico', 'jussara', 'vidal', 'anacleto']; const SERRA = ['aristeu', 'norma', 'heitor', 'olimpia', 'inacio'], NOTURNO = ['abilio', 'gloria', 'pericles', 'jovino', 'quirino', 'moca', 'senhora', 'viajante', 'roceiro', 'recruta', 'menino'], BALD = ['custodia', 'filo', 'eulalia']; const HERS = import.meta.glob('../gen/hair_*.js');
 
 const grow = K => /* glsl */`
   attribute vec4 hair; attribute vec3 own; uniform highp sampler2D tNode; uniform mat4 headM; uniform vec3 ctr; uniform vec4 cut; uniform float drawnH;
@@ -35,9 +35,9 @@ const grow = K => /* glsl */`
     float hw = cut.y * mix(.55, 1., smoothstep(0., .12, t)) * mix(1., .16, smoothstep(.62, 1., t)) * mix(1., .55, stray); hw = max(hw, 1.15 * distance(cameraPosition, W) * drawnH); vTg = Tw; W += ax * s * hw;
     N = normalize(O * .95 + S * hair.y * .55 + ax * s * .35 + V * .22); vIn = smoothstep(.25, -.35, dot(O, V)); return W; }`;
 
-export async function growHair(who, fig, shared, dressed = who, style = 'wavy') {
+export async function growHair(who, fig, shared, dressed = who, style = 'wavy') { const as = who; who = DOUBLES[who]?.as || who;
   if (BALD.includes(who)) { const no = () => {}; return { mesh: null, bow: null, look: new THREE.Vector4(), count: 0, guides: 0, step: no, reset: no, rest: no, part: no, share: no, dispose: no }; } // all of it is under the linen
-  const { META, DATA } = who === 'iris' ? (await HERS[`../gen/hair_${dressed}.js`]()).HAIR[style] : (await (SERENO.includes(who) ? HERS['../gen/hair_sereno.js']() : SERRA.includes(who) ? HERS['../gen/hair_serra.js']() : (file ||= import('../gen/hair.js')))).HAIR[who], buf = await unpack(DATA), { n, k: K, lo, hi, at, skull } = META, cut = CUT[META.style], GROW = grow(K);
+  const { META, DATA } = who === 'iris' ? (await HERS[`../gen/hair_${dressed}.js`]()).HAIR[style] : (await (SERENO.includes(who) ? HERS['../gen/hair_sereno.js']() : SERRA.includes(who) ? HERS['../gen/hair_serra.js']() : NOTURNO.includes(who) ? HERS['../gen/hair_noturno.js']() : (file ||= import('../gen/hair.js')))).HAIR[who], buf = await unpack(DATA), { n, k: K, lo, hi, at, skull } = META, cut = CUT[META.style], GROW = grow(K);
   const C0 = META.cloth, field = new Int8Array(buf, at[4], C0.n[0] * C0.n[1] * C0.n[2]);
   const u16 = new Uint16Array(buf, at[0], n * K * 3), free = new Uint8Array(buf, at[1], n * K), info = new Uint8Array(buf, at[2], n * 4), [ne, na] = skull.n, rad = Float32Array.from(new Uint8Array(buf, at[3], ne * na), v => v / 255 * .25);
   const rest = new Float32Array(n * K * 3); for (let i = 0; i < rest.length; i++) rest[i] = lo[i % 3] + u16[i] / 65535 * (hi[i % 3] - lo[i % 3]);
@@ -52,7 +52,7 @@ export async function growHair(who, fig, shared, dressed = who, style = 'wavy') 
   const geo = new THREE.InstancedBufferGeometry(), seg = cut[1], P = [], I = []; for (let i = 0; i <= seg; i++) P.push(-1, i / seg, 0, 1, i / seg, 0); for (let i = 0; i < seg; i++) { const o = i * 2; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setIndex(I); geo.setAttribute('hair', new THREE.InstancedBufferAttribute(HA, 4)); geo.setAttribute('own', new THREE.InstancedBufferAttribute(OA, 3)); geo.instanceCount = N;
   const cloth3 = new THREE.Data3DTexture(Uint8Array.from(field, v => v + 128), C0.n[2], C0.n[1], C0.n[0]); cloth3.format = THREE.RedFormat; cloth3.minFilter = cloth3.magFilter = THREE.LinearFilter; cloth3.unpackAlignment = 1; cloth3.needsUpdate = true;
-  const mine = { tCloth: { value: cloth3 }, wear0: { value: new THREE.Matrix4() }, wear1: { value: new THREE.Matrix4() }, clothO: { value: new V3(...C0.o) }, clothN: { value: new V3(...C0.n) }, clothK: { value: new THREE.Vector4(C0.cell, C0.unit, ...C0.y) }, tNode: { value: map }, headM: { value: new THREE.Matrix4() }, ctr: { value: new V3(...skull.c) }, drawnH: shared.dot, cut: { value: new THREE.Vector4(cut[5] || .78, cut[2] * 1e-3, cut[3] * 1e-3, cut[4] * 1e-3) } }, look = lookOf(who, 'hair');
+  const mine = { tCloth: { value: cloth3 }, wear0: { value: new THREE.Matrix4() }, wear1: { value: new THREE.Matrix4() }, clothO: { value: new V3(...C0.o) }, clothN: { value: new V3(...C0.n) }, clothK: { value: new THREE.Vector4(C0.cell, C0.unit, ...C0.y) }, tNode: { value: map }, headM: { value: new THREE.Matrix4() }, ctr: { value: new V3(...skull.c) }, drawnH: shared.dot, cut: { value: new THREE.Vector4(cut[5] || .78, cut[2] * 1e-3, cut[3] * 1e-3, cut[4] * 1e-3) } }, look = lookOf(as, 'hair');
   const mat = new THREE.ShaderMaterial({ lights: true, side: THREE.DoubleSide, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, ...mine, camPosW: shared.camPos, flash: shared.flash, keyDir: fig.own.keyDir, fillUp: fig.own.fillUp, dim: fig.own.dim, warmth: fig.own.warmth, look: { value: new THREE.Vector4(...look) } },
     vertexShader: /* glsl */`
       #include <common>

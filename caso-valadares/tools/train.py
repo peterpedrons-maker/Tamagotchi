@@ -68,8 +68,8 @@ def place_set(R, P, x, z, ry=0, used=False, y=.766):
     """A plate, its cutlery and a folded napkin; or what is left after supper."""
     Q = lambda m, a=0, b=0, c=0, r=0, rx=0, rz=0: P(m.t(a, b, c, r, rx, rz), x, y, z, ry); R.add('china', Q(lathe([(0, .004), (.075, .004), (.115, .015), (.118, .015), (.078, 0), (0, 0)], 26)), 1.05, walk=False); a = np.linspace(0, 6.283, 33)[:-1]; R.add('gold', Q(tube(np.c_[np.cos(a) * .108, 0 * a + .0145, np.sin(a) * .108], .0016, 4, True)), 1., walk=False)
     for s in (-1, 1): R.add('metal', Q(tube([[s * .148, .004, -.09], [s * .148, .004, .07]], .0036, 5)), 1.2, walk=False); R.add('metal', Q(box(.018, .003, .055, .001), s * .148, .002, -.095), 1.2, walk=False)
-    if used: g = g_(int(abs(x * 100 + z * 999)) + 3); [R.add('straw', Q(ball(.004, 1), *(g.uniform(-.06, .06), .008, g.uniform(-.06, .06))), 1., walk=False) for _ in range(9)]; R.add('dye', Q(cushion(.12, .03, .10, 2.4, 10), .20, .015, .03, 30), 5.95, walk=False)
-    else: R.add('dye', Q(lathe([(.001, .13), (.030, .06), (.045, .0)], 7), 0, .012, 0), 5.97, walk=False, two=True)
+    if used: g = g_(int(abs(x * 100 + z * 999)) + 3); [R.add('straw', Q(ball(.004, 1), *(g.uniform(-.06, .06), .008, g.uniform(-.06, .06))), 1., walk=False) for _ in range(9)]; R.add('dye', Q(cushion(.12, .03, .10, 2.4, 10), .20, .015, .03, 30), 2.55, walk=False)
+    else: R.add('dye', Q(lathe([(.001, .13), (.030, .06), (.045, .0)], 7), 0, .012, 0), 2.58, walk=False, two=True)
 
 @room(12.6, 3.7, 2.95)
 def restaurante(R):
