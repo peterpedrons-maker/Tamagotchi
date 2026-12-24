@@ -3,7 +3,7 @@
 import { OUT } from './ink.js';
 
 /** Material numbers, as the baked sets write them. */
-export const MATS = ['plaster', 'paper', 'wood', 'darkwood', 'parquet', 'checker', 'stone', 'tile', 'rug', 'leather', 'velvet', 'cloth', 'metal', 'gold', 'iron', 'glass', 'book', 'tex', 'leaf', 'petal', 'soil', 'china', 'night', 'lamp', 'flame', 'water', 'lace', 'rubber', 'cat', 'eye', 'brick', 'roof', 'grass', 'cake', 'bottle', 'mirror', 'copper', 'ivory', 'ink', 'cobble', 'gem', 'runner', 'floral', 'balloon', 'damask', 'gilt', 'boiserie', 'planks', 'terracotta', 'azulejo', 'dye', 'straw', 'beam', 'ivy', 'bush', 'bloom'];
+export const MATS = ['plaster', 'paper', 'wood', 'darkwood', 'parquet', 'checker', 'stone', 'tile', 'rug', 'leather', 'velvet', 'cloth', 'metal', 'gold', 'iron', 'glass', 'book', 'tex', 'leaf', 'petal', 'soil', 'china', 'night', 'lamp', 'flame', 'water', 'lace', 'rubber', 'cat', 'eye', 'brick', 'roof', 'grass', 'cake', 'bottle', 'mirror', 'copper', 'ivory', 'ink', 'cobble', 'gem', 'runner', 'floral', 'balloon', 'damask', 'gilt', 'boiserie', 'planks', 'terracotta', 'azulejo', 'dye', 'straw', 'beam', 'ivy', 'bush', 'bloom', 'frost'];
 const IDS = MATS.map((m, i) => `#define E_${m.toUpperCase()} ${i}`).join('\n');
 
 const LAMP = /* glsl */`glow = .80 * vTone + .22 * max(dot(n, V), 0.); ramp = 1.; if (outside > .5) { vec2 c = q; if (vP.z < -20.) glow = .80 + .16 * fbm(vP.xy * 1.4); else glow *= .82 + .22 * vn(c * 2.); } glow *= mix(.07, 1., power); if (outside > 1.5) glow *= 1. - .45 * day;`; // in the square, the paper lanterns hang above the ordinary ones
@@ -35,6 +35,7 @@ float lie = fbm(vP.xz * .62 + 3.7), pool = smoothstep(.520, .560, lie + .035 * (
 vec3 wn = normalize(mix(vec3((hash(floor(c)) - .5) * .10 + (fract(c.x) - .5) * .12, 1., (hash(floor(c) + 5.) - .5) * .10 + (fract(c.y) - .5) * .12), vec3(g.x * .13, 1., g.y * .13), pool)), R = reflect(-V, wn); float w = .035 + .10 * smoothstep(.0, .8, R.y) + flash * .5, lamp = 0.; // it gives back the sky and the lit house
 if (R.z < -.02) { vec3 h = vW + R * ((-4.3 - vW.z) / R.z); for (int i = 0; i < 6; i++) { vec2 c = i == 0 ? vec2(2.6, 2.1) : i == 1 ? vec2(0., 5.75) : i == 2 ? vec2(-2.6, 2.1) : i == 3 ? vec2(4.9, 2.1) : i == 4 ? vec2(2.6, 5.75) : vec2(0., 1.3), s = i == 5 ? vec2(.6, 1.2) : vec2(.48, .74); vec2 e = smoothstep(s + .10, s - .05, abs(h.xy - c)); float bars = 1. - .5 * step(abs(h.x - c.x), .04); lamp += e.x * e.y * bars; } float wall = step(h.y, 9.) * step(0., h.y) * step(abs(h.x), 11.); w = mix(w, .045, wall * .6); }
 float F = .30 + .70 * pow(1. - max(dot(V, vec3(0., 1., 0.)), 0.), 2.); glow = mix(.30 * (1. - d), 1., pool) * (w * F * 1.7 + lamp * F * .74); alb *= 1. - .84 * pool; spec *= 1. - pool; lampK = lamp * F * mix(.35, 1., pool); }`,
+  frost: /* glsl */`/* rime: pale, cold, a grain that catches the moon */ float gr = vn(vP.xz * 5.) * .6 + vn(vP.xz * 17.) * .4, bl = vn(vP.xz * vec2(70., 16.) + vP.y * 9.); alb = .60 + .22 * gr - .20 * smoothstep(.62, .9, bl) * near; ramp = 7.; vec2 sc = floor((an.y > .5 ? vP.xz : q) * 58.); float sp = hash(sc); spec = .55 * step(.982, sp) * smoothstep(.35, 1., sin(dot(V, vec3(31., 17., 23.)) * (1. + sp) + sp * 40.)) * near;`,
   grass: /* glsl */`alb = .10 + .10 * vn(vP.xz * 26.) + .08 * vn(vP.xz * vec2(60., 14.)); ramp = 4.;`,
   brick: /* glsl */`vec2 c = q * vec2(5., 11.); c.x += .5 * mod(floor(c.y), 2.); vec2 f = abs(fract(c) - .5); alb = (.40 + .16 * hash(floor(c))) * (1. - .5 * step(.44, max(f.x * .96, f.y))); ramp = 2.; if (vId > 0. && an.y > .9) alb *= .8; alb *= .8;`,
   roof: /* glsl */`vec2 c = vec2((outside > 1.5 && abs(vNo.x) > abs(vNo.z) ? vP.z : vP.x) * 4., vP.y * 5.2); float f = abs(fract(c.x) - .5) * 2.; float r = fract(c.y); alb = (.52 - .26 * f) * (.62 + .38 * smoothstep(0., .25, r)) * (.85 + .3 * hash(floor(c))); ramp = 2.; alb *= .75; spec = .25 * pow(nh, 12.) * (1. - f);`,
@@ -202,6 +203,7 @@ const FAMILIES = {
   tex: ['tex'],
   mirror: ['mirror'],
   cobble: ['cobble'],
+  frost: ['frost'],
   cobble_dry: ['cobble_dry'],
   bonfire: ['bonfire'],
   lantern: ['lantern'],
@@ -215,7 +217,7 @@ const FLOORS = ['checker', 'parquet', 'tile', 'planks', 'terracotta'];
 
 /** Which family paints a triangle: its material, and for a few of them where it is or its tone. */
 export function familyOf(id, tone, place) {
-  const m = MATS[id]; if (m === 'night' && place !== 'open' && place !== 'storm') return FAMILY[tone > 112 ? 'night_hills' : tone > 80 ? 'night_square' : tone > 48 ? 'night_office' : 'night'];
+  const m = MATS[id]; if (m === 'night' && tone > 112 && place === 'open') return FAMILY.night_hills; if (m === 'night' && place !== 'open' && place !== 'storm') return FAMILY[tone > 112 ? 'night_hills' : tone > 80 ? 'night_square' : tone > 48 ? 'night_office' : 'night'];
   if (place === 'open') { if (m === 'cobble') return FAMILY.cobble_dry; if (m === 'flame') return FAMILY.bonfire; if (m === 'lamp') return FAMILY.lantern; } return FAMILY[m];
 }
 

@@ -4,6 +4,7 @@ import { PICTURES } from '../gen/pictures.js';
 import { MINAS } from '../data/minas.js';
 import { XRAYS } from './xrays.js';
 import more from './papers3.js';
+import linen from './papers4.js';
 const cache = {}, HAND = '"Homemade Apple", "Segoe Script", cursive', TYPE = '"Courier Prime", "Courier New", monospace', DOT = 'Jost, sans-serif';
 const c = (a, r = 6) => `rgb(${Math.round(Math.max(0, Math.min(1, a)) * 255)},${Math.round((r + .5) / 8 * 255)},0)`;
 function base(g, w, h, a = .95, r = 6) { g.fillStyle = c(a, r); g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = c(a - .05 - Math.random() * .05, r); g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 2); } }
@@ -18,7 +19,7 @@ function plaque(g, w, h, L, size, [a, r], [b, q]) { g.fillStyle = c(a, r); g.fil
 function smear(g, x, y, l, k = 1) { g.save(); g.globalAlpha = k; for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(${60 + Math.random() * 50 | 0},207,0,${.10 + .12 * Math.random()})`; g.beginPath(); g.ellipse(x + l * Math.random(), y - 8 + Math.random() * 8, 16 + Math.random() * 26, 3 + Math.random() * 5, -.06, 0, 7); g.fill(); } g.restore(); }
 const D = {
   // ---- Sanatorio Boa Vista
-  ...XRAYS, ...more({ c, base, lines, HAND, TYPE }),
+  ...XRAYS, ...more({ c, base, lines, HAND, TYPE }), ...linen({ c, base, lines, HAND, TYPE }),
   ...Object.fromEntries(Object.entries({ luz: 'LUZ ACESA, NÃO ENTRE', chumbo: 'CHUMBO, NÃO ENCOSTE' }).map(([k, t]) => ['pl_' + k, [592, 176, (g, w, h) => { g.fillStyle = c(.40, 3); g.fillRect(0, 0, w, h); g.strokeStyle = c(.97, 6); g.lineWidth = 7; g.strokeRect(13, 13, w - 26, h - 26); g.textAlign = 'center'; g.textBaseline = 'middle'; const [a, b] = t.split(', '); lines(g, 'Limelight, Georgia, serif', 50, w / 2, 66, 0, [a], .97); lines(g, TYPE, 30, w / 2, 124, 0, [b], .97); }]])),
   pl_cal: [256, 128, (g, w, h) => { base(g, w, h, .96); g.textAlign = 'center'; lines(g, TYPE, 27, w / 2, 46, 32, ['CAL', 'Não é açúcar.', ''], .1); g.textBaseline = 'alphabetic'; lines(g, HAND, 19, w / 2, 110, 0, ['(de novo não)'], .30, 7); }],
   pl_cruz: [384, 144, (g, w, h) => { g.fillStyle = c(.97, 6); g.fillRect(0, 0, w, h); g.fillStyle = c(.44, 3); g.fillRect(28, 58, 76, 26); g.fillRect(53, 33, 26, 76); lines(g, 'Limelight, Georgia, serif', 33, 126, 62, 44, ['Chave com', 'a Irmã'], .1); }],
