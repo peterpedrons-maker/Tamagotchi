@@ -20,6 +20,20 @@ export const OFFICE = {
       ['iris', 'Que regulamento?'],
       ['neutral', 'O que eu escrevi hoje de manhã.'],
       ['sad', 'O delegado repetiu duas vezes. Pediu para eu não contar quem era.']] },
+    chamado3: { who: 'barros', where: 'Ao telefone, cochichando', lines: [
+      ['nervous', 'Detetive. É o Barros. Fale baixo, que aqui tem freira.'],
+      ['iris', 'Onde é aqui, inspetor?'],
+      ['sad', 'Sanatório Boa Vista. Me internaram. Foram só seis pamonhas.'],
+      ['iris', 'Boa Vista? Como a companhia que comprou Sereno?'],
+      ['suspicious', 'Isso eu não sei. Eu sei que o meu vizinho de leito evaporou. A cama dele está feita. Ninguém faz a cama antes de evaporar.'],
+      ['iris', 'Estou indo.'],
+      ['neutral', 'A senhorita já almoçou? Não venha sem almoçar. …Irmã! Eu estava só… limpando o telefone.']] },
+    volta3: { who: 'barros', where: 'Ao telefone', lines: [
+      ['happy', 'Detetive! Recebi alta. O doutor me olhou de óculos novos e disse: “O senhor é o Barros? Achei que fosse maior.”'],
+      ['iris', 'E o coração?'],
+      ['neutral', 'Está ótimo. Grande. Ele mandou eu parar de correr atrás dos outros.'],
+      ['iris', 'E o senhor vai parar?'],
+      ['happy', 'Vou andar depressa. A senhorita já almoçou?']] },
     segredo_barros: { who: 'barros', where: 'Ao telefone', lines: [
       ['suspicious', 'Detetive, li o seu bilhete sobre o Sacristão. Li duas vezes, de porta fechada.'],
       ['iris', 'E o que vai fazer com ele?'],
@@ -37,6 +51,7 @@ export const OFFICE = {
   type: ['Máquina de escrever', 'O relatório começa bem: “A chuva não ajudou.” Depois disso, só três cafés e um desenho do Barros de chapéu.'],
   type2: ['Máquina de escrever', 'Relatório do caso Valadares, última linha: “Ladrão: a vítima. Vítima: a mesma. Prejuízo: um bolo.” O arquivo devolveu com um ponto de interrogação.'],
   type3: ['Máquina de escrever', 'Relatório de Sereno, última linha: “Vítima: sessenta quilos de feijão. Testemunha: um papagaio.” Desta vez o arquivo devolveu sem ponto de interrogação. Acho que desistiram.'],
+  type4: ['Máquina de escrever', 'Relatório da serra, última linha: “Réu: em pé. Vítima: um hospital inteiro. Prova: um raio X do que não estava lá.” O arquivo mandou perguntar se eu estou dormindo bem.'],
 
   // ---- o mural: um retrato por caso ----
   cases: [
@@ -46,7 +61,10 @@ export const OFFICE = {
     { id: 'cap2', n: 2, title: 'O Homem com V', town: 'Sereno do Mato Dentro', at: [745, 268], date: '13 de junho de 1957', need: 'cap1', room: 'praca', text: 'Um telegrama sem assinatura, um velório em noite de festa e um nome que a família Valadares jura não conhecer.', who: 'Fausto Leme', role: 'Tabelião, orador e padrinho de meia cidade', face: 'fausto',
       why: 'Vendeu quatro terrenos do Seu V., certo de que um homem que ninguém via também não ia reclamar. Só não contava que o dono fosse dona.',
       how: 'Treinou uma assinatura só e a copiou quatro vezes. No velório, a cidade olhou para os foguetes. Ele olhou para o testamento, esbarrou na tampa e saiu com um pedaço do morto no sapato.', end: 'O falecido foi servido com couve e torresmo.', verdict: 'Preso com um feijão no sapato' },
-    { id: 'cap3', n: 3, title: 'O Leito 9', town: 'Em algum hospital da serra', at: [420, 330], soon: true, room: null, text: 'Um paciente recebeu visita a semana inteira e sumiu da cama. Ninguém concorda sobre a cara dele.' },
+    { id: 'cap3', n: 3, title: 'O Leito 9', town: 'Sanatório Boa Vista', at: [420, 330], date: '19 de julho de 1957', need: 'cap2', room: 'portaria', text: 'Um paciente recebeu visita a semana inteira e sumiu da cama. Ninguém concorda sobre a cara dele.', who: 'Comendador Aristeu', role: 'Paciente, contador de histórias e dono da Companhia Boa Vista', face: 'aristeu',
+      why: 'Sarou em 1949 e não havia ninguém à espera dele na porta. Ficou. Depois descobriu que um homem deitado pode comprar uma serra inteira sem ninguém desconfiar.',
+      how: 'Trocou o remédio dos outros por água com açúcar, vendeu as ampolas com o nome de batatas e comprou a água de que o sanatório vivia. Tudo a menos de trinta e dois passos da cama.', end: 'O leito 9 agora é de quem precisar.', verdict: 'Preso em pé, por conta própria' },
+    { id: 'cap4', n: 4, title: 'O Noturno', town: 'Em algum ponto da linha do trem', at: [610, 470], soon: true, room: null, text: 'Uma passagem de vagão-leito em nome de ninguém, e caixas de batata que não levam batata.' },
   ],
 
   // ---- pontas soltas: coisas que não ajudam caso nenhum ----
@@ -100,6 +118,7 @@ export const OFFICE = {
       { id: 'musgo', name: 'Verde-musgo', text: 'Bom para jardins, vasos e tocaias.', need: ['medalha', 'digital', 'Medalha “Mão na massa”'], set: { coat: [.70, 1, 4, 0], trim: [.42, 5, 4, .2] } },
       { id: 'estrela', name: 'Noite de Estrela', text: 'Veludo azul-noite com botões de vidro. Presente de Dona Celeste.', need: ['caso', 'cap1', 'Resolva “A Estrela de Minas”'], set: { coat: [.62, 5, 7, .3], trim: [.92, 6, 5, .6], button: [.98, 6, 7, .8] } },
       { id: 'serra', name: 'Neblina da serra', text: 'Lã verde-escura, forro florido. Por dentro do punho, uma violeta bordada à mão.', need: ['caso', 'cap2', 'Resolva “O Homem com V”'], set: { coat: [.58, 2, 4, .1], trim: [.88, 1, 13, .1], button: [.80, 6, 5, .8] } },
+      { id: 'geada', name: 'Geada da serra', text: 'Lã cinza-clara, quentíssima. A Irmã Custódia contou os pontos.', need: ['caso', 'cap3', 'Resolva “O Leito 9”'], set: { coat: [.86, 2, 12, .1], trim: [.96, 3, 6, .1], button: [.60, 6, 3, .8] } },
       { id: 'lince', name: 'Três estrelas', text: 'Marfim. Só usa quem não derrama café nem prova.', need: ['medalha', 'lince', 'Medalha “Sem um erro”'], set: { coat: [.96, 4, 6, .2], trim: [.70, 2, 15, 0], button: [.66, 6, 5, .8] } },
       { id: 'sacristia', name: 'Sacristia', text: 'Vinho escuro, costura de freira. Ninguém se lembra de ter feito.', need: ['segredo', 'keep', 'Um segredo que ainda está solto'], set: { coat: [.60, 5, 3, .3], trim: [.90, 6, 5, .6], button: [.66, 6, 5, .8] } },
       { id: 'delegacia', name: 'Capa da delegacia', text: 'Cinza-chuva e seca por dentro. O maior elogio que o Barros tem.', need: ['segredo', 'tell', 'Um segredo que ainda está solto'], set: { coat: [.72, 4, 12, .15], trim: [.34, 2, 12, 0], button: [.62, 6, 5, .8] } }] },

@@ -70,6 +70,7 @@ def escritorio(R):
         a = q - .66 + i * .66; R.node(f'tex_vaga{i + 1}', P0(L, a, 1.66, .034)); R.add('tex', L(sheet(.40, .50, .1), a, 1.66, .034), 1., walk=False, cast=False); R.end()
     pinned(R, L, 'tex_preso1', q - .66, 1.66, .42, .52, .040, 3); pinned(R, L, 'tex_manchete1', q - .62, 1.24, .30, .20, .038, -5, 0)
     pinned(R, L, 'tex_preso2', q, 1.66, .42, .52, .040, -2); pinned(R, L, 'tex_manchete2', q + .05, 1.235, .30, .20, .038, 4, 0)
+    pinned(R, L, 'tex_preso3', q + .66, 1.66, .42, .52, .040, 2); pinned(R, L, 'tex_manchete3', q + .70, 1.24, .30, .20, .038, -4, 0)
     a = 1.42; R.add('darkwood', L(frame(1.42, 1.26, .06, .035), a, 1.66, .010), 1.35, walk=False); R.node('tex_minas', P0(L, a, 1.66, .02)); R.add('tex', L(sheet(1.42, 1.26, .12), a, 1.66, .022), 1., walk=False); R.end(); R.wspot('mapa', L, a, 1.64, 1.75, 42)
     b = 1.72; cork(R, B, b, 1.66, 1.62, .98); R.wspot('pontas', B, b, 1.64, 1.70, 40); PT = [(-.50, .14, -4), (.02, -.14, 3), (.50, .12, 5)]
     for (dx, dy, rz), n in zip(PT, ('santo', 'bilhetes', 'recorte')): pinned(R, B, 'tex_ponta_' + n, b + dx, 1.66 + dy, .46 if n == 'bilhetes' else .32, .36 if n == 'bilhetes' else .42 if n == 'recorte' else .38, .036, rz)

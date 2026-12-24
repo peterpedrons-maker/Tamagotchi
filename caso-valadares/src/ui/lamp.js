@@ -41,13 +41,13 @@ export function createLamp(X) {
     if (same) { S.wrong(); return say('Parecidas, sim. Mas uma perna do V cai aqui, e a outra cai ali. Não é a mesma, por mais que eu queira.'); }
     S.detail(); say(a.s.smear && b.s.smear ? 'São duas. A mesma pessoa, em dias diferentes: o borrão é irmão, o traço é só primo.' : 'São duas. E só uma delas tem borrão.');
   }
-  function show(done) { back = done; on = []; won = false; w = 0; open = true; X.overlay('lamp', B, true); layout(); tray(); say('Ponho duas folhas no vidro.'); document.fonts.load(`40px ${HAND}`).then(draw, () => 0); B.querySelector('.close').focus({ preventScroll: true }); }
+  function show(done) { back = done; on = []; won = false; w = 0; open = true; B.querySelector('h2 span, h2').lastChild.textContent = 'Contra a luz'; X.overlay('lamp', B, true); layout(); tray(); say('Ponho duas folhas no vidro.'); document.fonts.load(`40px ${HAND}`).then(draw, () => 0); B.querySelector('.close').focus({ preventScroll: true }); }
   function hide() { if (!open) return; open = false; X.overlay(null, B, false); const f = back; back = null; f?.(); }
   const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, top = () => on[on.length - 1];
-  cv.addEventListener('pointerdown', e => { const o = top(); if (!o) return; const [x, y] = at(e); drag = { x, y, n: 0 }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointerdown', e => { const o = open && top(); if (!o) return; const [x, y] = at(e); drag = { x, y, n: 0 }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => { if (!drag || !top()) return; const [x, y] = at(e), o = top(); o.x = Math.max(0, Math.min(w, o.x + x - drag.x)); o.y = Math.max(0, Math.min(h, o.y + y - drag.y)); if ((drag.n += Math.hypot(x - drag.x, y - drag.y)) > 90) { drag.n = 0; S.fx('papel', { v: .25 }); } drag.x = x; drag.y = y; draw(); });
   const settle = () => { if (on.length > 1 && gap() < 16) { on[1].x = on[0].x; on[1].y = on[0].y; S.fx('toque', { v: .5 }); draw(); } }, up = () => { if (drag) { drag = null; settle(); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); addEventListener('resize', () => setTimeout(layout, 60));
-  B.querySelector('.close').addEventListener('click', () => { S.click(); hide(); });
-  return { show, hide, layout, get open() { return open; }, get can() { return X.has('escrituras'); }, lay: id => lay(SHEETS.find(s => s.id === id)), judge,
+  B.querySelector('.close').addEventListener('click', () => { if (!open) return; S.click(); hide(); });
+  return { ask: 'Pôr dois papéis contra a luz', icon: 'bulb', show, hide, layout, get open() { return open; }, get can() { return X.has('escrituras'); }, lay: id => lay(SHEETS.find(s => s.id === id)), judge,
     key(c) { const o = top(), d = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[c]; if (!d || !o) return false; o.x += d[0]; o.y += d[1]; settle(); draw(); return true; } };
 }

@@ -3,7 +3,7 @@
 const LOOSE = {
   quadro: ['swing', 'arrasta', 'bate'], retrato_familia: ['swing', 'arrasta', 'bate'], casamento: ['swing', 'arrasta', 'bate'], relogio: ['swing', 'range', 'vidro'], cama: ['swing', 'pano', 'pano'],
   chave: ['swing', 'range', 'lata'],
-  fornalha: ['swing', 'range', 'bate'], oratorio: ['swing', 'range', 'caixa'], confessionario: ['swing', 'pano', 'pano'], cortina7: ['swing', 'pano', 'pano'], armario7: ['swing', 'range', 'bate'], gaveta7: ['pull', 'arrasta', 'gaveta'], caixao: ['swing', 'arrasta', 'bate'], cabide: ['swing', 'pano', 'pano'], papagaio: ['dig', 'terra', 'perola'], gaveta: ['pull', 'arrasta', 'gaveta'], joias: ['lift', 'range', 'caixa'], mala: ['lift', 'range', 'caixa'], sonifero: ['lift', 'lata', 'lata'], vaso: ['dig', 'terra', 'perola'], globo: ['spin', 'range', ''],
+  fornalha: ['swing', 'range', 'bate'], oratorio: ['swing', 'range', 'caixa'], confessionario: ['swing', 'pano', 'pano'], cortina7: ['swing', 'pano', 'pano'], armario7: ['swing', 'range', 'bate'], gaveta7: ['pull', 'arrasta', 'gaveta'], leito9: ['lift', 'pano', 'pano'], placa6: ['swing', 'range', 'lata'], cortina8: ['swing', 'pano', 'pano'], arquivo: ['pull', 'arrasta', 'gaveta'], pilha: ['swing', 'papel', 'papel'], arcaz: ['pull', 'arrasta', 'gaveta'], escaninho9: ['swing', 'pano', 'pano'], caixao: ['swing', 'arrasta', 'bate'], cabide: ['swing', 'pano', 'pano'], papagaio: ['dig', 'terra', 'perola'], gaveta: ['pull', 'arrasta', 'gaveta'], joias: ['lift', 'range', 'caixa'], mala: ['lift', 'range', 'caixa'], sonifero: ['lift', 'lata', 'lata'], vaso: ['dig', 'terra', 'perola'], globo: ['spin', 'range', ''],
 }, REACH = { swing: 165, pull: 120, lift: 110, dig: 950 };
 
 /** X: shared context. frame(view): puts the camera on the close-up again. opened(id): something came loose for good. */
@@ -14,7 +14,7 @@ export function createHands(X, { aim, opened, held = () => '' }) {
   function done() { const q = LOOSE[id]; g = null; X.G.done[id] = 1; X.save(); X.W.act(id); S.fx(q[2], { v: 1 }); opened(id); }
   function toy(x, y) {
     const pan = x / innerWidth * 1.4 - .7; if (id === 'piano') { S.fx('tecla' + Math.max(1, Math.min(8, Math.ceil(x / innerWidth * 8))), { v: .9, jitter: 0, pan, air: .3 }); X.motes.ring(x, y, '#fff3cf', 26); return; }
-    if (id === 'gato') { purr = purr ? 0 : 1; S.fx('miado', { v: purr ? .7 : .4 }); S.loop('ronrom', purr ? .8 : 0, .5); X.motes.ring(x, y, '#ffb877', 26); return; }
+    if (id === 'gato' || id === 'gatinho') { purr = purr ? 0 : 1; S.fx('miado', { v: purr ? .7 : .4 }); S.loop('ronrom', purr ? .8 : 0, .5); X.motes.ring(x, y, '#ffb877', 26); return; }
     if (id === 'gramofone') { disc = !disc; S.fx(disc ? 'chiado' : 'agulha', { v: 1 }); disc ? S.music('final', .6) : S.home(); opened(id, disc); return; }
     S.fx({ champanhe: 'perola', fogao: 'bate', lareira: 'bate', fonte: 'pedra', bolo: 'toque', globo: 'bate', bandeja: 'louca', xicara: 'louca', brinco: 'perola' }[id] || 'toque', { v: .5, pan }); X.motes.ring(x, y, '#7f7aa8', 16);
   }

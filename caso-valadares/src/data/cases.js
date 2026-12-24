@@ -1,7 +1,8 @@
 // The case on the table. Everybody holds the same CASE object; taking another case changes what is inside it.
 import { CASE as cap1 } from './case1.js';
 import { CASE as cap2 } from './case2.js';
-export const CASES = { cap1, cap2 }, CASE = {};
+import { CASE as cap3 } from './case3.js';
+export const CASES = { cap1, cap2, cap3 }, CASE = {};
 const KEY = 'valadares-atual', last = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 export function take(id) {
   if (!CASES[id]) return false; for (const k of Object.keys(CASE)) delete CASE[k]; Object.assign(CASE, CASES[id]); try { localStorage.setItem(KEY, id); } catch { /* private window */ } return true;

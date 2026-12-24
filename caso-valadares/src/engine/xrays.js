@@ -13,7 +13,7 @@ function metal(g, draw) { g.save(); g.fillStyle = g.strokeStyle = c(1); draw(); 
 function grain(g, w, h, s = 5) { const r = rng(s); for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(${r() < .5 ? 10 : 190},239,0,${.05 + r() * .06})`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } }
 function tag(g, w, h, L, side = 'D') { g.fillStyle = c(.90); g.textAlign = 'left'; g.font = `17px ${TYPE}`; L.forEach((t, i) => g.fillText(t, 16, h - 14 - (L.length - 1 - i) * 21)); g.font = `bold 34px ${TYPE}`; g.fillText(side, 18, 40); g.fillStyle = c(.02); g.beginPath(); g.moveTo(w, 0); g.lineTo(w - 26, 0); g.lineTo(w, 26); g.fill(); }
 /** A chest. s = how broad, y0 = where the collarbones sit, heal = a collarbone set crooked, belly = how much of the stomach shows */
-function chest(g, w, h, { s = 1, y0 = 128, heal = 0, len = 1, big = 1 } = {}) {
+function chest(g, w, h, { s = 1, y0 = 128, heal = 0, len = 1, big = 1, crook = 0 } = {}) {
   const m = w / 2, X = (x, k) => m + k * x * s, Y = v => y0 + v * len;
   g.save(); g.globalAlpha = .26; g.fillStyle = c(.62); g.beginPath(); g.moveTo(X(28, -1), Y(-120)); g.bezierCurveTo(X(30, -1), Y(-50), X(90, -1), Y(-46), X(176, -1), Y(-14)); g.lineTo(X(200, -1), Y(90)); g.lineTo(X(152, -1), Y(96)); g.bezierCurveTo(X(150, -1), Y(210), X(138, -1), Y(320), X(144, -1), h + 10); g.lineTo(X(144, 1), h + 10); g.bezierCurveTo(X(138, 1), Y(320), X(150, 1), Y(210), X(152, 1), Y(96)); g.lineTo(X(200, 1), Y(90)); g.lineTo(X(176, 1), Y(-14)); g.bezierCurveTo(X(90, 1), Y(-46), X(30, 1), Y(-50), X(28, 1), Y(-120)); g.fill(); g.restore();
   for (const k of [-1, 1]) { g.save(); g.globalAlpha = .86; g.fillStyle = c(.10); g.beginPath(); g.moveTo(X(30, k), Y(16)); g.bezierCurveTo(X(52, k), Y(-22), X(98, k), Y(6), X(116, k), Y(92)); g.bezierCurveTo(X(130, k), Y(160), X(130, k), Y(214), X(124, k), Y(250)); g.bezierCurveTo(X(96, k), Y(204), X(54, k), Y(206), X(24, k), Y(236)); g.closePath(); g.fill(); g.restore(); }
@@ -26,9 +26,11 @@ function chest(g, w, h, { s = 1, y0 = 128, heal = 0, len = 1, big = 1 } = {}) {
     if (heal && k > 0) { bone(g, [[X(16, k), Y(-4)], [X(52, k), Y(-22)], [X(88, k), Y(-34)]], 13 * big, .92); bone(g, [[X(76, k), Y(-8)], [X(112, k), Y(-10)], [X(152, k), Y(-2)]], 13 * big, .92); knob(g, X(82, k), Y(-21), 17, .82, 1.15); } // healed one over the other, with a lump
     else bone(g, [[X(16, k), Y(-4)], [X(62, k), Y(-24)], [X(106, k), Y(-6)], [X(152, k), Y(-8)]], 12 * big, .86);
   }
+  if (crook) { bone(g, [[X(92, -1), Y(146)], [X(118, -1), Y(170)], [X(131, -1), Y(204)]], 14 * big, .80); knob(g, X(112, -1), Y(166), 15, .86, .82); bone(g, [[X(104, -1), Y(178)], [X(80, -1), Y(196)]], 9, .55); } // a rib that broke long ago and forked when it healed
 }
 function vignette(g, w, h) { const f = g.createRadialGradient(w / 2, h / 2, h * .36, w / 2, h / 2, h * .70); f.addColorStop(0, 'rgba(12,239,0,0)'); f.addColorStop(1, 'rgba(12,239,0,.78)'); g.fillStyle = f; g.fillRect(0, 0, w, h); }
 function digits(g, x, y, a, L, w, al = .8) { let p = [x, y]; L.forEach((l, i) => { const q = [p[0] + Math.sin(a) * l, p[1] - Math.cos(a) * l], u = [p[0] + Math.sin(a) * 5, p[1] - Math.cos(a) * 5]; bone(g, [u, q], w * (1 - i * .16), al); knob(g, ...u, w * (.66 - i * .08), al * .7); p = [q[0] + Math.sin(a) * 6, q[1] - Math.cos(a) * 6]; }); return p; }
+const COM = { s: 1.0, y0: 124, len: 1.0, big: 1.06, crook: 1 }; // the same bones on two plates, three years apart
 const draw = (f, L, side, s) => [...PLATE, (g, w, h) => { film(g, w, h); f(g, w, h); vignette(g, w, h); grain(g, w, h, s); tag(g, w, h, L, side); }];
 export const XRAYS = {
   // three people under one name
@@ -36,7 +38,8 @@ export const XRAYS = {
   chapa_tropeiro: draw((g, w, h) => chest(g, w, h, { s: 1.04, y0: 118, heal: 1, len: 1.04, big: 1.16 }), ['Leito 9  A. Prado', 'qua. 17/7'], 'D', 12),
   chapa_chave: draw((g, w, h) => { chest(g, w, h, { s: .93, y0: 84, len: .98 }); soft(g, w / 2 + 40, 432, 82, 52, .62, .42, -.3, .5); metal(g, () => { g.translate(w / 2 + 34, 430); g.rotate(-.62); g.lineWidth = 6.5; g.beginPath(); g.arc(-32, 0, 13, 0, 7); g.stroke(); g.fillRect(-19, -3.4, 60, 6.8); g.fillRect(26, 0, 6, 15); g.fillRect(35, 0, 6, 12); }); }, ['Leito 9  A. Prado', 'qui. 18/7'], 'D', 13),
   // eleven years of telling the story of the bullet
-  chapa_comendador: draw((g, w, h) => { chest(g, w, h, { s: 1.0, y0: 124, len: 1.0, big: 1.06 }); soft(g, w / 2 - 74, 172, 26, 20, .7, .30); }, ['Leito 8  Com. Aristeu', 'maio de 1946'], 'D', 14),
+  chapa_comendador: draw((g, w, h) => { chest(g, w, h, COM); soft(g, w / 2 + 70, 196, 40, 52, .80, .62, .3, .2); soft(g, w / 2 + 88, 176, 20, 18, .9, .5); soft(g, w / 2 + 58, 236, 26, 22, .8, .45); }, ['Leito 8  Com. Aristeu', 'maio de 1946'], 'D', 14),
+  chapa_alta: draw((g, w, h) => chest(g, w, h, COM), ['Leito 8  Com. Aristeu', 'março de 1949'], 'D', 21),
   chapa_torax: draw((g, w, h) => { chest(g, w, h, { s: .96, y0: 122 }); }, ['Leito 7', 'Ronca. Pulmão ótimo.'], 'D', 15),
   // ordinary misfortunes
   chapa_mao: draw((g, w, h) => {

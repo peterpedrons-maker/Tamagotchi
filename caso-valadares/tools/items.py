@@ -149,6 +149,31 @@ def lenco(S):
 PAPERS2 = [('telegrama', 'telegrama', .20, .143, dict(bend=.05, folds=(0.,), seed=11)), ('conta7', 'conta7', .20, .15, dict(bend=.04, folds=(), seed=12)), ('acougue', 'acougue', .15, .22, dict(bend=.05, folds=(.1,), seed=13)), ('rascunhos', 'rascunhos', .20, .146, dict(bend=.08, folds=(-.1, .2), seed=14)), ('escritura', 'escritura3', .17, .229, dict(bend=.03, folds=(-.17, .17), seed=15)),
            ('contraluz', 'contraluz', .21, .15, dict(bend=.02, folds=(), seed=16)), ('mataborrao', 'mataborrao', .22, .14, dict(bend=.02, folds=(), thick=.003, seed=17)), ('folha47', 'folha47', .165, .225, dict(bend=.06, folds=(-.25, 0., .25), seed=18)), ('testamento', 'testamento', .19, .163, dict(bend=.09, folds=(.1,), seed=19))]
 
+PAPERS3 = [('cola', 'cola', .20, .14, dict(bend=.05, folds=(), seed=20)), ('bilhete10', 'bilhete10', .20, .143, dict(bend=.06, folds=(0.,), seed=21)), ('ficha9', 'ficha9', .16, .2133, dict(bend=.02, folds=(), seed=22)), ('plantao', 'plantao', .215, .1451, dict(bend=.03, folds=(), seed=23)), ('rol_san', 'rol_san', .215, .1478, dict(bend=.03, folds=(), seed=24)), ('conta_linha', 'conta_linha', .165, .2158, dict(bend=.07, folds=(-.17, .17), seed=25)),
+           ('receituario', 'receituario', .215, .1451, dict(bend=.03, folds=(), seed=26)), ('carta_frei', 'carta_frei', .165, .206, dict(bend=.06, folds=(0.,), seed=27)), ('donativos', 'donativos', .215, .145, dict(bend=.03, folds=(), seed=28)), ('proposta', 'proposta', .165, .221, dict(bend=.03, folds=(-.17, .17), seed=29)), ('razao', 'razao', .165, .221, dict(bend=.03, folds=(), seed=30)), ('carta_dir', 'carta_dir', .17, .2186, dict(bend=.05, folds=(-.17, .17), seed=31)),
+           ('trio', 'trio', .21, .1575, dict(bend=.05, folds=(), seed=32)), ('mesma', 'mesma', .21, .1575, dict(bend=.05, folds=(), seed=33)), ('sem_bala', 'sem_bala', .21, .1575, dict(bend=.05, folds=(), seed=34)), ('chapa_chave', 'chapa_chave', .17, .2204, dict(bend=.05, folds=(), seed=35)), ('chapa_alta', 'chapa_alta', .17, .2204, dict(bend=.05, folds=(), seed=36))]
+def chapas3(S):
+    """Three films fanned like a hand of cards, held by a clip."""
+    for i, (t, a, dx) in enumerate((('chapa_comendador', 13, .075), ('chapa_tropeiro', 1, .004), ('chapa_moca', -12, -.068))):
+        w, h = .15, .1944; m = sheet(w, h, w / 20); x, y = m.v[:, 0] / w, m.v[:, 1] / h; m.v[:, 2] = .05 * w * (np.cos(x * 2.4 + .3) - .8); q = lambda k: k.t(rz=a).t(dx, -abs(dx) * .16, i * .006); S.node('tex_' + t, (0, 0, 0)); S.add('tex', q(M(m.v.copy(), m.f, False, m.uv)), 1., cast=False); S.end(); S.add('ink', q(M(m.v - [0, 0, .0008], m.f[:, ::-1])), 1.1, two=True)
+        if i == 2: S.mark('moca', q(M([[0, .012, .004]], [[0, 0, 0]])).v[0], (0, 0, 1))
+        if i == 1: S.mark('tropeiro', q(M([[.030, .062, .004]], [[0, 0, 0]])).v[0], (0, 0, 1))
+def chinelos(S):
+    """A pair of velvet slippers, one lying on its side so the sole can be read."""
+    g = np.random.default_rng(5)
+    for sx, k in ((-.055, 0), (.055, 1)):
+        P = lambda m: m.t(0, 0, 0, 180).t(rz=0).t(sx, 0, .012 * k, -5 if k else 6)
+        sole = cushion(.094, .014, .27, 2.6); S.add('leather', P(sole.t(0, .008, 0)), .95); S.add('leather', P(cushion(.088, .010, .262, 2.6).t(0, .019, 0)), 1.35); v = cushion(.098, .085, .155, 2.4); S.add('velvet', P(M(v.v * [1, 1, 1] + [0, .036, .058], v.f)), 1.1); S.add('velvet', P(M(cushion(.099, .020, .03, 2.4).v + [0, .058, -.016], cushion(.099, .020, .03, 2.4).f)), 1.4)
+        S.add('leather', P(M(ball(1., 3).v * [.030, .0016, .042] + [.012, .0010, -.095], ball(1., 3).f)), .55); S.add('leather', P(M(ball(1., 3).v * [.026, .0016, .036] + [0, .0010, .085], ball(1., 3).f)), .62) # where the sole is worn through its colour
+        S.many('ivory', [P(ball(g.uniform(.0010, .0026), 0).t(g.normal(0, .024), .0006, g.normal(.03, .06))) for _ in range(70)] + [P(ball(g.uniform(.0014, .0030), 0).t(sg * .046, .006, g.uniform(-.08, .10))) for sg in (-1, 1) for _ in range(22)], [1.35] * 114)
+        if k: S.mark('sola', P(M([[.012, -.001, -.095]], [[0, 0, 0]])).v[0], (0, -1, 0)); S.mark('cal', P(M([[.049, .006, .02]], [[0, 0, 0]])).v[0], (-1, -.35, 0) if P(M([[1, 0, 0]], [[0, 0, 0]])).v[0][0] < 0 else (1, -.35, 0))
+def ampola(S):
+    """The third one: a sealed glass tube, a little clearer than it should be, and somebody very interested in it."""
+    A = lambda m: m.t(rz=-18); S.add('glass', A(lathe([(0, -.075), (.026, -.075), (.030, -.068), (.030, .040), (.022, .056), (.010, .064), (.009, .092), (.013, .102), (.006, .116), (0, .118)], 40)), 1., two=True); S.add('cake', A(lathe([(0, -.070), (.0255, -.070), (.0265, -.062), (.0265, .010), (0, .011)], 36)), 1.25); S.add('dye', A(lathe([(.0303, -.030), (.0306, -.030), (.0306, .018), (.0303, .018)], 40)), 5.9, two=True); [S.add('ink', A(box(.026, .0022, .0006, .0002).t(0, y, .0308)), 1.) for y in (-.018, -.010, -.002, .006)]
+    S.many('cake', [A(M(ball(.004, 1).v * [1, 1.6, .6], ball(.004, 1).f).t(np.sin(a) * .0305, y, np.cos(a) * .0305)) for a, y in ((.5, .035), (.9, .024), (.62, .046), (2.2, .03))], [1.1] * 4); an = lambda a, y, r: A(join(ball(.0032, 1), ball(.0024, 1).t(.0050), ball(.0028, 1).t(-.0052)).t(0, 0, .0325, 0, 0, r).t(ry=a)).t(0, 0, 0)
+    S.many('ink', [join(ball(.0032, 1), ball(.0024, 1).t(.0050), ball(.0028, 1).t(-.0052)).t(0, 0, 0, 0, 0, r).t(np.sin(a) * .032, y, np.cos(a) * .032, np.degrees(a)).t(rz=-18) for a, y, r in ((.75, .050, 70), (-.5, .038, 20), (1.6, .045, 110))], [1.] * 3)
+    S.mark('gruda', A(M([[np.sin(.62) * .031, .036, np.cos(.62) * .031]], [[0, 0, 0]])).v[0], (.58, .1, .8)); S.mark('solda', A(M([[0, .108, .010]], [[0, 0, 0]])).v[0], (.3, .6, .75))
+
 def itens():
     R = Set(); R.moon((0, -1, 0), 0.)
     for id, fn, k in (('xicara', xicara, 1.), ('brinco', brinco, .95), ('luvas', luvas, 1.05), ('joia', joia, .95), ('joias', joias, 1.), ('sonifero', sonifero, .95), ('bloco', bloco, 1.), ('nota', nota, 1.), ('foto', fotoid, 1.), ('local', local, 1.), ('santo', santo, 1.05), ('bilhetes', lambda S: leafs(S, 'bilhetes', .20, .156, .05, (), seed=9), 1.), ('recorte', lambda S: leafs(S, 'recorte', .15, .20, .07, (0.,), ear=.06, seed=10), 1.), ('relogio_bolso', relogio_bolso, 1.05), ('gravata', gravata, 1.05), ('pratinho', pratinho, 1.), ('mata', lambda S: leafs(S, 'mata', .21, .145, .10, (), seed=8), 1.),
@@ -156,4 +181,7 @@ def itens():
     # chapter 2
     for id, tex, w, h, o in PAPERS2: R.item(id, lambda S, t=tex, w=w, h=h, o=o: leafs(S, t, w, h, **o), 1.)
     for id, fn in (('estrela', estrela), ('feijao', feijao), ('lenco', lenco)): R.item(id, fn, 1. if id != 'feijao' else .8)
+    # chapter 3
+    for id, tex, w, h, o in PAPERS3: R.item(id, lambda S, t=tex, w=w, h=h, o=o: leafs(S, t, w, h, **o), 1.)
+    for id, fn in (('chapas3', chapas3), ('chinelos', chinelos), ('ampola', ampola)): R.item(id, fn, 1.)
     return R

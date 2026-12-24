@@ -51,18 +51,25 @@ def ward_bed(R, x, z, back, n, wool=WOOL, who=None, made='slept', seed=0):
         [R.add('metal', P(tube([[-w / 2, .36, 0], [w / 2, .36, 0]], .006, 5), 0, 0, -l / 2 + l * (i + .5) / 13), 1., walk=False) for i in range(13)]; t = np.linspace(0, 5.2 * np.pi, 90); r_ = .075 + .0125 * t; c = np.c_[r_ * np.cos(t), r_ * np.sin(t)]; V = np.concatenate([np.c_[np.full(90, sx * .43), c[:, 1] + .66, c[:, 0]] for sx in (-1, 0, 1)]); R.add('floral', P(M(V, grid_f(90, 3)), 0, .0, -.52), 1.2, two=True); R.add('cloth', P(box(.60, .10, .34, .03), 0, .37, .30), 1.25)
     else:
         R.add('cloth', P(cushion(w - .05, .20, l - .05, 9, 26), 0, .437, 0), 1.15); y = .552
+        if n == 9: # what is under the pillow of a man who left in a hurry and tidied up first
+            rb = P0(P, .02, y, -.70); R.add('cloth', P(lathe([(0, -.045), (.036, -.045), (.038, 0), (.036, .045), (0, .045)], 22).t(rz=90), .02, y + .036, -.70, 14), 1.45, walk=False); [R.add('cloth', P(lathe([(r_, .046), (r_ + .003, .047)], 22).t(rz=90), .02, y + .036, -.70, 14), .9, walk=False, two=True) for r_ in (.010, .020, .029)]; R.add('cloth', P(box(.088, .003, .16, .001), .03, y + .003, -.60, 14), 1.4, walk=False); R.node('travesseiro9', P0(P, 0, y + .02, -.93))
         R.add('cloth', P(cushion(.62, .14 if who is None else .11, .38, 3.0), 0, y + .045, -.77, 0, -10), 1.32, walk=False)
+        if n == 9: R.end()
         lump = who if who else None
         if made == 'envelope': # nobody makes a bed like this at three in the morning
             R.add('dye', P(blanket(w, 1.50, .26, seed=3, slack=.0), 0, y + .004, -.52), wool, two=True, walk=False); R.add('cloth', P(blanket(w + .012, .30, .24, n=14, seed=3, slack=0, out=.044), 0, y + .012, -.60), 1.35, two=True, walk=False)
             for sg in (1, -1): R.add('cloth', P(M([[sg * (w / 2 + .004), 0, 0], [sg * (w / 2 + .004), 0, -.44], [0, .004, 0]], [[0, 1, 2]] if sg > 0 else [[0, 2, 1]]), 0, y + .018, .97), 1.3, walk=False, two=True)
         elif made == 'left': # thrown back
+            if n == 8: R.node('manta8b', P0(P, 0, y, 0))
             R.add('dye', P(blanket(w, 1.05, .22, seed=seed, slack=2.2, lump=lambda X, v: .10 * np.exp(-((v - .06) / .06) ** 2) * (1 + .6 * np.sin(X * 11))), .05, y + .006, -.05, 4), wool, two=True, walk=False); R.add('cloth', P(blanket(w - .06, .34, .16, n=18, seed=seed + 2, slack=3., lump=lambda X, v: .10 * np.sin(v * 3.14) * (1 + .5 * np.sin(X * 14))), .03, y + .012, -.33, 7), 1.35, two=True, walk=False)
+            if n == 8: R.end()
         else:
             R.add('dye', P(blanket(w, 1.42, .24, seed=seed, lump=lump), 0, y + .006, -.45), wool, two=True, walk=False); R.add('cloth', P(blanket(w + .010, .22, .22, n=16, seed=seed, out=.046, lump=lump and (lambda X, v: lump(X, v * .15))), 0, y + .016, -.50), 1.35, two=True, walk=False)
             if who: # a nightcap is all one sees of the patient
                 sd = 1 if seed % 2 else -1; R.add('floral' if seed % 3 else 'cloth', P(M(ball(.115, 2).v * [.92, .95, 1.1], ball(.115, 2).f), .05 * sd, y + .135, -.72), 1.15, walk=False); R.add('cloth', P(tube(curve([[0, .05, -.05], [.04 * sd, .09, -.13], [.13 * sd, .05, -.17], [.17 * sd, -.05, -.17]], 12), np.linspace(.085, .016, 12), 10), .05 * sd, y + .135, -.72), 1.15, walk=False); R.add('cloth', P(ball(.026, 1), .05 * sd + .17 * sd, y + .075, -.89), 1.3, walk=False)
-    label(R, P, f'n{n}', 0, 1.07, .17, .17, -l / 2 + .032, 0 if n != 6 else 7)
+    if n != 6: label(R, P, f'n{n}', 0, 1.07, .17, .17, -l / 2 + .032)
+    else: # one nail gone: the plate has swung round the other, and a 6 hangs there as a 9
+        z_ = -l / 2 + .032; q = P0(P, 0, 1.10, z_); R.add('iron', P(ball(.009, 1), 0, 1.10, z_ + .010), 1.3, walk=False); R.add('ink', P(ball(.006, 1), 0, 1.245, z_ - .004), 1., walk=False); R.node('placa6', q); R.add('dye', P(box(.19, .19, .008, .003), 0, .925, z_ - .006), WHITE, walk=False); R.end(); R.node('tex_n6@placa6', q); R.add('tex', P(sheet(.17, .17, .05).t(rz=187), 0, 1.02, z_ + .004), 1., walk=False, cast=False); R.end()
     # the chart, on its hook at the foot
     R.add('darkwood', P(box(.23, .31, .010, .003).t(rx=-4), 0, .44, l / 2 + .030), 1.1, walk=False); tex = {9: 'ficha9', 8: 'ficha8'}.get(n, 'ficha'); R.node('tex_' + tex, P0(P, 0, .58, l / 2 + .04)); R.add('tex', P(sheet(.205, .27, .05).t(rx=-4), 0, .585, l / 2 + .040), 1., walk=False, cast=False); R.end(); R.add('metal', P(box(.07, .022, .018, .004), 0, .725, l / 2 + .036), 1., walk=False)
     return P
@@ -73,10 +80,12 @@ def bedside(R, x, z, back, goods=None):
 def rail_curtain(R, pts, spans, y=2.18, tone=WHITE - .06):
     """A steel rail on hangers and what hangs from it. spans: (from, to, folds) in metres along the rail."""
     p = np.array([[a, y, b] for a, b in pts], float); R.add('metal', tube(p, .011, 8), 1.1, walk=False); seg = np.linalg.norm(np.diff(p, axis=0), axis=1); T = np.r_[0, np.cumsum(seg)]; pos = lambda t: np.stack([np.interp(t, T, p[:, k]) for k in range(3)], 1)
-    for a, b, k in spans:
+    for a, b, k, *nm in spans:
+        if nm: R.node(nm[0], pos(np.array([a]))[0])
         n = max(16, int(k * 9)); t = np.linspace(a, b, n); c = pos(t); d = np.gradient(c, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9; nn = np.c_[-d[:, 2], np.zeros(n), d[:, 0]]; w = np.sin(np.linspace(0, k * 2 * np.pi, n)); rows = 9; V = []
         for j in range(rows): f = j / (rows - 1); V.append(c - [0, .03 + f * 1.62, 0] + nn * (w * (.028 + .030 * f) + .012 * np.sin(t * 7 + f * 3))[:, None])
         V = np.concatenate(V); R.add('dye', M(V, grid_f(n, rows)), tone, two=True); q = pos(np.linspace(a, b, max(3, int(k)))); R.many('metal', [ball(.011, 1).t(*(r - [0, .018, 0])) for r in q], walk=False)
+        if nm: R.end()
 def screen(R, x, z, ry, n=3, w=.56, h=1.62, tone=MINT - .10):
     P = at(x, 0, z, ry); c = np.array([0., 0.]); a = 0.
     for i in range(n):
@@ -135,11 +144,21 @@ def enfermaria(R):
         R.add('wood', P(box(.24, .16, .12, .02), -.05, y, -.08), 1.3, walk=False); R.add('straw', P(box(.10, .11, .006, .002), -.09, y + .024, -.018), 1.3, walk=False); R.add('gold', P(lathe([(0, 0), (.014, 0), (.012, .012), (0, .013)], 12).t(rx=90), .03, y + .08, -.02), 1., walk=False)
         R.add('darkwood', P(lathe([(0, 0), (.052, 0), (.056, .014), (.045, .024), (0, .026)], 22), .13, y, .09), 1.2, walk=False); R.add('gold', P(lathe([(0, 0), (.0085, 0), (.0085, .016), (.005, .026), (0, .030)], 12), .13, y + .028, .09), 1.1, walk=False); R.add('glass', P(lathe([(.040, .02), (.041, .07), (.030, .095), (0, .106)], 20), .13, y + .004, .09), 1., walk=False, two=True)
     bedside(R, XS[2] + .80, 3.62, False, eight); P8 = at(XS[2], 0, 2.84, 180); rug(R, XS[2] - .82, 2.35, .62, 1.15, 0); picture(R, F, W - XS[2] - .24, 1.92, .30, .38, 'fundador'); picture(R, F, W - XS[2] + .22, 1.80, .26, .20, 'navio'); bookcase(R, XS[2] - .86, 3.72, 180, w=.62, h=1.12, d=.24, n=3); R.add('china', lathe([(0, 0), (.04, 0), (.06, .06), (.045, .10), (.05, .12)], 18), 1., x=XS[2] - .86, y=1.14, z=3.70, walk=False); flowers(R, XS[2] - .86, 1.14, 3.70, .42, 2.6, 4)
+    R.node('item_chinelos', (XS[2] - .80, .03, 2.0))
     for sx, zz, r in ((-.10, 0, -6), (.10, .05, 9)): Q = at(XS[2] - .80 + sx, .02, 1.98 + zz, 180 + r); R.add('leather', Q(M(cushion(.095, .05, .27, 2.6).v, cushion(.095, .05, .27, 2.6).f), 0, .025, 0), 1.2, walk=False); R.add('velvet', Q(cushion(.098, .075, .14, 2.4), 0, .055, .065), 1.1, walk=False)
+    R.end(); R.spot('chinelos', [XS[2] - .80, .10, 1.98], [XS[2] - 1.02, .98, 1.02], [XS[2] - .80, .06, 1.96], 40, [XS[2] - 1.15, 1.05])
+    def legs(X, v): r = lambda c, w_: np.exp(-((X - c) / w_) ** 2); t = np.clip(1 - v * .25, 0, 1); return (.150 * np.maximum(r(-.10, .105), r(.10, .105)) * t + .045 * r(0, .24)) * np.clip((1.06 - v) * 14, 0, 1) + .05 * np.exp(-((v - .93) / .05) ** 2) * np.maximum(r(-.10, .07), r(.10, .07)) + .06 * np.exp(-((v - .02) / .07) ** 2) * r(0, .30)
+    R.node('manta8', P0(P8, 0, .56, 0)); R.add('dye', P8(blanket(.92, 1.34, .24, seed=8, lump=legs, slack=1.2), 0, .562, -.36), 3.34, two=True, walk=False); R.add('cloth', P8(blanket(.93, .20, .22, n=16, seed=8, out=.046, lump=lambda X, v: legs(X, v * .15) + .008), 0, .572, -.42), 1.35, two=True, walk=False); R.end()
     # bed 9: the tidiest thing in the building
     def nine(P, y): R.add('china', P(lathe([(0, 0), (.055, 0), (.095, .014), (.097, .017), (.05, .006), (0, .006)], 26), .0, y, .03), 1., walk=False); g = np.random.default_rng(1); R.many('cake', [P(box(.012, .008, .010, .002), g.normal(0, .035), y + .010, .03 + g.normal(0, .03)) for _ in range(12)], list(g.uniform(.7, 1.2, 12)), walk=False); R.add('metal', P(tube([[0, 0, 0], [.05, .003, .02], [.13, .002, .05]], [.004, .003, .008], 7), -.03, y + .017, .02), 1.2, walk=False); R.add('glass', P(lathe([(0, .004), (.024, .004), (.030, .085)], 14), -.14, y, -.08), 1., walk=False, two=True); R.add('cloth', P(box(.10, .006, .10, .002), .13, y, -.09), 1.4, walk=False)
     bedside(R, XS[3] + .80, 3.62, False, nine); x9 = XS[3]; rail_curtain(R, [(x9 - .86, 3.86), (x9 - .86, 1.36), (x9 + 1.12, 1.36), (x9 + 1.12, 3.86)], [(.05, .62, 7), (4.55, 4.98 + 1.3, 9)])
-    x8 = XS[2]; rail_curtain(R, [(x8 - 1.36, 3.86), (x8 - 1.36, 1.36), (x8 + 1.10, 1.36), (x8 + 1.10, 3.86)], [(.05, .55, 7), (1.9, 2.5, 5), (5.55, 6.9, 10)], tone=3.46)
+    x8 = XS[2]; rail_curtain(R, [(x8 - 1.36, 3.86), (x8 - 1.36, 1.36), (x8 + 1.10, 1.36), (x8 + 1.10, 3.86)], [(.05, .55, 7), (1.9, 2.5, 5), (5.75, 7.42, 12, 'cortina8')], tone=3.46)
+    # the bell wires run along the wall over every bed on this side; the second one belongs to a room where nobody sleeps
+    for k, yy in enumerate((3.34, 3.41)): R.add('ink', tube([[-8.44, yy, 3.875], [6.1 - k * .5, yy, 3.875]], .0045, 5), 1.6, walk=False); [R.add('china', lathe([(0, 0), (.016, 0), (.011, .012), (.015, .024), (0, .026)], 10).t(rx=-90), 1., x=x, y=yy, z=3.90, walk=False) for x in np.arange(-8.0, 6.0, 1.4)]
+    for x in XS: R.add('cloth', tube([[x + .42, 3.34, 3.868], [x + .42, 1.66, 3.862]], .0045, 5), .9, walk=False); R.add('wood', lathe([(0, 0), (.012, .004), (.017, .022), (.010, .046), (0, .056)], 12), 1.2, x=x + .42, y=1.61, z=3.862, walk=False)
+    sx, sz = x8 + .70, 3.850; tw = np.linspace(0, 1, 60); path = np.c_[sx + .010 * np.sin(tw * 9) + 0 * tw, 3.41 - tw * 2.42, sz - .012 * np.sin(tw * 3.14)]; [R.add('dye', tube(path + np.c_[.0028 * np.cos(tw * 210 + a), 0 * tw, .0028 * np.sin(tw * 210 + a)], .0032, 5), t, walk=False) for a, t in ((0, 2.60), (3.14, 5.7))]
+    R.add('dye', tube(np.c_[sx + .020 * np.sin(e := np.linspace(0, 6.3, 17)), 3.41 + .014 * np.cos(e), 3.872 + .012 * np.cos(e * 2)], .006, 6), 2.60, walk=False); lp = np.linspace(0, 6.283, 25); R.add('dye', tube(np.c_[sx + .045 * np.sin(lp), .925 + .075 * np.cos(lp), 0 * lp + sz], .0055, 6, True), 2.60, walk=False)
+    R.spot('cortina8', [x8 + 1.08, 1.75, 3.35], [x8 + 2.35, 1.62, 1.75], [x8 + .72, 1.80, 3.66], 58, [x8 + 2.05, 1.05])
     # bed 10: an inspector on a diet
     def ten(P, y): R.add('straw', P(tube(curve([[-.11, .02, 0], [0, .032, .01], [.10, .02, 0]], 9), [.012, .028, .034, .036, .036, .034, .03, .024, .010], 10), -.02, y, .06), 1.2, walk=False); R.add('straw', P(tube(curve([[-.10, .02, 0], [0, .03, -.01], [.09, .02, 0]], 9), [.012, .026, .032, .034, .034, .032, .028, .022, .010], 10), .02, y, -.02), 1.05, walk=False); R.add('straw', P(tube(curve([[-.08, .02, 0], [0, .03, 0], [.09, .02, .01]], 9), [.012, .026, .032, .034, .034, .032, .028, .022, .010], 10), 0, y + .045, .02), 1.3, walk=False); R.add('ivory', P(lathe([(0, 0), (.03, 0), (.034, .07), (.030, .072)], 14), .15, y, -.09), 1., walk=False)
     bedside(R, XS[4] + .80, 3.62, False, ten); hook_rack(R, F, W - XS[4], 1.86, .62, (('coat', 6.62), ('hat', 6.5)))
@@ -157,6 +176,8 @@ def enfermaria(R):
     # five lamps, two awake
     for x, on in ((-6.4, .55), (-3.4, 0), (-.9, .0), (2.1, .75), (6.0, .55)): globe_lamp(R, x, 0, 3.0, 4.3, on, 9.0)
     R.moon((.35, -.62, 1), 1.5); R.moon((-.30, -.62, -1), 1.1); R.light(-1.35, 1.35, -.2, 1.3, .1)
+    R.spot('placa6', [XS[0], 1.02, 3.80], [XS[0] + .12, 1.62, 2.10], [XS[0], 1.03, 3.80], 34, [XS[0] + .05, .95]); R.spot('ficha9', [x9, .585, 1.80], [x9 + .02, 1.02, 1.12], [x9, .575, 1.80], 34, [x9 + .55, .92]); R.spot('ficha8', [x8, .585, 1.80], [x8 + .02, 1.02, 1.12], [x8, .575, 1.80], 34, [x8 - .15, .92]); R.spot('leito10', [XS[4], .60, 2.7], [XS[4] - .2, 1.92, .60], [XS[4] + .1, .62, 2.95], 48, [XS[4] - .5, .95])
+    R.spot('plantao', [-.92, .80, -.21], [-.92, 1.52, .16], [-.92, .80, -.22], 34, [-.35, .72]); R.spot('romance', [-.44, .82, -.11], [-.40, 1.36, .26], [-.44, .80, -.12], 32, [.10, .55]); R.wspot('temperaturas', L, 1.6, 1.95, 1.55, 42); R.spot('estufa', [4.0, .90, -.05], [2.75, 1.60, -1.15], [3.98, .82, -.02], 46, [2.95, -.85])
     R.spot('leito9', [x9, .60, 2.7], [x9 - .20, 1.92, .55], [x9, .55, 2.75], 44, [x9 - .1, 1.0]); R.spot('leito8', [x8, .60, 2.7], [x8 + .3, 1.92, .60], [x8, .72, 2.95], 46, [x8, 1.0]); enamel(R)
 def cabinet_glass(R, x, z, ry, w=1.1, h=1.9, d=.36, seed=3):
     """A white steel cabinet with glass doors, full of brown bottles."""
@@ -213,4 +234,5 @@ def portaria(R):
     R.add('wood', Rt(box(1.18, .92, .03, .008), 1.72, 1.55, .015), 1.1, walk=False); R.node('tex_mural3', P0(Rt, 1.72, 2.01, .04)); R.add('tex', Rt(sheet(1.10, .84, .06), 1.72, 2.01, .034), 1., walk=False); R.end(); plant(R, 4.35, 3.72, 0, 'palm', 1.05, seed=3, potmat='terracotta'); plant(R, -4.4, -3.65 + .0, 0, 'fern', .95, seed=11, potmat='terracotta'); plant(R, 1.55, 3.80, 0, 'fern', .8, seed=14, potmat='terracotta')
     globe_lamp(R, 0, .9, 3.0, 4.1, .8, 11.); globe_lamp(R, -.3, -2.6, 2.95, 4.1, .55, 8.0); globe_lamp(R, 3.4, .9, 3.05, 4.1, 0); globe_lamp(R, -3.3, .9, 3.05, 4.1, 0); R.moon((.32, -.62, -1), 1.3)
     R.solid(x0, x1, 1.1, zc - .3, zc + .3)
+    R.wspot('mural', Rt, 1.72, 2.01, 1.6, 44); R.spot('balanca', [4.42, 1.35, 2.75], [3.10, 1.72, 2.10], [4.42, 1.15, 2.75], 48, [3.2, 2.45]); R.spot('fundador', [2.55, 1.65, -3.62], [2.75, 1.72, -2.05], [2.55, 1.45, -3.62], 44, [2.7, -2.0]); R.wspot('benfeitoras', L, 3.70, 2.30, 2.2, 48); R.spot('sofa', [-3.05, .55, 3.40], [-1.75, 1.66, 1.75], [-3.05, .48, 3.42], 50, [-1.70, 2.95]); R.spot('porta', [0, 1.0, 4.18], [.35, 1.52, 2.75], [0, 1.02, 4.18], 44, [.2, 3.05])
     q = P0(B, 4.75, 1.96, .10); R.spot('sinos', q, [q[0] + .1, 2.0, q[2] + 2.0], q, 34, [-.2, zc + 1.0]); R.spot('visitas', [-.35, y + .03, zc + .08], [-.32, 1.80, zc + .66], [-.35, y + .02, zc + .06], 34, [-.35, zc + 1.0]); enamel(R)

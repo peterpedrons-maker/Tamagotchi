@@ -16,6 +16,7 @@ import { createPlan } from './ui/plan.js';
 import { createPrizes } from './ui/prizes.js';
 import { createStory } from './story.js';
 import { createLamp } from './ui/lamp.js';
+import { createPlates, benches } from './ui/plates.js';
 import { createOffice } from './office.js';
 import { createClock, COST } from './clock.js';
 import { createShades } from './engine/shades.js';
@@ -30,11 +31,11 @@ const has = id => G.clues.includes(id) || G.notes.includes(id), entry = id => C.
 // what the bag, the menus and this file share
 const X = { C, S, calm: calm || still, has, entry, ready, name, save, toast, overlay, goal, get G() { return G; }, get W() { return W; }, get state() { return state; }, begin: (f, id) => begin(f, id), title: () => title(), travel: r => travel(r), gain: (k, i, q) => gain(k, i, q), walkTo: (r, at, who) => walkTo(r, at, who), bagBack() { state = 'walk'; }, wear: on => wear(on) };
 const motes = X.motes = createMotes(calm || still);
-const bag = X.bag = createCoat(X); prizes = X.prizes = createPrizes(X); const clock = X.clock = createClock(X), story = X.story = createStory(X), menus = X.menus = createMenus(X), plan = createPlan(X), lamp = createLamp(X); Object.defineProperty(X, 'hub', { get: () => hub }); const office = X.office = createOffice(X);
+const bag = X.bag = createCoat(X); prizes = X.prizes = createPrizes(X); const clock = X.clock = createClock(X), story = X.story = createStory(X), menus = X.menus = createMenus(X), plan = createPlan(X), lamp = benches(createLamp(X), createPlates(X), C); Object.defineProperty(X, 'hub', { get: () => hub }); const office = X.office = createOffice(X);
 let toastT; function toast(t, id) { const T = $('toast'); T.replaceChildren(...(id ? [bag.thumb(id)] : []), el('span', '', t)); T.classList.toggle('pic', !!id); T.onclick = id && C.clues[id] ? () => { if (state === 'walk' && !busy) { T.hidden = true; bag.exam(id, G.clues, null); } } : null; T.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { T.hidden = true; }, 3600); }
 const badge = () => { const n = bag.fresh(); $('badge').hidden = !n; $('badge').textContent = n; };
 function gain(kind, id, quiet) { if (!id || G[kind].includes(id)) return false; G[kind].push(id); save(); badge(); if (kind === 'clues') pending = id; if (!quiet) { kind === 'clues' ? notice(id) : toast((kind === 'clues' ? 'Nova prova: ' : 'Anotado: ') + name(id), id); S.found(kind === 'clues'); } return true; }
-const taken = () => { W.taken([...office.data.secrets, ...G.clues.filter(id => !C.kit.late.includes(id) || G.done[id])]); const o = W.room?.nodes.item_pratinho; if (o && G.dark !== 2) o.visible = false; }, gone = id => W.takeable(id) && G.clues.includes(id) && (!C.kit.late.includes(id) || G.done[id]);
+const taken = () => { W.taken([...office.data.secrets, ...G.clues.filter(id => !C.kit.late.includes(id) || G.done[id])]); const o = W.room?.nodes.item_pratinho; if (o && G.dark !== 2) o.visible = false; for (const n of C.hide?.[W.room?.name]?.(G) || []) if (W.room.nodes[n]) W.room.nodes[n].visible = false; }, gone = id => W.takeable(id) && G.clues.includes(id) && (!C.kit.late.includes(id) || G.done[id]);
 
 // ---------- screens on top of the walk ----------
 function overlay(kind, node, on) { if (on) { hush(); $('toast').hidden = true; if (state === 'walk') { W.stop(); HUD(false); } if (kind !== 'pause') menus.isOpen && menus.esc(); state = kind; if (node) node.hidden = false; } else { if (node) node.hidden = true; state = 'walk'; if (W.mode === 'walk') { HUD(true); marks(); goal(); badge(); } } }
@@ -90,7 +91,7 @@ async function travel(to, opt = {}) {
 async function desk() {
   if (busy) return; S.start(); wide.enter(); if (!hub && G.began && !G.solved) save(); busy = true; HUD(false); if (umbrella) rain(false); closePanel(); hands.left(); S.fx('porta', { v: .8 }); await dark(true); $('title').hidden = true; const slow = setTimeout(() => loading('escritorio'), 450);
   try { W.dark = S.still = false; await W.enter('escritorio', { from: 'rua', cast: [] }); hub = true; clock.light('escritorio'); } catch (e) { console.error(e); clearTimeout(slow); busy = false; return title(); }
-  clearTimeout(slow); $('load').hidden = true; W.going = null; S.room('escritorio'); office.enter(); busy = false; dark(false); walkMode(); banner(office.name); const soon = office.next === 'cap1' ? ['fachada', 'hall'] : ['praca', 'recepcao']; W.getRoom(soon[0]).then(() => W.getRoom(soon[1])).catch(() => 0);
+  clearTimeout(slow); $('load').hidden = true; W.going = null; S.room('escritorio'); office.enter(); busy = false; dark(false); walkMode(); banner(office.name); const soon = { cap1: ['fachada', 'hall'], cap2: ['praca', 'recepcao'], cap3: ['portaria', 'enfermaria'] }[office.next]; W.getRoom(soon[0]).then(() => W.getRoom(soon[1])).catch(() => 0);
 }
 /** From the map: go to a room, then walk to a point of it or up to someone. */
 async function walkTo(room, at, who) { if (W.room?.name !== room) await travel(room); if (state !== 'walk' || busy) return; const t = who && targets.find(t => t.kind === 'talk' && t.id === who); if (t) use(t); else if (at) { W.going = null; W.goTo(...at); } }
@@ -108,7 +109,7 @@ let tipT; function tip(t) { $('tip').textContent = t; $('tip').hidden = false; c
 function look(id) { $('notice').hidden = true;
   const s = W.room.META.spots[id], c = C.clues[id], l = C.looks[id]; state = 'look'; HUD(false); W.mode = 'close'; W.player.root.visible = false; hands.start(id, s); if (outside()) { umbrella = false; brolly?.show(false); }
   if (office.secrets[id]) { const s = office.secrets[id]; S.grab(id); panel(s.title, '', s.text, [btn('Guardar no bolso', () => { office.keep(id); pending = id; leave(); }, 'go', 'bag'), btn('Deixar aí', leave, 'half')]); }
-  else if (!c) { if (!G.looked.includes(id)) { G.looked.push(id); clock.spend(COST.look); save(); } S.tap(); const bed = clock.bed(id); panel(l[0], '', id === 'chave' ? G.dark === 1 ? l[3] : l[1] : G.done[id] && l[2] || l[1], [...(bed ? clock.options().map(([t, to, ic], i) => btn(t, () => clock.rest(to, bed, C.clock.wake), i ? 'half' : 'go', ic)) : []), ...(id === C.bench && lamp.can ? [btn('Pôr dois papéis contra a luz', () => { closePanel(); hands.stop(); W.mode = 'walk'; lamp.show(leave); }, 'go', 'bulb')] : []), btn('Voltar', leave, 'half')]); }
+  else if (!c) { if (!G.looked.includes(id)) { G.looked.push(id); clock.spend(COST.look); save(); } S.tap(); const bed = clock.bed(id); panel(l[0], '', id === 'chave' ? G.dark === 1 ? l[3] : l[1] : G.done[id] && l[2] || l[1], [...(bed ? clock.options().map(([t, to, ic], i) => btn(t, () => clock.rest(to, bed, C.clock.wake), i ? 'half' : 'go', ic)) : []), ...(id === C.bench && lamp.can ? [btn(lamp.ask, () => { closePanel(); hands.stop(); W.mode = 'walk'; lamp.show(leave); }, 'go', 'bulb')] : []), btn('Voltar', leave, 'half')]); }
   else { const fresh = !G.clues.includes(id); if (gain('clues', id, true)) { S.found(true); clock.spend(COST.clue); } else S.grab(id); cluePanel(id, fresh); }
   if (!G.tip && !still) { G.tip = 1; save(); tip(W.coarse ? 'Use os dedos: arraste para espiar de lado, e mexa no que parecer solto.' : 'Use o mouse: arraste para espiar de lado, e mexa no que parecer solto.'); }
   aim(id, s, [0, 0]);
@@ -123,7 +124,7 @@ function opened(id, on) {
 }
 const WIDE = { vale: 1.35, luvas: 1.3, sonifero: 1.25, foto: 1.1, bandeja: 1.15 }, EYE = { gato: [[-2.32, .62, 1.85], [-2.78, .2, .72]], cama: [[-1.85, 1.62, .02], [-3.05, .66, -.92]] };
 // leaning lets you peep past the edge of things
-function aim(id, s, [a, b]) { const e = EYE[id], eye = new V3(...(e?.[0] || s.eye)), at = new V3(...(e?.[1] || s.look)), d = eye.clone().sub(at), r = d.length(), y = Math.atan2(d.x, d.z) + a, p = Math.max(-1.3, Math.min(1.45, Math.asin(d.y / r) + b)); W.torch = s.at; if (a || b) eye.set(at.x + Math.sin(y) * Math.cos(p) * r, at.y + Math.sin(p) * r, at.z + Math.cos(y) * Math.cos(p) * r); W.cam.shot(eye, at, s.fov * (WIDE[id] || 1.1), lift(), a || b ? 9 : 4); }
+function aim(id, s, [a, b]) { const e = G.done[id] && C.near?.[id] || EYE[id], eye = new V3(...(e?.[0] || s.eye)), at = new V3(...(e?.[1] || s.look)), d = eye.clone().sub(at), r = d.length(), y = Math.atan2(d.x, d.z) + a, p = Math.max(-1.3, Math.min(1.45, Math.asin(d.y / r) + b)); W.torch = s.at; if (a || b) eye.set(at.x + Math.sin(y) * Math.cos(p) * r, at.y + Math.sin(p) * r, at.z + Math.cos(y) * Math.cos(p) * r); W.cam.shot(eye, at, (e?.[2] || s.fov) * (WIDE[id] || 1.1), lift(), a || b ? 9 : 4); }
 /** a thing that will not be moved yet says why, once per try */
 const held = id => { const t = !G.done[id] && C.lock?.[id]?.(G, story.place); if (!t) return ''; S.wrong(); const c = C.clues[id]; $('panel').querySelector('.body p').textContent = t; W.people.find(p => p.id === 'jussara' && id === 'caixao')?.actor.mo.express('sad'); if (c && id === 'papagaio') S.fx('bate', { v: .5 }); return t; };
 const hands = createHands(X, { aim, opened, held });
@@ -248,7 +249,11 @@ function accuse() {
 }
 async function finale(slips = 0) {
   const stars = Math.max(1, 3 - Math.min(1, G.miss) - Math.min(1, slips)); await travel(C.finale.room, { stage: C.stage, at: C.finale.at }); state = 'end'; cine(true); HUD(false); S.music('acusacao', .8); S.near(true); S.cast('final'); S.thunder(1); let i = 0, last = '';
-  const next = () => { if (i >= C.ending.length) return result(stars); const [who, mood, text] = C.ending[i++]; if (i - 1 === C.finalMusicAt) S.music('final', 2.5); if (who && who !== 'iris') W.people.forEach(p => { if (p.id !== who) p.actor.mo.express('neutral'); }); speak(who, [mood, text], [btn('Continuar', next, 'go')]); if (who && who !== 'iris' && who !== last) { face(who, C.finale.other.includes(who) ? -.28 : .28, i === 1); if (!last) W.cam.snap(); last = who; } }; next();
+  const next = () => { if (i >= C.ending.length) return result(stars); const [who, mood, text, act] = C.ending[i++]; if (i - 1 === C.finalMusicAt) S.music('final', 2.5); if (who && who !== 'iris') W.people.forEach(p => { if (p.id !== who) p.actor.mo.express('neutral'); }); speak(who, [mood, text], [btn('Continuar', next, 'go')]); if (who && who !== 'iris' && who !== last) { face(who, C.finale.other.includes(who) ? -.28 : .28, i === 1); if (!last) W.cam.snap(); last = who; } if (act) rise(who); }; next();
+}
+/** Somebody who has not walked for eleven years gets up to complain about it: first the feet, then the face. */
+function rise(who) {
+  const p = W.people.find(q => q.id === who), [x, z, yaw] = C.finale.rise, N = W.room.nodes; if (!p) return; G.risen = true; if (N.manta8) N.manta8.visible = false; if (N.manta8b) N.manta8b.visible = true; p.actor.setPose('stand'); p.actor.place(x, 0, z, yaw * Math.PI / 180); for (let i = 0; i < 40; i++) p.actor.update(1 / 30, null); S.fx('pano', { v: 1 }); S.thunder?.(0); const [e, l, f] = C.finale.feet; W.cam.shot(new V3(...e), new V3(...l), f, lift(), 60); W.cam.snap();
 }
 function result(stars) {
   G.solved = Math.max(G.solved, stars); save(); S.near(false); S.music('jornal', 3); S.fx('jornal'); W.mode = 'close'; W.cam.shot(new V3(...C.finale.end[0]), new V3(...C.finale.end[1]), C.finale.end[2], 0, 1.6); 
@@ -283,7 +288,7 @@ let orbit = 0; function titleCam(dt) { orbit += dt; const s = calm ? 0 : Math.si
 /** the chapter's title card; a tap moves on */
 const card = () => new Promise(done => { const K = $('card'); K.replaceChildren(el('div', 'in', emblem(), el('p', 'n', C.chapter), el('h2', '', C.title), el('p', 'd', 'Minas Gerais, 1957'))); K.hidden = false; let end = () => { end = () => 0; K.classList.add('off'); setTimeout(() => { K.hidden = true; K.classList.remove('off'); done(); }, calm ? 0 : 420); }; K.onclick = () => end(); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => end(), 3400))); });
 /** another case comes to the table: its words, its voices, its pockets; the other scenery is let go */
-function swap(id) { const old = Object.keys(C.rooms); if (id === C.id || !take(id)) return; S.tape = C.tape || ''; bag.recase(); lastGoal = ''; W.forget(old.filter(n => !C.rooms[n] && n !== 'fachada')); }
+function swap(id) { const old = Object.keys(C.rooms); if (id === C.id || !take(id)) return; S.tape = C.tape || ''; W.costume = C.costume || {}; bag.recase(); lastGoal = ''; W.forget(old.filter(n => !C.rooms[n] && n !== 'fachada')); }
 async function begin(fresh, id) {
   if (busy) return; if (id) swap(id); S.start(); wide.enter(); S.fx('novocaso', { v: .8, jitter: 0 }); const old = caseFile.get(); $('title').hidden = true; const away = hub || W.room.name !== 'fachada'; hub = false; HUD(false); closePanel(); if (!fresh && old?.began && !old.solved) { G = { ...blank(C.start), ...old }; if (!old.rooms) G.rooms = [...new Set(['hall', ...G.clues.map(k => C.clues[k]?.room), ...G.met.map(w => C.at[w])])].filter(Boolean); return travel(C.rooms[G.room] ? G.room : C.id === 'cap1' ? 'hall' : C.start); }
   G = blank(C.start); if (C.first) { G.clues.push(...C.first); G.looked = []; } lastGoal = ''; W.resetParts(); state = 'intro'; if (C.shots) { busy = true; await dark(true); if (umbrella) rain(false); await W.enter(C.start, { at: C.startAt, cast: story.cast(C.start, (await W.getRoom(C.start)).META) }); clock.light(C.start); S.room(C.start); W.mode = 'close'; W.player.root.visible = false; W.cam.shot(new V3(...C.shots[0][0]), new V3(...C.shots[0][1]), C.shots[0][2], 0); W.cam.snap(); busy = false; dark(false); } else if (away) { busy = true; await dark(true); await front(); W.mode = 'close'; busy = false; dark(false); } S.cast('abertura'); if (!still) await card(); S.near(true); cine(true); let i = 0; const shots = C.shots || [[[-2.6, 1.0, 10], [0, 3.6, -3], 44], [[3.4, 2.2, 3.6], [-.6, 3.1, -4], 46], [[1.25, 1.55, 3.0], [.3, 1.35, 4.1], 32], [[-.75, 1.62, 5.9], [.7, 2.2, -4], 46]];

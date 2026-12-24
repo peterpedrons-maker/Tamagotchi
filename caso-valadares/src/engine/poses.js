@@ -8,6 +8,8 @@ export const POSES = {
   toast: { R: { at: [.24, 1.36, .30], hand: [-.20, .14, .96], palm: [-.96, .05, -.20], curl: .72, thumb: .6 }, L: { at: [.10, 1.00, .22], hand: [-.92, -.1, .3], palm: [0, .2, -.95], curl: .4 } },
   sleep: { seat: { y: .60, z: -.10, lean: -.30, feet: [.13, .50], curl: .10, head: [.62, .10, .30] }, L: { at: [.10, .62, .20], hand: [-.8, -.35, .45], palm: [-.1, -.85, -.35], curl: .35, lift: 3 }, R: { at: [.30, .60, .14], hand: [.05, -.35, .9], palm: [-.1, -.95, -.2], curl: .30 } },
 };
+// sitting up in bed, legs out in front under the covers, hands on the blanket
+POSES.leito = { seat: { y: .665, z: -.36, lean: -.24, feet: [.10, .50, .56, -.9], curl: .10, head: [.16, 0, 0] }, L: { at: [.10, .82, .02], hand: [-.8, -.25, .55], palm: [-.1, -.95, -.2], curl: .35, lift: 2 }, R: { at: [.16, .82, .06], hand: [-.45, -.2, .85], palm: [-.1, -.97, -.1], curl: .32, lift: 2 } };
 POSES.awake = { ...POSES.sleep, seat: { ...POSES.sleep.seat, lean: -.20, head: [.12, .0, 0] } };
 // one side of the coat: the left hand takes the front edge and carries it round, the right hand goes to an inside pocket
 POSES.hang = { at: [.215, .84, .07], hand: [.05, -1, .15], palm: [-.9, 0, -.2], curl: .4, thumb: .2 };
