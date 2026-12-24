@@ -46,8 +46,9 @@ export function atlas(){const S=256;return canvasTex(1280,1280,g=>{
   cell(24,()=>{papel('#c9c2a8');T('A Folha da Serra',128,34,'32px Fell,serif');R('#1d1a16',14,44,228,2.5);T('SANATÓRIO FECHA AS PORTAS',128,74,'600 25px "Barlow Condensed",sans-serif');R('#4a4438',20,88,104,78);R('#2b2720',50,104,44,50);for(let k=0;k<17;k++)R('rgba(30,24,16,.7)',k<8?134:20,k<8?92+k*9.5:178+(k-8)*8,k<8?100:214,3)});
  },{mip:1})}
 /* teia de aranha: um quarto de roda */
+/* teia colada na lente some */const longe=m=>{const a=m.onBeforeCompile.bind(m),k=m.customProgramCacheKey.bind(m);m.onBeforeCompile=(s,r)=>{a(s,r);s.fragmentShader=s.fragmentShader.replace('void main() {','void main() {\nif(gl_FragCoord.w>.55)discard;')};m.customProgramCacheKey=()=>k()+'longe';return m};
 export const teiaTex=()=>canvasTex(128,128,(g,w,h)=>{g.strokeStyle='rgba(215,220,220,.75)';g.lineWidth=1;const A=[];for(let k=0;k<=6;k++){const a=k/6*1.5708;A.push(a);g.beginPath();g.moveTo(0,0);g.lineTo(Math.cos(a)*rnd(108,128),Math.sin(a)*rnd(108,128));g.stroke()}for(let r=16;r<122;r+=rnd(9,15)){g.beginPath();A.forEach((a,i)=>{const q=r*(1+rnd(-.05,.05));if(!i)g.moveTo(Math.cos(a)*q,Math.sin(a)*q);else{const m=(a+A[i-1])/2;g.quadraticCurveTo(Math.cos(m)*q*.84,Math.sin(m)*q*.84,Math.cos(a)*q,Math.sin(a)*q)}});g.stroke()}},{mip:1});
-export const mats=()=>({pst:ps1(new THREE.MeshLambertMaterial({map:atlas(),vertexColors:true})),luz:ps1(new THREE.MeshBasicMaterial({map:null,vertexColors:true})),teia:ps1(new THREE.MeshLambertMaterial({map:teiaTex(),transparent:true,opacity:.6,depthWrite:false,side:THREE.DoubleSide,vertexColors:true}))});
+export const mats=()=>({pst:ps1(new THREE.MeshLambertMaterial({map:atlas(),vertexColors:true})),luz:ps1(new THREE.MeshBasicMaterial({map:null,vertexColors:true})),teia:longe(ps1(new THREE.MeshLambertMaterial({map:teiaTex(),transparent:true,opacity:.6,depthWrite:false,side:THREE.DoubleSide,vertexColors:true})))});
 
 /* ---------- ajudas ---------- */
 const sol=(W,x,z,ry,w,d,h)=>{const q=Math.abs(Math.sin(ry)),c=Math.abs(Math.cos(ry));const k=q>.15&&c>.15;W.solid(x,z,k?(w*c+d*q)*.86:q>.5?d:w,k?(w*q+d*c)*.86:q>.5?w:d,h,{dress:1})};

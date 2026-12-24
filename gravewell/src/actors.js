@@ -31,7 +31,7 @@ export const mkPatient=()=>new Actor('enfermeiro',{scale:.97,blood:.74,head:'enf
 /* ---------- Helena ---------- */
 export class Player{
  constructor(G){this.G=G;this.act=addFace(mkHelena());G.scene.add(this.act.g);this.p={x:4,z:2};this.h=0;this.hp=3;this.st=1;this.panic=0;this.state='livre';this.step=0;this.light=true;this.noise=0;this.breath=1;this.v=0;this.idle=0;this.act.corpo.passo=()=>this.pisa()}
- /* o som nasce do pé que pousa na animação */pisa(){const G=this.G,run=this.v>2.6,snk=this.snk,K=this.act.corpo;if(this.state!=='livre')return;K.lado=!K.lado;A.play('step'+(Math.random()*5|0),{v:run?.75:snk?.1:this.tired?.42:.34,rate:(run?1.06:.97)*(K.lado?1:.95),x:this.p.x,z:this.p.z,r:30});if(this.tired&&K.lado&&!run)A.arrasto?.(.22,{x:this.p.x,z:this.p.z,r:14,v:.12,f:1500,q:1.4});G.steps?.(this)}
+ /* o som nasce do pé que pousa na animação */pisa(){const G=this.G,run=this.v>1.95,snk=this.snk,K=this.act.corpo;if(this.state!=='livre')return;K.lado=!K.lado;A.play('step'+(Math.random()*5|0),{v:run?.75:snk?.1:this.tired?.42:.34,rate:(run?1.06:.97)*(K.lado?1:.95),x:this.p.x,z:this.p.z,r:30});if(this.tired&&K.lado&&!run)A.arrasto?.(.22,{x:this.p.x,z:this.p.z,r:14,v:.12,f:1500,q:1.4});G.steps?.(this)}
  put(x,z,h){this.p.x=x;this.p.z=z;if(h!==undefined)this.h=h;this.sync()}
  sync(){this.act.g.position.set(this.p.x,this.y||0,this.p.z);this.act.g.rotation.y=this.h}
  get ctl(){return this.state==='livre'}
@@ -40,29 +40,30 @@ export class Player{
   if(this.state==='livre'){let m=I.mag,a=I.ang;
    run=I.run&&m>.3;snk=I.sneak||(I.stick&&m<.45);
    if(m>.12){mv=1;dir=a;if(this.st<=0)this.tired=true;const nv=G.medo.nv,q=G.time;
-    /* fôlego: cheia corre solta, abaixo de um terço ofega, no zero se arrasta */let sp=this.tired?(snk?.95:1.55):run?(this.st<.35?3.55:3.92):snk?1.05:1.85;if(this.hp===1)sp*=.95;if(this.tired)run=false;
+    /* fôlego: cheia corre solta, abaixo de um terço ofega, no zero se arrasta */let sp=this.tired?(snk?.75:1.15):run?(this.st<.35?2.55:2.85):snk?.82:1.36;if(this.por>0){/* empurrar a porta segura o passo */this.por-=dt;sp=Math.min(sp,run?1.5:.8)}if(this.hp===1)sp*=.95;if(this.tired)run=false;
     /* medo alto: as pernas não obedecem direito */if(nv>1){a+=Math.sin(q*1.9)*Math.sin(q*.83+1)*(run?.34:.16)*(nv-1);sp*=1+Math.sin(q*3.1)*.05*(nv-1)}
-    if(this.sed>0){this.sed-=dt;sp*=.74;run=run&&sp>2}if(this.trop>0){this.trop-=dt;sp=Math.min(sp,.8)}this.v=lerp(this.v,sp,1-Math.exp(-dt*9));this.h+=aang(this.h,a)*(1-Math.exp(-dt*11))}
-   else this.v=lerp(this.v,0,1-Math.exp(-dt*12))}
+    if(this.sed>0){this.sed-=dt;sp*=.74;run=run&&sp>1.5}if(this.trop>0){this.trop-=dt;sp=Math.min(sp,.7)}/* peso: demora a pegar o ritmo e faz a curva por dentro */this.v=lerp(this.v,sp,1-Math.exp(-dt*(sp>this.v?3.6:6)));this.h+=aang(this.h,a)*(1-Math.exp(-dt*(this.v>1.9?6.5:8.5)))}
+   else this.v=lerp(this.v,0,1-Math.exp(-dt*7.5))}
   else this.v=0;
-  if(run&&mv&&this.state==='livre')this.st=Math.max(0,this.st-dt/11);else this.st=Math.min(1,this.st+dt/(this.state==='escondida'?5.5:this.v<.2?6.5:9.5)/(this.hp===1?1.3:1));if(this.st<=0)this.tired=true;if(this.st>.4)this.tired=false;
+  if(run&&mv&&this.state==='livre')this.st=Math.max(0,this.st-dt/15);else this.st=Math.min(1,this.st+dt/(this.state==='escondida'?5.5:this.v<.2?6.5:9.5)/(this.hp===1?1.3:1));if(this.st<=0)this.tired=true;if(this.st>.4)this.tired=false;
   if(this.tired&&!this.tl){this.tl=1;if(!G.F.tutF2){G.F.tutF2=1;G.say('Não... consigo... respirar.',2.6)}}if(!this.tired)this.tl=0;
   A.ofega(this.state==='cena'||G.dead||this.hold?0:this.tired?1:clamp((.55-this.st)/.45,0,.85));
   /* o corpo acompanha: curvada, ombros subindo */this.cs=lerp(this.cs||0,this.tired?1:Math.max(this.sed>0?.6:0,clamp((.4-this.st)/.4,0,.55)),1-Math.exp(-dt*3));this.act.cansa=this.cs;
   if(this.v>.05&&this.state==='livre'){const ox=this.p.x,oz=this.p.z;this.p.x+=Math.sin(this.h)*this.v*dt;this.p.z+=Math.cos(this.h)*this.v*dt;W.push(this.p,.31);const md=Math.hypot(this.p.x-ox,this.p.z-oz);if(md<this.v*dt*.3)this.stuck=(this.stuck||0)+dt;else this.stuck=0;
-   this.step+=md;this.md=md/Math.max(dt,.001);const stride=run?1.15:snk?.62:.78;if(this.step>stride){this.step=0;this.noise=run?(this.tired?8:10):snk?0:3.2;
+   this.step+=md;this.md=md/Math.max(dt,.001);const stride=run?1.1:snk?.62:.72;if(this.step>stride){this.step=0;this.noise=run?(this.tired?8:10):snk?0:3.2;
     /* apavorada e correndo, tropeça */if(run&&G.medo.nv>1&&!(this.trop>0)&&Math.random()<[0,0,.05,.13][G.medo.nv]*(this.st<.35?1.6:1)){this.trop=.55;this.noise=9;this.act.tropeca();A.play('hit6',{v:.35,rate:1.3});A.play('hurt1',{v:.35,rate:1.25});if(!G.F.tutT){G.F.tutT=1;G.say('Minhas pernas não obedecem...',2.4)}}}}
   this.snk=snk;if(this.state==='livre'||this.state==='entrando')this.corpo(dt,snk)
   /* pânico: perto dele sobe, longe dele desce */const N=G.nurse;let d=99;if(N.on){d=Math.hypot(N.p.x-this.p.x,N.p.z-this.p.z);const see=d<13&&W.los(N.p.x,N.p.z,this.p.x,this.p.z);this.addPanic(dt*(N.state==='caca'?(see?.05:.028):see?.075:d<6?.03:-.014))}else this.addPanic(-dt*.03);if(this.state==='escondida'&&d>5)this.addPanic(-dt*.03);this.panic=clamp(this.panic,0,1);this.nd=d;
   this.sync();if(!G.cine?.on)this.act.face.tick(dt);this.act.blood.value=lerp(this.act.blood.value,[.8,.62,.4,this.G.stain||0][this.hp],dt*2);this.act.update(dt)}
  /* o que o corpo mostra: ritmo, medo, ferida, para onde ela olha */
  corpo(dt,snk){const G=this.G,N=G.nurse,K=this.act.corpo,W=G.W;const real=this.state==='entrando'?this.vz||0:this.v>.05?Math.min(this.v,Math.max(this.md||0,this.v*.45)):0;K.vira=lerp(K.vira,aang(this.hv??this.h,this.h)/Math.max(dt,.004),1-Math.exp(-dt*10));this.hv=this.h;K.medo=clamp(this.panic*1.05+(N.on&&this.nd<7?.25:0),0,1);K.fere=this.hp===1?1:this.hp===2?.35:0;K.cansa=this.cs||0;
-  /* correndo dele, espia por cima do ombro; parada, olha o que dá para usar ou o que a assusta */let o=null;if(N.on&&this.nd<16){const v=(this.ve=(this.ve||0)+dt);if(this.v>2.4&&N.state==='caca'){if(v%3.4<.75)o={x:N.p.x,y:1.6,z:N.p.z,tras:1}}else if(this.nd<11&&W.los(N.p.x,N.p.z,this.p.x,this.p.z))o={x:N.p.x,y:1.6,z:N.p.z}}
+  /* correndo dele, espia por cima do ombro; parada, olha o que dá para usar ou o que a assusta */let o=null;if(N.on&&this.nd<16){const v=(this.ve=(this.ve||0)+dt);if(this.v>1.8&&N.state==='caca'){if(v%3.4<.75)o={x:N.p.x,y:1.6,z:N.p.z,tras:1}}else if(this.nd<11&&W.los(N.p.x,N.p.z,this.p.x,this.p.z))o={x:N.p.x,y:1.6,z:N.p.z}}
   if(!o&&G.tg&&this.v<1.2){const t=G.tg,d=t.door||t.hide||t;o={x:d.x,y:t.door?1.05:t.hide?1:t.y??1,z:d.z}}K.olha=o;this.act.loco(real,snk,dt)}
  /* alcança com a mão; o que está baixo faz ela se curvar */
  usa(x,y,z){const a=this.act;this.h=Math.hypot(x-this.p.x,z-this.p.z)>.15?Math.atan2(x-this.p.x,z-this.p.z):this.h;if(y<.72)a.gesto('ajoelha',{d:.95,i:1.2,r:.8,e:.3,s:.35});a.alcanca(x,clamp(y,.15,1.75),z,y<.72?.9:.65)}
 }
 
+/* ritmo de todos os perseguidores: na mesma proporção dela, que segue só um pouco mais rápida */const RIT=.7;
 /* ---------- O Enfermeiro ---------- */
 const HUM=1.15;
 export class Nurse{
@@ -77,7 +78,7 @@ export class Nurse{
  go(x,z){this.goal=[x,z];this.path=this.G.W.path(this.p.x,this.p.z,x,z);this.pi=1;return !!this.path}
  hear(x,z,r){if(!this.on||this.state==='caca'||this.state==='agarra'||this.state==='tonto'||this.state==='cena')return;const d=Math.hypot(x-this.p.x,z-this.p.z);const wall=this.G.W.los(this.p.x,this.p.z,x,z)?1:.72;if(d<r*wall*this.G.hearK){if(this.state!=='investiga')A.play(pick(['growl1','growl3']),{x:this.p.x,z:this.p.z,v:.8,rate:.62,r:18});this.state='investiga';this.t=12;this.go(x+rnd(-.6,.6),z+rnd(-.6,.6))}}
  chase(){if(this.state==='caca')return;this.wind=this.state==='tonto'?0:1.05;this.state='caca';this.lost=0;this.rp=0;this.ct=0;this.G.onChase();A.play(pick(['growl2','growl1']),{x:this.p.x,z:this.p.z,v:1.2,rate:.55,r:24});A.play('hit6',{v:.7})}
- move(dt,sp){const W=this.G.W;this.sp=lerp(this.sp,sp,1-Math.exp(-dt*6));if(!this.path||this.pi>=this.path.length)return false;
+ move(dt,sp){const W=this.G.W;sp*=RIT;this.sp=lerp(this.sp,sp,1-Math.exp(-dt*3.6));if(!this.path||this.pi>=this.path.length)return false;
   /* atalho: segue reto até o ponto mais longe que der */while(this.pi<this.path.length-1&&W.walkable(this.p.x,this.p.z,...this.path[this.pi+1]))this.pi++;const q=this.path[this.pi],dx=q[0]-this.p.x,dz=q[1]-this.p.z,d=Math.hypot(dx,dz);if(d<.22){this.pi++;return this.pi<this.path.length}this.h+=aang(this.h,Math.atan2(dx,dz))*(1-Math.exp(-dt*7));
   for(const D of W.doors){const e=Math.hypot(D.x-this.p.x,D.z-this.p.z);if(e<1.25&&!D.locked&&D.want<.5){const c=this.state==='caca';this.G.openDoor(D,this.p,c);if(D.chv>0){D.chv=D.trc=0;A.play('key2',{x:D.x,z:D.z,v:.8})}this.act.faz(c?'soca':'abre',c?{r:1.5,i:.12,d:.6}:{r:1.5,i:.25,d:1});if(c)this.wait=.55;else this.wait=.5}else if(e>1.6&&e<2.2&&D.by==='enf'&&D.want>0&&this.state!=='caca')this.G.closeDoor(D);if(e<.75)this.pas=D;else if(this.pas===D&&e>1.45){this.pas=null;if(this.state==='caca')this.aoPassar(D)}}
   if(this.wait>0){this.wait-=dt;this.sp*=.6}const s=Math.min(this.sp*dt,d);this.p.x+=dx/d*s;this.p.z+=dz/d*s;this.step+=s;if(pisou(this.act)){this.step=0;this.pes(sp>2.5,{x:this.p.x,z:this.p.z,r:sp>2.5?24:19,occ:W.roomAt(this.p.x,this.p.z)===this.G.room?0:900});if(this.G.heat>1&&Math.random()<.4)this.G.footprint(this.p.x,this.p.z,this.h)}return true}
@@ -100,12 +101,12 @@ export class Nurse{
   this.t-=dt;const s=this.canSee(),d=this.dist();if(this.state!=='agarra'&&this.state!=='tonto'&&this.truque(dt,s,d)){this.pose(dt);this.sync();this.act.update(dt);return}
   if(P.noise)this.hear(P.p.x,P.p.z,P.noise);
   switch(this.state){
-   case'ronda':{if(!this.path||this.pi>=this.path.length){this.pw=(this.pw??0)-dt;this.sp=0;if(this.pw<0){this.pw=rnd(1,2.6);/* ronda inteligente: tende a passar perto dela */const c=Object.entries(POINTS).filter(([,q])=>this.reach(q)).map(([r,q])=>[Math.hypot(q[0]-P.p.x,q[1]-P.p.z)+rnd(0,16-G.heat*1.5),q]).sort((a,b)=>a[0]-b[0]);const q=pick(c.slice(0,3))?.[1];if(q)this.go(q[0]+rnd(-.5,.5),q[1]+rnd(-.5,.5))}}else this.move(dt,1.45);
+   case'ronda':{if(this.volta>0&&(this.volta-=dt)<=0&&P.state==='escondida'){this.vt=1;this.state='procura';this.t=rnd(3,5);this.sr=P.hide.room;this.sq=[{fake:1,out:P.hide.out}];this.si=0;this.sg=0;this.rv=0;break}if(!this.path||this.pi>=this.path.length){this.pw=(this.pw??0)-dt;this.sp=0;if(this.pw<0){this.pw=rnd(1,2.6);/* ronda inteligente: tende a passar perto dela */const c=Object.entries(POINTS).filter(([,q])=>this.reach(q)).map(([r,q])=>[Math.hypot(q[0]-P.p.x,q[1]-P.p.z)+rnd(0,16-G.heat*1.5),q]).sort((a,b)=>a[0]-b[0]);const q=pick(c.slice(0,3))?.[1];if(q)this.go(q[0]+rnd(-.5,.5),q[1]+rnd(-.5,.5))}}else this.move(dt,1.45);
      this.ht-=dt;if(this.ht<=0){this.ht=HUM;const n=G.S.hino;const i=this.hi++%(n.length+3);if(i<n.length)A.hum(n[i],{x:this.p.x,z:this.p.z,r:15})}
      if(this.t<=0&&!W.vis.has(W.roomAt(this.p.x,this.p.z))&&d>9)this.leave();break}
    case'investiga':{const go=this.move(dt,2.1);if(!go){this.state='procura';this.t=rnd(6,9);this.sq=null;this.sr=W.roomAt(this.p.x,this.p.z)}break}
    case'procura':{/* vasculha a sala; esconderijo repetido ele abre */if(!this.sq){const r=this.sr,L=this.last||[this.p.x,this.p.z],pt=h=>Math.hypot(h.out[0]-L[0],h.out[1]-L[1]);/* começa pelo mais perto de onde a perdeu */const hs=W.hides.filter(h=>h.room===r).sort((a,b)=>pt(a)-pt(b));this.sq=[];const mine=P.state==='escondida'&&P.hide;for(const h of hs){const u=Math.max(0,(this.mem[W.hides.indexOf(h)]||0)-(h===mine?1:0));let c=.1+u*.34+G.heat*.02+.16*clamp(1-pt(h)/5,0,1)+(h===this.sus?.45:0);if(h===mine&&this.saw)c=1;if(Math.random()<c)h===mine&&this.saw?this.sq.unshift(h):this.sq.push(h)}this.sus=null;if(!this.sq.length&&hs.length)this.sq.push({fake:1,out:pick(hs).out});this.si=0;this.sg=0;this.rv=0}
-     const h=this.sq[this.si];if(!h){if(this.t<=0){this.state='ronda';this.t=Math.min(this.t,0)+rnd(14,26);this.path=null;this.saw=false}else{this.sp=0;this.h+=Math.sin(G.time*1.7)*dt*1.4}break}
+     const h=this.sq[this.si];if(!h){if(this.t<=0){this.state='ronda';this.t=Math.min(this.t,0)+rnd(14,26);this.path=null;this.saw=false;/* finge que foi: às vezes volta, na ponta do pé, para o meio da sala */this.volta=P.state==='escondida'&&!this.vt&&Math.random()<.4?rnd(6,11):0;this.vt=0}else{this.sp=0;this.h+=Math.sin(G.time*1.7)*dt*1.4}break}
      if(!this.sg){this.sg=1;this.go(...h.out)}if(!this.move(dt,this.saw?2.4:1.5)){this.sg+=dt;this.sp=0;if(!h.fake&&this.sg>1.95&&!this.rv){this.rv=1;this.act.faz('abre',{r:1.3,i:.35,d:1.1});G.revista(h);A.play('creak2',{x:h.x,z:h.z,v:.7})}if(h.x!==undefined)this.h+=aang(this.h,Math.atan2(h.x-this.p.x,h.z-this.p.z))*dt*5;if(this.sg>(h.fake?2.2:2.6)){if(!h.fake){A.play('dopen2',{x:h.x,z:h.z,v:1,rate:.9});if(P.state==='escondida'&&P.hide===h){this.saw=false;G.pulled(h);return}}this.si++;this.sg=0;this.rv=0;this.t=Math.max(this.t,1.5)}}break}
    case'caca':{if(this.fl){this.vaiNela(dt);break}this.ct=(this.ct||0)+dt;if(s>0){this.lost=0;this.last=[P.p.x,P.p.z];this.lh=P.h}else this.lost+=dt;this.rp-=dt;if(this.rp<=0){this.rp=.22;let q=this.last;if(this.lost<1.1)q=[P.p.x,P.p.z];if(P.state==='escondida')q=this.last;if(q)this.go(...q)}
      if(this.wind>0){/* ele para, inclina a cabeça e só então corre */this.wind-=dt;this.sp=0;this.h+=aang(this.h,Math.atan2(P.p.x-this.p.x,P.p.z-this.p.z))*dt*6;break}/* depois de 14 s de caçada ele também cansa por um tempo */const can=this.ct%19>14?.86:1;const go=this.move(dt,G.chaseV*can);if(P.state!=='escondida'&&P.state!=='agarrada'&&P.state!=='cena'&&d<.82&&W.los(this.p.x,this.p.z,P.p.x,P.p.z)){G.grab();return}
@@ -131,7 +132,7 @@ export class Baroness extends Nurse{
  constructor(G){super(G);this.bx=0}
  leave(){super.leave();this.den=0;this.t=Math.max(14,rnd(24,42)-this.G.heat*3)}
  quiet(){const P=this.G.pl;return P.v<.2&&P.hold}
- canSee(){const G=this.G,P=G.pl,W=G.W;if(P.state==='escondida')return 0;const d=this.dist();if(this.quiet())return d<.7?1:0;if(this.calm>0&&P.v<2.4)return 0;if(P.v<.2)return d<3&&W.los(this.p.x,this.p.z,P.p.x,P.p.z)?.35:0;const R=(P.v>2.4?13:P.v>1.3?9.5:5)*G.seeK;if(d>R||!W.los(this.p.x,this.p.z,P.p.x,P.p.z))return 0;return clamp(1.2-d/R,.25,1)}
+ canSee(){const G=this.G,P=G.pl,W=G.W;if(P.state==='escondida')return 0;const d=this.dist();if(this.quiet())return d<.7?1:0;if(this.calm>0&&P.v<1.8)return 0;if(P.v<.2)return d<3&&W.los(this.p.x,this.p.z,P.p.x,P.p.z)?.35:0;const R=(P.v>1.8?13:P.v>1.05?9.5:5)*G.seeK;if(d>R||!W.los(this.p.x,this.p.z,P.p.x,P.p.z))return 0;return clamp(1.2-d/R,.25,1)}
  move(dt,sp){return super.move(dt,sp*(sp>2.5?.97:.9))}
  /* pé descalço na pedra, corrente e a cauda do vestido arrastando */
  pes(run,o){A.play('step'+(Math.random()*5|0),{...o,v:run?1.5:1,rate:.6});A.arrasto(run?.5:.85,{...o,v:run?1:.75,f:620,q:.7});if(this.pk=!this.pk)A.play('jingle',{...o,v:run?.6:.32,rate:.5})}
@@ -179,11 +180,11 @@ export class Grita{
  anda(dt,sp){const W=this.G.W;if(!this.path||this.pi>=this.path.length)return false;while(this.pi<this.path.length-1&&W.walkable(this.p.x,this.p.z,...this.path[this.pi+1]))this.pi++;const q=this.path[this.pi],dx=q[0]-this.p.x,dz=q[1]-this.p.z,d=Math.hypot(dx,dz);if(d<.2){this.pi++;return this.pi<this.path.length}this.h+=aang(this.h,Math.atan2(dx,dz))*(1-Math.exp(-dt*11));for(const D of W.doors)if(!D.locked&&D.want<.5&&Math.hypot(D.x-this.p.x,D.z-this.p.z)<1.2){D.chv=0;this.G.openDoor(D,this.p,1)}const s=Math.min(sp*dt,d);this.p.x+=dx/d*s;this.p.z+=dz/d*s;this.v=sp;if(pisou(this.act))this.pes();return true}
  update(dt){const G=this.G,P=G.pl,W=G.W,a=this.act;if(!this.on){if(this.pronta()&&(this.t-=dt)<=0&&!this.nasce())this.t=4;return}
   this.t+=dt;this.v=0;const N=G.nurse,d=Math.hypot(P.p.x-this.p.x,P.p.z-this.p.z);
-  if(this.f==='vem'){if((this.g0-=dt)<0){if((this.rp-=dt)<0){this.rp=.3;const q=P.state==='escondida'?P.back:[P.p.x,P.p.z];this.path=W.path(this.p.x,this.p.z,...q);this.pi=1}this.anda(dt,5.1)}
+  if(this.f==='vem'){if((this.g0-=dt)<0){if((this.rp-=dt)<0){this.rp=.3;const q=P.state==='escondida'?P.back:[P.p.x,P.p.z];this.path=W.path(this.p.x,this.p.z,...q);this.pi=1}this.anda(dt,4)}
    const cal=P.state==='escondida';if(cal&&Math.hypot(P.back[0]-this.p.x,P.back[1]-this.p.z)<.6||(!cal&&d<1.05&&P.state==='livre'&&W.los(this.p.x,this.p.z,P.p.x,P.p.z))){this.f='grita';this.t=0;this.h=Math.atan2(P.p.x-this.p.x,P.p.z-this.p.z);A.play('scream2',{v:cal?.8:1.15,dry:1,dur:2.2,rate:1.15});if(cal)P.addPanic(.1);else{/* susto de perto: leva o fôlego e chama o outro */P.addPanic(.26);P.st=Math.min(P.st,.3);P.trop=.9;P.act.gesto('golpe',{e:.03,s:.35,d:.7,r:.5});G.face('mul',.5,'hit1','corre');P.h=Math.atan2(this.p.x-P.p.x,this.p.z-P.p.z);G.freeze(1.15);G.fReset=1;if(N.on)N.hear(P.p.x,P.p.z,40);else N.t=Math.min(N.t,rnd(9,16));if(!G.F.tutH){G.F.tutH=1;G.after(1.6,()=>G.say(G.cap===1?'O grito... ele ouviu.':G.cap===2?'O grito... ela ouviu.':'O grito... ele ouviu.',3))}}}
    else if(this.t>16||P.state==='agarrada'||(N.on&&N.state==='caca'))return this.foge()}
   else if(this.f==='grita'){this.h+=aang(this.h,Math.atan2(P.p.x-this.p.x,P.p.z-this.p.z))*Math.min(1,dt*9);if(this.t>1.35)this.foge()}
-  else if(this.f==='foge'){if(!this.anda(dt,5.6)||this.t>6||(this.t>1&&!W.vis.has(W.roomAt(this.p.x,this.p.z))))return this.some()}
+  else if(this.f==='foge'){if(!this.anda(dt,4.5)||this.t>6||(this.t>1&&!W.vis.has(W.roomAt(this.p.x,this.p.z))))return this.some()}
   a.modo=this.f==='grita'?'grita':this.v?'corre':'para';a.v=this.v;a.alvo=this.f==='foge'?null:P.p;if(this.v)a.anim('Run',.12,this.v/3.4);else a.anim('Idle_Neutral',.1,1);a.g.position.set(this.p.x,0,this.p.z);a.g.rotation.y=this.h;const r=W.roomAt(this.p.x,this.p.z);a.g.visible=!r||W.vis.has(r);a.update(dt)}
  foge(){const G=this.G;this.f='foge';this.t=0;const c=Object.values(POINTS).map(q=>[Math.hypot(q[0]-this.p.x,q[1]-this.p.z),q]).filter(q=>q[0]>5).sort((x,y)=>x[0]-y[0]);this.path=null;for(const[,q]of c.slice(0,5)){this.path=G.W.path(this.p.x,this.p.z,...q);if(this.path)break}this.pi=1;if(!this.path)this.some()}
 }
