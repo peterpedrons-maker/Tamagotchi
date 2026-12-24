@@ -2,7 +2,7 @@
 //   costume  a roupa com que alguém aparece neste caso
 //   plates   as chapas que podem ir para o vidro aceso (ui/plates.js) e o que se conclui delas
 export const CASE = {
-  id: 'cap3', chapter: 'Capítulo 3', title: 'O Leito 9', start: 'portaria', needDeductions: 8, tape: 'c3_', first: ['bilhete10'], startAt: [.2, 2.9, Math.PI], costume: { barros: 'pijama' },
+  id: 'cap3', chapter: 'Capítulo 3', title: 'O Leito 9', start: 'portaria', tape: 'c3_', first: ['bilhete10'], startAt: [.2, 2.9, Math.PI], costume: { barros: 'pijama' },
   goal: G => !G.rooms.includes('enfermaria') ? 'Entre na enfermaria' : !G.met.includes('barros') ? 'Fale com o Inspetor Barros, no leito 10' : 'Descubra o que aconteceu com o leito 9',
   intro: [
     'Sanatório Boa Vista, no alto da serra, 19 de julho de 1957. Quatro da manhã. A geada fez silêncio em tudo.',
@@ -403,7 +403,6 @@ export const CASE = {
     promessa: { title: 'Um leito de ninguém', pairs: [['conta', 'n_marco'], ['conta', 'n_custodia'], ['n_marco', 'n_custodia'], ['conta', 'ficha9']], text: 'Dona Olímpia esconde que não paga. A Irmã esconde quem ocupa. Cada uma protege a outra sem saber, e no meio disso três pessoas tiveram uma cama.' },
   },
 
-  few(n) { const N = ['', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito'][n]; return `Detetive, eu estou de pijama. Para eu prender alguém de pijama, preciso de ${n < this.needDeductions ? 'mais ' : ''}${N} ${n > 1 ? 'conclusões costuradas' : 'conclusão costurada'}. É uma questão de dignidade.`; },
 
   duets: [
     [['aristeu', 'Entrou aqui, parou a dois dedos…'], ['barros', '…do coração, e mandou lembranças.'], ['aristeu', 'O senhor pulou a parte da chuva.']],

@@ -4,7 +4,7 @@
 //   when   onde cada pessoa está de noite e de dia: [cômodo, x, z, direção, pose]; null = onde o cenário a pôs; [] = fora de vista
 //   shut   portas que não abrem: um texto, ou [abre às, fecha às, texto fora de hora]
 export const CASE = {
-  id: 'cap2', chapter: 'Capítulo 2', title: 'O Homem com V', start: 'praca', needDeductions: 7, tape: 'c2_', first: ['telegrama'], startAt: [.2, 8.6, Math.PI],
+  id: 'cap2', chapter: 'Capítulo 2', title: 'O Homem com V', start: 'praca', tape: 'c2_', first: ['telegrama'], startAt: [.2, 8.6, Math.PI],
   goal: G => !G.rooms.includes('recepcao') ? 'Entre no Grande Hotel Sereno' : !G.rooms.includes('velorio') ? 'Vá ao velório de V. Valadares' : 'Descubra quem era V. Valadares',
   intro: [
     'Sereno do Mato Dentro, serra de Minas, 13 de junho de 1957. Noite de Santo Antônio, neblina e quentão.',
@@ -379,7 +379,6 @@ export const CASE = {
     honesto: { title: 'O mais honesto dos nervosos', pairs: [['replica', 'papagaio'], ['replica', 'n_esbarrao'], ['replica', 'n_vidal'], ['n_vidal', 'n_esbarrao']], text: 'Vidal trouxe vidro para proteger a pedra e subiu a escada para avisar a dona. É culpado de tudo, menos do que aconteceu.' },
   },
 
-  few(n) { const N = ['', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis', 'sete'][n]; return `Detetive, eu estou de folga, de luto e de barriga cheia. Para me tirar de tudo isso, traga ${n < this.needDeductions ? 'mais ' : ''}${N} ${n > 1 ? 'conclusões costuradas' : 'conclusão costurada'}.`; },
 
   duets: [
     [['jussara', 'Doutor, o senhor está branco.'], ['anacleto', 'Eu sou branco. Estou é verde.']],

@@ -82,7 +82,7 @@ export function createCoat(X) {
   }
   function reveal([, d], a, b, n) {
     const R = $('reveal'), ok = btn('Anotar na caderneta', () => { R.hidden = true; S.fx('lapis', { v: .9 }); msg = 'Anotado. A linha fica aí para lembrar.'; draw(); X.goal(true); $('sew').focus({ preventScroll: true }); }, 'go', 'check');
-    R.replaceChildren(el('div', 'card3', el('div', 'pair', el('span', 'patch', thumb(a)), el('i', 'string'), el('span', 'patch', thumb(b))), el('h2', '', d.title), el('p', '', d.text), n === C.needDeductions ? el('p', 'plus', 'São conclusões bastantes para uma acusação. Se é a acusação certa, só você sabe.') : null, ok)); R.hidden = false; ok.focus({ preventScroll: true });
+    R.replaceChildren(el('div', 'card3', el('div', 'pair', el('span', 'patch', thumb(a)), el('i', 'string'), el('span', 'patch', thumb(b))), el('h2', '', d.title), el('p', '', d.text), ok)); R.hidden = false; ok.focus({ preventScroll: true });
   }
   // dragging the thread from pocket to pocket; the page follows near its edges
   let pull = null; L.addEventListener('pointerdown', e => { const b = e.target.closest('.pk[data-id]'); if (!sewing || !b || opening) return; pull = { id: b.dataset.id, x: e.clientX, y: e.clientY, on: false, p: e.pointerId, b }; });
@@ -99,7 +99,7 @@ export function createCoat(X) {
   const shut = () => { $('book').hidden = true; S.fx('livro', { v: .8, rate: .9 }); draw(); $('openBook').focus({ preventScroll: true }); }; $('openBook').addEventListener('click', () => { book(); $('book').querySelector('.close').focus({ preventScroll: true }); }); $('book').querySelector('.close').addEventListener('click', shut);
   function falas() { if (!G().notes.length) return [lead('Nenhuma fala importante ainda. ' + C.ask)]; return G().notes.map(id => { const n = C.notes[id]; seen(id); return el('article', 'quote', pic('people', n.who), el('div', '', el('h3', '', n.title), el('p', '', n.text))); }); }
   function conclusoes() {
-    const n = G().ded.length, need = C.needDeductions; return [lead(n >= need ? 'Já dá para acusar alguém. Acertar quem é outra história.' : `${n ? `${n} de ${need}.` : 'Nada ainda.'} Costure no casaco duas provas ou falas que se explicam. O Inspetor Barros só ouve acusações com ${need} conclusões.`), ...G().ded.map(id => { const d = C.deductions[id], p = pairOf(id); return el('article', 'quote ded', el('div', 'duo', el('span', 'patch', thumb(p[0])), el('span', 'patch', thumb(p[1]))), el('div', '', el('h3', '', d.title), el('p', '', d.text))); })];
+    return [lead('Ligar uma prova na outra com a linha vermelha ajuda a pensar, mas ninguém é obrigado. Para acusar, o que conta são as provas.'), ...G().ded.map(id => { const d = C.deductions[id], p = pairOf(id); return el('article', 'quote ded', el('div', 'duo', el('span', 'patch', thumb(p[0])), el('span', 'patch', thumb(p[1]))), el('div', '', el('h3', '', d.title), el('p', '', d.text))); })];
   }
   function suspeitos() {
     return [lead('A marca de suspeita é só sua: serve para organizar as ideias.'), ...Object.entries(C.people).filter(([, p]) => !p.inspector).map(([id, p]) => {

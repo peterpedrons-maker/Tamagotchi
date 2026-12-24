@@ -4,7 +4,7 @@ const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { 
 /** does this browser keep the progress, and when was the case last written */
 export const keeps = { ok: true, at: 0, ask() { navigator.storage?.persist?.().catch?.(() => 0); } };
 try { localStorage.setItem('valadares-teste', '1'); keeps.ok = localStorage.getItem('valadares-teste') === '1'; localStorage.removeItem('valadares-teste'); } catch { keeps.ok = false; }
-export const blank = start => ({ room: start, clues: [], done: {}, notes: [], ded: [], asked: {}, met: [], rooms: [], trail: [], looked: [], found: [], sewn: {}, sus: {}, miss: 0, solved: 0, time: 0, began: false, dark: 0, phase: 0, caught: {}, sore: {}, heard: [], hush: {}, night: {} });
+export const blank = start => ({ room: start, clues: [], done: {}, notes: [], ded: [], asked: {}, met: [], rooms: [], trail: [], looked: [], found: [], sewn: {}, sus: {}, miss: 0, fallen: null, again: 0, solved: 0, time: 0, began: false, dark: 0, phase: 0, caught: {}, sore: {}, heard: [], hush: {}, night: {} });
 // the case was rewritten: an investigation begun before that keeps what was found, and starts its talks and conclusions afresh
 const STORY = 2, reopen = (g, id) => !g || id !== 'cap1' || g.story === STORY || g.solved ? g : { ...g, notes: [], ded: [], sewn: {}, asked: {}, met: [], found: [], seen: [], sus: {}, story: STORY };
 export const caseFile = { get: (id = CASE.id) => reopen(read('valadares-' + id), id), set: g => write('valadares-' + CASE.id, { ...g, story: STORY }) };

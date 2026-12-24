@@ -44,7 +44,9 @@ const taken = () => { W.taken([...office.data.secrets, ...G.clues.filter(id => !
 function overlay(kind, node, on) { if (on) { hush(); $('toast').hidden = true; if (state === 'walk') { W.stop(); HUD(false); } if (kind !== 'pause') menus.isOpen && menus.esc(); state = kind; if (node) node.hidden = false; } else { if (node) node.hidden = true; state = 'walk'; if (W.mode === 'walk') { HUD(true); marks(); goal(); badge(); } } }
 
 // ---------- the case so far ----------
-function objective() { return hub ? office.goal() : C.goal ? C.goal(G) : !G.rooms.includes('hall') ? 'Siga até a porta do casarão' : G.dark === 1 ? 'Religue a luz da casa' : !G.met.includes('barros') ? `Fale com o Inspetor Barros, ${story.where('barros').replace(' de entrada', '')}` : G.ded.length >= C.needDeductions ? 'Faça sua acusação, quando tiver certeza' : 'Descubra quem levou a Estrela de Minas'; }
+const short = () => Math.max(0, C.fallen.need - G.clues.length), plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+function objective() { if (!hub && G.met.includes('barros')) { const t = purpose(); return t.startsWith('Descubra') ? `${t} (${short() ? `${short() === 1 ? 'falta' : 'faltam'} ${plural(short(), 'prova', 'provas')} para poder acusar` : 'já dá para acusar'})` : t; } return purpose(); }
+function purpose() { return hub ? office.goal() : C.goal ? C.goal(G) : !G.rooms.includes('hall') ? 'Siga até a porta do casarão' : G.dark === 1 ? 'Religue a luz da casa' : !G.met.includes('barros') ? `Fale com o Inspetor Barros, ${story.where('barros').replace(' de entrada', '')}` : 'Descubra quem levou a Estrela de Minas'; }
 let lastGoal = ''; function goal(flash) { const t = objective(), base = t.replace(/ \(.*/, ''); $('goalText').textContent = t; if ((flash || base !== lastGoal) && lastGoal && !calm && !still) $('goal').animate([{ transform: 'translateX(-10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'ease-out' }); lastGoal = base; }
 
 // ---------- fade ----------
@@ -178,8 +180,8 @@ async function stow(id, force) {
 /** The card that says something new is in the coat, and how many there are now. `kept` = it is in the pocket already. */
 let noteT; function notice(id, kept) {
   if (office.secrets[id]) return loose(id);
-  const N = $('notice'), n = G.clues.length, all = Object.keys(C.clues).length, again = kept && COAT.told?.has(id + (G.done[id] ? '+' : '')); (COAT.told ||= new Set()).add(id + (G.done[id] ? '+' : '')); clearTimeout(noteT); const pips = el('i', 'pips', ...Array.from({ length: all }, (_, i) => el('b', i < n - 1 ? 'on' : i === n - 1 ? 'on last' : ''))); pips.setAttribute('aria-hidden', 'true');
-  N.replaceChildren(bag.thumb(id), el('span', 'tx', el('small', '', !kept ? 'Você ganhou uma prova' : G.done[id] && C.clues[id]?.after ? 'Descoberta no casaco' : 'Nova prova no casaco'), el('strong', '', name(id)), pips, el('span', 'n', `${n} de ${all} provas`))); N.hidden = false; N.classList.remove('off'); void N.offsetWidth; N.getAnimations().forEach(a => a.cancel()); if (!calm && !still) N.animate([{ transform: 'translate(-50%,40px) scale(.7) rotate(-5deg)', opacity: 0 }, { transform: 'translate(-50%,-8px) scale(1.04) rotate(1deg)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,0) scale(1) rotate(-.6deg)', opacity: 1 }], { duration: 460, easing: 'cubic-bezier(.3,.8,.3,1)' });
+  const N = $('notice'), n = G.clues.length, all = Object.keys(C.clues).length, again = kept && COAT.told?.has(id + (G.done[id] ? '+' : '')); (COAT.told ||= new Set()).add(id + (G.done[id] ? '+' : '')); clearTimeout(noteT); const pips = el('i', 'pips', ...Array.from({ length: all }, (_, i) => el('b', i < n - 1 ? 'on' : i === n - 1 ? 'on last' : i === C.fallen.need - 1 ? 'min' : ''))); pips.setAttribute('aria-hidden', 'true');
+  N.replaceChildren(bag.thumb(id), el('span', 'tx', el('small', '', !kept ? 'Você ganhou uma prova' : G.done[id] && C.clues[id]?.after ? 'Descoberta no casaco' : 'Nova prova no casaco'), el('strong', '', name(id)), pips, el('span', 'n', `${n} de ${all} provas${n === C.fallen.need ? '. Já dá para acusar alguém' : ''}`))); N.hidden = false; N.classList.remove('off'); void N.offsetWidth; N.getAnimations().forEach(a => a.cancel()); if (!calm && !still) N.animate([{ transform: 'translate(-50%,40px) scale(.7) rotate(-5deg)', opacity: 0 }, { transform: 'translate(-50%,-8px) scale(1.04) rotate(1deg)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,0) scale(1) rotate(-.6deg)', opacity: 1 }], { duration: 460, easing: 'cubic-bezier(.3,.8,.3,1)' });
   noteT = setTimeout(() => { const to = $('bBag').getBoundingClientRect(), r = N.getBoundingClientRect(), end = () => { N.hidden = true; if (to.width && kept) { $('bBag').animate([{ transform: 'none' }, { transform: 'scale(1.14) rotate(-3deg)' }, { transform: 'none' }], { duration: 340 }); S.fx('bolso', { v: .35 }); } }; if (calm || still || !to.width || !kept) return end(); N.animate([{ transform: 'translate(-50%,0) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${to.left + to.width / 2 - r.left - r.width / 2}px),${to.top + to.height / 2 - r.top - r.height / 2}px) scale(.12)`, opacity: .2 }], { duration: 420, easing: 'cubic-bezier(.6,0,.8,.4)', fill: 'forwards' }).finished.then(end, end); }, kept ? 3000 : 3400);
 }
 /** the same card for something that belongs to no case */
@@ -218,11 +220,12 @@ const turn = (who, list) => { const T = (G.turn ||= {}), n = T[who] || 0; T[who]
 function talk(who) {
   const P = C.people[who]; state = 'talk'; HUD(false); hush(); S.near(true); S.cast(who); { const q = W.people.find(q => q.id === who); W.halt(q); q.face = null; } if (story.sore(who)) { face(who); return speak(who, ['suspicious', turn(who + '!', P.closed)], [btn('Encerrar', () => { expr(who, 'neutral'); leave(); }, 'half')]); } const first = !G.met.includes(who); if (first) { G.met.push(who); clock.spend(COST.meet); save(); } face(who); converse(who, first ? P.hello : ['neutral', turn(who, P.again)], () => menu(who));
 }
-const knows = id => !id || has(id) || G.ded.includes(id) || G.looked.includes(id);
+// a question that follows from a conclusion opens as soon as she holds what leads to it; sewing the two together is up to the player
+const knows = id => !id || has(id) || G.ded.includes(id) || G.looked.includes(id) || !!C.deductions[id]?.pairs.some(p => p.every(has));
 function menu(who, last) {
   const P = C.people[who], A = G.asked[who] ||= [], out = P.ask.map((q, i) => knows(q.need) && btn(q.q, () => { if (!A.includes(i)) { A.push(i); clock.spend(COST.ask); } save(); converse(who, q.a, () => menu(who, i), () => { if (q.note) gain('notes', q.note); }); }, A.includes(i) ? 'asked' : '', story.lied(who, i) ? 'mask' : A.includes(i) ? 'check' : 'talk')).filter(Boolean);
   if (last !== undefined && (!P.inspector || P.hurt) && !story.lied(who, last) && G.clues.length) out.unshift(btn('“Isso é mentira.”', () => story.accuse(who, last, menu), 'liar', 'mask'));
-  if (P.inspector) out.push(btn('Quero acusar alguém', () => accuse(), 'go', 'pin')); else if (G.clues.length) out.push(btn('Mostrar uma prova', () => pick(who), 'go', 'bag'));
+  if (P.inspector) out.push(btn('Quero acusar alguém', () => accuse(), short() ? '' : 'go', short() ? 'lock' : 'cuffs', short() ? `${G.clues.length} de ${C.fallen.need} provas necessárias` : G.miss ? 'Última chance' : '')); else if (G.clues.length) out.push(btn('Mostrar uma prova', () => pick(who), 'go', 'bag'));
   out.push(btn('Encerrar', () => { expr(who, 'neutral'); leave(); }, 'half')); return out;
 }
 function tray(title, sub, ask, seen, choose, back, list = G.clues) {
@@ -242,17 +245,34 @@ function chatter(dt) {
 }
 
 // ---------- accusation ----------
+// As soon as the coat holds enough evidence, whatever it is, and whether or not it was sewn together. Nothing says who is right,
+// and there are two names only: the second mistake closes the case.
+const LAST = 2;
+/** the case is opened again as it was, for whoever closed it wrong */
+const pardon = g => { if (g.fallen) { g.fallen = null; g.miss = 0; g.again = (g.again || 0) + 1; } return g; };
 function accuse() {
-  const B = 'barros', A = C.accuse, left = C.needDeductions - G.ded.length; if (left > 0) return speak(B, ['suspicious', C.few(left)], menu(B)); let slips = 0;
-  const names = () => [...A.who.map(([id, t]) => btn(t, () => {
-    if (id !== A.culprit) { if (!A.joke.includes(id)) { G.miss++; save(); } S.fx('carimbo'); S.wrong(); return converse(B, A.wrong[id], () => menu(B)); }
-    S.fx('carimbo'); converse(B, A.stunned, [btn('Continuar', () => step(0), 'go', 'next')]);
-  })), btn('Ainda não', () => speak(B, ['neutral', A.wait], menu(B)), 'half')];
-  const step = i => { const Q = A.steps[i]; if (!Q) return tray(C.people[B].name, C.people[B].role, A.proofAsk[1], [], id => { const ok = A.proofs.includes(id); if (!ok) slips++; S.fx('carimbo'); ok ? finale(slips) : speak(B, ['suspicious', A.proofMiss], [btn('Continuar', () => finale(slips), 'go', 'next')]); }); speak(B, Q.ask, Q.options.map(([id, t]) => btn(t, () => { S.fx('carimbo'); if (id === Q.right) return step(i + 1); slips++; speak(B, ['suspicious', Q.miss], [btn('Continuar', () => step(i + 1), 'go', 'next')]); }))); };
-  converse(B, A.ask, names);
+  const B = 'barros', A = C.accuse, F = C.fallen; let slips = 0; if (short()) return speak(B, F.few, menu(B)); G.miss = Math.min(G.miss, LAST - 1);
+  const who = () => [...A.who.map(([id, t]) => btn(t, () => A.joke.includes(id) ? (S.fx('carimbo'), S.wrong(), converse(B, A.wrong[id], () => menu(B))) : sure(id, t))), btn('Ainda não', () => speak(B, ['neutral', A.wait], menu(B)), 'half')];
+  const sure = (id, t) => speak('', ['', G.miss ? `Acusar ${t}? É a última chance. Se for a pessoa errada, ela vai presa assim mesmo.` : `Acusar ${t}? Se for a pessoa errada, só sobra mais uma chance.`], [btn('Tenho certeza', () => charge(id), 'go', 'cuffs'), btn('Deixe eu pensar mais', () => speak(B, ['neutral', A.wait], menu(B)), 'half')]);
+  const charge = id => { S.fx('carimbo'); id === A.culprit ? converse(B, A.stunned, [btn('Continuar', () => step(0), 'go', 'next')]) : miss(id, A.wrong[id]); };
+  const miss = (id, lines) => { S.wrong(); G.miss++; if (G.miss >= LAST) return fallen(id); if (C.people[id]?.closed) (G.sore ||= {})[id] = G.time + 240; save(); converse(B, [...(typeof lines[0] === 'string' ? [lines] : lines), ...F.warn], () => menu(B)); };
+  // the right name still needs the story and something to show for it: one stumble costs a star, two and the inspector comes back empty-handed
+  const slip = (text, go) => { if (++slips >= 2) return miss(A.culprit, F.falls); speak(B, ['suspicious', text], [btn('Continuar', go, 'go', 'next')]); };
+  const step = i => { const Q = A.steps[i]; if (!Q) return G.clues.length ? tray(C.people[B].name, C.people[B].role, A.proofAsk[1], [], id => { S.fx('carimbo'); A.proofs.includes(id) ? finale(slips) : slip(A.proofMiss, () => finale(slips)); }) : miss(A.culprit, F.falls); speak(B, Q.ask, Q.options.map(([id, t]) => btn(t, () => { S.fx('carimbo'); if (id === Q.right) return step(i + 1); slip(Q.miss, () => step(i + 1)); }))); };
+  converse(B, G.miss ? A.ask : [...F.stake, ...A.ask], who);
+}
+/** The second mistake. Somebody is taken away, the paper is pleased, and nobody says who it really was. */
+async function fallen(id) {
+  const F = C.fallen, out = (q, p, pose) => ({ id: q, at: p.slice(0, 3), yaw: p[3], pose }), rest = Object.keys(C.people).filter(q => q !== id && q !== 'barros' && q !== C.accuse.culprit).slice(0, F.seen.length), here = !!C.people[id] && id !== C.accuse.culprit, L = [...F.taken[id], ...F.last]; let i = 0, last = '';
+  G.fallen = id; save(); const bed = F.still && story.cast(F.room, (await W.getRoom(F.room)).META).find(p => p.id === F.still); /* whoever lies there goes on lying there */ await travel(F.room, { stage: [...(bed ? [{ ...bed }] : []), ...(here ? [out(id, F.me, 'clasp')] : []), out('barros', F.him, 'stand'), ...rest.map((q, k) => out(q, F.seen[k], 'clasp'))], at: F.at }); state = 'end'; cine(true); HUD(false); S.near(true); S.cast('final', 'barros', id); S.music('misterio', 1.5);
+  const next = () => { if (i >= L.length) return closed(id); const [who, mood, text] = L[i++]; W.people.forEach(p => { if (p.id !== who) p.actor.mo.express('sad'); }); speak(who, [mood, text], [btn('Continuar', next, 'go')]); if (who && who !== 'iris' && who !== last) { face(who, .28, i === 1); if (!last) W.cam.snap(); last = who; } else if (!who) { W.partner = null; W.mode = 'close'; W.cam.shot(new V3(...F.end[0]), new V3(...F.end[1]), F.end[2], lift(), 1.2); } }; next();
+}
+function closed(id) {
+  S.near(false); S.fx('jornal'); cine(false); closePanel(); state = 'news'; office.fail(C.id, id); save();
+  menus.fallen(id, { again: () => { pardon(G); save(); S.home(); travel(C.rooms[story.place('barros')] ? story.place('barros') : C.start, { from: null }); }, leave: () => desk() });
 }
 async function finale(slips = 0) {
-  const stars = Math.max(1, 3 - Math.min(1, G.miss) - Math.min(1, slips)); await travel(C.finale.room, { stage: C.stage, at: C.finale.at }); state = 'end'; cine(true); HUD(false); S.music('acusacao', .8); S.near(true); S.cast('final'); S.thunder(1); let i = 0, last = '';
+  const stars = G.again ? 1 : Math.max(1, 3 - Math.min(1, G.miss) - Math.min(1, slips)); await travel(C.finale.room, { stage: C.stage, at: C.finale.at }); state = 'end'; cine(true); HUD(false); S.music('acusacao', .8); S.near(true); S.cast('final'); S.thunder(1); let i = 0, last = '';
   const next = () => { if (i >= C.ending.length) return result(stars); const [who, mood, text, act] = C.ending[i++]; if (i - 1 === C.finalMusicAt) S.music('final', 2.5); if (who && who !== 'iris') W.people.forEach(p => { if (p.id !== who) p.actor.mo.express('neutral'); }); speak(who, [mood, text], [btn('Continuar', next, 'go')]); if (who && who !== 'iris' && who !== last) { face(who, C.finale.other.includes(who) ? -.28 : .28, i === 1); if (!last) W.cam.snap(); last = who; } if (act) rise(who); }; next();
 }
 /** Somebody who has not walked for eleven years gets up to complain about it: first the feet, then the face. */
@@ -294,7 +314,7 @@ const card = () => new Promise(done => { const K = $('card'); K.replaceChildren(
 /** another case comes to the table: its words, its voices, its pockets; the other scenery is let go */
 function swap(id) { const old = Object.keys(C.rooms); if (id === C.id || !take(id)) return; S.tape = C.tape || ''; W.costume = C.costume || {}; bag.recase(); lastGoal = ''; W.forget(old.filter(n => !C.rooms[n] && n !== 'fachada')); }
 async function begin(fresh, id) {
-  if (busy) return; await asked(); if (busy) return; if (id) swap(id); S.start(); wide.enter(); S.fx('novocaso', { v: .8, jitter: 0 }); const old = caseFile.get(); $('title').hidden = true; const away = hub || W.room.name !== 'fachada'; hub = false; HUD(false); closePanel(); if (!fresh && old?.began && !old.solved) { G = { ...blank(C.start), ...old }; if (!old.rooms) G.rooms = [...new Set(['hall', ...G.clues.map(k => C.clues[k]?.room), ...G.met.map(w => C.at[w])])].filter(Boolean); return travel(C.rooms[G.room] ? G.room : C.id === 'cap1' ? 'hall' : C.start); }
+  if (busy) return; await asked(); if (busy) return; if (id) swap(id); S.start(); wide.enter(); S.fx('novocaso', { v: .8, jitter: 0 }); const old = caseFile.get(); $('title').hidden = true; const away = hub || W.room.name !== 'fachada'; hub = false; HUD(false); closePanel(); if (!fresh && old?.began && !old.solved) { G = pardon({ ...blank(C.start), ...old }); if (!old.rooms) G.rooms = [...new Set(['hall', ...G.clues.map(k => C.clues[k]?.room), ...G.met.map(w => C.at[w])])].filter(Boolean); return travel(C.rooms[G.room] ? G.room : C.id === 'cap1' ? 'hall' : C.start); }
   G = blank(C.start); if (C.first) { G.clues.push(...C.first); G.looked = []; } lastGoal = ''; W.resetParts(); state = 'intro'; if (C.shots) { busy = true; await dark(true); if (umbrella) rain(false); await W.enter(C.start, { at: C.startAt, cast: story.cast(C.start, (await W.getRoom(C.start)).META) }); clock.light(C.start); S.room(C.start); W.mode = 'close'; W.player.root.visible = false; W.cam.shot(new V3(...C.shots[0][0]), new V3(...C.shots[0][1]), C.shots[0][2], 0); W.cam.snap(); busy = false; dark(false); } else if (away) { busy = true; await dark(true); await front(); W.mode = 'close'; busy = false; dark(false); } S.cast('abertura'); if (!still) await card(); S.near(true); cine(true); let i = 0; const shots = C.shots || [[[-2.6, 1.0, 10], [0, 3.6, -3], 44], [[3.4, 2.2, 3.6], [-.6, 3.1, -4], 46], [[1.25, 1.55, 3.0], [.3, 1.35, 4.1], 32], [[-.75, 1.62, 5.9], [.7, 2.2, -4], 46]];
   const next = () => { if (i >= C.intro.length) { G.began = true; save(); cine(false); return travel(C.start, { from: null, at: C.startAt || [.15, 8.3, Math.PI] }).then(() => { $('hint').textContent = options.easy ? 'Use as setas de baixo para escolher. O botão do meio leva a Íris até lá.' : W.coarse ? 'Use o direcional para andar, arraste para olhar em volta e toque nos símbolos.' : mouseOn() ? 'Ande com WASD e olhe em volta com o mouse. Aponte para um símbolo e clique, ou aperte E.' : 'Ande com WASD ou clique no chão. Arraste para olhar em volta e clique nos símbolos.'; $('hint').hidden = false; setTimeout(() => { $('hint').hidden = true; }, 11000); }); } const [e, l, f] = shots[i]; const dur = S.speak('narra', C.intro[i]); panel(i ? '' : C.chapter, i ? '' : C.title, C.intro[i++], [btn(i === C.intro.length ? 'Começar a investigar' : 'Continuar', next, 'go', i === C.intro.length ? 'lens' : 'next'), ...(i === 1 ? [btn('Pular', () => { i = C.intro.length; next(); }, 'half')] : [])], null, dur); W.cam.shot(new V3(...e), new V3(...l), f, lift(), 1.4); }; next();
 }

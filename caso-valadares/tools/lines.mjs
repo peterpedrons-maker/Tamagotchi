@@ -10,8 +10,11 @@ for (const d of C.duets) for (const [who, t] of d) add(who, who, '', t);
 for (const [id, p] of Object.entries(C.people)) { say(id, id, p.hurt); for (const t of p.closed || []) add(id, id, 'suspicious', t); for (const q of p.ask) say(id, id, q.lie?.caught); if (C.dark[id]) add(id, id, '', C.dark[id]); }
 for (const e of C.ears) { for (const [who, mood, t] of e.lines) add(who || 'noite', who || 'narra', mood, t); for (const [who, t] of e.hush) add(who, who, '', t); }
 for (const r of C.night.rows) add('noite', 'narra', '', r.text); add('noite', 'narra', '', C.night.done[1]); add('noite', 'narra', '', C.night.wrong);
-const A = C.accuse, B = 'barros'; for (let n = 1; n <= C.needDeductions; n++) add(B, B, 'suspicious', C.few(n)); say(B, B, A.ask); for (const w of Object.values(A.wrong)) say(B, B, w); say(B, B, A.stunned); for (const s of A.steps) { say(B, B, s.ask); say(B, B, ['suspicious', s.miss]); } say(B, B, A.proofAsk); say(B, B, ['suspicious', A.proofMiss]); say(B, B, ['neutral', A.wait]);
+const A = C.accuse, B = 'barros'; say(B, B, A.ask); for (const w of Object.values(A.wrong)) say(B, B, w); say(B, B, A.stunned); for (const s of A.steps) { say(B, B, s.ask); say(B, B, ['suspicious', s.miss]); } say(B, B, A.proofAsk); say(B, B, ['suspicious', A.proofMiss]); say(B, B, ['neutral', A.wait]);
 for (const [who, mood, t] of C.ending) add('final', who || 'narra', mood, t);
+// the wrong ending
+const { FALLEN } = await import('data:text/javascript;base64,' + Buffer.from(readFileSync(process.argv[2].replace(/[^/]*$/, 'fallen.js'))).toString('base64')), F = FALLEN[C.id];
+say(B, B, F.few); say(B, B, F.stake); say(B, B, F.warn); say(B, B, F.falls); for (const L of [...Object.values(F.taken), F.last]) for (const [who, mood, t] of L) add(who && who !== 'iris' ? who : 'final', who || 'narra', mood, t);
 // the office: telephone calls
 const { OFFICE: O } = await import('data:text/javascript;base64,' + Buffer.from(readFileSync(process.argv[2].replace(/[^/]*$/, 'office.js'))).toString('base64'));
 if (C.id === 'cap1') for (const c of Object.values(O.calls)) for (const [m, t] of c.lines) add('escritorio', m === 'iris' ? 'iris' : c.who, m, t);

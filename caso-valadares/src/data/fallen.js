@@ -1,0 +1,80 @@
+// What a wrong accusation costs. The inspector takes two names to the police chief: the first mistake is a warning,
+// the second closes the case with an innocent person in handcuffs. The culprit is never named here.
+// stake: the rule, before the first name; warn: after the first mistake; falls: the right name, without a story or proof behind it;
+// taken: how each of them goes; last: the end of the evening; news: the paper gets it wrong too.
+// need: how much evidence it takes before the inspector listens; few: what he says until then.
+export const FALLEN = {
+  cap1: {
+    need: 10, few: ['suspicious', 'Calma, detetive. Com o que a senhora tem no casaco, o delegado não levanta nem a sobrancelha. Junte mais provas.'],
+    stake: [['neutral', 'Um aviso, detetive. Eu levo duas acusações ao delegado. O delegado gente. Se a segunda estiver errada, ele fecha o caso com quem eu tiver na mão.']],
+    warn: [['sad', 'O delegado ligou. Disse que inocente dá o dobro da papelada.'], ['suspicious', 'Ele aceita só mais um nome. O próximo vai preso, seja quem for.']],
+    falls: [['sad', 'Acordei o doutor e contei a sua história. Ele perguntou se já tinham cortado o bolo.'], ['neutral', 'Do jeito que está, detetive, eu não prendo nem o bolo.']],
+    taken: {
+      celeste: [['celeste', 'neutral', 'Eu vou, inspetor. Só me deixe regar a samambaia. Quem vai falar com ela agora?'], ['barros', 'sad', 'Ela estendeu os pulsos antes de eu achar a algema. Nunca prendi ninguém tão educado.']],
+      otavio: [['otavio', 'sad', 'Detetive, pela primeira vez na vida, não fui eu. E eu entendo se ninguém acreditar.'], ['barros', 'sad', 'Ele pediu para avisar a telefonista. Disse que ela ia ficar preocupada.']],
+      lia: [['lia', 'sad', 'Escrevam o meu nome direito. São três letras. E a manchete, deixem que eu faço.'], ['barros', 'sad', 'Ela está anotando a própria prisão. A letra tremeu no meio.']],
+      severino: [['severino', 'neutral', 'A prata fica na segunda gaveta. Alguém precisa contar os garfos toda noite. Alguém que não seja o Otávio.'], ['barros', 'sad', 'Ele limpou os pés para entrar na viatura.']],
+      augusto: [['barros', 'sad', 'O doutor ouviu tudo, pediu um travesseiro e ficou onde estava. O delegado disse que cochilo não é confissão.'], ['iris', '', 'Foi ele.'], ['barros', 'sad', 'Eu acredito na senhora. O papel, não.']],
+    },
+    last: [['iris', '', 'Alguma coisa não fecha.'], ['barros', 'sad', 'Fechou, detetive. É o pior tipo de caso. O que fecha errado.'], ['', '', 'A chuva parou. A verdade ficou lá dentro, com a luz apagada.']],
+    still: 'augusto', room: 'biblioteca', at: [.6, 2.6, Math.PI], me: [-.35, 0, .55, 20], him: [.85, 0, .75, -40], seen: [[-1.05, 0, 1.95, 140], [.35, 0, 2.05, 190], [1.65, 0, .10, 270]], end: [[2.6, 1.75, 2.7], [-1.0, 1.0, .9], 46],
+    date: 'Minas Gerais, domingo, 12 de maio de 1957',
+    news: {
+      celeste: ['Esposa é presa na festa do marido', 'Dona Celeste confessa tudo, inclusive o que não aconteceu', 'A polícia deu por encerrado o caso da Estrela de Minas. Dona Celeste afirma que jogou a pedra no rio. O rio foi procurado e nega. A pedra continua sumida, e a samambaia da família, sem companhia.'],
+      otavio: ['Filho endividado vai preso; dívida continua solta', 'Otávio Valadares riu até o portão, onde parou de rir', 'Uma telefonista jura que falava com o acusado na hora do crime. Ninguém anotou o nome dela. A Estrela de Minas não estava com ele, nem em lugar nenhum.'],
+      lia: ['Repórter vira notícia', 'Lia Valadares é detida com o bloco na mão', 'Quarenta convidados viram a moça longe do cofre. A polícia agradeceu e mandou todos para casa. A Estrela continua sumida, e o horóscopo de amanhã sai em branco.'],
+      severino: ['Foi o mordomo', 'Polícia agradece a praticidade', 'Severino foi levado depois de guardar a prataria. A Estrela não estava com ele. Os sapatos dele, limpíssimos, não foram aceitos como defesa. A casa amanheceu sem café.'],
+      augusto: ['Estrela de Minas: caso fechado sem culpado', 'Acusação da detetive não fica em pé', 'O delegado ouviu a acusação até o fim, depois pediu a história inteira e uma prova. Faltaram as duas. A pedra continua sumida, e a família foi dormir.'],
+    },
+  },
+  cap2: {
+    need: 10, few: ['suspicious', 'Detetive, eu estou de folga e de barriga cheia. Para eu largar a broa, preciso de mais provas do que isso.'],
+    stake: [['neutral', 'Um aviso, detetive. O delegado me concede duas acusações por velório. Se a segunda estiver errada, ele fecha o caso com quem estiver mais perto da porta.']],
+    warn: [['sad', 'O delegado ouviu tudo pelo telefone da recepção. Perguntou se eu andei bebendo o defunto.'], ['suspicious', 'Ele aceita só mais um nome. O próximo vai preso, seja quem for.']],
+    falls: [['sad', 'Fui falar com o padrinho. Voltei com um abraço, um santinho e um convite de batizado.'], ['neutral', 'Preso, nada. Sem história e sem prova, detetive, quem me prende é ele.']],
+    taken: {
+      leta: [['leta', 'neutral', 'Eu vou. Mas o café é às seis, e tem gente que acorda com fome. Quem põe a mesa?'], ['barros', 'sad', 'Ela me fez assinar o livro de saída. No nome dela.']],
+      tonico: [['tonico', 'sad', 'Dona, eu invento muita coisa. Esta eu não inventei: não fui eu.'], ['barros', 'sad', 'Ele carregou a própria mala até a viatura. E a minha.']],
+      jussara: [['jussara', 'sad', 'Este choro não está na tabela, inspetor. Este é meu.'], ['barros', 'sad', 'Ela não me cobrou nada. Foi aí que eu desconfiei de mim.']],
+      vidal: [['vidal', 'nervous', 'Perdão, não fui eu. Perdão por não ter sido.'], ['barros', 'sad', 'Ele elogiou a algema. Disse que era bem-feita.']],
+      anacleto: [['anacleto', 'nervous', 'Inspetor, o meu pulso parou! Ah. Não. É a algema.'], ['barros', 'sad', 'Ele assinou a própria alta da cadeia. O delegado não aceitou.']],
+      fausto: [['barros', 'sad', 'O padrinho ouviu, sorriu e abraçou o delegado. O delegado chorou no ombro dele.'], ['iris', '', 'Foi ele.'], ['barros', 'sad', 'Eu acredito na senhora. Só que a cidade inteira é afilhada dele.']],
+    },
+    last: [['iris', '', 'Alguma coisa não fecha.'], ['barros', 'sad', 'Nem o caixão fechou, detetive.'], ['', '', 'O sino de Sereno tocou até tarde. Ninguém soube dizer por quem.']],
+    room: 'recepcao', at: [1.6, 2.6, Math.PI], me: [.35, 0, .55, 10], him: [1.55, 0, .35, -50], seen: [[-1.05, 0, .35, 45], [-1.75, 0, 1.45, 80], [-.35, 0, 2.35, 200]], end: [[2.4, 1.75, 2.9], [-.4, 1.1, 0], 46],
+    date: 'Minas Gerais, sábado, 15 de junho de 1957',
+    news: {
+      leta: ['Dona do hotel é presa antes do café', 'Hóspedes descobrem onde fica a cozinha', 'Dona Leta foi levada no meio do velório, depois de conferir as toalhas. A joia que sumiu de cima do caixão não estava com ela. O hotel de Sereno aceita voluntários que saibam passar roupa.'],
+      tonico: ['Mensageiro é preso com as próprias versões', 'Tonico contou três; a polícia escolheu a pior', 'O rapaz jura que, desta vez, não inventou nada. A joia não estava com ele. As malas do hotel continuam no saguão, à espera de quem as carregue.'],
+      jussara: ['Carpideira chora de graça', 'Jussara é levada no meio do soluço', 'A praça inteira ouviu Jussara na janela na hora do sumiço. A polícia preferiu não ouvir a praça. A joia não estava com ela, e o velório terminou em silêncio.'],
+      vidal: ['Joalheiro pede perdão pelo que não fez', 'Vidal se entrega sem saber onde está a joia', 'O acusado se desculpou com a polícia, com a algema e com a cadeira. A polícia aceitou as desculpas e levou o homem. A joia que sumiu do caixão não estava com ele.'],
+      anacleto: ['Médico é preso e se declara em estado grave', 'Dr. Anacleto mede o próprio pulso na viatura', 'O médico garante que passou os fogos segurando a manga do inspetor. O inspetor confirma. O delegado, não. A joia que sumiu do caixão continua sumida.'],
+      fausto: ['Velório termina sem culpado', 'Detetive acusa homem querido; cidade não gosta', 'A detetive não apresentou a história inteira nem uma prova. O acusado perdoou todo mundo e pagou uma rodada de quentão. A joia não apareceu.'],
+    },
+  },
+  cap3: {
+    need: 12, few: ['suspicious', 'Detetive, eu estou de pijama. Homem de pijama só prende alguém com muita prova. Traga mais.'],
+    stake: [['neutral', 'Um aviso, detetive. Falei com o delegado pelo telefone da portaria. Ele aceita duas acusações. Se a segunda estiver errada, fecha o caso com quem estiver acordado.']],
+    warn: [['sad', 'Acordei o delegado para nada. Ele disse coisas que não se dizem a um homem de pijama.'], ['suspicious', 'Só mais um nome, detetive. O próximo desce a serra algemado, seja quem for.']],
+    falls: [['sad', 'Fui falar com o Comendador. Ele gemeu. Eu pedi desculpas. Ele gemeu mais alto.'], ['neutral', 'Sem história e sem prova, detetive, eu não algemo nem o chinelo dele.']],
+    taken: {
+      custodia: [['custodia', 'neutral', 'Quem conta as ampolas esta noite? Alguém precisa contar.'], ['barros', 'sad', 'Ela apagou a luz antes de sair. Por costume. Ninguém agradeceu.']],
+      norma: [['norma', 'sad', 'O 7 toma o xarope às quatro. E ninguém leia o fim do meu livro. Ele ainda não tem fim.'], ['barros', 'sad', 'O 7 parou de roncar quando ela saiu.']],
+      heitor: [['heitor', 'neutral', 'Muito confortável, esta viatura.'], ['barros', 'sad', 'Era o armário. Fui buscar o doutor pela mão.']],
+      olimpia: [['olimpia', 'sad', 'Eu vou de luvas, meu bem. É numa hora dessas que se usa.'], ['barros', 'sad', 'Ela me deu o braço. Descemos a escada como quem vai a um baile.']],
+      inacio: [['inacio', 'sad', 'Eu perdoo o senhor, inspetor. Este eu faço de graça.'], ['barros', 'sad', 'Ele perdoou a viatura inteira. O motorista chorou.']],
+      aristeu: [['barros', 'sad', 'O Comendador gemeu para o delegado e ganhou outro cobertor.'], ['iris', '', 'Foi ele.'], ['barros', 'sad', 'Eu acredito na senhora. Mas eu sou o que está de pijama.']],
+    },
+    last: [['iris', '', 'Alguma coisa não fecha.'], ['barros', 'sad', 'A janela do 9 também não, detetive. E é por ali que entra o frio.'], ['', '', 'De manhã, os remédios subiram a serra. As formigas chegaram primeiro.']],
+    still: 'aristeu', room: 'enfermaria', at: [1.45, .35, Math.PI], me: [-.55, 0, 1.15, 90], him: [.55, 0, 1.55, -100], seen: [[1.75, 0, 1.05, -55], [-2.65, 0, .45, 45], [.55, 0, .35, -20]], end: [[1.9, 1.75, -.75], [-.7, 1.1, 2.3], 50],
+    date: 'Minas Gerais, sábado, 20 de julho de 1957',
+    news: {
+      custodia: ['Freira é presa com a contagem em dia', 'Irmã Custódia desce a serra; ampolas ficam sem quem as conte', 'A religiosa entregou as chaves, uma por uma, com o nome de cada porta. O remédio dos doentes continua doce. A polícia não soube explicar por quê.'],
+      norma: ['Enfermeira vai presa no melhor capítulo', 'Norma pede que ninguém conte o fim', 'A acusada foi levada durante o plantão. O leito 7 perdeu o sono. O remédio dos doentes continua doce, e o romance dela, sem último capítulo.'],
+      heitor: ['Diretor é preso e agradece a visita', 'Dr. Heitor assina a própria prisão sem ler', 'O diretor do sanatório achou o documento muito bem escrito e pediu uma cópia. Foi levado pelo braço, para não errar a porta. O remédio continua doce.'],
+      olimpia: ['Senhora de luvas é presa em visita', 'Dona Olímpia desce a serra de braço dado com a lei', 'Nada foi encontrado com a acusada, a não ser um lenço, que ela ofereceu ao delegado. O remédio dos doentes continua doce, e a visita da noite, vazia.'],
+      inacio: ['Capelão é preso e perdoa a todos', 'Frei Inácio absolve a viatura', 'O religioso foi levado depois de fechar as contas do mês, que estavam certas. O remédio dos doentes continua doce. A capela amanheceu trancada.'],
+      aristeu: ['Sanatório: caso fechado sem culpado', 'Detetive acusa paciente acamado', 'O delegado pediu a história inteira e uma prova. Faltaram as duas. O paciente recebeu um pedido de desculpas e um cobertor. O remédio dos doentes continua doce.'],
+    },
+  },
+};

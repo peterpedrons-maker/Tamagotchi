@@ -5,7 +5,7 @@
 // No fim de uma reação pode vir { note } ou { clue }: o que Íris ganha com ela.
 // Uma pergunta com `need` só aparece quando Íris já tem aquela pista, fala ou conclusão.
 export const CASE = {
-  id: 'cap1', chapter: 'Capítulo 1', title: 'A Estrela de Minas', start: 'fachada', needDeductions: 6,
+  id: 'cap1', chapter: 'Capítulo 1', title: 'A Estrela de Minas', start: 'fachada',
   intro: [
     'Casarão Valadares, interior de Minas, maio de 1957. Chove como se a chuva tivesse sido convidada.',
     'Na festa de setenta anos, o Dr. Augusto Valadares faltou ao próprio bolo. Foi achado na biblioteca, num sono que nem trovão resolve.',
@@ -277,8 +277,6 @@ export const CASE = {
       }, other: [['neutral', 'Lamento, detetive. Não é do meu serviço.'], ['suspicious', 'Prefiro não encostar. Acabei de trocar as luvas.'], ['neutral', 'Isso eu não vi. E, se vi, espanei.']] },
   },
 
-  // quando ainda faltam n conclusões
-  few(n) { const N = ['', 'uma', 'duas', 'três', 'quatro', 'cinco', 'seis'][n]; return `Calma. Acusar alguém desta família sem estar com tudo amarrado me rende uma transferência para a divisa. Traga ${n < this.needDeductions ? 'mais ' : ''}${N} ${n > 1 ? 'conclusões costuradas' : 'conclusão costurada'}.`; },
 
   // ---- conversa solta que se ouve ao passar ----
   chatter: {
