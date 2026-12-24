@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Íris na roça</title>
+<meta name="claude:search" content="Demonstração jogável de combate em 3D ilustrado, com visão isométrica: Íris, a detetive de Pocketful of Lies, luta de facão contra espantalhos no terreiro de uma fazenda em Minas. A cena luta sozinha até alguém assumir os controles, com teclado, mouse ou toque.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17120f">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600&family=Limelight&display=swap">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<style>
+:root{--ink:#17120f;--paper:#f1e7d0;--red:#c23a2b;--amber:#e3a63c;--display:Jost,"Century Gothic","Trebuchet MS",sans-serif;--title:Limelight,Jost,Georgia,serif;--l:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right));--t:max(14px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#17120f;color:var(--ink);font:500 16px/1.35 var(--display);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+#tela{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+header{position:fixed;left:var(--l);top:var(--t);pointer-events:none}
+.papel{background:var(--paper);border:2.5px solid var(--ink);border-radius:7px 9px 6px 10px/9px 6px 10px 7px}
+h1{font:400 21px/1 var(--title);margin:0;padding:9px 13px 8px;width:max-content}
+#vida{display:flex;gap:5px;margin:9px 0 0 2px}
+#vida i{width:21px;height:19px;background:var(--red);clip-path:path("M10.500 18.500 C2 12.500 .5 9 .5 5.800 C.5 2.500 3 .5 5.600 .5 C7.800 .5 9.600 1.700 10.500 3.600 C11.400 1.700 13.200 .5 15.400 .5 C18 .5 20.500 2.500 20.500 5.800 C20.500 9 19 12.500 10.500 18.500Z")}
+#vida i.foi{background:var(--ink);opacity:.45}
+#conta{margin:7px 0 0 3px;color:var(--paper);text-shadow:0 0 3px var(--ink),0 1px 2px var(--ink),0 0 6px var(--ink);font-weight:600}
+nav{position:fixed;right:var(--r);top:var(--t);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:62vw}
+button{font:600 15px/1 var(--display);color:var(--ink);cursor:pointer;touch-action:none}
+nav button{min-height:44px;padding:0 14px;touch-action:manipulation}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+#golpes{position:fixed;left:50%;top:17%;transform:translateX(-50%);font:400 34px/1 var(--title);color:var(--paper);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;pointer-events:none;white-space:nowrap}
+#golpes.bate{animation:bate .22s ease-out}@keyframes bate{from{transform:translateX(-50%) scale(1.45) rotate(-4deg)}}
+#fala,#dica{position:fixed;left:50%;transform:translateX(-50%);padding:9px 15px;pointer-events:none;text-align:center;text-wrap:balance;transition:opacity .25s}
+#fala{top:27%;opacity:0;font:400 20px/1.1 var(--title);width:max-content;max-width:88vw}#fala.on{opacity:1}
+#dica{bottom:var(--b);width:max-content;max-width:min(640px,calc(100vw - 32px))}#dica.off{opacity:0}
+.toque .tec,body:not(.toque) .tq{display:none}
+#acoes{position:fixed;right:var(--r);bottom:var(--b);width:204px;height:172px;display:none}.toque #acoes{display:block}
+#acoes button{position:absolute;border-radius:50%;display:grid;place-items:center;font-size:15px}
+#acoes button:active{background:var(--amber)}
+#b-golpe{width:96px;height:96px;right:0;bottom:0;font-size:18px!important}#b-forte{width:72px;height:72px;right:20px;bottom:104px}#b-esquiva{width:76px;height:76px;right:106px;bottom:4px}
+#manche{position:fixed;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;border:2.5px solid var(--ink);background:rgba(241,231,208,.38);pointer-events:none;display:none}#manche.on{display:grid;place-items:center}
+#pino{width:50px;height:50px;border-radius:50%;background:var(--paper);border:2.5px solid var(--ink)}
+.toque #dica{bottom:auto;top:calc(var(--t) + 104px)}
+#abertura{position:fixed;inset:0;background:#17120f;color:var(--paper);display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;transition:opacity .6s}#abertura.fim{opacity:0;pointer-events:none}
+#abertura b{font:400 clamp(38px,8vw,58px)/1 var(--title)}#abertura p{margin:0;min-height:1.4em;max-width:36em}
+.trilho{width:min(280px,70vw);height:9px;border:2px solid var(--paper);border-radius:6px;padding:1px}#barra{height:100%;background:var(--amber);border-radius:3px;transform:scaleX(.04);transform-origin:left;transition:transform .3s}
+@media(max-width:640px){h1{font-size:18px}nav{max-width:52vw}nav button{padding:0 11px;font-size:14px}#golpes{font-size:28px;top:25%}#fala{top:33%}.toque #dica{top:auto;bottom:calc(var(--b) + 190px)}}
+@media(max-height:460px){#golpes{top:20%}.toque #dica{top:auto;bottom:var(--b);max-width:44vw;font-size:14px}}
+@media(prefers-reduced-motion:reduce){#golpes.bate{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="tela" aria-label="Íris luta de facão contra espantalhos no terreiro da fazenda"></canvas>
+<header><h1 class="papel">Íris na roça</h1><div id="vida" role="img"></div><div id="conta">Espantalhos: <span id="placar">0</span></div></header>
+<nav aria-label="Opções"><button class="papel" id="auto" aria-pressed="true">Luta sozinha</button><button class="papel" id="perto" aria-pressed="false">Câmera perto</button><button class="papel" id="lenta" aria-pressed="false">Câmera lenta</button><button class="papel" id="som" aria-pressed="true">Som</button></nav>
+<div id="golpes" aria-live="off"></div><div id="fala" class="papel" role="status"></div>
+<div id="dica" class="papel"><span class="tec">Para jogar: WASD anda, J ou clique ataca (segure para o golpe forte), espaço esquiva.</span><span class="tq">Para jogar: arraste o dedo na tela para andar e use os botões.</span></div>
+<div id="manche"><div id="pino"></div></div>
+<div id="acoes"><button class="papel" id="b-forte">Salto</button><button class="papel" id="b-esquiva">Esquiva</button><button class="papel" id="b-golpe">Facão</button></div>
+<div id="abertura"><b>Íris na roça</b><p id="carga">Abrindo a porteira…</p><div class="trilho"><div id="barra"></div></div></div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
