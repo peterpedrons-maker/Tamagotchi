@@ -79,7 +79,7 @@ Filó destampa o Menino, e o trem inteiro percebe que fez gracinha a noite toda 
 - O segredo do capítulo: no vagão há uma etiqueta velha, raspada, com a palavra “Mercês”. Continuam faltando dois santos.
 
 ## Lugares
-Prontos: vagão-restaurante, corredor, cabine 9, cabine 4, cabine 5. Faltam: copa, bagagem, varanda do último vagão, plataforma.
+Prontos: vagão-restaurante, corredor, cabine 9, cabine 4, cabine 5, copa, bagagem. Faltam: varanda do último vagão, plataforma.
 
 Plataforma de Boa Vista, corredor do vagão-leito, cabine 9 (a de Íris), cabines 4 e 5, vagão-restaurante, copa, vagão de bagagem, varanda do último vagão.
 
