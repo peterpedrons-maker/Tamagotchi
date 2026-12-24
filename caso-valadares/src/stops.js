@@ -13,7 +13,7 @@ export function createStops(X) {
   const whistle = (v = 1) => { S.whistle(v); };
 
   async function run() {
-    const i = n(), s = L()[i], W = X.W, G = X.G; running = true; W.halted = true; whistle(); X.banner(s.name, `${X.clock.time(s.at)}. ${s.wait}`); X.enterState('stop'); await pause(1900);
+    const i = n(), s = L()[i], W = X.W, G = X.G; running = true; W.halted = true; S.cast('parada'); whistle(); X.banner(s.name, `${X.clock.time(s.at)}. ${s.wait}`); X.enterState('stop'); await pause(1900);
     W.town = s.town; await X.scene('plataforma', { stage: s.stage.map(p => ({ ...p })), at: s.me }); X.enterState('stop'); S.room('plataforma'); S.music('jardim', 2); if (!G.rooms.includes('plataforma')) G.rooms.push('plataforma'); cam(s.shot, 60); W.cam.snap(); if (s.pan) cam(s.pan, .22);
     await next(s.name, `${X.clock.time(s.at)}. ${s.wait}`, s.lead);
     if (i) { const M = missed(i - 1); for (const c of M) X.gain('notes', c.gone, true); await next('Notícias de ' + L()[i - 1].name, 'Do Inspetor Barros', M.map(c => C.notes[c.gone].text).join(' '), false); }
