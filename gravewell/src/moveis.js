@@ -1,5 +1,5 @@
 // Portas e móveis: molduras, almofadas em relevo, ferragens, estofados. (x,z = centro no chão; frente = +z local)
-import {tecido} from './solto.js';import {THREE,rnd,pick} from './gfx.js';
+import {tecido} from './solto.js';import {malha} from './lencol.js';import {THREE,rnd,pick} from './gfx.js';
 const lado=ry=>Math.abs(Math.sin(ry))>.5;
 const enc=(W,x,z,ry,w)=>{const q=lado(ry),s=q?(Math.sin(ry)>0?'w':'e'):(Math.cos(ry)>0?'n':'s'),u=q?z:x;W.mark(s,u-w/2,u+w/2)};
 /* almofada de marcenaria: chanfro largo e campo liso no meio (nasce no plano z e sobe para +z) */
@@ -40,15 +40,12 @@ export const guarnicao=(t,w,h,kd,c,pd)=>{const q=pd?'cantaria':'woodd',C=pd?'#8f
 
 export const bed=(W,B,x,z,ry,o={})=>{const L=B.at(x,z,ry);L.obj('cama',0,0,0,[1,.94,.99],'#cfd4c8');
  /* colchão com vivo e afundado, travesseiro */const c=o.c||'#a59c86';L.fofo('cloth',.85,.17,1.86,0,.39,0,c,0,.06);for(const y of[.4,.545])L.box('cloth',.862,.012,1.75,0,y,0,'#7d745f');L.fofo('cloth',.6,.14,.36,rnd(-.04,.04),.53,-.7,'#c0b7a1',0,.065);
- const lad=o.hide===undefined?0:Math.sign(Math.sin(o.hide-ry));if(o.hide!==undefined){manta(L,'#7a7f70');saia(L,-lad)}else if(o.sheet)manta(L,'#8f9484');else if(!o.body)dobrado(L,rnd(-.1,.1),.56,.6);
+ const lad=o.hide===undefined?0:Math.sign(Math.sin(o.hide-ry));if(o.hide!==undefined){manta(L,'#7a7f70',1);L.fofo('cloth',.935,.035,1.9,0,.54,0,'#b3ac96',0,.017)}else if(o.sheet)manta(L,'#8f9484');else if(!o.body)dobrado(L,rnd(-.1,.1),.56,.6);
  if(o.body){L.fofo('cloth',.46,.26,.62,0,.54,-.22,'#b3a993',0,.12).fofo('cloth',.4,.2,.95,0,.53,.42,'#a99f89',0,.09).fofo('cloth',.24,.25,.28,0,.57,-.68,'#b3a993',0,.11).fofo('cloth',.3,.15,.14,0,.6,.86,'#a99f89',0,.06);for(let k=0;k<3;k++)L.box('flat',.5,.014,.05,0,.72-k*.03,-.3+k*.35,'#4c2f22')}
- if(o.blood)W.dec(o.body?'splat':'pool',x,o.body?.83:.575,z,o.blood);const q=lado(ry);W.solid(x,z,q?2:.95,q?.95:2,.7);if(o.hide!==undefined){const g=W.parte(M=>aba(M,-.95,.95),x,z,o.hide,0,.56,.462);const H=W.hide('cama',x,z,o.hide,{off:.92,ef:.38,ey:.3,ty:.5});H.some=v=>{g.visible=!v};H.abre=k=>{g.rotation.x=-k*1.35}}};
+ if(o.blood)W.dec(o.body?'splat':'pool',x,o.body?.83:.575,z,o.blood);const q=lado(ry);W.solid(x,z,q?2:.95,q?.95:2,.7);if(o.hide!==undefined){const g=W.parte(M=>malha(M,.955,.462,.545,X=>-lad*X>-.33?1:0),x,z,o.hide,0,.565,0);const H=W.hide('cama',x,z,o.hide,{off:.92,ef:.38,ey:.3,ty:.5,du:o.du??(lad>0?-.28:.08)});(W.lencois??=[]).push({g,room:W.id,hx:.955,hz:.462,h:.545,abrigo:H});H.some=v=>{g.visible=!v};H.abre=k=>{const l=H.len;if(l&&l.puxa!==k){l.puxa=k;l.acorda()}}}};
 const barra=new THREE.CylinderGeometry(.024,.024,.18,8,1).rotateZ(1.5708);
-/* lençol comprido: uma aba pregueada que cai da beira do colchão até encostar no chão (origem na beira) */
-const aba=(L,a,b,o={})=>{const n=Math.round((b-a)/.03),m=5,h=.545,p=[],N=[],u=[],k=[],ix=[];for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){const X=a+(b-a)*i/n,t=1-j/m,f=X*34,am=.004+.016*t,Z=.008+t*.03+Math.sin(f)*am,dz=Math.cos(f)*am*34,l=Math.hypot(dz,1);p.push(X,-h*t+Math.sin(X*7)*.008*t,Z);N.push(-dz/l,0,1/l);u.push(X,j/m*h);k.push(.5+.5*(.5+.5*Math.sin(f)),0,0);if(i<n&&j<m){const q=j*(n+1)+i;ix.push(q,q+1,q+n+2,q,q+n+2,q+n+1)}}for(const f of[1,-1]){const G=new THREE.BufferGeometry();for(const[q,v,z]of[['position',p,3],['normal',N.map(v=>v*f),3],['uv',u,2],['color',k,3]])G.setAttribute(q,new THREE.Float32BufferAttribute(v,z));G.setIndex(f>0?ix:[...ix].reverse());L.geo('cloth',G,o.x||0,o.y||0,o.z||0,'#aca58f',o.r||0)}};
-const saia=(L,s)=>{aba(L,-.95,.95,{x:s*.462,y:.56,r:[0,s*1.5708,0]});aba(L,-.46,.46,{y:.56,z:.95});aba(L,-.46,.46,{y:.56,z:-.95,r:[0,Math.PI,0]})};
 /* cobertor: cobre o colchão e cai dos lados em pregas */
-const manta=(L,c,h)=>{L.fofo('cloth',.92,.1,1.25,0,.51,.28,c,0,.045);const cai=h?.42:.26;for(const s of[-1,1])for(let k=0;k<9;k++){const q=cai*(.8+.2*Math.sin(k*1.7+s)+rnd(.06));L.fofo('cloth',.035+(k%2)*.02,q,.17,s*(.455+(k%2)*.008),.575-q,-.28+k*.142,k%2?c:'#7d8274',0,.017)}L.box('cloth',.93,.012,.09,0,.606,-.27,'#b9b19b')};
+const manta=(L,c,h)=>{L.fofo('cloth',.92,.1,1.25,0,.51,.28,c,0,.045);if(!h){const cai=.26;for(const s of[-1,1])for(let k=0;k<9;k++){const q=cai*(.8+.2*Math.sin(k*1.7+s)+rnd(.06));L.fofo('cloth',.035+(k%2)*.02,q,.17,s*(.455+(k%2)*.008),.575-q,-.28+k*.142,k%2?c:'#7d8274',0,.017)}}L.box('cloth',.93,.012,.09,0,.606,-.27,'#b9b19b')};
 const dobrado=(L,x,y,z)=>{for(let k=0;k<3;k++)L.fofo('cloth',.52-k*.02,.05,.34,x,y+k*.045,z,pick(['#8d8a78','#7d8274','#9a927c']),0,.02)};
 
 /* guarda-roupa: caixa oca com cabides, duas portas de venezianas que abrem de verdade */
