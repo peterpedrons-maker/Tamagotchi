@@ -15,7 +15,11 @@ for (const [who, mood, t] of C.ending) add('final', who || 'narra', mood, t);
 // the wrong ending
 const { FALLEN } = await import('data:text/javascript;base64,' + Buffer.from(readFileSync(process.argv[2].replace(/[^/]*$/, 'fallen.js'))).toString('base64')), F = FALLEN[C.id];
 say(B, B, F.few); say(B, B, F.stake); say(B, B, F.warn); say(B, B, F.falls); for (const L of [...Object.values(F.taken), F.last]) for (const [who, mood, t] of L) add(who && who !== 'iris' ? who : 'final', who || 'narra', mood, t);
+// what a good or a bad name changes: people who tell more, people who shut up, the inspector's warning
+const { HONOR: H } = await import('data:text/javascript;base64,' + Buffer.from(readFileSync(process.argv[2].replace(/[^/]*$/, 'honor.js'))).toString('base64'));
+for (const [who, m] of Object.entries(H.shut[C.id] || {})) for (const v of Object.values(m)) say(who, who, v); for (const [who, q] of Object.entries(H.open[C.id] || {})) say(who, who, q.a); if (H.stake[C.id]) { say(B, B, H.stake[C.id]); say(B, B, H.few); say(B, B, H.extra); } for (const m of Object.values(H.absent[C.id] || {})) for (const [who, mood, t] of Object.values(m)) add('final', who, mood, t);
 // the office: telephone calls
 const { OFFICE: O } = await import('data:text/javascript;base64,' + Buffer.from(readFileSync(process.argv[2].replace(/[^/]*$/, 'office.js'))).toString('base64'));
-if (C.id === 'cap1') for (const c of Object.values(O.calls)) for (const [m, t] of c.lines) add('escritorio', m === 'iris' ? 'iris' : c.who, m, t);
+if (C.id === 'cap1') for (const c of [...Object.values(O.calls), ...Object.values(H.calls)]) for (const [m, t] of c.lines) add('escritorio', m === 'iris' ? 'iris' : c.who, m, t);
+if (C.id === 'cap1') for (const f of Object.values(H.favors)) for (const k of ['hello', 'done', 'yes', 'no']) if (f[k]) add('escritorio', f.who, ...f[k]);
 console.log(JSON.stringify(out));

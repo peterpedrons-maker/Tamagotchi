@@ -7,6 +7,7 @@ import { OFFICE as O } from './data/office.js';
 import { CASES } from './data/cases.js';
 import { MINAS } from './data/minas.js';
 import { $, el, icon, btn, pic, stars, tabs } from './ui/kit.js';
+import { HONOR as H } from './data/honor.js';
 import { caseFile, best, officeFile } from './save.js';
 import { RAMPS } from './engine/ink.js';
 import { POSES } from './engine/poses.js';
@@ -21,6 +22,9 @@ const TILT = 1.18, ROLL = .12 /* how the hand lies on the handle */, SKEW = 24 *
 export function createOffice(X) {
   const { C, S } = X, D = Object.assign({ secrets: [], found: [], links: [], choice: null, wear: {}, calls: [], cases: {}, coats: null }, officeFile.get()); let ringing = null, ringT = 0, open = null;
   const save = () => { officeFile.set(D); X.prizes?.check(X.G); };
+  // a case closed wrong before there was no way back: one last name for whoever was already playing
+  if (!D.rules) { for (const id of Object.keys(D.fell || {})) { const g = caseFile.get(id); if (g) caseFile.put(id, { ...g, fallen: null, miss: 1 }); } D.fell = {}; D.rules = 2; officeFile.set(D); }
+  const closed = id => X.honor.closed(id), who_ = (id, w) => CASES[id].accuse.who.find(q => q[0] === w)[1];
   // results from before the office existed
   if (!D.cases.cap1 && best.get().stars) { const g = caseFile.get('cap1'), full = g?.solved > 0; D.cases.cap1 = { stars: best.get().stars, ...(full ? { clues: g.clues, ded: g.ded.length, found: g.found.length, miss: g.miss, time: g.time } : {}) }; }
 
@@ -49,13 +53,17 @@ export function createOffice(X) {
     for (const i of [1, 2, 3]) { const w = D.cases['cap' + i]; for (const n of ['preso', 'p_preso', 'manchete']) show(n + i, w); show('vaga' + i, !w); } for (const id of Object.keys(O.secrets)) { show('ponta_' + id, D.secrets.includes(id)); show('p_ponta_' + id, D.secrets.includes(id)); } O.links.forEach((l, i) => show('fio' + [1, 2, 3][['santo+bilhetes', 'bilhetes+recorte', 'santo+recorte'].indexOf(l.pair.join('+'))], D.links.includes(i) && D.choice !== 'keep'));
     for (const [n, on] of Object.entries({ m_estrela: won, m_taca: has('lince'), m_lupa: has('digital') || has('lupa'), m_relogio: has('noite') || has('cafe'), m_linha: has('ponto'), m_gato: has('gato'), m_vela: has('luz'), m_santo: D.choice })) show(n, on);
   }
-  const open_ = c => !c.soon && (!c.need || !!D.cases[c.need]), going_ = id => { const g = caseFile.get(id); return g?.began && !g.solved ? g : null; };
-  /** the case that waits for her: one already begun, or the first she has not solved */ const next = () => (O.cases.find(c => going_(c.id)) || O.cases.find(c => open_(c) && !D.cases[c.id]) || O.cases[0]).id;
-  const letter = () => D.cases.cap1 && !D.cases.cap2 && !caseFile.get('cap2')?.began;
-  const due = () => { const old = caseFile.get('cap1'), fresh = !old?.began && !D.cases.cap1; if (fresh) return D.calls.includes('comeco') ? null : 'comeco'; if (D.choice && !D.calls.includes('segredo')) return D.choice === 'tell' ? 'segredo_barros' : 'segredo_severino'; if (D.cases.cap1 && !D.calls.includes('volta')) return 'volta'; if (D.cases.cap2 && !D.calls.includes('volta2')) return 'volta2'; if (D.cases.cap3) return D.calls.includes('volta3') ? null : 'volta3'; if (D.cases.cap2 && !D.calls.includes('chamado3') && !caseFile.get('cap3')?.began) return 'chamado3'; return null; };
-  function enter() { paint(); refit(); chosen = next(); shown = [...O.cases].reverse().find(c => D.cases[c.id])?.id || 'cap1'; ringing = due(); if (letter() && !D.letter) { D.letter = 1; setTimeout(() => { if (X.hub) { X.toast(O.news.letter); S.fx('papel', { v: .8 }); } }, 1500); } ringT = 1.4; S.cast('escritorio'); const now = unlocked(); if (D.coats && now.some(i => !D.coats.includes(i))) setTimeout(() => { if (X.hub) { X.toast(O.news.coat); S.fx('abrecasaco', { v: .6 }); } }, 2600); D.coats = now; save(); }
+  const open_ = c => !c.soon && (!c.need || closed(c.need)), going_ = id => { const g = caseFile.get(id); return g?.began && !g.solved && !g.fallen ? g : null; };
+  /** the case that waits for her: one already begun, or the first she has not solved */ const next = () => (O.cases.find(c => going_(c.id)) || O.cases.find(c => open_(c) && !closed(c.id)) || O.cases[0]).id;
+  const letter = () => closed('cap1') && !closed('cap2') && !caseFile.get('cap2')?.began;
+  const due = () => { const old = caseFile.get('cap1'), fresh = !old?.began && !closed('cap1'); if (fresh) return D.calls.includes('comeco') ? null : 'comeco'; if (D.choice && !D.calls.includes('segredo')) { if (D.choice === 'tell') return 'segredo_barros'; if (!X.honor.inside('severino')) return 'segredo_severino'; } for (const [i, v] of [[1, 'volta'], [2, 'volta2'], [3, 'volta3']]) { const c = 'cap' + i, k = D.cases[c] ? v : closed(c) ? 'falha' + i : ''; if (k && !D.calls.includes(k) && (D.cases[c] || !D.calls.includes(v))) return k; } if (closed('cap3')) return null; if (closed('cap2') && !D.calls.includes('chamado3') && !caseFile.get('cap3')?.began) return 'chamado3'; return null; };
+  function enter() { paint(); refit(); chosen = next(); shown = [...O.cases].reverse().find(c => closed(c.id))?.id || 'cap1'; ringing = due(); if (letter() && !D.letter) { D.letter = 1; tell(O.news.letter, 'papel', 1500); } ringT = 1.4; S.cast('escritorio'); mail(); const now = unlocked(); if (D.coats && now.some(i => !D.coats.includes(i))) tell(O.news.coat, 'abrecasaco', 5600); D.coats = now; save(); }
+  /** a word at the top of the room, never over a page or a talk */
+  const tell = (t, fx, ms) => setTimeout(() => { if (!X.hub) return; if (X.state !== 'walk' || X.busy) return tell(t, fx, 1500); X.toast(t); S.fx(fx, { v: .7 }); }, ms);
+  /** what the last case left at the door: a letter from jail or a parcel */
+  function mail() { const seen = D.mail ||= []; for (const [k, w] of X.honor.jailed()) if (!seen.includes('carta' + k)) { seen.push('carta' + k); shown = k; tell(H.news.letter, 'papel', 9600); } for (const k of Object.keys(H.tools)) if (D.cases[k] && !seen.includes('pacote' + k)) { seen.push('pacote' + k); tell(`${H.news.tool}: ${H.tools[k].name}`, 'bolso', 9600); } }
   function tick(dt) { if (!ringing || !X.hub) return; const f = X.W.room.nodes.fone, p = X.W.player.root.position, d = Math.hypot(p.x - 2.05, p.z + 1.15); if (X.state === 'walk' && !X.busy) { ringT -= dt; if (ringT < 0) { ringT = 3.6; S.fx('telefone', { v: Math.max(.45, 1 - d * .09), jitter: 0, air: .2 }); } } if (f) f.rotation.z = ringT > 1.9 && ringT < 3.5 && !X.quietly ? Math.sin(performance.now() * .09) * .035 : 0; }
-  const goal = () => ringing ? 'Atenda o telefone' : O.cases.some(c => going_(c.id)) ? 'Volte ao caso pelo mapa da parede' : letter() ? 'Um telegrama chegou. Veja o mapa' : O.cases.every(c => c.soon || D.cases[c.id]) ? 'Nenhum caso novo, por enquanto' : 'Escolha um caso no mapa da parede';
+  const goal = () => ringing ? 'Atenda o telefone' : O.cases.some(c => going_(c.id)) ? 'Volte ao caso pelo mapa da parede' : letter() ? 'Um telegrama chegou. Veja o mapa' : O.cases.every(c => c.soon || closed(c.id)) ? 'Nenhum caso novo, por enquanto' : 'Escolha um caso no mapa da parede';
   const SPOTS = { telefone: ['phone', 'Telefone'], mapa: ['map', 'Mapa de Minas'], culpados: ['user', 'Culpados'], pontas: ['needle', 'Pontas soltas'], estante: ['medal', 'Estante'], guarda_roupa: ['bag', 'Guarda-roupa'], maquina: ['quill', 'Máquina de escrever'], radio: ['radio', 'Rádio'], sofa: ['moon', 'Sofá-cama'] };
   const use = id => ({ telefone: phone, mapa: map, culpados: culprits, pontas: board, estante: () => X.menus.prizes(), guarda_roupa: closet, maquina: () => close_up('maquina', ...(D.cases.cap3 ? O.type4 : D.cases.cap2 ? O.type3 : D.cases.cap1 ? O.type2 : O.type)), radio, sofa })[id]();
 
@@ -70,8 +78,8 @@ export function createOffice(X) {
 
   // ---------- the telephone ----------
   async function phone() {
-    if (!ringing) return close_up('telefone', 'Telefone', O.silent[Math.floor(Math.random() * O.silent.length)]);
-    const id = ringing, call = O.calls[id], W = X.W, a = W.player, f = W.room.nodes.fone, home = f.position.clone(); ringing = null; S.fx('trinco', { v: .7 });
+    if (!ringing) return close_up('telefone', 'Telefone', O.silent[Math.floor(Math.random() * O.silent.length)], X.honor.favors().length ? [btn('Cobrar um favor', favors, 'go', 'phone')] : []);
+    const id = ringing, call = O.calls[id] || H.calls[id], W = X.W, a = W.player, f = W.room.nodes.fone, home = f.position.clone(); ringing = null; S.fx('trinco', { v: .7 });
     // the receiver rides on her head, from the ear to the corner of the mouth; the hand closes round its handle and the elbow hangs
     const P_ = structuredClone(POSES.phone), eye = new V3(), t = new V3(), qh = new THREE.Quaternion(), EAR = new V3(-.088, -.030, -.082), LIP = new V3(-.052, -.120, .058), ax = EAR.clone().sub(LIP).normalize(), mid = EAR.clone().add(LIP).multiplyScalar(.5), out = new V3(-1, -.18, .10).addScaledVector(ax, -new V3(-1, -.18, .10).dot(ax)).normalize(), qr = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, out, ax.clone().cross(out))), k = a.fig.kh, back = new THREE.Quaternion(), h = new V3(), p = new V3(), ear = new V3(), un = new THREE.Matrix4(), body = links(RECEIVER), at = new V3(), way = [0, 1, 2, 3].map(() => new V3());
     let lift = 1; const rise = { from: new V3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion() };
@@ -99,6 +107,17 @@ export function createOffice(X) {
     async function bye() { S.shut(); S.fx('trinco', { v: .8 }); D.calls.push(id.startsWith('segredo') ? 'segredo' : id); save(); await X.cut('walk', () => { W.hold = null; a.locks.part(null); cord.dispose(); f.position.copy(home); f.children[0].rotation.y = 0; f.rotation.set(0, 0, 0); f.scale.setScalar(1); a.mo.talk(0); a.mo.listen(false); a.mo.express('neutral'); a.setPose('stand'); W.cam.s.yaw = .22 + .3; }); ringing = due(); ringT = 4; X.goal(true); }
   }
 
+  // ---------- favours, one call each ----------
+  function favors() {
+    X.panel('Favores', '', H.phone.ask, [...X.honor.favors().map(f => btn(f.name, () => favor(f), '', f.icon, f.does)), btn('Voltar', X.walkMode, 'half')]);
+  }
+  function favor(f) {
+    const k = X.honor.going(), say = ([, t], b) => { const dur = S.speak(f.who, t, .95); X.panel(f.name, f.where, t, b, null, dur); }, back = btn(H.phone.keep, favors, 'half'); S.fx('trinco', { v: .7 });
+    if (!k) return say(f.hello, [el('p', 'fine', H.phone.none), back]);
+    const spend = who => { const r = X.honor.spend(f.id, who); if (!r) return favors(); S.found(true); say(r, [el('p', 'fine', r[2] + (r[3] ? '' : who ? `: ${who_(k, who)}` : '')), btn('Desligar', X.walkMode, 'go', 'phone')]); }, c = O.cases.find(c => c.id === k);
+    say(f.hello, f.kind === 'alibi' ? [...CASES[k].accuse.who.filter(([w]) => !CASES[k].accuse.joke.includes(w)).map(([w, t]) => btn(t, () => spend(w), '', 'user')), back] : [btn('Usar agora', () => spend(), 'go', f.icon, `${f.does}, em “${c.title}”`), back]);
+  }
+
   // ---------- full pages: map, culprits, loose ends ----------
   const page = $('desk'), body = $('deskPage'); let closing = null;
   function show(kind, title, kids, after) { const first = page.hidden; page.className = 'screen ' + kind; page.querySelector('h2').replaceChildren(icon(SPOTS[kind][0]), title); body.replaceChildren(...kids); page.setAttribute('aria-label', title); closing = after || null; open = kind; if (first) { X.overlay('desk', page, true); S.fx(kind === 'mapa' ? 'mapa' : 'papel', { v: .8 }); page.querySelector('.close').focus({ preventScroll: true }); if (!X.quietly) body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); } }
@@ -117,17 +136,22 @@ export function createOffice(X) {
     const rose = svg('g', { transform: 'translate(120 640)', class: 'rose' }); rose.append(svg('circle', { r: 58 }), svg('path', { d: 'M0-76L13-13 76 0 13 13 0 76-13 13-76 0-13-13z' }), svg('path', { d: 'M0-76L13-13 0 0zM76 0L13 13 0 0zM0 76L-13 13 0 0zM-76 0L-13-13 0 0z', class: 'dark' })); s.append(rose);
     const at = ([x, y]) => `left:${(x + 14) / 10.28}%;top:${(y + 14) / 8.47}%`, box = el('div', 'state', s), old = going_(c.id), locked = !c.soon && !open_(c);
     const home = el('span', 'home', icon('house')); home.style.cssText = at([x0, y0]); box.append(home);
-    for (const k of O.cases) { const done = D.cases[k.id], shut_ = !open_(k), b = el('button', 'pinb' + (shut_ ? ' soon' : done ? ' done' : '') + (k.id === chosen ? ' on' : ''), icon(shut_ ? 'lock' : 'pin'), el('span', '', shut_ ? `Capítulo ${k.n}` : k.title)); b.type = 'button'; b.style.cssText = at(k.at); b.setAttribute('aria-pressed', k.id === chosen); b.addEventListener('click', () => { chosen = k.id; S.click(); map(); }); box.append(b); }
-    const all = Object.keys(CASES[c.id]?.clues || {}).length, won = D.cases[c.id], go = fresh => { open = null; X.overlay(null, page, false); X.begin(fresh, c.id); }, acts = c.soon ? [el('p', 'plus', 'Em breve')] : locked ? [el('p', 'plus', O.locked)] : old ? [btn(old.fallen ? 'Reabrir o caso' : 'Voltar ao caso', () => go(false), 'go', old.fallen ? 'folder' : 'play', `${old.clues.length} de ${all} provas, ${clock(old.time)}`), btn('Começar do zero', () => X.menus.sure(() => go(true)), '', 'folder')] : [btn(won ? 'Investigar de novo' : 'Pegar o caso', () => go(true), 'go', won ? 'folder' : 'lens')];
-    show('mapa', 'Mapa de Minas', [box, el('aside', 'slipc', el('small', '', `Capítulo ${c.n}`), el('h3', '', c.title), el('p', 'town', c.soon ? c.town : `${c.town}, ${c.date}`), c.room && !locked ? pic('rooms', c.room, 'view') : null, el('p', '', c.text), won ? el('p', 'res', stars(won.stars), ' Caso encerrado') : null, el('div', 'acts', ...acts))]);
+    for (const k of O.cases) { const done = D.cases[k.id], shut_ = !open_(k), b = el('button', 'pinb' + (shut_ ? ' soon' : done ? ' done' : closed(k.id) ? ' lost' : '') + (k.id === chosen ? ' on' : ''), icon(shut_ ? 'lock' : 'pin'), el('span', '', shut_ ? `Capítulo ${k.n}` : k.title)); b.type = 'button'; b.style.cssText = at(k.at); b.setAttribute('aria-pressed', k.id === chosen); b.addEventListener('click', () => { chosen = k.id; S.click(); map(); }); box.append(b); }
+    const all = Object.keys(CASES[c.id]?.clues || {}).length, won = D.cases[c.id], lost = X.honor.fell(c.id), go = fresh => { open = null; X.overlay(null, page, false); X.begin(fresh, c.id); }, acts = c.soon ? [el('p', 'plus', 'Em breve')] : locked ? [el('p', 'plus', O.locked)] : lost ? [btn('Ver o que aconteceu', () => { shown = c.id; S.click(); culprits(); }, '', 'folder')] : old ? [btn('Voltar ao caso', () => go(false), 'go', 'play', `${old.clues.length} de ${all} provas, ${clock(old.time)}`), btn('Começar do zero', () => X.menus.sure(() => go(true)), '', 'folder')] : [btn(won ? 'Investigar de novo' : 'Pegar o caso', () => go(true), 'go', won ? 'folder' : 'lens')];
+    show('mapa', 'Mapa de Minas', [box, el('aside', 'slipc', el('small', '', `Capítulo ${c.n}`), el('h3', '', c.title), el('p', 'town', c.soon ? c.town : `${c.town}, ${c.date}`), c.soon || locked || won || lost ? null : fame(c.id), c.room && !locked ? pic('rooms', c.room, 'view') : null, el('p', '', c.text), won ? el('p', 'res', stars(won.stars), ' Caso encerrado') : lost ? el('p', 'res bad', 'Mal resolvido. Este caso não se reabre.') : null, el('div', 'acts', ...acts))]);
+  }
+
+  /** what her name is worth in the case she is about to take */
+  function fame(id) {
+    const n = X.honor.name(id); if (!n) return null; return el('div', 'fama ' + n, el('b', '', n === 'bad' ? 'O nome da Íris está manchado' : 'O nome da Íris está em alta'), el('span', '', n === 'bad' ? `O Barros quer ${X.honor.need(id)} provas em vez de ${CASES[id].fallen.need}, só aceita uma acusação, e algumas pessoas se recusam a responder.` : 'Algumas pessoas vão contar mais do que contariam a outra detetive.'));
   }
 
   // who did it, why, and what was left behind
   let shown = 'cap1';
   function culprits() {
-    const cards = O.cases.map(c => { const w = D.cases[c.id], f = !w && D.fell?.[c.id], b = el('button', 'mugc' + (w || f ? '' : ' none') + (f ? ' bad' : '') + (c.id === shown ? ' on' : ''), el('i', 'tack'), w ? pic('people', c.face) : f ? pic('people', f) : el('span', 'who', '?'), el('span', 'nm', w ? c.who : f ? 'Mal resolvido' : `Capítulo ${c.n}`)); b.type = 'button'; b.setAttribute('aria-pressed', c.id === shown); b.addEventListener('click', () => { shown = c.id; S.click(); culprits(); }); return b; });
+    const cards = O.cases.map(c => { const w = D.cases[c.id], f = X.honor.fell(c.id), b = el('button', 'mugc' + (w || f ? '' : ' none') + (f ? ' bad' : '') + (c.id === shown ? ' on' : ''), el('i', 'tack'), w ? pic('people', c.face) : f ? pic('people', f) : el('span', 'who', '?'), el('span', 'nm', w ? c.who : f ? f === CASES[c.id].accuse.culprit ? 'Mal resolvido' : 'Prisão por engano' : `Capítulo ${c.n}`)); b.type = 'button'; b.setAttribute('aria-pressed', c.id === shown); b.addEventListener('click', () => { shown = c.id; S.click(); culprits(); }); return b; });
     const c = O.cases.find(c => c.id === shown), w = D.cases[c.id], row = (a, b) => el('div', '', el('dt', '', a), el('dd', '', b)); let paper;
-    const f = !w && D.fell?.[c.id]; if (f) paper = el('article', 'dossier', el('i', 'stamp', 'Mal resolvido'), el('small', '', `Capítulo ${c.n}: ${c.title}`), el('h3', '', CASES[c.id].accuse.who.find(q => q[0] === f)[1]), el('p', 'town', f === CASES[c.id].accuse.culprit ? 'Liberação por falta de provas' : 'Prisão por engano'), el('p', '', CASES[c.id].fallen.news[f][2]), el('p', 'end', 'Este retrato não devia estar aqui. O caso pode ser reaberto pelo mapa.'));
+    const f = X.honor.fell(c.id), free = f === CASES[c.id]?.accuse.culprit, note = H.letters[c.id]?.[f]; if (f) paper = el('article', 'dossier', el('i', 'stamp', 'Mal resolvido'), el('small', '', `Capítulo ${c.n}: ${c.title}`), el('h3', '', who_(c.id, f)), el('p', 'town', free ? 'Liberação por falta de provas' : 'Prisão por engano'), note ? el('div', 'carta', el('small', '', 'Carta da cadeia'), el('p', '', note)) : null, el('p', '', CASES[c.id].fallen.news[f][2]), el('p', 'end', free ? 'Quem fez isso está solto, e sabe disso.' : 'Este retrato não devia estar aqui. O de quem fez isso, sim. Está solto.'));
     else if (!w) paper = el('article', 'dossier', el('h3', '', c.title), el('p', '', c.soon ? 'Este caso ainda não chegou à mesa. Quando chegar, alguém vai ganhar uma moldura.' : 'A moldura está vazia. Quem vai para o mural, só você pode dizer.'));
     else {
       const Q = CASES[c.id], all = Object.keys(Q.clues), left = {}; for (const id of w.clues ? all.filter(i => !w.clues.includes(i)) : []) { const r = Q.rooms[Q.clues[id].room]; left[r] = (left[r] || 0) + 1; } const L = Object.entries(left);
@@ -196,8 +220,10 @@ export function createOffice(X) {
     get open() { return open; }, esc: () => { if (sewing) { sewing = false; first = null; board(); } else shut(); },
     /** something odd, put away: it waits on the second board */
     keep(id) { if (D.secrets.includes(id)) return false; D.secrets.push(id); save(); return true; },
-    /** the wrong person was taken: it hangs on the wall until the case is solved */
-    fail(id, who) { if (D.cases[id]) return; (D.fell ||= {})[id] = who; save(); },
-    solve(id, r) { delete D.fell?.[id]; const o = D.cases[id]; if (!o || !o.clues || r.stars > o.stars || r.stars === o.stars && r.clues.length >= o.clues.length) D.cases[id] = { ...r, stars: Math.max(r.stars, o?.stars || 0) }; save(); },
+    /** the wrong person was taken: it hangs on the wall for good */
+    fail(id, who) { if (D.cases[id]) return; (D.fell ||= {})[id] ||= who; save(); },
+    /** a new game: the office as it was on the first day */
+    wipe() { for (const k of Object.keys(D)) delete D[k]; Object.assign(D, { secrets: [], found: [], links: [], choice: null, wear: {}, calls: [], cases: {}, coats: null, rules: 2 }); chosen = shown = 'cap1'; ringing = null; },
+    solve(id, r) { const o = D.cases[id]; if (!o || !o.clues || r.stars > o.stars || r.stars === o.stars && r.clues.length >= o.clues.length) D.cases[id] = { ...r, stars: Math.max(r.stars, o?.stars || 0) }; save(); },
   };
 }

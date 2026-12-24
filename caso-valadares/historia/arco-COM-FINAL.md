@@ -35,7 +35,7 @@ São **dez capítulos em três partes**. Até o nono são casos fechados, com cu
 - Créditos com as fotos da parede.
 
 ## Regras para a morte valer
-1. **Não depende do jogador.** Nada de final bom escondido: ninguém deve achar que matou o Barros por ter deixado uma pista para trás.
+1. **Severino e o Barros não dependem do jogador.** Nada de final bom escondido para eles: ninguém deve achar que matou o Barros por ter deixado uma pista para trás. As **outras** mortes do capítulo 10 dependem, sim: ver “O que cada caso deixa”.
 2. **Sem sangue e sem susto.** O tom do jogo continua o mesmo. O que falta depois é o barulho dele.
 3. **Ele precisa ser amado antes.** Um pouco menos bobo a cada capítulo: no 3 ele percebe a verdade primeiro e ninguém escuta.
 4. **O jogador precisa de sinais**, visíveis só na segunda vez.
@@ -49,3 +49,19 @@ São **dez capítulos em três partes**. Até o nono são casos fechados, com cu
 - **Cap. 7:** a voz dele fica gravada num disco da rádio. Volta no escritório, depois do fim.
 - **Cap. 8:** ele não está. O jogador precisa sentir falta e ficar aliviado quando ele volta, com um guarda-chuva quebrado.
 - **Cap. 9:** sem distintivo, ele continua se apresentando como inspetor. Ninguém corrige.
+
+## O que cada caso deixa (já está no jogo, capítulos 1 a 3)
+Palavras em `src/data/honor.js`, regras em `src/honor.js`. Nada se desfaz, só um jogo novo.
+
+| | Acertou | Errou |
+|---|---|---|
+| **Pessoa** | quem foi salvo deve um favor (telefone do escritório, uma vez) | inocente preso até o fim; escreve da cadeia; falta nas cenas dos próximos capítulos |
+| **Culpado** | preso ou perdoado | solto; volta mais à frente e atrapalha |
+| **Ferramenta** | lupa (1), lanterna (2), estetoscópio (3) | nenhuma |
+| **Nome no caso seguinte** | gente que conta mais | 3 provas a mais, uma acusação só, perguntas recusadas; resolver esse caso limpa o nome |
+
+### Ainda por fazer, conforme os capítulos chegarem
+- **Cap. 4:** ferramenta, favor, perguntas recusadas e perguntas a mais do próprio trem. Primeira volta de um culpado solto (o do 1 não serve de vilão; os do 2 e do 3, sim): some com uma prova numa das estações. Se Severino estiver preso, o pedido das luvas chega por carta.
+- **Severino preso (erro no cap. 1):** ele precisa sair para devolver os santos. Ideia: alguém paga a fiança com um santo antigo e não assina. É o único preso que sai, e isso vira pista do fio.
+- **Cap. 9:** os presos por engano fazem falta no baile, um lugar vazio para cada um.
+- **Cap. 10:** cada pessoa salva aparece na hora do aperto e protege alguém. **Cada lugar vazio é uma pessoa que morre no lugar dela.** Quem acertou tudo perde só Severino e o Barros. Quem errou tudo chega sozinho.
