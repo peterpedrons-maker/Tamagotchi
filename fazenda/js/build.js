@@ -1,5 +1,6 @@
 // The buildings that grow with the farm: each one is drawn anew for every level. Which level is up is decided in js/game.js.
 import * as THREE from 'three';
+import { reflect } from './agua.js';
 import { Kit, R, S, paintMat } from './props.js';
 import { Bando } from './bando.js';
 import { ARVORES } from '../gen/sitio.js';
@@ -105,7 +106,7 @@ export function createBuildings(env, scene, farm) {
     const crate = (x, z, f) => { k.box(.44, .03, .34, [x, .345, z], brown); for (const e of [-1, 1]) { k.box(.44, .17, .025, [x, .42, z + e * .17], { ...old, t: .84 }); k.box(.025, .17, .34, [x + e * .22, .42, z], { ...old, t: .84 }); } f(x, .47, z); }, pile = (r, q, m = 12) => (X, Y, Z) => { for (let i = 0; i < m; i++) k.at(new THREE.SphereGeometry(q, 8, 6), [X + (k.rnd() - .5) * .30, Y + (i > 7 ? q * 1.2 : 0), Z + (k.rnd() - .5) * .22], { t: .88 + k.rnd() * .2, r, k: S.plain, ao: [.6, 1] }); }; crate(-1.1, .24, pile(R.orange, .062)); crate(-.58, .24, pile(R.wine, .055)); crate(1.12, .24, pile(R.yellow, .055)); crate(-1.1, -.2, pile(R.green, .07, 9));
     for (let i = 0; i < 6; i++) k.lathe([[0, 0], [.075, 0], [.095, .06], [.075, .13], [.05, .15], [.06, .18], [0, .17]], [-.18 + (i % 3) * .22, .33, .30 - Math.floor(i / 3) * .24], { t: 1, r: R.camel, k: S.cloth }, 12); for (const [x, z] of [[.75, -.18], [1.05, -.22], [.40, -.22]]) k.lathe([[0, 0], [.13, .01], [.17, .10], [.14, .30], [.06, .36], [.09, .42], [0, .40]], [x, .33, z], { t: .9, r: R.camel, k: S.cloth }, 12); // bags of seed, sacks of corn
     k.rod([-2.35, .3, .1], [1.2, .52, -.42], .022, .022, brown, 6); k.box(.42, .025, .15, [-2.52, .29, .12], brown, [0, .15, 0]); k.rod([.72, .33, .30], [.72, .72, .30], .014, .014, iron, 6); k.rod([.56, .70, .30], [.88, .70, .30], .010, .010, iron, 5); for (const e of [-1, 1]) { k.rod([.72 + e * .16, .70, .30], [.72 + e * .16, .54, .30], .004, .004, iron, 4); k.lathe([[0, 0], [.055, .01], [.070, .035], [.065, .035], [0, .012]], [.72 + e * .16, .51, .30], { t: .9, r: R.gold, k: S.metal }, 12); } k.at(new THREE.SphereGeometry(.07, 10, 8), [1.42, 1.40, .52], pane, [], [1, 1.25, 1]);
-    const m = k.mesh(mat); m.position.set(CANOA[0], -.10, CANOA[1]); scene.add(m); B.canoa = { m, u: 0, here: true }; }
+    const m = k.mesh(mat); m.position.set(CANOA[0], -.10, CANOA[1]); reflect(m); scene.add(m); B.canoa = { m, u: 0, here: true }; }
   // oranges on the trees of the orchard
   { const k = new Kit(42); for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 1.15 + (i % 4) * .28, r = .92 - Math.abs(y - 1.6) * .35; k.at(new THREE.SphereGeometry(.075, 8, 6), [Math.cos(a) * r, y, Math.sin(a) * r], { t: 1, r: R.orange, k: S.plain }); } B.fruit = new Bando(scene, k.geometry(), mat, 12); B.trees = ARVORES.filter(t => t[4] === 3 && t[5] === 'fruta' && t[0] < 0).map(([x, z, r]) => { const o = B.fruit.add(x, z, x + z, r / 1.12); o.off = true; return o; }); }
   // little signs in front of what can be improved

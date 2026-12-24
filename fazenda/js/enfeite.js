@@ -1,6 +1,7 @@
 // What makes the farm lived in: wild flowers, ferns, toadstools, roots and fallen leaves, banana plants, washing on the line, firewood,
 // crates and tools lying about, and the small creatures: butterflies, birds, ducks and, at night, fireflies. Nothing here has to be worked on.
 import * as THREE from 'three';
+import { LEVEL, reflect } from './agua.js';
 import { OUT, PAINT } from '../engine/ink.js';
 import { Kit, R, S, paintMat, loft } from './props.js';
 import { Bando } from './bando.js';
@@ -129,7 +130,7 @@ export function createEnfeites(env, scene, farm) {
         if (n < 200) { const old = RING.map(p => [...p]); RING.forEach((p, i) => { const a = old[(i + 47) % 48], b = old[(i + 1) % 48]; p[0] += ((a[0] + b[0]) / 2 - p[0]) * .22; p[1] += ((a[1] + b[1]) / 2 - p[1]) * .22; }); } }
       return RING.map(p => new V3(p[0], 0, p[1])); }, way = new THREE.CatmullRomCurve3(LAP(), true), len = way.getLength(), v = new V3();
   const wakeG = new THREE.RingGeometry(.31, .328, 40); wakeG.rotateX(-Math.PI / 2); const wakes = DUCKS.map(() => { const m = new THREE.Mesh(wakeG, new THREE.ShaderMaterial({ uniforms: { ...PAINT, a: { value: 0 } }, vertexShader: 'varying float vZ; varying vec2 vP; void main(){ vP = position.xz; vec4 v = modelViewMatrix * vec4(position, 1.); vZ = -v.z; gl_Position = projectionMatrix * v; }', fragmentShader: `${OUT} uniform float a; varying float vZ; varying vec2 vP; void main(){ if (sin(atan(vP.y, vP.x) * 5. + a * 9.) < a * 2. - 1.) discard; emit(.93, 0., 7., .5, .5, vec3(0., 0., 1.), vZ, .48); }` })); m.frustumCulled = true; scene.add(m); return { m, t: rnd() }; });
-  const swim = (dt, p, dark) => { const T = env.time.value; const on = Math.hypot(p.x - 31, p.z + 15) < 26; DUCKS.forEach((d, i) => { d.m.visible = wakes[i].m.visible = on; if (!on) return; const u = (((T * .32 - d.lag) / len) % 1 + 1) % 1, u2 = (u + .012) % 1; way.getPointAt(u, v); const x = v.x + Math.sin(T * .5 + i * 2) * .12, z = v.z + Math.cos(T * .4 + i) * .12; way.getPointAt(u2, v); d.m.position.set(x, -.135 + Math.sin(T * 1.9 + i) * .008, z); d.m.rotation.set(Math.sin(T * 1.7 + i) * .03, Math.atan2(v.x - x, v.z - z) * 1, Math.sin(T * 2.3 + i * 1.3) * .04); const w = wakes[i]; w.t += dt * .55; if (w.t > 1) { w.t = 0; w.m.position.set(x, -.128, z); } w.m.scale.setScalar(d.s * (.55 + w.t * 1.5)); w.m.material.uniforms.a.value = w.t; }); };
+  const swim = (dt, p, dark) => { const T = env.time.value; const on = Math.hypot(p.x - 31, p.z + 15) < 26; DUCKS.forEach((d, i) => { d.m.visible = wakes[i].m.visible = on; if (!on) return; const u = (((T * .32 - d.lag) / len) % 1 + 1) % 1, u2 = (u + .012) % 1; way.getPointAt(u, v); const x = v.x + Math.sin(T * .5 + i * 2) * .12, z = v.z + Math.cos(T * .4 + i) * .12; way.getPointAt(u2, v); d.m.position.set(x, LEVEL + .005 + Math.sin(T * 1.9 + i) * .008, z); d.m.rotation.set(Math.sin(T * 1.7 + i) * .03, Math.atan2(v.x - x, v.z - z) * 1, Math.sin(T * 2.3 + i * 1.3) * .04); const w = wakes[i]; w.t += dt * .55; if (w.t > 1) { w.t = 0; w.m.position.set(x, LEVEL + .012, z); } w.m.scale.setScalar(d.s * (.55 + w.t * 1.5)); w.m.material.uniforms.a.value = w.t; }); };
 
   // ---------- every day ----------
   let smoke = 0; F.puffs = null;
@@ -138,5 +139,5 @@ export function createEnfeites(env, scene, farm) {
   F.lush = v => { for (const n of ['margarida', 'botao', 'papoula', 'lavanda', 'cosmo', 'capim', 'seixo', 'samambaia']) { P[n].part = v > .85 ? 1 : v; P[n].dirty = true; } };
   F.see = (x, z, r) => { for (const n in P) P[n].draw(x, z, r); };
   let was = ''; F.update = (dt, p, h, nv) => { const now = Object.values(nv).join(); if (now !== was) { was = now; F.stage(nv); } const dark = h >= 19.2 || h < 5.8; flies.visible = !dark; lights.visible = dark; flyBirds(dt, p, dark); swim(dt, p, dark); if ((smoke -= dt) < 0) { smoke = .55; if (h < 8.5 || h > 16.8) F.puffs?.smoke(-6.5, 4.75, -7.75); } };
-  F.P = P; F.way = way; F.birds = birds; F.ducks = DUCKS; return F;
+  for (const d of DUCKS) reflect(d.m); reflect(groups.sempre.m); F.P = P; F.way = way; F.birds = birds; F.ducks = DUCKS; return F;
 }

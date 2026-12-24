@@ -97,21 +97,21 @@ export function createInk(renderer) {
   });
   // edge smoothing (a compact FXAA)
   const smooth = new THREE.ShaderMaterial({
-    uniforms: { tMap: { value: drawn.texture }, px: mat.uniforms.px }, vertexShader: VERT,
+    uniforms: { tMap: { value: drawn.texture }, px: mat.uniforms.px, crisp: { value: 0 } }, vertexShader: VERT, // crisp: how much to sharpen a picture that is painted smaller than it is shown
     fragmentShader: /* glsl */`
-      varying vec2 vUv; uniform sampler2D tMap; uniform vec2 px; float lm(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
+      varying vec2 vUv; uniform sampler2D tMap; uniform vec2 px; uniform float crisp; float lm(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
       void main(){
         vec3 m = texture2D(tMap, vUv).rgb; float a = lm(texture2D(tMap, vUv + vec2(-.5, -.5) * px).rgb), b = lm(texture2D(tMap, vUv + vec2(.5, -.5) * px).rgb), c = lm(texture2D(tMap, vUv + vec2(-.5, .5) * px).rgb), d = lm(texture2D(tMap, vUv + vec2(.5, .5) * px).rgb), e = lm(m);
         float lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d))); if (hi - lo < max(.020, hi * .06)) { gl_FragColor = vec4(m, 1.); return; }
         vec2 dir = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); float rd = max((a + b + c + d) * .03125, .0078); dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + rd), -6., 6.) * px;
         vec3 A = .5 * (texture2D(tMap, vUv + dir * (1. / 3. - .5)).rgb + texture2D(tMap, vUv + dir * (2. / 3. - .5)).rgb), B = A * .5 + .25 * (texture2D(tMap, vUv - dir * .5).rgb + texture2D(tMap, vUv + dir * .5).rgb); float l = lm(B);
-        gl_FragColor = vec4(l < lo || l > hi ? A : B, 1.);
+        vec3 o = l < lo || l > hi ? A : B; float k = lm(o), s = clamp(k + (k - (a + b + c + d) * .25) * crisp * 1.6, lo, hi); gl_FragColor = vec4(o * (s + .02) / (k + .02), 1.);
       }`, ...FLAT,
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), cam = new THREE.Camera(), sc = new THREE.Scene(); quad.frustumCulled = false; sc.add(quad);
   return {
     mat, target,
-    resize(w, h, line = 1) { target.setSize(w, h); drawn.setSize(w, h); mat.uniforms.px.value.set(1 / w, 1 / h); mat.uniforms.line.value = line; },
+    resize(w, h, line = 1, crisp = 0) { smooth.uniforms.crisp.value = crisp; target.setSize(w, h); drawn.setSize(w, h); mat.uniforms.px.value.set(1 / w, 1 / h); mat.uniforms.line.value = line; },
     render(scene, camera, out = null) { renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, camera); quad.material = mat; renderer.setRenderTarget(drawn); renderer.render(sc, cam); quad.material = smooth; renderer.setRenderTarget(out); renderer.render(sc, cam); renderer.setRenderTarget(null); },
   };
 }

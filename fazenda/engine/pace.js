@@ -1,17 +1,17 @@
 // Keeps the game from asking a computer for more than it can give. It measures what every picture really costs the graphics card, never sends a new
 // one while the last is still being drawn (that queue is what freezes a whole desktop), leaves the machine room to breathe, and moves up and down a
 // ladder of picture qualities. What it learns about a computer is remembered for the next visit.
-const KEY = 'fazenda-video-1', WINDOWS = /Windows/.test(navigator.userAgent), read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window */ } };
+const KEY = 'fazenda-video-2', WINDOWS = /Windows/.test(navigator.userAgent), read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window */ } };
 
 /** px: millions of drawn points; hair and lush: how much of them; sm: shadow map; floor: polished floors reflect; glass: largest looking-glass;
     every: glasses and shadows are renewed once in so many pictures; near, far: up to where people are drawn in full, and then at half (metres) */
-export const LADDER = [
-  { px: .13, hair: .14, lush: .12, sm: 512, floor: false, glass: 0, every: 4, near: 0, far: 1.1 },
-  { px: .34, hair: .28, lush: .25, sm: 512, floor: false, glass: 192, every: 3, near: 0, far: 1.7 },
-  { px: .72, hair: .45, lush: .4, sm: 1024, floor: false, glass: 432, every: 2, near: 0, far: 3.2 },
-  { px: 1.25, hair: .75, lush: .7, sm: 1024, floor: true, glass: 960, every: 1, near: 1.2, far: 6 },
-  { px: 2.1, hair: 1, lush: 1, sm: 2048, floor: true, glass: 960, every: 1, near: 1.8, far: 9 },
-  { px: 3.7, hair: 1, lush: 1, sm: 2048, floor: true, glass: 1400, every: 1, near: 3, far: 14 },
+export const LADDER = [ // the sharpness of the picture is the last thing to go: first hair, grass, shadows and mirrors
+  { px: .50, hair: .14, lush: .12, sm: 512, floor: false, glass: 0, every: 4, near: 0, far: 1.1 },
+  { px: .95, hair: .28, lush: .25, sm: 512, floor: false, glass: 256, every: 3, near: 0, far: 1.7 },
+  { px: 1.45, hair: .45, lush: .45, sm: 1024, floor: false, glass: 432, every: 2, near: 0, far: 3.2 },
+  { px: 2.1, hair: .75, lush: .7, sm: 1024, floor: true, glass: 640, every: 2, near: 1.2, far: 6 },
+  { px: 2.4, hair: 1, lush: 1, sm: 2048, floor: true, glass: 960, every: 1, near: 1.8, far: 9 },
+  { px: 3.7, hair: 1, lush: 1, sm: 2048, floor: true, glass: 1200, every: 1, near: 3, far: 14 },
 ];
 const TOP = LADDER.length - 1, now = () => performance.now();
 
