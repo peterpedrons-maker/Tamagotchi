@@ -1,6 +1,6 @@
 # Pocketful of Lies
 
-Capítulo 1: A Estrela de Minas. Jogo de investigação em 3D, em estilo ilustrado: contorno a tinta, cores contínuas e luz pintada. Capítulo 1 completo: dublado em português, onze cômodos e um jardim, sete personagens, vinte provas para guardar nos bolsos do casaco e examinar na mão, conclusões e acusação final. Nada na tela avisa o que está solto: o jogador puxa, empurra, cava e esfrega para descobrir.
+Jogo de investigação em 3D, em estilo ilustrado: contorno a tinta, cores contínuas e luz pintada. Três capítulos completos e dublados em português: **A Estrela de Minas** (o casarão), **O Homem com V** (a cidade de Sereno) e **O Leito 9** (o sanatório). As provas são guardadas nos bolsos do casaco e examinadas na mão, e cada capítulo termina com conclusões e acusação. Nada na tela avisa o que está solto: o jogador puxa, empurra, cava e esfrega para descobrir.
 
 ```
 npm install
@@ -8,7 +8,7 @@ npm run dev
 ```
 
 ## Onde mexer
-- `src/data/case1.js`: **toda a história** (pistas, detalhes dos itens, falas, reações, deduções, culpado e final). Dá para mudar sem tocar no motor. Uma fala pode ser uma conversa de ida e volta com a Íris; perguntas com `need` só surgem depois de uma descoberta; `chatter` é a conversa solta que se ouve ao passar.
+- `src/data/case1.js`, `case2.js`, `case3.js`: **toda a história** de cada capítulo (pistas, detalhes dos itens, falas, reações, deduções, culpado e final). Dá para mudar sem tocar no motor. Uma fala pode ser uma conversa de ida e volta com a Íris; perguntas com `need` só surgem depois de uma descoberta; `chatter` é a conversa solta que se ouve ao passar.
   - `life` e `steps`: a casa viva, isto é, para onde cada pessoa vai conforme Íris junta provas, e os passos que dá pelo cômodo. `ears`: conversas atrás das portas. `lie`, dentro de uma pergunta: o que desmente a resposta. `dark`: o que dizem no apagão. `night`: as seis horas da reconstituição.
 - `src/story.js`: as regras de tudo isso (quem está onde, escutar, mentira, apagão, reconstituição).
 - `src/office.js` e `src/data/office.js`: o escritório da Íris (telefonemas, mapa de Minas, culpados, pontas soltas, estante e guarda-roupa) e **os textos dele**. Os casos do mapa ficam em `cases`, as pistas secretas em `secrets`, as ligações entre elas em `links` e as roupas em `clothes`. O contorno de Minas está em `src/data/minas.js` (IBGE, via click_that_hood). A sala é feita por `tools/office.py`.

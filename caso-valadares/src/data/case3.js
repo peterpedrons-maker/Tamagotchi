@@ -435,7 +435,7 @@ export const CASE = {
       { h: '3h30', what: 'Recebe a vocação', know: ['carta_frei', 'arcaz'], who: 'inacio', room: 'capelas', pose: 'clasp', text: 'Às três e meia, um guarda-livros entrou na sacristia. Quem saiu foi um frei, um palmo mais baixo que o hábito.' },
     ],
     rooms: ['enfermaria', 'raiosx', 'farmacia', 'capelas', 'portaria', 'rouparia'], who: ['custodia', 'norma', 'heitor', 'olimpia', 'inacio', 'aristeu', 'barros'],
-    marks: { enfermaria: [.95, .75, 160], raiosx: [.9, .2, 30], farmacia: [.9, 1.3, 200], capelas: [1.6, -1.4, 40], portaria: [.4, 1.2, 160], rouparia: [.2, .6, 170] },
+    marks: { enfermaria: [.95, .75, 160], raiosx: [.9, .2, 30], farmacia: [.9, 1.3, 200], capelas: [.6, -1.6, -20], portaria: [.4, 1.2, 160], rouparia: [.2, .6, 170] },
     wrong: 'Não. A cena não se sustenta. Alguém está fora da cama errada, ou na hora de outra pessoa.',
     done: ['Vinte minutos', 'Enquanto a enfermeira lia sobre um crime, o hospital inteiro andava na ponta dos pés. O único que todos juravam saber onde estava era o único que ninguém foi conferir.'],
   },
