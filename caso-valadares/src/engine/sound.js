@@ -20,13 +20,23 @@ const TOUCH = { xicara: 'louca', bandeja: 'louca', brinco: 'perola', vaso: 'pero
 export function createSound() {
   let ac = null, out, song, soft, verb, voice, sheet = null, lead = 0, on = true, vol = [.7, .8, .9], place = null, amb = {}, rainF, scene = null, deck = null, last = {}, line = null, dip = 1, base = 1, inside = false; const bufs = new Map(), wait = new Map();
   // decoded at 32 kHz: plenty for this music, and half the memory
-  const load = n => bufs.has(n) ? Promise.resolve(bufs.get(n)) : wait.get(n) || (wait.set(n, fetch(URL_(n)).then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); }).then(b => { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext, c = new O(1, 1, RATE); return new Promise((ok, no) => { const p = c.decodeAudioData(b, ok, no); p?.then?.(ok, no); }); }).then(b => { bufs.set(n, b); wait.delete(n); return b; }).catch(e => { wait.delete(n); throw e; })), wait.get(n));
+  const load = n => bufs.has(n) ? Promise.resolve(bufs.get(n)) : wait.get(n) || (wait.set(n, fetch(URL_(n)).then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); }).then(b => { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext, c = (() => { try { return new O(1, 1, RATE); } catch { return ac || new O(1, 1, 44100); } })(); return new Promise((ok, no) => { const p = c.decodeAudioData(b, ok, no); p?.then?.(ok, no); }); }).then(b => { bufs.set(n, b); wait.delete(n); return b; }).catch(e => { wait.delete(n); throw e; })), wait.get(n));
   const ramp = (p, v, t) => { const n = ac.currentTime; p.cancelScheduledValues(n); p.setValueAtTime(p.value, n); p.linearRampToValueAtTime(v, n + t); };
 
-  const click = b => { const d = b.getChannelData(0); let i = 0; while (i < RATE && Math.abs(d[i]) < .4) i++; return i < RATE ? i / RATE : .05; }; // the opening click tells how much silence the mp3 decoder put in front
+  const click = b => { const d = b.getChannelData(0); let i = 0; const R = b.sampleRate; while (i < R && Math.abs(d[i]) < .4) i++; return i < R ? i / R : .05; }; // the opening click tells how much silence the mp3 decoder put in front
 
+  // An iPhone treats a page's sound as a ringtone, silenced by the switch on its side, unless the page says it is media. Older ones only believe an <audio> that is playing.
+  let hush_ = null; const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+  function media() {
+    if (navigator.audioSession) { try { navigator.audioSession.type = on ? 'playback' : 'ambient'; } catch { /* not allowed here */ } return; } if (!APPLE) return;
+    if (!hush_) { const n = 4000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), w = (o, s) => { for (let i = 0; i < 4; i++) b[o + i] = s.charCodeAt(i); }; b.fill(0, 0, 44); w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); hush_ = document.createElement('audio'); hush_.src = 'data:audio/wav;base64,' + btoa(String.fromCharCode(...b)); hush_.loop = true; hush_.setAttribute('playsinline', ''); }
+    if (on && !document.hidden) hush_.play()?.catch?.(() => 0); else hush_.pause();
+  }
+  /** after a call, a locked screen or another app the sound may only come back under a finger */
+  const wake = () => { if (!ac || document.hidden) return; if (ac.state !== 'running') ac.resume?.()?.catch?.(() => 0); if (hush_?.paused) media(); };
+  for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, wake, { capture: true, passive: true });
   function start() {
-    if (ac) { if (ac.state !== 'running') ac.resume?.(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { ac = new A(); } catch { ac = null; return; }
+    media(); if (ac) { if (ac.state !== 'running') ac.resume?.(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { ac = new A(); } catch { ac = null; return; } if (ac.state !== 'running') ac.resume?.()?.catch?.(() => 0);
     const lim = ac.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 6; lim.attack.value = .004; lim.release.value = .2; lim.connect(ac.destination);
     out = ac.createGain(); out.gain.value = on ? vol[1] : 0; out.connect(lim); song = ac.createGain(); song.gain.value = on ? vol[0] : 0; soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 15000; soft.Q.value = .4; soft.connect(song); song.connect(lim);
     voice = ac.createGain(); voice.gain.value = on ? vol[2] : 0; voice.connect(lim);
@@ -90,7 +100,7 @@ export function createSound() {
     start, fx, music, tick, loop, duck, speak, shut, mouth,
     /** get these voices ready */
     cast(...L) { if (ac && on && vol[2]) for (let n of L.slice(0, 2)) { if (n !== 'escritorio') n = S.tape + n; keep.add(n); if (keep.size > 2) keep.delete(keep.values().next().value); reel(n).catch(() => 0); } },
-    get on() { return on; }, set on(v) { on = v; levels(.1); if (!v) shut(); }, volume(m, f, v) { vol = [m, f, v]; levels(.08); if (!v) shut(); },
+    get on() { return on; }, set on(v) { const was = on; on = v; levels(.1); if (!v) shut(); if (ac && was !== v) media(); }, volume(m, f, v) { vol = [m, f, v]; levels(.08); if (!v) shut(); },
     /** the wireless: what plays in a place from now on */ tune(at, name) { PLACE[at].tune = name; if (place === at) music(name, .8); },
     room, home() { music((PLACE[place] || PLACE.hall).tune, 1.4); }, get place() { return PLACE[place]; },
     /** the band plays lower while a conversation goes on */
@@ -108,6 +118,6 @@ export function createSound() {
     thunder(near = Math.random()) { fx('trovao', { v: (place === 'fachada' ? .9 : .5) * (.6 + .4 * near), rate: .85 + near * .2, air: 0, late: .25 + (1 - near) * 1.1 }); },
     get debug() { return { ac, bufs, deck, scene, sheet, lead, amb, song, out, voice, line, keep }; },
   };
-  document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend?.() : ac.resume?.(); });
+  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) { ac.suspend?.(); hush_?.pause(); } else wake(); });
   return S;
 }

@@ -1,4 +1,6 @@
+import './handoff.js';
 import { createMouse } from './ui/mouse.js';
+import { invite } from './ui/install.js';
 import { CASE as C, CASES, take } from './data/cases.js';
 import * as THREE from 'three';
 import { createDirector } from './engine/director.js';
@@ -281,7 +283,7 @@ const outside = () => W.room?.name === 'fachada', shelter = on => { if (!outside
 async function front() { W.dark = S.still = false; await W.enter('fachada', { at: [.95, 4.9, .10] }); clock.light('fachada'); office.dress(); shades ||= createShades(W.room, calm); rain(true); S.weather('menu'); S.room('fachada'); }
 async function title() {
   if (hub) G = { ...blank(C.start), ...(caseFile.get() || {}) }; hub = false; busy = true; HUD(false); closePanel(); cine(false); await dark(true); await front(); state = 'title'; W.mode = 'close'; orbit = 0; const T = $('title'); T.hidden = false; T.classList.toggle('wait', splash); menus.title(); $('load').hidden = true; busy = false; titleCam(0); W.cam.snap(); dark(false); W.getRoom(C.id === 'cap1' ? 'hall' : C.start).catch(() => 0);
-  if (splash) { const go = e => { if (e.type === 'keydown' && !['Enter', 'Space'].includes(e.code)) return; e.preventDefault(); removeEventListener('keydown', go); T.removeEventListener('click', go); splash = false; T.classList.remove('wait'); S.start(); wide.enter(); S.fx('novocaso', { v: .7, jitter: 0 }); W.flash(1); S.thunder(.7); setTimeout(() => $('titleMenu').querySelector('button')?.focus({ preventScroll: true }), 60); }; T.addEventListener('click', go); addEventListener('keydown', go); }
+  if (splash) { const go = e => { if (!$('install').hidden || e.type === 'keydown' && !['Enter', 'Space'].includes(e.code)) return; e.preventDefault(); removeEventListener('keydown', go); T.removeEventListener('click', go); splash = false; T.classList.remove('wait'); S.start(); wide.enter(); S.fx('novocaso', { v: .7, jitter: 0 }); W.flash(1); S.thunder(.7); setTimeout(() => $('titleMenu').querySelector('button')?.focus({ preventScroll: true }), 60); }; T.addEventListener('click', go); addEventListener('keydown', go); }
 }
 // she stands under her umbrella, the house behind her; a wide screen leaves the left for the menu
 let orbit = 0; function titleCam(dt) { orbit += dt; const s = calm ? 0 : Math.sin(orbit * .16), p = innerWidth / innerHeight < .8; if (p) W.cam.shot(new V3(.62 + s * .16, 1.15, 8.7), new V3(.62 + s * .04, 1.62, 0), 44, 0, 3); else if (SHORT.matches) W.cam.shot(new V3(1.10 + s * .1, 1.15, 7.7), new V3(1.12, 1.62, 0), 42, 0, 3); else W.cam.shot(new V3(-.05 + s * .18, 1.12, 7.9), new V3(-.15 + s * .05, 1.86, 0), 42, 0, 3); }
@@ -349,5 +351,6 @@ Object.defineProperties(X, { busy: { get: () => busy }, still: { value: still },
   } catch (e) { console.error(e); $('load').hidden = true; $('err').hidden = false; $('err').textContent = 'Não consegui montar o casarão neste navegador. Atualize o navegador ou abra em outro aparelho.'; }
 })();
 
+if (!still && !params.has('bare') || params.has('instalar')) invite();
 // installed from its own web address the game also opens offline
 if (location.hostname.endsWith('.github.io') && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => 0);

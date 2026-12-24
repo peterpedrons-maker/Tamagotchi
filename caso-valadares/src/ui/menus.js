@@ -2,6 +2,7 @@
 import { $, el, icon, btn, tool, pic, stars } from './kit.js';
 import { OFFICE } from '../data/office.js';
 import { options, saveOptions, best, caseFile } from '../save.js';
+import { canInstall, showInstall } from './install.js';
 
 export function createMenus(X) {
   const { C, S } = X, M = $('modal'); let stack = null;
@@ -14,7 +15,7 @@ export function createMenus(X) {
   function range(label, key) { const i = el('input'), o = el('output', '', String(options[key])); i.type = 'range'; i.min = 0; i.max = 10; i.value = options[key]; i.id = 'op-' + key; i.style.setProperty('--v', options[key] * 10 + '%'); i.addEventListener('input', () => { options[key] = +i.value; o.textContent = i.value; i.style.setProperty('--v', i.value * 10 + '%'); apply(); }); i.addEventListener('change', () => S.click()); const l = el('label', '', label); l.htmlFor = i.id; return el('div', 'opt', l, el('div', 'rng', i, o)); }
   function settings(done) {
     const V = X.wide, word = () => V.on ? 'Sair da tela cheia' : 'Tela cheia agora', full = V.can ? btn(word(), async b => { const was = V.on; await (was ? V.leave() : V.enter(true)); b.lastChild.textContent = V.on === was ? 'Tela cheia indisponível aqui' : word(); }, 'wide') : null;
-    win('Opções', [seg('Som', 'sound', [[true, 'Ligado'], [false, 'Desligado']]), range('Música', 'music'), range('Efeitos', 'fx'), range('Vozes', 'voice'), range(X.W.coarse ? 'Giro da câmera' : 'Velocidade da câmera', 'cam'), X.W.coarse ? null : seg('Mouse', 'mouse', [[true, 'Vira a câmera'], [false, 'Só arrastando']]), seg('Ajuda para achar detalhes', 'glint', [[false, 'Sem ajuda'], [true, 'Brilho de vez em quando']]), seg('Velocidade do texto', 'speed', [['calma', 'Calma'], ['normal', 'Normal'], ['ja', 'Na hora']]), seg('Tamanho do texto', 'big', [[false, 'Normal'], [true, 'Grande']]), seg('Qualidade da imagem', 'quality', [['auto', 'Automática'], ['alta', 'Alta'], ['leve', 'Leve']]), V.can ? seg('Começar em tela cheia', 'full', [[true, 'Sim'], [false, 'Não']]) : null, full], done);
+    win('Opções', [seg('Som', 'sound', [[true, 'Ligado'], [false, 'Desligado']]), range('Música', 'music'), range('Efeitos', 'fx'), range('Vozes', 'voice'), range(X.W.coarse ? 'Giro da câmera' : 'Velocidade da câmera', 'cam'), X.W.coarse ? null : seg('Mouse', 'mouse', [[true, 'Vira a câmera'], [false, 'Só arrastando']]), seg('Ajuda para achar detalhes', 'glint', [[false, 'Sem ajuda'], [true, 'Brilho de vez em quando']]), seg('Velocidade do texto', 'speed', [['calma', 'Calma'], ['normal', 'Normal'], ['ja', 'Na hora']]), seg('Tamanho do texto', 'big', [[false, 'Normal'], [true, 'Grande']]), seg('Qualidade da imagem', 'quality', [['auto', 'Automática'], ['alta', 'Alta'], ['leve', 'Leve']]), V.can ? seg('Começar em tela cheia', 'full', [[true, 'Sim'], [false, 'Não']]) : null, full, canInstall() ? btn('Instalar o jogo', () => showInstall(), 'wide', 'cell') : null], done);
   }
   function help(done) {
     const t = X.W.coarse, row = (i, h, p) => el('div', 'how', el('span', 'medal', icon(i)), el('div', '', el('h3', '', h), el('p', '', p)));
