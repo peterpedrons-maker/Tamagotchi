@@ -313,8 +313,8 @@ export const CASE = {
       { key: 'tristeza', uv: [.30, .42], title: '“Tristeza”', text: 'Riscado com menos força que os outros. Ele quase deixou.' },
       { key: 'verso', uv: [.45, .45], back: true, title: 'Receita', text: '“Dr. Anacleto Pires. Nome do paciente: não vi.” Ele escreveu “não vi”. Depois fez um borrão em cima, tarde demais.' }],
     escrituras: [
-      { key: 'nome', uv: [.62, .72], title: 'Assinatura', text: 'V. Valadares, inclinada, firme, sem um borrão. Limpa como letra de cartilha.' },
-      { key: 'comprador', uv: [.45, .40], title: 'O comprador', text: '“Companhia Boa Vista de Terras.” Endereço: uma caixa postal na capital. Quatro terrenos, e ninguém nunca veio ver a vista.' },
+      { key: 'nome', uv: [.47, .65], title: 'Assinatura', text: 'V. Valadares, inclinada, firme, sem um borrão. Limpa como letra de cartilha.' },
+      { key: 'comprador', uv: [.42, .365], title: 'O comprador', text: '“Companhia Boa Vista de Terras.” Endereço: uma caixa postal na capital. Quatro terrenos, e ninguém nunca veio ver a vista.' },
       { key: 'verso', uv: [.50, .45], back: true, title: 'Testemunhas', text: '“Faustino, Faustolino e Infausto.” Todos afilhados. Todos com menos de doze anos.' }],
     luz: [{ key: 'volta', uv: [.42, .50], title: 'A mesma volta', text: 'Até o tremor na perna do segundo “V” é igual. Uma mão não repete um tremor. Um decalque repete.' }],
     mataborrao: [
