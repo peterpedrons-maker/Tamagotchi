@@ -24,8 +24,8 @@ Todas de Kevin MacLeod (https://incompetech.com), licença Creative Commons Atri
   "Wounded"                   abertura do capítulo 1
   "Rites"                     abertura do capítulo 2
   "Loss"                      tela de morte
-  "Penumbra", "Unnatural Situation"        exploração do capítulo 1
-  "Ghost Processional", "Phantasm"         exploração do capítulo 2
+  "Oppressive Gloom", "Unnatural Situation", "Penumbra"      exploração do capítulo 1
+  "This House", "Phantasm", "Ghost Processional"              exploração do capítulo 2
   "Eternal Terminal"          Anselmo por perto (em laço)
   "Nightmare Machine"         caçada do Anselmo (em laço)
   "Darkest Child"             Baronesa por perto (em laço)
@@ -33,7 +33,10 @@ Todas de Kevin MacLeod (https://incompetech.com), licença Creative Commons Atri
                               caçada da Baronesa (em laço, com tambores acrescentados)
   "Burnt Spirit"              caçada do Barão (em laço)
   "SCP-x1x"                   Barão por perto (em laço)
-  "SCP-x2x", "Shadowlands 4 - Breath"      exploração do capítulo 3
+  "Unseen Horrors", "SCP-x2x", "Shadowlands 4 - Breath"        exploração do capítulo 3
   "Symmetry"                  abertura do capítulo 3
 
-Animações da Helena e dos perseguidores: Universal Animation Library, de Quaternius (quaternius.com), CC0.
+Animações da Helena e gestos dos perseguidores: Universal Animation Library, de Quaternius (quaternius.com), CC0.
+Jeito de andar, correr e ficar parado dos perseguidores: captura de movimento "100STYLE Dataset", de Ian Mason,
+  Sebastian Starke e Taku Komura (https://zenodo.org/records/8127870), licença Creative Commons Atribuição 4.0,
+  recortada, posta em laço e adaptada aos corpos do jogo.

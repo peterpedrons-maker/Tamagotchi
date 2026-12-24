@@ -60,16 +60,16 @@ export function canvasTex(w,h,fn,o={}){const c=document.createElement('canvas');
 export class Screen{
  constructor(canvas){const r=this.r=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'default'});r.debug.checkShaderErrors=false;r.setPixelRatio(1);r.shadowMap.enabled=true;r.shadowMap.type=THREE.BasicShadowMap;r.autoClear=true;
   this.rt=new THREE.WebGLRenderTarget(16,16,{magFilter:THREE.NearestFilter,minFilter:THREE.NearestFilter,type:THREE.HalfFloatType});
-  this.ar=new Ar(r,this.rt);this.u={t:{value:this.rt.texture},b:{value:this.ar.b[0].texture},bk:{value:1},somb:{value:new THREE.Color(1,1,1)},luz:{value:new THREE.Color(1,1,1)},res:{value:new THREE.Vector2()},time:U.time,panic:{value:0},hurt:{value:0},flash:{value:0},red:{value:0},fade:{value:0},bright:{value:1},grain:{value:1}};
+  this.ar=new Ar(r,this.rt);this.u={t:{value:this.rt.texture},b:{value:this.ar.b[0].texture},bk:{value:1},somb:{value:new THREE.Color(1,1,1)},luz:{value:new THREE.Color(1,1,1)},res:{value:new THREE.Vector2()},time:U.time,panic:{value:0},hurt:{value:0},flash:{value:0},red:{value:0},fade:{value:0},bright:{value:1},grain:{value:1},treva:{value:0}};
   this.pm=new THREE.ShaderMaterial({uniforms:this.u,depthTest:false,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-   fragmentShader:`uniform sampler2D t,b;uniform vec3 somb,luz;uniform float bk;uniform vec2 res;uniform float time,panic,hurt,flash,red,fade,bright,grain;varying vec2 v;
+   fragmentShader:`uniform sampler2D t,b;uniform vec3 somb,luz;uniform float bk;uniform vec2 res;uniform float time,panic,hurt,flash,red,fade,bright,grain,treva;varying vec2 v;
    float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
    float bayer(vec2 p){vec2 a=mod(floor(p),4.);float x=a.x,y=a.y;float m=mod(x,2.)*2.+mod(y,2.)*3.-mod(x,2.)*mod(y,2.)*4.;float n=floor(x/2.)*2.+floor(y/2.)*3.-floor(x/2.)*floor(y/2.)*4.;return (m*4.+n)/16.;}
    vec3 g(vec3 c){c=max(c,0.);c=c/(1.+c*.35)*1.2;return mix(12.92*c,1.055*pow(c,vec3(.41666))-.055,step(.0031308,c));}
    void main(){vec2 uv=v,c=v-.5;float p=panic*panic;
     float ca=.0009;vec3 col=vec3(texture2D(t,uv+c*ca*2.).r,texture2D(t,uv).g,texture2D(t,uv-c*ca*2.).b);
     col+=texture2D(b,uv).rgb*bk;col=g(col*bright);float l=dot(col,vec3(.3,.59,.11));col*=mix(somb,luz,smoothstep(.04,.62,l));col=mix(vec3(l),col,mix(1.05,.8,p));
-    float vg=dot(c,c);col*=1.-vg*(.75+p*.55);
+    /* breu: o que já é escuro fecha de vez, o que a luz toca continua */col*=mix(1.,.36+.64*smoothstep(.05,.42,l),treva);float vg=dot(c,c);col*=1.-vg*(.75+p*.55+treva*.5);
     col=mix(col,vec3(l*.9+.12,.0,.01),clamp(red,0.,1.)*.8);
     float edge=smoothstep(.22,.75,length(c*vec2(1.1,1.))*1.35);col=mix(col,vec3(.3,0.,.01)*(l+.5),edge*hurt*.75);
     vec2 px=floor(v*res);col+=(h(px+fract(time)*91.)-.5)*(.036+p*.02)*grain;

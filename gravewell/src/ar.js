@@ -24,7 +24,7 @@ export class Ar{
      vec2 R=min(vec2(.5)*pj/-P.z,vec2(.16,.24));for(int i=0;i<10;i++){float f=(float(i)+.5)/10.,a=(float(i)+b)*2.4;vec2 u=v+vec2(cos(a),sin(a))*R*(f*.95+.05);vec3 q=at(u)-P;float d2=dot(q,q);o+=max(0.,dot(N,q)-.02+P.z*.002)/(d2+.03)*max(0.,1.-d2/.36);}o=clamp(1.-o*.115*ao,.22,1.);}else o=1.;
     vec3 L=vec3(0.);if(passos>0){vec3 c=cw[3].xyz,w=(cw*vec4(P,1.)).xyz-c;float T=min(length(w),13.);w/=max(length(w),.001);float n=float(passos),st=T/n;
      for(int i=0;i<12;i++){if(i>=passos)break;vec3 p=c+w*(float(i)+b)*st;float m=exp(-max(p.y,0.)*3.6)*nev;if(m>.03)m*=.35+1.3*n3(vec3(p.x*.9+time*.09,p.y*2.-time*.05,p.z*.9-time*.06));float de=.036+m*.26;
-      vec3 q=cone(0,p)+cone(1,p)*.34+cn*(.12+m*.5);for(int j=0;j<5;j++){vec3 k=pp[j].xyz-p;float d=dot(k,k),x=max(0.,1.-d/(pp[j].w*pp[j].w));q+=pc[j]*x*x/(d+.3)*.15;}L+=q*de*st;}L*=.16;}
+      vec3 q=cone(0,p)+cone(1,p)*.34+cn*(.12+m*.5);for(int j=0;j<5;j++){vec3 k=pp[j].xyz-p;float d=dot(k,k),x=max(0.,1.-d/(pp[j].w*pp[j].w));q+=pc[j]*x*x/(d+.3)*.15;}L+=q*de*st;}L*=.085;}
     gl_FragColor=vec4(L,o);}`);
   /* junta: média 4x4 que respeita a profundidade */
   this.mM=this.mat({A:{value:this.a.texture},C:{value:rt.texture},D:u.D,res:u.res,nf:{value:new THREE.Vector2(.04,60)}},`uniform sampler2D A,C,D;uniform vec2 res,nf;float li(float z){return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}

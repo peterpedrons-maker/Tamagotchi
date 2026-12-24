@@ -10,7 +10,7 @@ export function truqueEnf(N,dt,s,d){const G=N.G,P=G.pl,W=G.W;N.cSer=(N.cSer??5)-
  N.escuro=0;
  /* chegou a um ponto da ronda que ela não vê: apaga o lampião e espera */
  if(N.state==='ronda'&&N.cToc<0&&G.heat>0&&d>6&&d<24&&N.path&&N.pi>=N.path.length&&!W.vis.has(W.roomAt(N.p.x,N.p.z))){N.cToc=30;if(Math.random()<.6){N.state='tocaia';N.tT=rnd(20,32);N.tR=1;A.play('switch',{...o,v:.7,rate:.7});if(!G.F.tutE){G.F.tutE=1;G.say('Os passos pararam. Ele apagou o lampião.',3.5)}return true}}
- if(N.state==='caca'){if(N.mir>0){/* arranca a seringa do peito e mira: dá tempo de sair da linha */N.mir-=dt;N.sp=0;N.act.lanca=clamp(1-N.mir/.85,0,1);if(N.mir>.22)vira(N,P.p.x,P.p.z,dt*8);if(N.mir<=0){N.act.lanca=0;N.act.solta=.3;seringa(N);N.wait=.3}return true}
+ if(N.state==='caca'){if(N.mir>0){/* arranca a seringa do peito e mira: dá tempo de sair da linha */N.mir-=dt;N.sp=0;N.act.lanca=clamp(1-N.mir/.85,0,1);if(N.mir>.22)vira(N,P.p.x,P.p.z,dt*8);if(N.mir<=0){N.act.lanca=0;N.act.solta=.3;N.act.faz('arremessa',{e:.03,s:.2});seringa(N);N.wait=.3}return true}
   if(N.cSer<0&&!(N.wind>0)&&s>0&&d>3.3&&d<7.6&&P.state==='livre'){N.cSer=[18,13,10][G.opt.dif]+rnd(4);N.mir=.85;A.play('glass',{...o,v:.3,rate:2.2,dur:.2});A.play('growl1',{...o,v:.8,rate:.9,dur:.5})}}
  else{N.mir=0;N.act.lanca=0}
  return false}
