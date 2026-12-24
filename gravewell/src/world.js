@@ -1,6 +1,6 @@
 // O mapa da Ala Norte: salas, portas, móveis, sangue, câmeras fixas, colisão e caminhos.
 import {THREE,ps1,surf,pixela,canvasTex,bloodAtlas,DEC,rnd,clamp,lerp,pick} from './gfx.js';
-import * as MV from './moveis.js';import {encostados} from './encosta.js';const {folha,tipoPorta,guarnicao}=MV;export const {bed,wardrobe,curtain,shelf,filecab,desk,chair,radiator,wheelchair,arch,armor,banner,roupa,arca,nicho,tumba}={...MV,...encostados(MV)};
+import * as MV from './moveis.js';import {encostados} from './encosta.js';import {avulso,junta,pendura} from './solto.js';const {folha,tipoPorta,guarnicao}=MV,MS={...MV,chair:avulso(MV.chair,{tipo:'cadeira',m:5,som:'mad',ry:1,cm:-.12}),wheelchair:avulso(MV.wheelchair,{tipo:'roda',m:13,som:'fer',ry:1,cm:-.3})};export const {bed,wardrobe,curtain,shelf,filecab,desk,chair,radiator,wheelchair,arch,armor,banner,roupa,arca,nicho,tumba}={...MS,...encostados(MS)};
 import {mats as objMats,carregaQuadros} from './props.js';import {carregaObj,poe} from './obj.js';import {DRESS1,DRESS2} from './dress.js';
 
 /* ---------- plantas ---------- */
@@ -76,7 +76,7 @@ export class World{
   await Promise.all(Object.entries(TX).map(async([n,[r,sp,sh]])=>{const[t,m]=await Promise.all([T(n,1),T(n+'_n')]);/* uns 110 quadradinhos por metro, como nas roupas */const px=r>.7?128:256;pixela(t,px,1);pixela(m,px);t.repeat.setScalar(r);m.repeat.setScalar(r);M[n]=surf(t,m,{sp:sp*.6,sh,ns:.7})}).concat(carregaObj(M),carregaQuadros()));
   const px=(...c)=>{const t=new THREE.DataTexture(new Uint8Array([...c,255]),1,1);t.needsUpdate=true;return t};M.vidro=surf(px(255,255,255),px(128,128,255),{sp:1.4,sh:90});M.aco=surf(px(255,255,255),px(128,128,225),{sp:.8,sh:46});M.flat=surf(px(255,255,255),px(128,128,120),{sp:.4,sh:34});M.dark=ps1(new THREE.MeshBasicMaterial({color:'#010101',vertexColors:true}));M.glow=ps1(new THREE.MeshBasicMaterial({vertexColors:true}));
   M.dec=ps1(new THREE.MeshLambertMaterial({map:bloodAtlas(),transparent:true,depthWrite:false,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}));
-  M.shaft=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.042,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  M.shaft=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.03,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
   Object.assign(M,objMats());return M}
  use(M){this.mats=M;this.build();this.nav()}
  /* salas */
@@ -103,8 +103,8 @@ export class World{
   (o.B||this.B).q('dec',P,N,UV,C)}
  /* sangue que surge durante o jogo */
  bleed(room,list){const B=new Batch();for(const a of list)this.dec(a[0],a[1],a[2],a[3],a[4],a[5],{...(a[6]||{}),B});const g=new THREE.Group();B.build(this.mats,g);this.groups[room].add(g);return g}
- lamp(x,z,o={}){const H=ROOMS[this.id].h,B=this.B.at(x,z,o.ry||0),on=o.i!==0;if(!o.bare){B.cyl('flat',.012,.012,.5,0,H-.5,0,'#111',4).cyl('metalp',.2,.05,.13,0,H-.62,0,'#3f4a44',8).cyl(on?'glow':'flat',.055,.07,.09,0,H-.7,0,on?(o.bulb||'#ffdf9e'):'#333',6)}
-  const l={room:this.id,x,y:o.y??H-.85,z,color:new THREE.Color(o.c||'#ffc987'),i:o.i??5,d:o.d||9,fl:o.fl||0,on,k:1};if(o.id)this.over[o.id]=l;this.lights.push(l);return l}
+ lamp(x,z,o={}){const H=ROOMS[this.id].h,on=o.i!==0;let P;if(!o.bare)P=pendura(this,B=>{B.cyl('flat',.012,.012,.5,0,H-.5,0,'#111',4).cyl('metalp',.2,.05,.13,0,H-.62,0,'#3f4a44',8).cyl(on?'glow':'flat',.055,.07,.09,0,H-.7,0,on?(o.bulb||'#ffdf9e'):'#333',6)},x,z,o.ry||0,{y:H-.72,r:.2,uno:'flat'});
+  const l={room:this.id,x,y:o.y??H-.85,z,color:new THREE.Color(o.c||'#ffc987'),i:o.i??5,d:o.d||9,fl:o.fl||0,on,k:1};if(P)P.l=l;if(o.id)this.over[o.id]=l;this.lights.push(l);return l}
  window(x,z,s,o={}){this.mark(s,(s==='n'||s==='s'?x:z)-.8,(s==='n'||s==='s'?x:z)+.8);const h=s==='n'||s==='s',sg=(s==='n'||s==='w')?1:-1,B=this.B.at(h?x:x+sg*.1,h?z+sg*.1:z,{n:0,s:Math.PI,w:Math.PI/2,e:-Math.PI/2}[s]);
   B.box('woodd',1.5,.1,.16,0,1.0,.02,'#75695a').box('woodd',1.5,.09,.12,0,2.62,0,'#75695a').box('woodd',.08,1.6,.1,-.72,1.06,0,'#75695a').box('woodd',.08,1.6,.1,.72,1.06,0,'#75695a').box('glow',1.38,1.55,.02,0,1.08,0,o.c||'#5f7ca0').box('woodd',.05,1.55,.05,0,1.08,.02,'#4d463b').box('woodd',1.38,.05,.05,0,1.75,.02,'#4d463b');
   /* ponta de castelo */if(ROOMS[this.id].h>3.05){for(let k=0;k<5;k++)B.box('glow',1.38*(1-k*.2)+.02,.085,.02,0,2.63+k*.085,0,o.c||'#5f7ca0');for(const s of[-1,1])B.box('cantaria',.1,.86,.17,s*.4,2.86,.02,'#a59f90',[0,0,s*1.02])}
@@ -113,7 +113,7 @@ export class World{
  add(o){o.y??=1;o.r??=1.25;this.inter.push(o);return o}
  hide(type,x,z,ry,o={}){const f=[Math.sin(ry),Math.cos(ry)];const h={type,x,z,ry,room:this.id,out:[x+f[0]*(o.off||1),z+f[1]*(o.off||1)],eye:[x+f[0]*(o.ef??.15),o.ey||1.5,z+f[1]*(o.ef??.15)],used:0,...o};this.hides.push(h);this.add({hide:h,x:h.out[0]*.55+x*.45,z:h.out[1]*.55+z*.45,y:o.ty||1.2,label:'Esconder-se',r:1.2});return h}
  /* peça que se mexe: origem em (dx,dy,dz) do móvel */
- parte(fn,x,z,ry,dx,dy,dz){const b=new Batch(),g=new THREE.Group();b.W=this;fn(b.at(0,0));b.build(this.mats,g);g.position.set(x+dx*Math.cos(ry)+dz*Math.sin(ry),dy,z-dx*Math.sin(ry)+dz*Math.cos(ry));g.rotation.order='YXZ';g.rotation.y=ry;g.r0=ry;g.p0=g.position.clone();this.groups[this.id].add(g);return g}
+ parte(fn,x,z,ry,dx,dy,dz,uno){const b=new Batch(),g=new THREE.Group();b.W=this;fn(b.at(0,0),b);if(uno)junta(b,uno);b.build(this.mats,g);g.position.set(x+dx*Math.cos(ry)+dz*Math.sin(ry),dy,z-dx*Math.sin(ry)+dz*Math.cos(ry));g.rotation.order='YXZ';g.rotation.y=ry;g.r0=ry;g.p0=g.position.clone();this.groups[this.id].add(g);return g}
  door(d){const h=d.o==='h',g=new THREE.Group(),B=new Batch(),w=1.27;folha(B.at(w/2,0),w,2.145,...tipoPorta(d,this.cap));
   const inner=new THREE.Group();B.build(this.mats,inner);g.add(inner);g.position.set(h?d.x-w/2:d.x,0,h?d.z:d.z+w/2);g.rotation.y=h?0:Math.PI/2;this.scene.add(g);const D={...d,g,base:g.rotation.y,open:0,want:0,dir:1,t:0,locked:!!d.lock,box:h?{x0:d.x-.64,x1:d.x+.64,z0:d.z-.05,z1:d.z+.05,h:9,door:1}:{x0:d.x-.05,x1:d.x+.05,z0:d.z-.64,z1:d.z+.64,h:9,door:1}};D.box.D=D;this.doors.push(D);this.over[d.id]=D}
  get salas(){return ROOMS}
@@ -141,10 +141,10 @@ export class World{
 
 /* ---------- móveis miúdos (os grandes estão em moveis.js) ---------- */
 const enc=(W,x,z,ry,w)=>{const q=Math.abs(Math.sin(ry))>.5,s=q?(Math.sin(ry)>0?'w':'e'):(Math.cos(ry)>0?'n':'s'),u=q?z:x;W.mark(s,u-w/2,u+w/2)};
-export const iv=(B,x,z)=>(B.W.solid(x,z,.26,.26,1.2),B.at(x,z,rnd(6))).cyl('metalp',.015,.015,1.85,0,.05,0,'#aab',5).box('metalp',.45,.03,.03,0,.03,0,'#99a').box('metalp',.03,.03,.45,0,.03,0,'#99a').box('flat',.14,.24,.06,.1,1.5,0,'#5e0b0c');
+const iv0=(W,B,x,z)=>(B.W.solid(x,z,.26,.26,1.2),B.at(x,z,rnd(6))).cyl('metalp',.015,.015,1.85,0,.05,0,'#aab',5).box('metalp',.45,.03,.03,0,.03,0,'#99a').box('metalp',.03,.03,.45,0,.03,0,'#99a').box('flat',.14,.24,.06,.1,1.5,0,'#5e0b0c');const ivS=avulso(iv0,{tipo:'haste',m:3.2,som:'fer',uno:'metalp',cm:-.25});export const iv=(B,x,z)=>ivS(B.W,B,x,z);
 export const candle=(W,B,x,y,z,on=1)=>{const L=B.at(x,z,rnd(6),y);if(y>.5&&y<1){L.obj('vela1',0,0,0,.92);if(on)L.cyl('glow',.012,.002,.055,0,.335,0,'#ffcf6a',6)}else{const h=rnd(.1,.22);L.cyl('flat',.06,.045,.012,0,0,0,'#cbbf9d',9).cyl('flat',.03,.026,h,0,0,0,'#cbbf9d',8);if(on)L.cyl('glow',.013,.002,.06,0,h,0,'#ffcf6a',6)}};
 export const pipes=(B,r,z,h)=>{for(let k=0;k<3;k++)B.at((r[0]+r[2])/2,z).cyl(k===1?'rust':'metalp',.05,.05,r[2]-r[0],0,h-.16-k*.0,k*.14,k===1?'#7d5a44':'#66706a',6,'x')};
-export const papers=(B,x,z,n,s=1)=>{for(let k=0;k<n;k++){const a=x+rnd(-s,s),b=z+rnd(-s,s);B.at(a,b,rnd(6.2),rnd(.003,.02)).box('cloth',.21,.002,.29,0,0,0,pick(['#bdb393','#a89e80','#cbc2a4']))}};
+export const papers=(B,x,z,n,s=1)=>{for(let k=0;k<n;k++){const a=x+rnd(-s,s),b=z+rnd(-s,s);(B.W.folhas??=[]).push({room:B.W.id,x:a,z:b,ry:rnd(6.2),c:pick(['#bdb393','#a89e80','#cbc2a4'])})}};
 export const rubble=(B,x,z,n,s=.8)=>{for(let k=0;k<n;k++)B.at(x+rnd(-s,s),z+rnd(-s,s),rnd(6)).box(pick(['tile_blue','plaster','concrete']),rnd(.05,.2),rnd(.02,.07),rnd(.05,.18),0,0,0,'#99958a')};
 
 /* peças de castelo, usadas nos dois capítulos */

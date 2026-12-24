@@ -13,9 +13,13 @@ Perseguidores (pasta mon): corpos esculpidos, vestidos e pintados a partir das m
 Sons: OpenGameArt (pacotes CC0: Horror Hit Soundpack, Horror SFX, Horror Breathing, 80 CC0 creature SFX,
   100 CC0 SFX, qubodup Door Set, wet squish / atmosphere da independent.nu ljudbank, gritos, sustos e batimentos)
   e Kenney "RPG Audio" (CC0)
+Som ambiente (todos do OpenGameArt, CC0, misturados e postos em laço): "Storm Arwen 2022", de Tsorthan Grove; "Wind", de
+  Joachim Berger e de IgnasD; "Underwater or space engine rumble", de gmason; "Steam boiler sound loop", de bart;
+  "Tree creaking", de AntumDeluge; "30 CC0 SFX loops", de rubberduck
+Objetos caindo e batendo: "100 CC0 SFX", "80 CC0 RPG SFX" e outros pacotes de rubberduck (CC0); panos: Kenney (CC0)
 Fontes: Special Elite, Astigmatic (Apache 2.0); IM Fell English, Igino Marini (SIL OFL 1.1);
   Barlow Condensed, Jeremy Tribby (SIL OFL 1.1)
-Motor: three.js (MIT)
+Motor: three.js (MIT). Física dos objetos: cannon-es (MIT)
 
 MÚSICAS
 Todas de Kevin MacLeod (https://incompetech.com), licença Creative Commons Atribuição 4.0
@@ -24,8 +28,6 @@ Todas de Kevin MacLeod (https://incompetech.com), licença Creative Commons Atri
   "Wounded"                   abertura do capítulo 1
   "Rites"                     abertura do capítulo 2
   "Loss"                      tela de morte
-  "Oppressive Gloom", "Unnatural Situation", "Penumbra"      exploração do capítulo 1
-  "This House", "Phantasm", "Ghost Processional"              exploração do capítulo 2
   "Eternal Terminal"          Anselmo por perto (em laço)
   "Nightmare Machine"         caçada do Anselmo (em laço)
   "Darkest Child"             Baronesa por perto (em laço)
@@ -33,7 +35,6 @@ Todas de Kevin MacLeod (https://incompetech.com), licença Creative Commons Atri
                               caçada da Baronesa (em laço, com tambores acrescentados)
   "Burnt Spirit"              caçada do Barão (em laço)
   "SCP-x1x"                   Barão por perto (em laço)
-  "Unseen Horrors", "SCP-x2x", "Shadowlands 4 - Breath"        exploração do capítulo 3
   "Symmetry"                  abertura do capítulo 3
 
 Animações da Helena e gestos dos perseguidores: Universal Animation Library, de Quaternius (quaternius.com), CC0.

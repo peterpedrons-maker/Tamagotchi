@@ -69,7 +69,7 @@ export class Screen{
    void main(){vec2 uv=v,c=v-.5;float p=panic*panic;
     float ca=.0009;vec3 col=vec3(texture2D(t,uv+c*ca*2.).r,texture2D(t,uv).g,texture2D(t,uv-c*ca*2.).b);
     col+=texture2D(b,uv).rgb*bk;col=g(col*bright);float l=dot(col,vec3(.3,.59,.11));col*=mix(somb,luz,smoothstep(.04,.62,l));col=mix(vec3(l),col,mix(1.05,.8,p));
-    /* breu: o que já é escuro fecha de vez, o que a luz toca continua */col*=mix(1.,.36+.64*smoothstep(.05,.42,l),treva);float vg=dot(c,c);col*=1.-vg*(.75+p*.55+treva*.5);
+    /* breu: o que já é escuro fecha de vez, o que a luz toca continua */col*=mix(1.,.26+.74*smoothstep(.05,.46,l),treva);float vg=dot(c,c);col*=1.-vg*(.75+p*.55+treva*.5);
     col=mix(col,vec3(l*.9+.12,.0,.01),clamp(red,0.,1.)*.8);
     float edge=smoothstep(.22,.75,length(c*vec2(1.1,1.))*1.35);col=mix(col,vec3(.3,0.,.01)*(l+.5),edge*hurt*.75);
     vec2 px=floor(v*res);col+=(h(px+fract(time)*91.)-.5)*(.036+p*.02)*grain;
