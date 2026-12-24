@@ -138,6 +138,7 @@ function stuffMaterial(META, uniforms, snug, face, stuff) {
         if (w == 9) { return vec2(.10 * vnoise(uv * vec2(420., 90.)), 0.); }
         if (w == 10) { return vec2(.30 * vnoise(uv * vec2(330., 90.)) + .22 * vnoise(uv * vec2(120., 40.)), 0.); }
         if (w == 11) { float a = stripe(uv.x * 11., .34), b = stripe(uv.y * 11., .34), a2 = stripe(uv.x * 11. + .28, .05), b2 = stripe(uv.y * 11. + .28, .05); return vec2(.26 * a + .26 * b - .30 * max(a2, b2) + .06 * stripe((uv.x + uv.y) * 200., .4), 0.); }
+        if (w == 12) { float a = stripe(uv.x * 21., .40), b = stripe(uv.x * 21. + .5, .05); return vec2(-.85 * a + .30 * b + .05 * vnoise(uv * 260.), 0.); } // flannel for the night
         return vec2(0.);
       }
       // folds the body pulls into its clothes: from the armpit when an arm goes up, across the waist when it turns, over the belly when it sinks

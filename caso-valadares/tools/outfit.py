@@ -360,6 +360,7 @@ class Tailor:
             pro = [(-7, .003), (-7, .008), (-4, .0095), (-1, .0095), (.0, .006), (.0, -.006), (-4, -.010)]; Vc, Wc = [], []
             for di, dr in pro: i = int(ns - 1 + di); Vc.append(ax[i] + D[i] * (r[i] + dr)[:, None]); Wc.append(W3[i])
             Vq = np.concatenate(Vc); s.add('cuff', trim, Vq, orient(Vq, grid_f(nu, len(pro), True), Vq - ax[ns - 5] - (Vq - ax[ns - 5]) @ T[-5][:, None] * T[-5]), np.concatenate(Wc), group='coat')
+            if cuff == 'roll': continue
             for k in (0, 1, 2): i = ns - 3 - k * 2; ia = int(nu * .60); q = ax[i] + D[i, ia] * (r[i, ia] + .009); s.button(q, D[i, ia], W3[i, ia], .0065)
 
     # ---- scarf ----

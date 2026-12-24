@@ -46,7 +46,8 @@ export function createWorld(canvas, calm) {
 
   // ---------- loading ----------
   W.getRoom = n => rooms[n] || (rooms[n] = loadRoom(n, shared).then(r => { r.group.visible = false; scene.add(r.group); return r; }).catch(e => { delete rooms[n]; throw e; }));
-  W.getActor = n => actors[n] || (actors[n] = createActor(n, shared, n === 'iris' ? W.wear : {}).then(a => { a.root.visible = false; cast.push(a); a.locks.share(hairs); scene.add(a.root); return a; }).catch(e => { delete actors[n]; throw e; }));
+  /** Who wears something else in this case: { barros: 'pijama' }. */ W.costume = {};
+  W.getActor = (who, n = who !== 'iris' && W.costume[who] ? `${who}_${W.costume[who]}` : who) => actors[n] || (actors[n] = createActor(who, shared, who === 'iris' ? W.wear : { set: W.costume[who] }).then(a => { a.root.visible = false; cast.push(a); a.locks.share(hairs); scene.add(a.root); return a; }).catch(e => { delete actors[n]; throw e; }));
 
   /** Iris changes: another outfit is another figure, which takes the place of the one on stage once it is ready. */
   W.wear = { set: '', hair: 'wavy' }; let changing = Promise.resolve();

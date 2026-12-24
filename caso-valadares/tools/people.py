@@ -1,5 +1,6 @@
 """The cast of A Estrela de Minas: a body recipe and a wardrobe for each person."""
 from outfit import Tailor
+import uniforms as U
 
 def shape(sex, race, old=0., muscle='averagemuscle', weight=None, extra=(), lr=()):
     """race: {name: share}; old: 0 young .. 1 old; weight: {averageweight|minweight|maxweight: share}"""
@@ -103,3 +104,34 @@ def vidal(T):  # a jacket one size too large, as if he meant to hide in it
 @person('anacleto', spec=dict(lowres=True, gloves=True, **shape('male', dict(caucasian=.75, asian=.25), .32, weight=dict(averageweight=.25, minweight=.75), extra=[('maxheight', .30), ('head/head-rectangular', .3), ('chin/chin-height-incr', .25), ('nose/nose-scale-vert-incr', .3)], lr=[('eyes/@-eye-bag-incr', .8), ('eyes/@-eye-scale-incr', .95), ('cheek/@-cheek-bones-incr', .5)])))
 def anacleto(T):  # dressed against a draught nobody else can feel
     T.skin(); T.sweater(); T.trousers(long=True); T.coat(hem=.46, belt=True, pockets=True, flare=.04, ease=.031, straight=.90, trim='trim', lapel=(.004, .034, .076, .084, .068, .046), buttons=((1.06, .14), (.98, .14), (.90, .14)), collar=.75); T.scarf(); T.shoes(); T.face(1.3, False, .002, 1.05); T.hair('slick')
+
+# ---- chapter 3, Sanatorio Boa Vista ----
+@person('aristeu', spec=dict(lowres=True, **shape('male', dict(caucasian=.85, asian=.15), .88, weight=dict(averageweight=.55, maxweight=.45), extra=[('head/head-square', .35), ('nose/nose-volume-incr', .45), ('nose/nose-hump-incr', .25), ('chin/chin-height-incr', .15), ('mouth/mouth-angles-up', .25)], lr=[('eyes/@-eye-bag-incr', .5), ('eyes/@-eye-scale-incr', .95), ('cheek/@-cheek-volume-incr', .35), ('ears/@-ear-scale-incr', .8)])))
+def aristeu(T):  # eleven years in bed, and the only man of the ward with a silk dressing gown
+    T.skin(); T.shirt(); T.trousers(long=True, belt=False); T.coat(hem=.36, gap=(.120, .100, .070, .062, .066, .056), mat='coat', trim='satin', ease=.030, chains=False, lapel=(.012, .044, .066, .070, .068, .054), buttons=(), pockets=.86, belt=False, both=False, flare=.030, slim=.95, collar=.60); U.cord(T, T.Y(.985), 'satin', .0085, .20, .30, 1)
+    T.shoes('pump', 'felt'); T.face(1.9, False, .001, 1.3); U.handlebar(T); T.hair('sides'); U.nightcap(T)
+
+@person('custodia', spec=dict(lowres=True, legmat='skin', bald=True, **shape('female', dict(caucasian=.75, african=.25), .74, weight=dict(averageweight=.7, maxweight=.3), extra=[('head/head-square', .25), ('nose/nose-volume-incr', .25), ('nose/nose-hump-incr', .2), ('chin/chin-height-incr', .2), ('maxheight', .10), ('breast/female-old-averagemuscle-averageweight-mincup-averagefirmness', .8), ('breast/female-young-averagemuscle-averageweight-mincup-averagefirmness', .2)], lr=[('cheek/@-cheek-bones-incr', .4), ('eyes/@-eye-scale-incr', .85), ('eyes/@-eye-bag-incr', .4)])))
+def custodia(T):  # blue wool to the floor, and two wings of starch that arrive before she does
+    T.skin(legs=.12, neck=T.J('neck01')[1] + .02); T.sweater('dress', False, .02, .013, 50, False, T.J('neck01')[1] + .015); T.skirt(T.Y(.09), T.Y(1.02), 'dress', .24, 2.4, .012, .006); T.sleeves('dress', 'dress', 'roll'); T.sash(T.Y(1.015), 'leather', .012); T.shoes('pump'); T.face(1.25); T.surface(T.Y(.80), .020, chains=False); U.coif(T); U.cornette(T)
+
+@person('norma', spec=dict(lowres=True, legmat='skin', **shape('female', dict(african=.45, caucasian=.40, asian=.15), .22, weight=dict(averageweight=.8, minweight=.2), extra=[('head/head-oval', .35), ('nose/nose-point-up', .15), ('mouth/mouth-lowerlip-volume-incr', .35), ('mouth/mouth-upperlip-volume-incr', .2), ('breast/female-young-averagemuscle-averageweight-mincup-averagefirmness', .5)], lr=[('eyes/@-eye-scale-incr', .95), ('eyes/@-eye-bag-incr', .35), ('cheek/@-cheek-bones-incr', .3)])))
+def norma(T):  # a white uniform, a cardigan against the open windows, shoes for standing
+    T.skin(legs=T.Y(.50), neck=T.J('neck01')[1] - .02); T.sweater('dress', True, .02, .010, 40, False, T.J('neck01')[1] + .045); T.skirt(T.Y(.36), T.Y(1.005), 'dress', .10, 1.6, .012, .007); T.sash(T.Y(1.0), 'dress', .018)
+    T.coat(hem=.80, gap=(.120, .100, .085, .080, .078, .062), mat='coat', trim='trim', ease=.022, chains=False, lapel=None, buttons=((1.08, .012), (1.01, .012), (.94, .012), (.87, .012)), pockets=False, belt=False, collar=False, both=False, slim=.92); T.shirt_collar(); T.shoes('pump'); T.face(1.0); T.hair('bob'); U.cap(T)
+
+@person('heitor', spec=dict(lowres=True, **shape('male', dict(caucasian=.95, asian=.05), .55, weight=dict(averageweight=.8, maxweight=.2), extra=[('maxheight', .25), ('head/head-rectangular', .3), ('chin/chin-cleft-incr', .5), ('chin/chin-height-incr', .2), ('nose/nose-scale-vert-incr', .2), ('neck/neck-scale-vert-incr', .15)], lr=[('eyes/@-eye-scale-incr', .85), ('cheek/@-cheek-bones-incr', .45)])))
+def heitor(T):  # a white coat cut by a tailor
+    T.skin(); T.shirt(); T.necktie(); T.trousers(long=True); T.coat(hem=.46, gap=(.105, .085, .070, .064, .070, .056), mat='coat', trim='trim', ease=.024, chains=False, lapel=(.004, .032, .070, .080, .070, .048), buttons=((.99, .14), (.90, .14)), pockets=True, belt=True, both=False, flare=.026, slim=.92, collar=.55); T.shoes(); T.face(1.3, False, .001, 1.05); T.whiskers('thin'); T.hair('slick'); U.stethoscope(T)
+
+@person('olimpia', spec=dict(lowres=True, legmat='skin', gloves=True, **shape('female', dict(caucasian=.9, asian=.1), .76, weight=dict(averageweight=.35, maxweight=.65), extra=[('minheight', .30), ('head/head-round', .5), ('nose/nose-point-up', .3), ('mouth/mouth-angles-up', .4), ('neck/neck-double-incr', .3), ('breast/female-old-averagemuscle-averageweight-mincup-averagefirmness', .8), ('breast/female-young-averagemuscle-averageweight-mincup-averagefirmness', .2)], lr=[('cheek/@-cheek-volume-incr', .5), ('eyes/@-eye-scale-incr', 1.)])))
+def olimpia(T):  # furs, pearls and a feather: everything she has left, all at once
+    T.skin(legs=T.Y(.42), neck=T.J('neck01')[1] - .06); T.sweater('dress', True, .02, .011, 60, False, T.J('neck01')[1] + .010); T.skirt(T.Y(.26), T.Y(1.02), 'dress', .16, 2.0, .010, .005); T.sash(T.Y(1.015)); T.surface(T.Y(.80), .026, chains=False); T.stole(); T.shoes('pump'); T.face(.8); T.hair('curto'); T.necklace(); T.jewels(); U.toque(T)
+
+@person('inacio', spec=dict(lowres=True, legmat='skin', **shape('male', dict(caucasian=.55, african=.30, asian=.15), .34, weight=dict(averageweight=.55, minweight=.45), extra=[('head/head-oval', .35), ('nose/nose-scale-vert-incr', .15), ('mouth/mouth-angles-up', .15)], lr=[('eyes/@-eye-scale-incr', 1.), ('eyes/@-eye-bag-incr', .55)])))
+def inacio(T):  # the habit was cut for a shorter friar
+    T.skin(legs=T.Y(.46), neck=T.J('neck01')[1] - .06); T.sweater('dress', False, .02, .013, 50, False, T.J('neck01')[1] + .010); T.skirt(T.Y(.30), T.Y(1.0), 'dress', .10, 2.2, .020, .010); T.sleeves('dress', 'dress', 'roll'); U.cord(T, T.Y(.985), 'lace', .0085, .30, .42); T.surface(T.Y(.80), .022, chains=False); U.bib(T, 'dress', 10, T.J('neck01')[1] + .036); U.hood(T); T.shoes('pump', 'felt'); T.face(1.45, False, .002, 1.1); U.scar(T); T.hair('crop')
+
+@person('barros_pijama', spec=CAST['barros'][0]['spec'])
+def barros_pijama(T):  # admitted against his will. The hat stays
+    T.skin(neck=T.J('neck01')[1] - .20); U.pyjama(T); T.shoes('pump', 'felt'); T.face(1.9, False, .002, 1.15); T.whiskers('thick'); T.hair('crop'); T.fedora()
