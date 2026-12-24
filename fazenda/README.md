@@ -37,6 +37,7 @@ Não há etapa de compilação, mas os módulos precisam de um servidor: `python
 - `js/plot.js`: o campo, o que está largado nele, as plantas e a colheita. `js/bicho.js`: como galinhas e vacas vivem e se movem. `js/pele.js`: pelo, penas e couro delas. `js/build.js`: construções, placas e a canoa do mercado.
 - `js/hero.js`: os golpes da Íris (`ACTS`), escritos como poses no tempo, com alcance e força.
 - `js/foe.js`: os espantalhos. `js/sitio.js`: o sítio (chão, lagoa, píer, árvores, poço, cercas), com as medidas do mapa. `js/bando.js`: desenha de uma vez muitas cópias da mesma coisa, só as que estão perto. `js/fx.js`: rastro do facão, palha e poeira.
+- `js/enfeite.js`: o que dá vida ao sítio e não se trabalha: flores, samambaias, bananeiras, lenha, varal, caixotes, borboletas, pássaros, patos e vaga-lumes. Cada grupo de objetos aparece conforme as construções (`group`).
 - `js/main.js`: câmera, céu e luz, o treino de combate e os controles.
 - `engine/motion.js`: como o corpo obedece a esses golpes. `limb` cuida dos braços e `step` das pernas, os dois com limites de junta (ombro, cotovelo, pulso, quadril, tornozelo), então uma pose exagerada em `ACTS` é contida em vez de deformar a personagem.
 - `engine/` e `gen/`: motor de desenho e a personagem, copiados do Pocketful of Lies (branch `ccr-bd622982-lr3dvy`, pasta `caso-valadares/`), com ajustes para golpes de corpo inteiro.
