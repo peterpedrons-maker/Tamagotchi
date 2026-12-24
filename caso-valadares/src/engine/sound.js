@@ -3,6 +3,7 @@ import { readLips } from './lips.js';
 import { FX } from '../gen/fx.js';
 import { VOX } from '../gen/vox.js';
 import { VOX as VOX2 } from '../gen/vox2.js';
+import { VOX as VOX3 } from '../gen/vox3.js';
 const URL_ = n => `${import.meta.env.BASE_URL}som/${n}.mp3`, RATE = 32000;
 // each scene has its records. One plays to its end, the rain has the room for a while, then the next one: nobody hears the same tune twice in a row
 const RECORDS = { titulo: ['malandros', 'cafe'], casa: ['azedo', 'saul', 'malandros'], misterio: ['labuta', 'cafe'], jardim: ['tomo', 'azedo'], acusacao: ['delirio'], final: ['manha'], jornal: ['saul', 'manha'], escritorio: ['cafe', 'saul', 'labuta'] }, PAUSE = { titulo: 2.5, acusacao: .5, final: 2, jornal: 4 };
@@ -60,7 +61,7 @@ export function createSound() {
   const reel = n => load('voz_' + n).then(b => { b.lead ??= click(b); for (const k of [...bufs.keys()]) if (k.startsWith('voz_') && k !== 'voz_' + n && bufs.size && ![...keep].includes(k.slice(4))) bufs.delete(k); return b; }), keep = new Set();
   /** Somebody says a line. Returns how long it takes, 0 when it was never recorded. */
   function speak(who, text, at = 1) {
-    shut(); const K = `${who || 'narra'}|${text}`, V = S.tape === 'c2_' && VOX2[K] || VOX[K]; if (!V) return 0; const [pack, a, d] = V, me = line = {}; if (!ac || !on || !vol[2]) return d;
+    shut(); const K = `${who || 'narra'}|${text}`, V = ({ c2_: VOX2, c3_: VOX3 })[S.tape]?.[K] || VOX[K]; if (!V) return 0; const [pack, a, d] = V, me = line = {}; if (!ac || !on || !vol[2]) return d;
     keep.delete(pack); keep.add(pack); if (keep.size > 2) keep.delete(keep.values().next().value); const asked = performance.now();
     reel(pack).then(b => { if (line !== me || performance.now() - asked > 2500) return; const s = me.s = ac.createBufferSource(), g = me.g = ac.createGain(); s.buffer = b; g.gain.value = at; const w = ac.createGain(); w.gain.value = who === 'narra' ? .05 : .10; const an = me.an = ac.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = .35; try { me.lips = readLips(b.getChannelData(0), b.sampleRate, b.lead + a, d, text); } catch { /* the mouth follows the loudness then */ } me.t0 = ac.currentTime + .04; s.connect(an); s.connect(g); g.connect(voice); g.connect(w).connect(verb); s.start(ac.currentTime + .04, b.lead + a, d); lean(.42, .25); s.onended = () => { if (line === me) { line = null; lean(1, 1.4); } }; }).catch(() => 0); return d;
   }

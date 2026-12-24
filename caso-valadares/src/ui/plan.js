@@ -20,8 +20,8 @@ const TOWN = { title: 'Mapa de Sereno', AT: { praca: [0, 0, 0, 'cidade', [-11.7,
   WAYS: [['praca', 0, -8.6, 'hotel', 'Hotel', 'Porta do Grande Hotel Sereno'], ['recepcao', 1.75, 3.4, 'cidade', 'Praça', 'Porta para a praça'], ['recepcao', 1.25, -2.9, 'sete', 'Sobe', 'Escada para o quarto 7'], ['quarto7', 1.75, 2.7, 'hotel', 'Desce', 'Escada para a recepção']],
   SHORT: { praca: 'Praça', recepcao: 'Recepção', velorio: 'Salão', cozinhah: 'Cozinha', quartoleta: 'Gerência' } };
 // the sanatorium: one long floor, and the chapel wing behind it on a sheet of its own
-const WARD = { title: 'Mapa do sanatório', AT: { portaria: [0, 0, 0, 'terreo'], enfermaria: [14.1, .5, 0, 'terreo'], raiosx: [-9.2, -3.2, 0, 'terreo'], farmacia: [-9.1, 3.1, 0, 'terreo'], diretoria: [1.1, -8.1, 0, 'terreo'], rouparia: [19.7, -6.9, 0, 'terreo'], varanda: [27.7, .5, 1, 'terreo', [-7.2, -4.5, 7.2, 4.6]], capelas: [0, 0, 0, 'capela'] },
-  FLOORS: { capela: ['Capela', [-4.9, -4.6, 4.9, 4.6]], terreo: ['Sanatório', [-13.2, -11.6, 32.6, 8.2]] },
+const WARD = { title: 'Mapa do sanatório', AT: { portaria: [0, 0, 0, 'terreo'], enfermaria: [14.1, .5, 0, 'terreo'], raiosx: [-9.2, -3.2, 0, 'terreo'], farmacia: [-9.1, 3.1, 0, 'terreo'], diretoria: [1.1, -8.1, 0, 'terreo'], rouparia: [19.7, -6.9, 0, 'terreo'], varanda: [27.7, .5, 1, 'terreo', [23.2, -8.1, 32.4, 9.1]], capelas: [0, 0, 0, 'capela'] },
+  FLOORS: { capela: ['Capela', [-4.9, -4.6, 4.9, 4.6]], terreo: ['Sanatório', [-13.2, -11.8, 32.8, 9.6]] },
   GAPS: { terreo: [[5.25, .5, .72, 1.5], [-5.25, -1.4, .72, .96], [-5.25, 2.1, .72, .96], [3.5, -4.55, .98, .72, 1], [21.6, -3.75, .98, .72, 1], [22.95, .5, .72, 1.5]], capela: [] },
   WAYS: [['portaria', -3.5, -3.7, 'capela', 'Capela', 'Porta para a capela'], ['capelas', -1.5, 4, 'terreo', 'Portaria', 'Porta para a portaria']],
   SHORT: { portaria: 'Portaria', enfermaria: 'Enfermaria', raiosx: 'Raio X', farmacia: 'Farmácia', diretoria: 'Diretoria', capelas: 'Capela', varanda: 'Varanda', rouparia: 'Rouparia' } };
@@ -57,7 +57,7 @@ export function createPlan(X) {
     g.putImageData(im, 0, 0); c.style.cssText = `width:${M.w * M.cell * U}px;height:${M.h * M.cell * U}px;left:${(M.x + P[id].size[0] / 2) * U}px;top:${(M.z + P[id].size[1] / 2) * U}px`; return c;
   }
   function floor(id) {
-    const [cx, cz, q, , cut] = AT[id], [w, d] = P[id].size, b = el('div', 'plot' + (seen(id) ? ' seen' : '')); b.style.cssText = `width:${w * U}px;height:${d * U}px;left:${(cx - w / 2) * U}px;top:${(cz - d / 2) * U}px;${q ? `transform:rotate(${-90 * q}deg)` : ''}${cut ? `clip-path:inset(${(cut[1] + d / 2) * U}px ${(w / 2 - cut[2]) * U}px ${(d / 2 - cut[3]) * U}px ${(cut[0] + w / 2) * U}px)` : ''}`; b.dataset.id = id;
+    const [cx, cz, q, , cut] = AT[id], [w, d] = P[id].size, [la, lb] = cut ? [local(id, cut[0], cut[1]), local(id, cut[2], cut[3])] : [], b = el('div', 'plot' + (seen(id) ? ' seen' : '')); b.style.cssText = `width:${w * U}px;height:${d * U}px;left:${(cx - w / 2) * U}px;top:${(cz - d / 2) * U}px;${q ? `transform:rotate(${-90 * q}deg);` : ''}${cut ? `clip-path:inset(${(Math.min(la[1], lb[1]) + d / 2) * U}px ${(w / 2 - Math.max(la[0], lb[0])) * U}px ${(d / 2 - Math.max(la[1], lb[1])) * U}px ${(Math.min(la[0], lb[0]) + w / 2) * U}px)` : ''}`; b.dataset.id = id;
     drawing(id).then(c => b.prepend(c)).catch(() => 0); if (seen(id)) { const i = el('img'), p = P[id].pad; i.src = P[id].img; i.alt = ''; i.draggable = false; i.style.cssText = `left:${-p * U}px;top:${-p * U}px;width:${(w + 2 * p) * U}px;height:${(d + 2 * p) * U}px`; if (!inked.has(id)) { if (inked.size) i.className = 'fresh'; inked.add(id); } b.append(i); } return b;
   }
   function lines() { // walls behind the rooms, doorways and thread over them

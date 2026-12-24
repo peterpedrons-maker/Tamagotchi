@@ -64,7 +64,7 @@ export const OFFICE = {
     { id: 'cap3', n: 3, title: 'O Leito 9', town: 'Sanatório Boa Vista', at: [420, 330], date: '19 de julho de 1957', need: 'cap2', room: 'portaria', text: 'Um paciente recebeu visita a semana inteira e sumiu da cama. Ninguém concorda sobre a cara dele.', who: 'Comendador Aristeu', role: 'Paciente, contador de histórias e dono da Companhia Boa Vista', face: 'aristeu',
       why: 'Sarou em 1949 e não havia ninguém à espera dele na porta. Ficou. Depois descobriu que um homem deitado pode comprar uma serra inteira sem ninguém desconfiar.',
       how: 'Trocou o remédio dos outros por água com açúcar, vendeu as ampolas com o nome de batatas e comprou a água de que o sanatório vivia. Tudo a menos de trinta e dois passos da cama.', end: 'O leito 9 agora é de quem precisar.', verdict: 'Preso em pé, por conta própria' },
-    { id: 'cap4', n: 4, title: 'O Noturno', town: 'Em algum ponto da linha do trem', at: [610, 470], soon: true, room: null, text: 'Uma passagem de vagão-leito em nome de ninguém, e caixas de batata que não levam batata.' },
+    { id: 'cap4', n: 4, title: 'O Noturno', town: 'Em algum ponto da linha do trem', at: [235, 505], soon: true, room: null, text: 'Uma passagem de vagão-leito em nome de ninguém, e caixas de batata que não levam batata.' },
   ],
 
   // ---- pontas soltas: coisas que não ajudam caso nenhum ----

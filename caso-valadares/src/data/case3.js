@@ -258,7 +258,7 @@ export const CASE = {
   hide: { enfermaria: G => [G.risen ? 'manta8' : 'manta8b'] },
 
   /** de onde se vê o que apareceu */
-  near: { leito9: [[2.18, 1.42, 2.30], [2.40, .60, 3.46], 44], cortina8: [[.95, 1.72, 2.35], [.30, 1.55, 3.85], 62] },
+  near: { leito9: [[2.05, 1.86, 1.45], [2.38, .52, 2.96], 46], cortina8: [[.95, 1.72, 2.35], [.30, 1.55, 3.85], 62] },
 
   clues: {
     bilhete10: { room: 'portaria', title: 'Bilhete do leito 10', text: 'Escrito às pressas, numa folha de receita. “O leito 9 evaporou. Venha. Traga pamonha.” A pamonha foi riscada. Deve ter doído.' },
@@ -297,8 +297,8 @@ export const CASE = {
       { key: 'risco', uv: [.44, .56], title: 'Pamonha riscada', text: 'Um risco só, fraco, de quem ainda tinha esperança de que eu lesse por baixo. Li.' },
       { key: 'verso', uv: [.50, .68], back: true, title: 'O outro lado da receita', text: '“Bicarbonato. E cuidado com esse coração.” Ele me mandou o recado e não reparou no que ia no verso. Ou reparou.' }],
     leito9: [
-      { key: 'envelope', uv: [.36, .66], title: 'Dobra em triângulo', text: 'Canto com canto, vinco passado com a unha. É assim que se fecha uma carta comercial. A mão fez sem pensar, como faz há vinte anos.' },
-      { key: 'marmelada', uv: [.27, .24], title: 'Prato de marmelada', text: 'Um prato com calda e nenhum pedaço. Dois tipos de migalha: um cortado com garfo, outro com pressa.' }],
+      { key: 'envelope', uv: [.22, .67], title: 'Dobra em triângulo', text: 'Canto com canto, vinco passado com a unha. É assim que se fecha uma carta comercial. A mão fez sem pensar, como faz há vinte anos.' },
+      { key: 'marmelada', uv: [.27, .21], title: 'Prato de marmelada', text: 'Um prato com calda e nenhum pedaço. Dois tipos de migalha: um cortado com garfo, outro com pressa.' }],
     ficha9: [
       { key: 'altura', uv: [.36, .47], title: 'Três alturas', text: 'Um homem não cresce treze centímetros numa quarta-feira. Nem encolhe cinco na quinta.' },
       { key: 'verso', uv: [.45, .45], back: true, title: 'O que ele come', text: '“Pouco.” “Tudo.” “Nada (enjoo).” Anselmo Prado muda de estômago todos os dias.' }],
@@ -306,8 +306,8 @@ export const CASE = {
       { key: 'sola', title: 'Sola gasta', text: 'O salto está comido de um lado só, e a ponta está lisa. Isto não é o tempo. São quilômetros. À noite, e na ponta do pé.' },
       { key: 'cal', title: 'Pó branco', text: 'Cal, na costura da sola. Na enfermaria não há cal. Na farmácia há um balde inteiro, no caminho do armário.' }],
     cortina8: [
-      { key: 'no', uv: [.40, .20], title: 'O nó no arame', text: 'Está amarrado no segundo arame. O primeiro é do leito 8. O segundo vai para um quarto pregado desde 1951.' },
-      { key: 'laco', uv: [.40, .84], title: 'O laço', text: 'Está encardido onde entra o dedo. Já foi puxado muitas vezes, e sempre por alguém que estava deitado. Ou voltando a deitar.' }],
+      { key: 'no', uv: [.50, .10], title: 'O nó no arame', text: 'Está amarrado no segundo arame. O primeiro é do leito 8. O segundo vai para um quarto pregado desde 1951.' },
+      { key: 'laco', uv: [.50, .61], title: 'O laço', text: 'Está encardido onde entra o dedo. Já foi puxado muitas vezes, e sempre por alguém que estava deitado. Ou voltando a deitar.' }],
     placa6: [{ key: 'prego', uv: [.50, .30], title: 'O furo do prego', text: 'O furo tem ferrugem e pó. Faz meses que falta o prego. Quem trouxe flores para o 9 na terça parou na cama errada, com toda a boa vontade.' }],
     plantao: [
       { key: 'vinte', uv: [.45, .74], title: 'Vinte minutos', text: 'Ir ao isolamento e voltar leva três. Eu contei os passos. Sobram dezessete minutos sem dono.' },
@@ -320,8 +320,8 @@ export const CASE = {
       { key: 'moca', title: 'Segunda-feira', text: 'Um peito estreito, ombro de quem carrega balaio, e uma medalhinha no cordão. “A. Prado.” Se este é Anselmo, eu sou o capelão.' },
       { key: 'tropeiro', title: 'Quarta-feira', text: 'A clavícula quebrou há muitos anos e colou torta, sem médico nenhum. Queda de cavalo, ou de mula.' }],
     pilha: [
-      { key: 'costela', title: 'Costela bifurcada', text: 'Uma costela que quebrou há muito tempo e sarou em forma de garfo. Costela assim é melhor que assinatura.' },
-      { key: 'verso', back: true, title: 'Etiqueta', text: '“Alta: 22 de março de 1949. Pode ir para casa. Favor avisar o paciente.” Ninguém avisou. Ou alguém não quis ouvir.' }],
+      { key: 'costela', uv: [.22, .54], title: 'Costela bifurcada', text: 'Uma costela que quebrou há muito tempo e sarou em forma de garfo. Costela assim é melhor que assinatura.' },
+      { key: 'verso', uv: [.50, .45], back: true, title: 'Etiqueta', text: '“Alta: 22 de março de 1949. Pode ir para casa. Favor avisar o paciente.” Ninguém avisou. Ou alguém não quis ouvir.' }],
     formigas: [
       { key: 'gruda', title: 'Gruda no dedo', text: 'O remédio de verdade é um pó que se dilui. Isto é um xarope claro. Prende no dedo e tem gosto de festa de criança.' },
       { key: 'solda', title: 'O bico', text: 'O vidro foi aberto e fechado de novo, na chama, por uma mão paciente. Paciente nos dois sentidos.' }],
@@ -349,7 +349,7 @@ export const CASE = {
       { key: 'tamanhos', uv: [.72, .30], title: 'P, G e M', text: 'Uma camisola de moça, um pijama de homem grande e um de homem médio. Lavadeira não acredita em ficha. Acredita em pano.' },
       { key: 'gastos', uv: [.27, .49], title: '“Chinelos: gastos”', text: 'Leito 8. A lavadeira reparou e anotou, com dois-pontos e tudo. Ninguém perguntou como.' },
       { key: 'verso', uv: [.45, .45], back: true, title: 'Barbante', text: '“Cinco metros para o 8. Diz que é para amarrar jornal. Não assina jornal.”' }],
-    dobra: [{ key: 'regra', uv: [.50, .74], title: '“Envelope é para carta”', text: 'Quem fez a cama do 9 não aprendeu a dobrar aqui. Aprendeu num lugar com muita correspondência.' }],
+    dobra: [{ key: 'regra', uv: [.56, .60], title: '“Envelope é para carta”', text: 'Quem fez a cama do 9 não aprendeu a dobrar aqui. Aprendeu num lugar com muita correspondência.' }],
     escaninho9: [
       { key: 'direcao', uv: [.36, .64], title: '“A Direção não sai”', text: 'Li duas vezes. Não é ameaça. É uma informação.' },
       { key: 'verso', uv: [.45, .66], back: true, title: 'Cheiro', text: 'Uma mancha amarela. “Cheira a xarope e a marmelada.” Ele cheirou a carta do patrão. É assim que um guarda-livros vira detetive.' }],
