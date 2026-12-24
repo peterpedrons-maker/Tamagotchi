@@ -24,4 +24,6 @@ for (const [who, m] of Object.entries(H.shut[C.id] || {})) for (const v of Objec
 const { OFFICE: O } = await import('data:text/javascript;base64,' + Buffer.from(readFileSync(process.argv[2].replace(/[^/]*$/, 'office.js'))).toString('base64'));
 if (C.id === 'cap1') for (const c of [...Object.values(O.calls), ...Object.values(H.calls)]) for (const [m, t] of c.lines) add('escritorio', m === 'iris' ? 'iris' : c.who, m, t);
 if (C.id === 'cap1') for (const f of Object.values(H.favors)) for (const k of ['hello', 'done', 'yes', 'no']) if (f[k]) add('escritorio', f.who, ...f[k]);
+// the opening scene
+if (C.id === 'cap1') add('filme', 'lia', 'happy', 'Todo mundo sorrindo!');
 console.log(JSON.stringify(out));

@@ -105,6 +105,14 @@ export function createSound() {
     },
     /** The chapel of Sereno strikes the hour: a bronze bell, made of the partials bells have. */
     bell(n) { if (!ac || !on) return; const near = place === 'praca' ? .13 : .05; for (let k = 0; k < n; k++) for (const [r, v, d] of [[.5, .55, 5.5], [1, 1, 4.2], [1.19, .62, 3.2], [1.5, .40, 2.4], [2, .66, 2.0], [2.53, .24, 1.2], [3.01, .20, .9], [4.1, .12, .5]]) { const t = ac.currentTime + .5 + k * 1.75, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 392 * r * (1 + (k % 2) * .0006); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(near * v, t + .006); g.gain.exponentialRampToValueAtTime(1e-4, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .05); } },
+    /** recordings kept ready for a film */ reel(...L) { for (const n of L) load(n).catch(() => 0); },
+    /** One recording, played once or round and round. hz: how much of it comes through a wall. */
+    clip(name, { v = 1, hz = 15000, loop = false } = {}) {
+      if (!ac || ac.state !== 'running') return null; const g = ac.createGain(), F = ac.createBiquadFilter(); F.type = 'lowpass'; F.frequency.value = hz; g.gain.value = 0; F.connect(g).connect(out); let s = null, gone = false; const t0 = ac.currentTime;
+      load(name).then(b => { if (gone) return; const late = Math.max(0, ac.currentTime - t0 - .06), at = Math.max(0, click(b) - .05); s = ac.createBufferSource(); s.buffer = b; s.loop = loop; s.connect(F); ramp(g.gain, v, loop ? .5 : .02); s.start(0, (loop ? 0 : at) + (loop ? 0 : late)); }).catch(() => 0);
+      return { stop(f = .25) { if (gone) return; gone = true; if (!s) return; ramp(g.gain, 0, f); try { s.stop(ac.currentTime + f + .05); } catch { /* already over */ } } };
+    },
+    /** the gramophone as heard from here: how much of it comes through */ far(hz) { if (ac) ramp(soft.frequency, hz, .5); },
     /** which case the voices belong to: '' or 'c2_' */ tape: '',
     start, fx, music, tick, loop, duck, speak, shut, mouth,
     /** get these voices ready */

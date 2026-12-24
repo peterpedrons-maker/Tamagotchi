@@ -43,6 +43,21 @@ def bass(R, x, y, z, ry):
 def stand(R, x, y, z, ry, trumpet=False):
     P = at(x, y, z, ry); R.add('iron', P(tube([[0, 0, 0], [0, 1.02, 0]], .010, 6)), 1.3); [R.add('iron', P(tube([[0, .16, 0], [np.sin(q) * .26, 0, np.cos(q) * .26]], .008, 6)), 1.2) for q in np.radians((0, 120, 240))]; R.add('iron', P(box(.46, .32, .010, .003), 0, 1.0, -.01, 0, -22), 1.4, walk=False); R.add('ivory', P(box(.19, .26, .006, .001), -.10, 1.04, .012, 0, -22), 1.1, walk=False); R.add('ivory', P(box(.19, .26, .006, .001), .10, 1.04, .012, 0, -22), 1., walk=False)
 
+def festa(R, bx, bz2, P):
+    # only in the opening film: the seventy candles, and the chair of the man whose birthday it is
+    R.node('festa_velas', (bx, .9, bz2)); C, F, T_ = [], [], []
+    for r_, y_, n in ((.243, .939, 34), (.158, 1.079, 22), (.090, 1.199, 14)):
+        for i in range(n): q = (i + .5 * (n == 22)) / n * 2 * np.pi; C.append(P(lathe([(.0042, 0), (.0042, .058), (0, .059)], 7), np.sin(q) * r_, y_, np.cos(q) * r_)); T_.append([.62, 1.6, 2.7, 5.7][i % 4]); F.append(P(lathe([(0, .060), (.0052, .067), (.0046, .074), (0, .090)], 7), np.sin(q) * r_, y_, np.cos(q) * r_))
+    R.many('dye', C, T_, walk=False, cast=False); R.many('flame', F, [1.] * 70, walk=False, cast=False); R.end()
+    cz = -4.50; K = at(bx, 0, cz, 0); R.node('festa_cadeira', (bx, 0, cz)); [R.add('gilt', K(lathe([(.014, 0), (.024, .06), (.017, .22), (.026, .43)], 12), sx * .25, 0, sz), 1.1, walk=False) for sx in (1, -1) for sz in (.22, -.20)]
+    R.add('gilt', K(box(.58, .06, .52, .014), 0, .41, 0), 1.1, walk=False); R.add('velvet', K(cushion(.53, .10, .48, 4, 16), 0, .50, .01), 1.15, walk=False); q = np.linspace(-1, 1, 25); BK = np.c_[q * .25, 1.30 + .13 * np.cos(q * 1.57), np.full(25, -.25)]
+    [R.add('gilt', K(tube(curve([[sx * .25, .40, -.20], [sx * .25, .90, -.23], [sx * .25, 1.30, -.25]], 10), .022, 9)), 1.1, walk=False) for sx in (1, -1)]; R.add('gilt', K(tube(BK, .026, 9)), 1.15, walk=False); R.add('velvet', K(extrude([(-.235, .62), (.235, .62)] + [(k * .235, 1.29 + .115 * np.cos(k * 1.57)) for k in q[::-1]], .05).t(0, 0, -.255)), 1.05, walk=False); R.add('gilt', K(lathe([(0, .05), (.05, .035), (.07, 0)], 18).t(rx=90), 0, 1.42, -.235), 1.3, walk=False)
+    for sx in (1, -1): R.add('gilt', K(tube(curve([[sx * .25, .84, -.22], [sx * .29, .80, .02], [sx * .28, .70, .20], [sx * .25, .43, .20]], 14), .020, 8)), 1.1, walk=False)
+    # a bow on the back and a paper crown waiting on the seat
+    [R.add('dye', K(blade(.17, .10, .5, .9, 6, .1).t(ry=k), 0, 1.16, -.19), 5.8, two=True, walk=False) for k in (62, 118, -62, -118)]; R.add('dye', K(ball(.032, 2), 0, 1.17, -.175), 5.8, walk=False); [R.add('dye', K(sheet(.045, .30, .1).t(rz=k), k * .004, 1.00, -.180), 5.8, two=True, walk=False) for k in (14, -14)]
+    k = np.linspace(0, 2 * np.pi, 81); zz = np.abs(((k / (2 * np.pi) * 10) % 1) * 2 - 1); lo, hi = np.c_[np.sin(k) * .092, np.zeros(81), np.cos(k) * .092], np.c_[np.sin(k) * .102, .060 + .062 * zz, np.cos(k) * .102]; V = np.r_[lo, hi]; f = [t for i in range(80) for t in ([i, i + 1, i + 81], [i + 1, i + 82, i + 81])]
+    R.add('gold', K(M(V, orient(V, f, np.r_[lo, lo] * [1, 0, 1])), .02, .555, .03, 20), 1.5, two=True, walk=False); R.many('dye', [K(ball(.012, 1), .02 + np.sin(a) * .098, .585, .03 + np.cos(a) * .098) for a in np.linspace(0, 6.283, 10, endpoint=False)], [1.6, 4.7] * 5, walk=False); R.end()
+
 @room(18, 12, 6.2)
 def salao(R):
     W, D, H = 9., 6., 6.2; fx = [-6.8, -3.4, 0, 3.4]; R.shell('parquet', beams=0, ctone=.95, step=.12)
@@ -95,6 +110,7 @@ def salao(R):
         R.add('cake', P(lathe([(0, 0), (r_, 0), (r_ + .004, h_ * .5), (r_, h_ - .012), (r_ - .014, h_), (0, h_)], 44), 0, y, 0), 1.1, walk=False); n = int(r_ * 90); R.many('cake', [P(ball(.017, 1), np.sin(a) * r_, y + .012, np.cos(a) * r_) for a in np.linspace(0, 6.283, n, endpoint=False)], [1.4] * n, walk=False); g_ = np.linspace(0, 6.283, n * 4 + 1); R.add('petal', P(tube(np.c_[np.sin(g_) * (r_ + .006), y + h_ * .72 - .028 * np.abs(np.sin(g_ * n / 6)), np.cos(g_) * (r_ + .006)], .0055, 6)), 1.1, walk=False); R.many('petal', [P(ball(.018, 1), np.sin(a) * (r_ - .022), y + h_ + .008, np.cos(a) * (r_ - .022)) for a in np.linspace(.2, 6.48, 9, endpoint=False)], walk=False); y += h_
     R.node('tex_setenta', (0, 0, 0)); R.add('tex', P(sheet(.17, .13, .05), 0, y + .075, .0), 1., two=True, walk=False); R.end(); R.spot('bolo', [bx, 1.1, bz2], [bx + .5, 1.55, bz2 + 1.55], [bx, 1.02, bz2], 38)
     for i in range(6): a = np.radians(i * 60 + 20); plate(R, bx + np.sin(a) * .56, .762, bz2 + np.cos(a) * .56, .085)
+    festa(R, bx, bz2, P)
     tx, tz = 1.15, -3.45; round_table(R, tx, tz, .56)
     for lv, n in ((0, 4), (1, 3), (2, 2), (3, 1)):
         for i in range(n):

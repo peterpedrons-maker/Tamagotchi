@@ -55,6 +55,11 @@ Object.assign(LOOKS, Object.fromEntries(Object.entries({
 }).map(([k, v]) => [k, { ...LOOKS.iris, ...v }])));
 // the same few passengers in other clothes: `id` is who they are on stage, `as` whose body they borrow, `hair` another cut
 export const DOUBLES = {
+  // guests of the ballroom, seen only in the opening
+  conviva1: { as: 'viajante', look: { hair: [.30, 0, 12, .8], skin: [.97, 0, 10, .1], coat: [.40, W.twill, 16, .1], trim: [.52, W.satin, 16, .4], trousers: [.40, W.twill, 16, 0], tie: [.88, W.satin, 6, .5] } },
+  conviva2: { as: 'viajante', look: { hair: [.84, 0, 13, .4], whisker: [.82, 0, 13, .3], brow: [.66, 0, 13, 0], coat: [.94, W.twill, 6, 0], trim: [.86, W.satin, 6, .3], trousers: [.38, W.twill, 16, 0], tie: [.42, W.satin, 1, .6] } },
+  dama1: { as: 'moca', look: { hair: [.28, 0, 11, .6], skin: [.97, 0, 10, .1], dress: [.70, W.crepe, 3, .2], coat: [.76, W.knit, 3, 0], trim: [.62, W.knit, 3, 0] } },
+  dama2: { as: 'senhora', look: { hair: [.88, 0, 13, .3], dress: [.50, W.crepe, 1, .2], fur: [.94, W.knit, 6, 0] } },
   moca2: { as: 'moca', look: { hair: [.60, 0, 5, .5], skin: [.97, 0, 8, .08], dress: [.62, W.crepe, 2, .15], coat: [.62, W.knit, 14, 0], trim: [.56, W.knit, 14, 0], iris: [.42, .54, .60] } },
   moca3: { as: 'moca', look: { hair: [.24, 0, 12, .6], skin: [.97, 0, 10, .1], dress: [.94, W.crepe, 6, .1], coat: [.70, W.knit, 3, 0], trim: [.62, W.knit, 3, 0] } },
   senhora2: { as: 'senhora', look: { hair: [.66, 0, 13, .3], skin: [.97, 0, 10, .1], dress: [.62, W.tartan, 3, 0], fur: [.94, W.knit, 6, 0] } },

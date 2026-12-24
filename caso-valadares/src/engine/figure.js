@@ -180,7 +180,7 @@ function stuffMaterial(META, uniforms, snug, face, stuff) {
         float sh = getShadowMask(), ao = vAO; if (m == M_HAIR) { ao = max(ao, .74); sh = max(sh, .35); } if (m == M_COAT && vPart.y < .5) { float under = smoothstep(.15, .5, vCover); ao = mix(ao, .9, under); sh = mix(sh, 1., under * .75); } // the coat under a sleeve reads as that sleeve
         sh = mix(sh, 1., m == M_SKIN ? .40 : .15); float d = dot(n, keyDir); float k = smoothstep(-.12, 1., d) * sh; float fill = .5 + .5 * dot(n, V), up = .5 + .5 * n.y; vec3 H = normalize(keyDir + V); float nh = max(dot(n, H), 0.), fr = 1. - max(dot(n, V), 0.), rim = pow(fr, 3.);
         float back = pow(max(dot(n, normalize(vec3(-keyDir.x, .35, -keyDir.z))), 0.), 1.5);
-        float L = (.12 + .16 * up + .20 * fill) * ao * fillUp + .66 * k * mix(.6, 1., ao) + .18 * back * ao + flash * .5 * up; L *= max(dim, .10); if (dim < 0. && fract(sin(dot(floor(gl_FragCoord.xy / 3.), vec2(12.9898, 78.233))) * 43758.5) < -dim - .02) discard; float albedo = lk.x * vTone, spec = 0., ink = 0.; float ramp = lk.z; 
+        float L = (.12 + .16 * up + .20 * fill) * ao * fillUp + .66 * k * mix(.6, 1., ao) + .18 * back * ao + flash * .5 * up; L *= max(dim, dim > 0. ? .02 : .10); if (dim < 0. && fract(sin(dot(floor(gl_FragCoord.xy / 3.), vec2(12.9898, 78.233))) * 43758.5) < -dim - .02) discard; float albedo = lk.x * vTone, spec = 0., ink = 0.; float ramp = lk.z; 
         vec3 tint = vec3(1.); vec4 over = vec4(0.);
         if (m == M_SKIN && vRest.y > eyeP.y - .13) { // the face: lips, blush, shaved cheeks, lids
           vec2 f = vec2(abs(vRest.x) - eyeP.x, vRest.y - eyeP.y); float front = smoothstep(eyeP.z - .055, eyeP.z - .015, vRest.z);
@@ -233,7 +233,7 @@ function stuffMaterial(META, uniforms, snug, face, stuff) {
         }
         //]
         float tone = pow(clamp(L * albedo * 1.14 + spec + rim * .10 * up, 0., 1.), .90); float id = (m == M_INK || m == M_LASH || m == M_BROW) ? 0. : m == M_BUTTON ? .30 : float(m) / 26.; if (inside && m == M_COAT) id = vLeaf > .01 ? .93 : .97; else if (m == M_COAT && distance(vec3(abs(vRest.x), vRest.yz), armA) < .17) id = .50;
-        float w = warmth * mix(.55, 1.25, k); vec3 col = paint(tone, ramp, w) * tint; if (m == M_MOUTH) { float f = .42 + .58 * smoothstep(.2, .9, fill); col = vNail > .75 ? mix(vec3(.93, .89, .82) * f, vec3(.20, .06, .075), smoothstep(.34, .60, abs(vRest.x) / eyeP.x) * .85) * agape : vNail > .25 ? vec3(.62, .24, .24) * f : vec3(.17, .045, .065); } col = mix(col, over.rgb * (.30 + .85 * tone) + spec * .5, over.a); emitC(col, ink, 1., (viewMatrix * vec4(n, 0.)).xyz, vZ, id);
+        float w = warmth * mix(.55, 1.25, k); vec3 col = paint(tone, ramp, w) * tint; if (m == M_MOUTH) { float f = .42 + .58 * smoothstep(.2, .9, fill); col = vNail > .75 ? mix(vec3(.93, .89, .82) * f, vec3(.20, .06, .075), smoothstep(.34, .60, abs(vRest.x) / eyeP.x) * .85) * agape : vNail > .25 ? vec3(.62, .24, .24) * f : vec3(.17, .045, .065); } col = mix(col, over.rgb * (.30 + .85 * tone) + spec * .5, over.a); emitC(col, dim > 0. && dim < .06 ? .95 : ink, 1., (viewMatrix * vec4(n, 0.)).xyz, vZ, id);
       }`, stuff),
   });
 }
@@ -250,7 +250,7 @@ function eyeMaterial(shared, own, iris = [.36, .22, .14]) {
         vec3 c = vec3(.99, .95, .93) * lidS; c = mix(c, c * vec3(1., .84, .82), smoothstep(.55, .9, r) * .6);
         float rays = .5 + .5 * sin(a * 23. + sin(a * 7.) * 2.); vec3 ir = col * (.62 + .50 * rays * smoothstep(.20, .34, r) + .75 * smoothstep(.15, -.35, vP.y)); ir *= 1. - .75 * smoothstep(.36, .455, r); ir *= mix(1., lidS, .7); ir = mix(ir, vec3(.03, .02, .05), smoothstep(.215 + aw, .215 - aw, r));
         c = mix(c, ir, smoothstep(.455 + aw, .455 - aw, r) * step(0., vP.z)); vec2 h1 = vP.xy - vec2(-.14, .17), h2 = vP.xy - vec2(.13, -.15); float gl = smoothstep(.105, .080, length(h1)) + .55 * smoothstep(.055, .035, length(h2)); c = mix(c, vec3(1.), clamp(gl, 0., 1.) * step(0., vP.z));
-        c *= mix(vec3(.86, .90, 1.06), vec3(1.04, .98, .88), warmth); if (dim < 0. && fract(sin(dot(floor(gl_FragCoord.xy / 3.), vec2(12.9898, 78.233))) * 43758.5) < -dim - .02) discard; emitC(c * .95 * max(dim, .10), 0., 1., vec3(0., 0., 1.), vZ, 0.);
+        c *= mix(vec3(.86, .90, 1.06), vec3(1.04, .98, .88), warmth); if (dim < 0. && fract(sin(dot(floor(gl_FragCoord.xy / 3.), vec2(12.9898, 78.233))) * 43758.5) < -dim - .02) discard; emitC(c * .95 * max(dim, dim > 0. ? .02 : .10), 0., 1., vec3(0., 0., 1.), vZ, 0.);
       }`,
   });
 }
