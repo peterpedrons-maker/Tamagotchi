@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Íris na roça</title>
-<meta name="claude:search" content="Demonstração jogável de combate em 3D ilustrado, com visão isométrica: Íris, a detetive de Pocketful of Lies, luta de facão contra espantalhos no terreiro de uma fazenda em Minas. A cena luta sozinha até alguém assumir os controles, com teclado, mouse ou toque.">
+<meta name="claude:search" content="Demonstração jogável em 3D ilustrado, com visão isométrica: Íris, a detetive de Pocketful of Lies, ara, planta, rega, colhe e carrega a caixa no terreiro de uma fazenda em Minas, e luta de facão contra espantalhos. A cena se mostra sozinha até alguém assumir os controles, com teclado, mouse ou toque.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#17120f">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600&family=Limelight&display=swap">
@@ -19,7 +19,10 @@ h1{font:400 21px/1 var(--title);margin:0;padding:9px 13px 8px;width:max-content}
 #vida{display:flex;gap:5px;margin:9px 0 0 2px}
 #vida i{width:21px;height:19px;background:var(--red);clip-path:path("M10.500 18.500 C2 12.500 .5 9 .5 5.800 C.5 2.500 3 .5 5.600 .5 C7.800 .5 9.600 1.700 10.500 3.600 C11.400 1.700 13.200 .5 15.400 .5 C18 .5 20.500 2.500 20.500 5.800 C20.500 9 19 12.500 10.500 18.500Z")}
 #vida i.foi{background:var(--ink);opacity:.45}
-#conta{margin:7px 0 0 3px;color:var(--paper);text-shadow:0 0 3px var(--ink),0 1px 2px var(--ink),0 0 6px var(--ink);font-weight:600}
+#modo{display:flex;border:2.5px solid var(--ink);border-radius:9px 7px 10px 6px/7px 10px 6px 9px;overflow:hidden;background:var(--paper)}#modo button{border:0;background:none;padding:0 15px}nav #modo button[aria-pressed=true]{background:var(--red);color:var(--paper)}#modo button:focus-visible{outline-offset:-4px}
+#lida{position:fixed;left:50%;bottom:var(--b);transform:translateX(-50%);display:none;gap:8px;width:max-content;max-width:calc(100vw - 24px)}.lida #lida{display:flex}#lida button{min-height:52px;padding:0 18px;font-size:16px;touch-action:manipulation;white-space:nowrap}#lida button[aria-pressed=true]{background:var(--amber)}
+.lida #vida,.lida #conta,body:not(.lida) #colheita,.lida .briga,body:not(.lida) .roca,.lida #acoes{display:none!important}.lida #dica{bottom:calc(var(--b) + 68px)}
+#conta,#colheita{margin:7px 0 0 3px;color:var(--paper);text-shadow:0 0 3px var(--ink),0 1px 2px var(--ink),0 0 6px var(--ink);font-weight:600}
 nav{position:fixed;right:var(--r);top:var(--t);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:62vw}
 button{font:600 15px/1 var(--display);color:var(--ink);cursor:pointer;touch-action:none}
 nav button{min-height:44px;padding:0 14px;touch-action:manipulation}
@@ -37,21 +40,22 @@ button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
 #b-golpe{width:96px;height:96px;right:0;bottom:0;font-size:18px!important}#b-forte{width:72px;height:72px;right:20px;bottom:104px}#b-esquiva{width:76px;height:76px;right:106px;bottom:4px}
 #manche{position:fixed;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;border:2.5px solid var(--ink);background:rgba(241,231,208,.38);pointer-events:none;display:none}#manche.on{display:grid;place-items:center}
 #pino{width:50px;height:50px;border-radius:50%;background:var(--paper);border:2.5px solid var(--ink)}
-.toque #dica{bottom:auto;top:calc(var(--t) + 104px)}
+.toque:not(.lida) #dica{bottom:auto;top:calc(var(--t) + 104px)}
 #abertura{position:fixed;inset:0;background:#17120f;color:var(--paper);display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;transition:opacity .6s}#abertura.fim{opacity:0;pointer-events:none}
 #abertura b{font:400 clamp(38px,8vw,58px)/1 var(--title)}#abertura p{margin:0;min-height:1.4em;max-width:36em}
 .trilho{width:min(280px,70vw);height:9px;border:2px solid var(--paper);border-radius:6px;padding:1px}#barra{height:100%;background:var(--amber);border-radius:3px;transform:scaleX(.04);transform-origin:left;transition:transform .3s}
-@media(max-width:640px){h1{font-size:18px}nav{max-width:52vw}nav button{padding:0 11px;font-size:14px}#golpes{font-size:28px;top:25%}#fala{top:33%}.toque #dica{top:auto;bottom:calc(var(--b) + 190px)}}
-@media(max-height:460px){#golpes{top:20%}.toque #dica{top:auto;bottom:var(--b);max-width:44vw;font-size:14px}}
+@media(max-width:640px){#lida{flex-wrap:wrap;justify-content:center}#lida button{min-height:48px;padding:0 15px;font-size:15px}.toque.lida #dica,.lida #dica{top:auto;bottom:calc(var(--b) + 122px)}h1{font-size:18px}nav{max-width:52vw}nav button{padding:0 11px;font-size:14px}#golpes{font-size:28px;top:25%}#fala{top:33%}.toque #dica{top:auto;bottom:calc(var(--b) + 190px)}}
+@media(max-height:460px){.toque.lida #dica{bottom:calc(var(--b) + 62px);max-width:70vw}#lida button{min-height:46px}#golpes{top:20%}.toque #dica{top:auto;bottom:var(--b);max-width:44vw;font-size:14px}}
 @media(prefers-reduced-motion:reduce){#golpes.bate{animation:none}}
 </style>
 </head>
 <body>
-<canvas id="tela" aria-label="Íris luta de facão contra espantalhos no terreiro da fazenda"></canvas>
-<header><h1 class="papel">Íris na roça</h1><div id="vida" role="img"></div><div id="conta">Espantalhos: <span id="placar">0</span></div></header>
-<nav aria-label="Opções"><button class="papel" id="auto" aria-pressed="true">Luta sozinha</button><button class="papel" id="perto" aria-pressed="false">Câmera perto</button><button class="papel" id="lenta" aria-pressed="false">Câmera lenta</button><button class="papel" id="som" aria-pressed="true">Som</button></nav>
+<canvas id="tela" aria-label="Íris trabalha na roça e luta de facão contra espantalhos no terreiro da fazenda"></canvas>
+<header><h1 class="papel">Íris na roça</h1><div id="vida" role="img"></div><div id="conta">Espantalhos: <span id="placar">0</span></div><div id="colheita">Colhidos: <span id="colhidos">0</span></div></header>
+<nav aria-label="Opções"><div id="modo" role="group" aria-label="O que mostrar"><button id="m-lida" aria-pressed="true">Lida</button><button id="m-luta" aria-pressed="false">Combate</button></div><button class="papel" id="auto" aria-pressed="true">Sozinha</button><button class="papel" id="perto" aria-pressed="false">Câmera perto</button><button class="papel" id="lenta" aria-pressed="false">Câmera lenta</button><button class="papel" id="som" aria-pressed="true">Som</button></nav>
 <div id="golpes" aria-live="off"></div><div id="fala" class="papel" role="status"></div>
-<div id="dica" class="papel"><span class="tec">Para jogar: WASD anda, J ou clique ataca (segure para o golpe forte), espaço esquiva.</span><span class="tq">Para jogar: arraste o dedo na tela para andar e use os botões.</span></div>
+<div id="dica" class="papel"><span class="roca"><span class="tec">Ela trabalha sozinha. Para mandar: use os botões (ou 1 a 5) e ande com WASD.</span><span class="tq">Ela trabalha sozinha. Para mandar: toque nos botões ou arraste o dedo para andar.</span></span><span class="briga"><span class="tec">Para jogar: WASD anda, J ou clique ataca (segure para o golpe forte), espaço esquiva.</span><span class="tq">Para jogar: arraste o dedo na tela para andar e use os botões.</span></span></div>
+<div id="lida" role="group" aria-label="Trabalhos da roça"><button class="papel" data-faz="arar" aria-pressed="false">Arar</button><button class="papel" data-faz="plantar" aria-pressed="false">Plantar</button><button class="papel" data-faz="regar" aria-pressed="false">Regar</button><button class="papel" data-faz="colher" aria-pressed="false">Colher</button><button class="papel" data-faz="caixa" aria-pressed="false">Levar a caixa</button></div>
 <div id="manche"><div id="pino"></div></div>
 <div id="acoes"><button class="papel" id="b-forte">Salto</button><button class="papel" id="b-esquiva">Esquiva</button><button class="papel" id="b-golpe">Facão</button></div>
 <div id="abertura"><b>Íris na roça</b><p id="carga">Abrindo a porteira…</p><div class="trilho"><div id="barra"></div></div></div>

@@ -82,9 +82,9 @@ export const ACTS = {
       { t: 2.6, hip: [.02, -.01, .0], yaw: -.10, lean: -.03, roll: .02, tw: -.08, bend: -.05, side: -.03, R: [[-.225, -.13, .19], [-.05, .62, -.78], [.05, .78, .62]], L: [.235, -.31, .06] }],
     steps: [['L', .05, .22, .11, .06, .20, .03], ['R', .16, .34, -.12, -.04, -.35, .03]] },
 };
-const CH = ['hx', 'hy', 'hz', 'yaw', 'lean', 'roll', 'tw', 'bend', 'side', ...['p', 'D', 'E', 'l'].flatMap(k => ['x', 'y', 'z'].map(q => k + q))], N = CH.length;
-const flat = k => { const o = {}; if (k.hip) [o.hx, o.hy, o.hz] = k.hip; for (const n of ['yaw', 'lean', 'roll', 'tw', 'bend', 'side']) if (k[n] !== undefined) o[n] = k[n]; if (k.R) k.R.forEach((v, i) => v.forEach((x, j) => { o['pDE'[i] + 'xyz'[j]] = x; })); if (k.L) k.L.forEach((x, j) => { o['l' + 'xyz'[j]] = x; }); return o; };
-for (const A of Object.values(ACTS)) { A.chan = CH.map(c => A.keys.filter(k => flat(k)[c] !== undefined).map(k => [k.t, flat(k)[c]])); A.go ||= [[0, 0]]; }
+const CH = ['hx', 'hy', 'hz', 'yaw', 'lean', 'roll', 'tw', 'bend', 'side', ...['p', 'D', 'E', 'l', 'f', 'n'].flatMap(k => ['x', 'y', 'z'].map(q => k + q)), 'cR', 'cL', 'on', 'nod', 'tilt', 'spin'], N = CH.length; // f, n: where the left hand points and its palm looks; cR, cL: how closed each hand is; on: how much the left hand belongs to the tool; tilt: how far a hanging thing is tipped; spin: how her fist lies round a shaft
+const flat = k => { const o = {}; if (k.hip) [o.hx, o.hy, o.hz] = k.hip; for (const n of ['yaw', 'lean', 'roll', 'tw', 'bend', 'side', 'cR', 'cL', 'on', 'nod', 'tilt', 'spin']) if (k[n] !== undefined) o[n] = k[n]; if (k.R) k.R.forEach((v, i) => v.forEach((x, j) => { o['pDE'[i] + 'xyz'[j]] = x; })); if (k.L) (Array.isArray(k.L[0]) ? k.L : [k.L]).forEach((v, i) => v.forEach((x, j) => { o['lfn'[i] + 'xyz'[j]] = x; })); return o; };
+export const learn = more => { for (const A of Object.values(more)) { A.chan = CH.map(c => A.keys.filter(k => flat(k)[c] !== undefined).map(k => [k.t, flat(k)[c]])); A.go ||= [[0, 0]]; } Object.assign(ACTS, more); }; learn({ ...ACTS });
 
 /** A curve through points spaced as they come: no overshoot at the turning points, so a pose that is held stays held. */
 function curve(P, t) {
@@ -94,52 +94,79 @@ function curve(P, t) {
 }
 
 // how the machete lies in her fist
-const LEAN = [.53, 0, .85], SEAT = seat(LEAN, [0, 1, 0], [.078, PALM + .0165, 0]), HILT = links([[0, -.085, 0, .0165], [0, .0, 0, .0155], [0, .075, 0, .0165]]);
+export const LEAN = [.53, 0, .85], SEAT = seat(LEAN, [0, 1, 0], [.078, PALM + .0165, 0]), HILT = links([[0, -.085, 0, .0165], [0, .0, 0, .0155], [0, .075, 0, .0165]]);
 export const BLADE = [.13, .60]; // from the guard to the tip, along it
 
 export function createHero(actor, scene) {
   const fig = actor.fig, mo = actor.mo, root = actor.root, kh = fig.kh;
-  const K = fig.act = { w: 0, hip: new V3(), yaw: 0, lean: 0, roll: 0, tw: 0, bend: 0, side: 0, look: 0, R: { p: new V3(-.2, -.3, .2), D: new V3(0, 1, 0), E: new V3(0, 0, 1), pole: [.62, -.62, -.42] }, L: { p: new V3(.2, -.3, .1), pole: [.66, -.55, -.45], curl: .62, w: 1 }, feet: { L: { x: 0, z: 0, yaw: 0, lift: 0, pitch: 0 }, R: { x: 0, z: 0, yaw: 0, lift: 0, pitch: 0 } }, grip: solidIn(fig.B, 'R', kh, SEAT, HILT) };
+  const K = fig.act = { w: 0, hip: new V3(), yaw: 0, lean: 0, roll: 0, tw: 0, bend: 0, side: 0, look: 0, R: { p: new V3(-.2, -.3, .2), D: new V3(0, 1, 0), E: new V3(0, 0, 1), pole: [.62, -.62, -.42] }, L: { p: new V3(.2, -.3, .1), pole: [.66, -.55, -.45], curl: .62, w: 1 }, feet: { L: { x: 0, z: 0, yaw: 0, lift: 0, pitch: 0 }, R: { x: 0, z: 0, yaw: 0, lift: 0, pitch: 0 } }, grip: solidIn(fig.B, 'R', kh, SEAT, HILT) }; const HILT_GRIP = K.grip;
   const blade = bladeMesh(); blade.matrixAutoUpdate = false; blade.traverse(o => { o.frustumCulled = false; o.castShadow = true; }); scene.add(blade);
-  const H = { actor, fig, root, K, blade, base: new V3(), tip: new V3(), was: { base: new V3(), tip: new V3() }, act: null, name: '', t: 0, heading: 0, life: 5, safe: 0, onStep: null, onSlam: null };
-  const cur = new Float32Array(N), from = new Float32Array(N), at0 = new V3(), W = { mid: new V3(), R: new V3(), L: new V3() }, F = { L: null, R: null }, m = new THREE.Matrix4(), un = new THREE.Matrix4(), v = new V3(), q = new THREE.Quaternion(); let h0 = 0, goal = 0, chan = null, spun = 0, steps = [];
+  const H = { actor, fig, root, K, blade, base: new V3(), tip: new V3(), was: { base: new V3(), tip: new V3() }, hilt: HILT_GRIP, carry: null, hold: null, act: null, name: '', t: 0, heading: 0, life: 5, safe: 0, onStep: null, onSlam: null };
+  const cur = new Float32Array(N), from = new Float32Array(N), at0 = new V3(), W = { mid: new V3(), R: new V3(), L: new V3() }, F = { L: null, R: null }, m = new THREE.Matrix4(), un = new THREE.Matrix4(), v = new V3(), q = new THREE.Quaternion(); let h0 = 0, chan = null, spun = 0, steps = [], restT = 9; const lH = new V3(0, -1, 0), lN = new V3(-1, 0, 0), rest = new Float32Array(N), un2 = new THREE.Matrix4(), tm = new THREE.Matrix4(), pt = new V3(), ax = new V3(), bx = new V3(), nx = new V3(), hx = new V3();
   const world = (x, z, out) => { const c = Math.cos(h0), s = Math.sin(h0); out.x = at0.x + x * c + z * s; out.z = at0.z - x * s + z * c; return out; };
   /** What the body is doing right now, as numbers: the next action starts from exactly there. */
-  function capture() {
+  function capture(abs = false) {
     const y = root.rotation.y, c = Math.cos(y), s = Math.sin(y), w = K.w;
     for (const f of ['L', 'R']) { const g = mo.tgt[f], old = F[f]; if (w > .98 && old) { F[f] = { ...old }; continue; } const x = g.x ?? 0, z = (g.z ?? .09); F[f] = { x: root.position.x + x * c + z * s, z: root.position.z - x * s + z * c, yaw: y + (g.yaw || 0), lift: Math.max(0, g.lift || 0), pitch: g.pitch || 0 }; }
-    mo.where(W); fig.B['wrist.R'].updateWorldMatrix(true, false); palmOf(fig.B, 'R', kh, m); un.copy(root.matrixWorld).invert(); m.premultiply(un); const e = m.elements, HX = new V3(e[0], e[1], e[2]).normalize(), Z = new V3(e[8], e[9], e[10]).normalize(), D = HX.clone().multiplyScalar(LEAN[0]).addScaledVector(Z, LEAN[2]), E = HX.multiplyScalar(LEAN[2]).addScaledVector(Z, -LEAN[0]);
-    const b = [K.hip.x, K.hip.y, K.hip.z, K.yaw, K.lean, K.roll, K.tw, K.bend, K.side]; for (let i = 0; i < 9; i++) from[i] = b[i] * w; W.R.sub(W.mid).divideScalar(kh); W.L.sub(W.mid).divideScalar(kh); from.set([...W.R.toArray(), ...D.toArray(), ...E.toArray(), ...W.L.toArray()], 9);
+    mo.where(W); fig.B['wrist.R'].updateWorldMatrix(true, false); palmOf(fig.B, 'R', kh, m); un.copy(root.matrixWorld).invert(); m.premultiply(un); const e = m.elements, HX = new V3(e[0], e[1], e[2]).normalize(), Z = new V3(e[8], e[9], e[10]).normalize(), D = HX.clone().multiplyScalar(LEAN[0]).addScaledVector(Z, LEAN[2]), E = HX.multiplyScalar(LEAN[2]).addScaledVector(Z, -LEAN[0]); if (K.spin) E.applyAxisAngle(D, -K.spin);
+    const b = [K.hip.x, K.hip.y, K.hip.z, K.yaw, K.lean, K.roll, K.tw, K.bend, K.side]; for (let i = 0; i < 9; i++) from[i] = b[i] * w; if (abs) W.mid.set(0, 0, 0); W.R.sub(W.mid).divideScalar(kh); W.L.sub(W.mid).divideScalar(kh); fig.B['wrist.L'].updateWorldMatrix(true, false); palmOf(fig.B, 'L', kh, m).premultiply(un); const LH = new V3(e[0], e[1], e[2]).normalize(), LN = new V3(e[4], e[5], e[6]).normalize(); from.set([...W.R.toArray(), ...D.toArray(), ...E.toArray(), ...W.L.toArray(), ...LH.toArray(), ...LN.toArray(), K.R.curl ?? .5, K.L.curl ?? .5, K.on || 0, K.nod || 0, K.tilt || 0, K.spin || 0], 9);
   }
   H.play = (name, heading = H.heading) => {
-    const A = ACTS[name]; if (!A) return; capture(); at0.copy(root.position); h0 = heading; let turned = root.rotation.y - heading; turned = Math.atan2(Math.sin(turned), Math.cos(turned)); H.turned = turned; H.act = A; H.name = name; H.t = 0; H.done = new Set(); H.slammed = false; spun = 0; H.swing = (H.swing || 0) + 1;
+    const A = ACTS[name]; if (!A) return; K.abs = !!A.abs; capture(K.abs); if (A.work) { K.L.H = lH; K.L.N = lN; } else { K.L.H = K.L.N = undefined; K.L.curl = .62; K.nod = K.on = K.spin = K.tilt = 0; }  at0.copy(root.position); h0 = heading; let turned = root.rotation.y - heading; turned = Math.atan2(Math.sin(turned), Math.cos(turned)); H.turned = turned; H.slip = null; H.act = A; H.name = name; H.t = 0; H.done = new Set(); H.slammed = false; spun = 0; H.swing = (H.swing || 0) + 1;
     chan = A.chan.map((P, i) => [[0, from[i]], ...P]); steps = A.steps.map(([s, a, b, x, z, yaw, h, how]) => ({ s, a, b, x, z, yaw, h, how, from: null })); if (A.safe) H.safe = A.safe;
   };
   H.free = () => !H.act || H.name === 'guard' || H.t >= (H.act.next ?? H.act.dur); H.busy = () => !!H.act && H.name !== 'guard';
-  H.leave = () => { H.act = null; H.name = ''; };
+  H.leave = () => { const work = H.act?.work; if (work) { capture(false); K.abs = false; K.aR = K.aL = K.w; restT = 0; cur.set(from); put(); } else if (H.act) K.aR = K.aL = 0; H.act = null; H.name = ''; };
+  /** How she carries what she holds while she walks: hands from the shoulders, and which arms do not swing. */
+  H.bear = pose => { if (!H.act) { capture(false); K.aR = Math.max(K.aR || 0, .001); K.aL = Math.max(K.aL || 0, .001); restT = 0; } H.carry = pose; if (pose) { K.L.H = lH; K.L.N = lN; } };
+  const put = () => { K.R.p.set(cur[9], cur[10], cur[11]); K.R.D.set(cur[12], cur[13], cur[14]).normalize(); K.R.E.set(cur[15], cur[16], cur[17]); K.R.E.addScaledVector(K.R.D, -K.R.E.dot(K.R.D)).normalize(); K.L.p.set(cur[18], cur[19], cur[20]); if (K.L.H) { lH.set(cur[21], cur[22], cur[23]).normalize(); lN.set(cur[24], cur[25], cur[26]); lN.addScaledVector(lH, -lN.dot(lH)).normalize(); K.R.curl = cur[27]; K.L.curl = cur[28]; K.on = cur[29]; K.nod = cur[30]; K.tilt = cur[31]; K.spin = cur[32]; if (K.spin) K.R.E.applyAxisAngle(K.R.D, K.spin); } };
+  function bearing(dt) {
+    const C = H.carry; restT += dt; const e = ss(0, .30, restT), ease = dt / .26, st = mo.state; for (const s of ['R', 'L']) { const k = 'a' + s, to = C?.[s] ? 1 : 0; K[k] = clamp((K[k] || 0) + Math.sign(to - (K[k] || 0)) * ease, 0, 1); } if (!C) { K.nod = (K.nod || 0) * Math.exp(-dt * 6); K.on = 0; return; }
+    const F0 = C.flat ||= flat(C); CH.forEach((c, i) => { cur[i] = i < 9 ? 0 : mix(from[i], F0[c] ?? from[i], e); }); const b = Math.cos(st.phase * TAU) * st.move * (C.swing ?? .02), y = Math.abs(Math.sin(st.phase * TAU)) * st.move * (C.bob ?? .012); cur[11] += b; cur[10] += y; if (C.both) { cur[20] += b; cur[19] += y; } put();
+  }
+  /** Where the tool in her right hand is. A shaft turns with the fist; a thing on a bar hangs from it and is tipped by `tilt`. */
+  const pin = new THREE.Matrix4(); let swing = 0, swingV = 0, lastX = new V3();
+  function toolAt(out) {
+    const t = H.tool; palmOf(fig.B, 'R', kh, out).multiply(SEAT); if (!t.pivot) return K.spin ? out.multiply(pin.makeRotationY(-K.spin)) : out; const e = out.elements, o = new V3(e[12], e[13], e[14]), X = new V3(e[4], e[5], e[6]); X.y *= .35; X.normalize(); const Zf = new V3().crossVectors(X, new V3(0, 1, 0)).normalize(), a = (K.tilt || 0) + swing, U = new V3().crossVectors(Zf, X); return out.makeBasis(X, U, Zf).setPosition(o).multiply(pin.makeRotationX(a));
+  }
+  H.toolAt = toolAt;
+  /** Takes another tool in hand, or none. */
+  H.take = t => { if (H.tool) H.tool.mesh.visible = false; H.tool = t || null; H.grown = 0; blade.visible = t === undefined; K.grip = t === undefined ? HILT_GRIP : t?.grip || null; K.gripL = null; if (t) t.mesh.visible = true; };
+  function tools(dt) {
+    const t = H.tool; K.gripL = t?.gripL && K.on > .5 ? t.gripL : null; if (!t) return; const m = t.mesh; H.grown = Math.min(1, H.grown + dt / .22); const g = H.grown, k = g < 1 ? 1 + 2.2 * Math.pow(g - 1, 3) + 1.2 * Math.pow(g - 1, 2) : 1; // out of the pocket: small, a little too big, right
+    if (t.left) { fig.B['wrist.L'].updateWorldMatrix(true, false); palmOf(fig.B, 'L', kh, m.matrix); pt.set(.085, PALM - .002, 0).applyMatrix4(m.matrix); m.matrix.makeRotationY(root.rotation.y).setPosition(pt); }
+    else { if (t.pivot) { const w = root.position, a = dt > 0 ? clamp(Math.hypot(w.x - lastX.x, w.z - lastX.z) / dt, 0, 4) : 0; lastX.copy(w); const want = H.act ? 0 : -.05 * a + .16 * Math.cos(mo.state.phase * TAU + .6) * mo.state.move; swingV += ((want - swing) * 90 - swingV * 9) * dt; swing += swingV * dt; } fig.B['wrist.R'].updateWorldMatrix(true, false); toolAt(m.matrix); }
+    m.matrix.scale(pt.setScalar(Math.max(.02, k))); m.matrixWorldNeedsUpdate = true;
+  }
+  /** The left hand takes hold of the tool the right one swings: thumb along `axis`, fingers across it, whatever way is easiest for the forearm. */
+  K.both = o => {
+    const g = H.tool?.hold; if (!g || !(K.on > .001)) return; un2.copy(root.matrixWorld).invert(); toolAt(tm).premultiply(un2); pt.set(...g.at).applyMatrix4(tm); ax.set(...g.axis).transformDirection(tm); if (g.b) bx.set(...g.b).transformDirection(tm); else { mo.where(W); hx.copy(W.mid); hx.x += .27; hx.y -= .24; bx.copy(pt).sub(hx).normalize(); } bx.addScaledVector(ax, -bx.dot(ax)).normalize(); nx.crossVectors(bx, ax);
+    hx.copy(ax).multiplyScalar(LEAN[0]).addScaledVector(bx, LEAN[2]); pt.addScaledVector(hx, -.078 * kh).addScaledVector(nx, -(PALM + g.r) * kh).divideScalar(kh); const w = K.on; o.at = o.at.map((v, i) => mix(v, pt.getComponent(i), w)); o.hand = (o.hand || [0, -1, 0]).map((v, i) => mix(v, hx.getComponent(i), w)); o.palm = (o.palm || [-1, 0, 0]).map((v, i) => mix(v, nx.getComponent(i), w));
+  };
   /** The next blow of the chain, if the last one is far enough along. */
   H.chain = () => H.name === 'corte1' && H.t < .95 ? 'corte2' : H.name === 'corte2' && H.t < .95 ? 'giro' : 'corte1';
   const tick = (dt, floor) => {
     H.safe = Math.max(0, H.safe - dt); const A = H.act;
-    if (!A) { K.w = Math.max(0, K.w - dt / .16); root.rotation.y = actor.heading = H.heading; for (const f of ['L', 'R']) foot(f); return; }
+    if (!A) { bearing(dt); K.w = Math.max(0, K.w - dt / (H.carry ? .24 : .16)); root.rotation.y = actor.heading = H.heading; for (const f of ['L', 'R']) foot(f); return; }
     K.w = Math.min(1, K.w + dt / .07); H.t += dt; const t = H.t; for (let i = 0; i < N; i++) cur[i] = curve(chan[i], t);
-    K.hip.set(cur[0], cur[1], cur[2]); [K.yaw, K.lean, K.roll, K.tw, K.bend, K.side] = cur.subarray(3, 9); K.R.p.set(cur[9], cur[10], cur[11]); K.R.D.set(cur[12], cur[13], cur[14]).normalize(); K.R.E.set(cur[15], cur[16], cur[17]); K.R.E.addScaledVector(K.R.D, -K.R.E.dot(K.R.D)).normalize(); K.L.p.set(cur[18], cur[19], cur[20]);
-    spun = A.spin ? curve(A.spin, t) : 0; const settle = 1 - ss(0, .09, t); H.heading = h0; actor.heading = h0 + spun + H.turned * settle; K.look = A.spin ? -clamp(Math.sin(spun) * .9, -.9, .9) : 0;
-    const g = curve(A.go, t); world(0, g, v); const step = H.ground ? H.ground(v.x, v.z) : v; root.position.x = step.x; root.position.z = step.z; const ox = step.x - v.x, oz = step.z - v.z;
+    K.hip.set(cur[0], cur[1], cur[2]); [K.yaw, K.lean, K.roll, K.tw, K.bend, K.side] = cur.subarray(3, 9); put(); if (A.shake) A.shake(K, t);
+    spun = A.spin ? curve(A.spin, t) : 0; const settle = 1 - ss(0, A.turn || .09, t); H.heading = h0; actor.heading = h0 + spun + H.turned * settle; K.look = A.spin ? -clamp(Math.sin(spun) * .9, -.9, .9) : 0;
+    const g = curve(A.go, t); world(0, g, v); if (H.slip) { const e = ss(0, .30, t); v.x += H.slip.x * e; v.z += H.slip.z * e; } const step = H.ground ? H.ground(v.x, v.z) : v; root.position.x = step.x; root.position.z = step.z; const ox = step.x - v.x, oz = step.z - v.z;
     for (const s of steps) { const f = F[s.s]; if (t < s.a) continue; if (!s.from) { s.from = { ...f }; s.dy = s.yaw + h0 - f.yaw; if (!A.spin) s.dy = Math.atan2(Math.sin(s.dy), Math.cos(s.dy)); } if (s.landed) continue;
       if (s.how) { // a turn: one foot spins where it stands, the other is carried round with the hips
         if (steps.some(o => o !== s && o.s === s.s && o.a > s.a && t >= o.a)) { s.landed = true; continue; } const y = actor.heading, e = ss(0, 1, (t - s.a) / (s.how === 'pivot' ? .08 : s.b - s.a)); f.yaw = mix(s.from.yaw, y + s.yaw, e); if (s.how === 'pivot') { f.pitch = .20 * Math.sin(Math.PI * clamp((t - s.a) / (s.b - s.a), 0, 1)); continue; }
         const c = Math.cos(y), n = Math.sin(y); f.x = mix(s.from.x, root.position.x + s.x * c + s.z * n, e); f.z = mix(s.from.z, root.position.z - s.x * n + s.z * c, e); f.lift = mix(s.from.lift, s.h, e); continue; }
       const u = clamp((t - s.a) / (s.b - s.a), 0, 1), e = u * u * (3 - 2 * u); world(s.x, s.z + .09, v); f.x = mix(s.from.x, v.x + ox, e); f.z = mix(s.from.z, v.z + oz, e); f.yaw = s.from.yaw + s.dy * e; f.lift = mix(s.from.lift, 0, e) + s.h * Math.sin(Math.PI * Math.pow(u, .85)); f.pitch = mix(s.from.pitch, 0, e) + .5 * Math.sin(Math.PI * u) * (1 - u) * Math.min(1, s.h * 14); if (u >= 1) { s.landed = true; f.lift = f.pitch = 0; H.onStep?.(f.x, f.z, s.h); } }
     for (const f of ['L', 'R']) foot(f);
+    if (A.marks) for (const [at, what] of A.marks) if (t >= at && !H.done.has(what)) { H.done.add(what); H.onMark?.(what, A); }
     if (A.slam && t >= A.slam && !H.slammed) { H.slammed = true; H.onSlam?.(); }
-    if (t >= A.dur) { if (H.name === 'vitoria') H.t = A.dur; else H.play('guard'); }
+    if (t >= A.dur) { if (H.name === 'vitoria') H.t = A.dur; else if (A.work) { const n = H.name; H.leave(); H.onEnd?.(n); } else H.play('guard'); }
   };
   /** From the ground of the farm to the way she faces. */
   function foot(s) { const f = F[s], o = K.feet[s]; if (!f) return; const y = actor.heading, sg = s === 'L' ? 1 : -1, d = f.yaw - y - K.yaw, out = Math.atan2(Math.sin(d), Math.cos(d)) * sg; f.yaw += sg * (clamp(out, -.30, .95) - out); /* a hip turns only so far, then the foot turns with it */ const c = Math.cos(y), n = Math.sin(y), dx = f.x - root.position.x, dz = f.z - root.position.z; o.x = dx * c - dz * n; o.z = dx * n + dz * c; o.yaw = Math.atan2(Math.sin(f.yaw - y), Math.cos(f.yaw - y)); /* a whole turn is no turn at all: counting it wrings the leg */ o.lift = f.lift; const back = K.hip.z + .06 - (o.z - .09); o.pitch = f.lift > .012 ? f.pitch : Math.max(f.pitch, .80 * ss(.14, .56, back)); /* the heel comes up behind her */ }
   H.update = (dt, speed) => {
-    HAIR.drag += ((H.busy() ? .95 : .80) - HAIR.drag) * (H.busy() ? 1 : 1 - Math.exp(-dt * 5)); HAIR.inertia += ((H.busy() ? .30 : 1) - HAIR.inertia) * (H.busy() ? 1 : 1 - Math.exp(-dt * 3)); tick(dt); actor.speed = H.act ? 0 : speed; actor.update(dt, H.look || null); H.was.base.copy(H.base); H.was.tip.copy(H.tip);
-    fig.B['wrist.R'].updateWorldMatrix(true, false); palmOf(fig.B, 'R', kh, blade.matrix).multiply(SEAT); blade.matrixWorldNeedsUpdate = true; H.base.set(0, BLADE[0], 0).applyMatrix4(blade.matrix); H.tip.set(0, BLADE[1], 0).applyMatrix4(blade.matrix);
+    HAIR.drag += ((H.busy() && !H.act.work ? .95 : .80) - HAIR.drag) * (H.busy() && !H.act.work ? 1 : 1 - Math.exp(-dt * 5)); HAIR.inertia += ((H.busy() && !H.act.work ? .30 : 1) - HAIR.inertia) * (H.busy() && !H.act.work ? 1 : 1 - Math.exp(-dt * 3)); tick(dt); actor.speed = H.act ? 0 : speed; actor.update(dt, H.look || null); H.was.base.copy(H.base); H.was.tip.copy(H.tip);
+    fig.B['wrist.R'].updateWorldMatrix(true, false); palmOf(fig.B, 'R', kh, blade.matrix).multiply(SEAT); blade.matrixWorldNeedsUpdate = true; H.base.set(0, BLADE[0], 0).applyMatrix4(blade.matrix); H.tip.set(0, BLADE[1], 0).applyMatrix4(blade.matrix); tools(dt); H.after?.(dt);
   };
   H.trailing = () => !!H.act?.trail && H.t >= H.act.trail[0] && H.t <= H.act.trail[1];
   H.hitting = () => !!H.act?.hit && H.t >= H.act.hit[0] && H.t <= H.act.hit[1];
