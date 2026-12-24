@@ -16,7 +16,7 @@ export class Cortinado{
  /* a mão segura a beirada solta na altura em que está */
  pega(v){if(!v){this.mao=null;return}const o=this.loc(v,V),m=this.mao??={k:0};m.x=o.x;m.y=o.y;m.z=o.z;m.j=clamp(Math.round((this.y1-o.y)/this.dy),1,this.ny);this.acorda()}
  sopra(k){const{q,n1,ny}=this;for(let j=1;j<=ny;j++)for(let i=0;i<n1;i++)q[(j*n1+i)*3+2]-=k*.012*(j/ny)*(.6+.4*Math.sin(i*.9+k*7));this.acorda()}
- passo(cs){const{p,q,nx,ny,n1,dx,dy,w}=this,c=n1*(ny+1),s=this.lado,Y=.012-this.g.position.y;let mv=0;
+ passo(cs){const{p,q,nx,ny,n1,dx,dy,w}=this,c=n1*(ny+1);/* só conta com as partes do corpo que estão perto do pano */if(cs.length){let a=9e9,b=-9e9,d=9e9,e=-9e9;for(let k=0;k<c*3;k+=3){const x=p[k],z=p[k+2];if(x<a)a=x;if(x>b)b=x;if(z<d)d=z;if(z>e)e=z}cs=cs.filter(o=>{const r=o[6]+.07;return Math.min(o[0],o[3])-r<b&&Math.max(o[0],o[3])+r>a&&Math.min(o[2],o[5])-r<e&&Math.max(o[2],o[5])+r>d})}const s=this.lado,Y=.012-this.g.position.y;let mv=0;
   /* argolas: correm no trilho atrás da mão */const kv=clamp(this.k-this.kv,-DT*3.2,DT*3.2);this.kv+=kv;const e=1-this.kv*(1-this.resto),fx=s*w/2;for(let i=0;i<=nx;i++){const x=-w/2+i*dx;p[i*3]=q[i*3]=fx+(x-fx)*e}
   for(let k=n1*3;k<c*3;k+=3){for(let a=0;a<3;a++){const v=(p[k+a]-q[k+a])*.975;q[k+a]=p[k+a];p[k+a]+=v}p[k+1]-=9.8*DT*DT}
   const m=this.mao;if(m)m.k=Math.min(1,m.k+DT*8);const B=s<0?nx:0;

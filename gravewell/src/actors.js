@@ -43,7 +43,7 @@ export class Player{
    if(m>.12){mv=1;dir=a;if(this.st<=0)this.tired=true;const nv=G.medo.nv,q=G.time;
     /* fôlego: cheia corre solta, abaixo de um terço ofega, no zero se arrasta */let sp=this.tired?(snk?.75:1.15):run?(this.st<.35?2.55:2.85):snk?.82:1.36;if(this.por>0){/* empurrar a porta segura o passo */this.por-=dt;sp=Math.min(sp,run?1.5:.8)}if(this.hp===1)sp*=.95;if(this.tired)run=false;
     /* medo alto: as pernas não obedecem direito */if(nv>1){a+=Math.sin(q*1.9)*Math.sin(q*.83+1)*(run?.34:.16)*(nv-1);sp*=1+Math.sin(q*3.1)*.05*(nv-1)}
-    if(this.sed>0){this.sed-=dt;sp*=.74;run=run&&sp>1.5}if(this.trop>0){this.trop-=dt;sp=Math.min(sp,.7)}/* peso: demora a pegar o ritmo e faz a curva por dentro */this.v=lerp(this.v,sp,1-Math.exp(-dt*(sp>this.v?3.6:6)));this.h+=aang(this.h,a)*(1-Math.exp(-dt*(this.v>1.9?6.5:8.5)))}
+    if(this.sed>0){this.sed-=dt;sp*=.74;run=run&&sp>1.5}if(this.trop>0){this.trop-=dt;sp=Math.min(sp,.7)}/* peso: demora a pegar o ritmo e faz a curva por dentro */const df=aang(this.h,a),vr=Math.abs(df);/* meia-volta: freia, gira e arranca de novo */if(vr>1.1)sp*=lerp(1,.42,clamp((vr-1.1)/1.2,0,1));this.v=lerp(this.v,sp,1-Math.exp(-dt*(sp>this.v?3.6:vr>1.1?9:6)));const gm=(this.v>1.9?6.2:8.5)*dt;this.h+=clamp(df*(1-Math.exp(-dt*(this.v>1.9?6.5:8.5))),-gm,gm)}
    else this.v=lerp(this.v,0,1-Math.exp(-dt*7.5))}
   else this.v=0;
   if(run&&mv&&this.state==='livre')this.st=Math.max(0,this.st-dt/15);else this.st=Math.min(1,this.st+dt/(this.state==='escondida'?5.5:this.v<.2?6.5:9.5)/(this.hp===1?1.3:1));if(this.st<=0)this.tired=true;if(this.st>.4)this.tired=false;
