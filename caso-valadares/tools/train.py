@@ -138,7 +138,7 @@ def carro(R):
     for i, x in enumerate(DX):
         n = NUM[i]; doorway(R, B, x + W, OPEN.get(n, 'cab%d' % n), w=.74, h=2.0, mat='wood', shut=n not in OPEN)
         tex(R, B, 'num%d' % n, x + W, 1.66, .13, .13, -.045 if n not in OPEN else -.078); 
-        if i < 7: q = x + .68 + W; panels(R, B, q - .15, q + .15, .95, 2.06); (tulip(R, B, q, 1.70, .32) if i % 2 == 0 else tex(R, B, ('aviso_porta', 'horario', 'aviso_freio')[i // 2], q, 1.56, .22, .30, .024))
+        if i < 7: q = x + .68 + W; panels(R, B, q - .15, q + .15, .95, 2.06); (tulip(R, B, q, 1.70, .32) if i % 2 == 0 else tex(R, B, ('aviso_porta', 'horario_trem', 'aviso_freio')[i // 2], q, 1.56, .22, .30, .024))
     [dome(R, x, SP + .48, 0, 1.7, .14) for x in (-4.0, -.2, 3.7)]; R.moon((-.3, -.55, -1), .55); rn_ = plane(W * 2 - .7, .80, .07); R.add('runner', rn_, 1., y=.010, walk=False); doorway(R, L, D, 'restaurante', w=.86, h=2.05, glass=True, mat='wood'); doorway(R, Rt, D, 'varandat', w=.86, h=2.05, glass=True, mat='wood')
     # shoes left out for polishing: every pair says who sleeps behind the door
     def shoes(x, z, tone, L_=.27, w=.088, heel=.016, boot=0., mud=False, ry=0, tip=False):
