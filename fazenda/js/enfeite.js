@@ -62,14 +62,14 @@ export function createEnfeites(env, scene, farm) {
   ['margarida', 'botao', 'papoula', 'lavanda', 'cosmo'].forEach((n, i) => { let c = 0; for (let g = 0; g < 9000 && c < [230, 230, 150, 150, 130][i]; g++) { const [x, z] = spot(), m = vn(x * .17 + i * 37.3, z * .17 + i * 11.9); if (m < .60 + rnd() * .16 || !stay(x, z) || tame(x, z) || bare(x, z) > .12) continue; P[n].add(x, z, rnd() * TAU, .85 + rnd() * .55); c++; } });
   for (let g = 0, c = 0; g < 9000 && c < 420; g++) { const [x, z] = spot(), e = Math.max(depth(x, z) > -3 ? .3 : 0, x < LAND[0] + 1 || z > LAND[3] - 2 ? .3 : 0), b = bare(x, z); if (vn(x * .3 + 90, z * .3) + e < .60 || !stay(x, z) || tame(x, z) || b > .15) continue; P.capim.add(x, z, rnd() * TAU, .65 + rnd() * .6); c++; }
   for (let g = 0, c = 0; g < 9000 && c < 130; g++) { const [x, z] = spot(), d = roadD(x, z); if (d < -.28 || d > .30 || !stay(x, z, 0)) continue; P.seixo.add(x, z, rnd() * TAU, .7 + rnd() * .6, -.012); c++; }
-  for (const [x, z, r, , e] of ARVORES) { if (e > 1 || depth(x, z) > -.5 || Math.abs(x) > 46) continue; P.raiz.add(x, z, rnd() * TAU, clamp(r / 1.4, .6, 1.25)); const n = rnd() < .75 ? 1 + Math.floor(rnd() * 3) : 0; for (let i = 0; i < n; i++) { const a = rnd() * TAU, d = .55 + rnd() * r * .8, u = x + Math.cos(a) * d, v = z + Math.sin(a) * d; if (stay(u, v) && !tame(u, v) && bare(u, v) < .1) P[rnd() < .62 ? 'samambaia' : 'cogumelo'].add(u, v, rnd() * TAU, .8 + rnd() * .6); } }
+  env.veil.herd(P.bananeira); const roots = env.veil.herd(P.raiz, true); // they go with their tree
+  for (const [x, z, r, , e] of ARVORES) { if (e > 1 || depth(x, z) > -.5 || Math.abs(x) > 46) continue; { const o = P.raiz.add(x, z, rnd() * TAU, clamp(r / 1.4, .6, 1.25)); for (const g of env.veil.herds) { const t = g.bando.L.find(t => Math.hypot(t.x - x, t.z - z) < .1); if (t) env.veil.link(t, { o, h: roots }); } } const n = rnd() < .75 ? 1 + Math.floor(rnd() * 3) : 0; for (let i = 0; i < n; i++) { const a = rnd() * TAU, d = .55 + rnd() * r * .8, u = x + Math.cos(a) * d, v = z + Math.sin(a) * d; if (stay(u, v) && !tame(u, v) && bare(u, v) < .1) P[rnd() < .62 ? 'samambaia' : 'cogumelo'].add(u, v, rnd() * TAU, .8 + rnd() * .6); } }
   const solid = (g, x, z, r) => { (solids[g] ||= []).push([x, z, r]); };
   for (const [x, z, s] of [[-17.6, 9.7, 1.1], [-18.9, 10.5, .9], [-5.0, 15.2, 1.1], [-5.9, 16.3, .9], [23.6, 9.4, 1], [30.2, -5.6, 1.05], [31.3, -6.8, .9], [-24.6, 9.6, 1.1], [-24.0, 11.2, .85], [27.4, 38.5, 1]]) { if (depth(x, z) > -.6) continue; P.bananeira.add(x, z, rnd() * TAU, s); solid('sempre', x, z, .2); }
   for (const [x, z, s] of [[-1.02, -9.0, .95], [-1.0, -7.3, .85], [-1.02, -5.35, 1], [-3.0, 9.35, .8], [6.35, -8.2, 1], [-2.5, 13.6, 1.1], [5.2, 1.9, .9], [1.7, 7.75, .8], [22.4, 7.9, 1], [29.6, 4.4, 1.05]]) P.hortensia.add(x, z, rnd() * TAU, s);
   F.stay = stay; F.flowers = ['margarida', 'botao', 'papoula', 'lavanda', 'cosmo'].flatMap(n => P[n].L);
 
   // ---------- groups of things; each is there or not, as the farm grows ----------
-  env.veil.herd(P.bananeira);
   const groups = {}, group = (n, on, f) => { const k = new Kit(400 + n.length * 7); f(k, (x, z, r) => solid(n, x, z, r)); const m = env.veil.solid(k.mesh(solidMat)); m.visible = false; scene.add(m); groups[n] = { m, on, up: false }; };
   group('sempre', () => true, (k, hit) => {
     // firewood and the block it is split on
