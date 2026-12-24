@@ -92,7 +92,7 @@ export function createFarm(env, scene) {
   // stones here and there
   for (let i = 0, n = 0; n < 34 && i < 400; i++) { const x = LAND[0] + rnd() * 60, z = LAND[2] + rnd() * 70, d = depth(x, z); if (d > -.4 || bare(x, z) > .3 || x > CAMPO[0] - 1 && x < CAMPO[2] + 1 && z > CAMPO[1] - 1 && z < CAMPO[3] + 1) continue; n++; k.blob(.05 + rnd() * .09, [x, .03, z], { t: .52 + rnd() * .16, r: R.silver, k: S.stone, ao: [.6, 1] }, .16, 0, [1.2, .7, 1]); }
   for (let i = 0; i < 60; i++) { const p = MARGEM[34 + Math.floor(rnd() * 60)]; if (!p) continue; const x = p[0] + (rnd() - .5) * 1.4, z = p[1] + (rnd() - .5) * 1.4; if (Math.hypot(x - PIER[0] - 3, z - PIER[1]) < 2.6) continue; k.blob(.08 + rnd() * .17, [x, -.10, z], { t: .56 + rnd() * .2, r: R.silver, k: S.stone, ao: [.6, 1] }, .16, 1, [1.25, .7, 1]); }
-  const still = k.mesh(mat); scene.add(still);
+  const still = env.veil.solid(k.mesh(mat)); scene.add(still);
 
   // ---------- trees ----------
   const sprig = (() => { const P = [], I = []; for (let i = 0; i < 3; i++) { const a = i * 2.1, c = Math.cos(a), s = Math.sin(a), n = P.length / 3; for (const [x, y, z] of [[.05, 0, 0], [.5, .26, .08], [.5, -.26, .08], [1, 0, -.06]]) P.push(x * c - y * s, z + .1 * i, x * s + y * c); I.push(n, n + 1, n + 3, n, n + 3, n + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; })();
@@ -145,7 +145,7 @@ export function createFarm(env, scene) {
 
   // ---------- the lagoon ----------
   const posts = (() => { const [x0, z0, x1, z1, w] = PIER, l = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(-(z1 - z0), x1 - x0), c = Math.cos(a), s = Math.sin(a), L = []; for (const v of [-1, 1]) for (let i = 0; i < 4; i++) { const u = .25 + i * (l - .5) / 3, q = v * w / 2; L.push([x0 + u * c + q * s, z0 - u * s + q * c, .10]); } return L; })();
-  const water = createWater(env, scene, depth, [...posts, ...reeds.L.map(o => [o.x, o.z, .16]), ...pads.L.map(o => [o.x, o.z, o.s * 1.02]), ...solid.filter(o => o.length === 3 && depth(o[0], o[1]) > -.2)]); for (const b of [...Object.values(flock), ...shrubs, reeds]) reflect(b.m); reflect(still);
+  const water = createWater(env, scene, depth, [...posts, ...reeds.L.map(o => [o.x, o.z, .16]), ...pads.L.map(o => [o.x, o.z, o.s * 1.02]), ...solid.filter(o => o.length === 3 && depth(o[0], o[1]) > -.2)]); for (const b of [...Object.values(flock), ...shrubs, reeds]) reflect(b.m); for (const b of [...Object.values(flock), ...shrubs]) env.veil.herd(b); reflect(still);
 
   // ---------- grass and flowers ----------
   const tuft = (() => { const P = [], I = []; for (let i = 0; i < 6; i++) { const a = rnd() * 6.28, d = .01 + rnd() * .075, h = .55 + rnd() * .55, y = rnd() * 6.28, o = P.length / 4; for (const [s, t] of [[-1, 0], [1, 0], [-.7, .55], [.7, .55], [0, 1]]) P.push(Math.sin(a) * d + Math.cos(y) * s * .0105, t * h, Math.cos(a) * d - Math.sin(y) * s * .0105, y); I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4); } return [P, I]; })();
@@ -170,7 +170,7 @@ export function createFarm(env, scene) {
 
   // ---------- fences that come with the buildings ----------
   const rails = {}, walls = []; for (const n in FENCES) { const q = new Kit(81), W = []; for (const [a, b, c, d] of FENCES[n]) { fence(q, W, [a, b], [c, d]); const l = Math.hypot(c - a, d - b); for (let u = .7; u < l - .5; u += 1.45) if (q.rnd() < .34) for (let i = 0, fl = [R.wine, R.ivory, R.blue, R.yellow][Math.floor(q.rnd() * 4)]; i < 20; i++) { const w = u + (q.rnd() - .5) * 1.15, y = .12 + q.rnd() * .82, s = i < 5; q.at(sprig, [a + (c - a) * w / l + (q.rnd() - .5) * .16, y, b + (d - b) * w / l + (q.rnd() - .5) * .16], { t: s ? 1.02 : .62 + q.rnd() * .36, r: s ? fl : q.rnd() < .6 ? R.green : R.meadow, k: s ? S.plain : S.leaf, id: .9955 + q.rnd() * .003, sway: .8 }, [q.rnd() - .5, q.rnd() * 6.3, .4], s ? .055 : .10 + q.rnd() * .05); } } const m = q.mesh(mat); m.visible = false; scene.add(m); rails[n] = { m, W }; }
-  const F = { water, boxes, solid, walls, pomar, afloat: [...reeds.L.map(o => ({ x: o.x, z: o.z, r: .45 })), ...pads.L.map(o => ({ x: o.x, z: o.z, r: o.s }))], cut: {}, lush(v) { for (const gg of beds) gg.instanceCount = Math.ceil(gg.attributes.iAt.count * v); },
+  const F = { still, water, boxes, solid, walls, pomar, afloat: [...reeds.L.map(o => ({ x: o.x, z: o.z, r: .45 })), ...pads.L.map(o => ({ x: o.x, z: o.z, r: o.s }))], cut: {}, lush(v) { for (const gg of beds) gg.instanceCount = Math.ceil(gg.attributes.iAt.count * v); },
     /** Puts the fences and the orchard up, or takes them away. */
     raise(n, on) { if (rails[n]) { rails[n].m.visible = on; up[n] = on; walls.length = 0; for (const q in rails) if (up[q]) walls.push(...rails[q].W); } if (n === 'pomar') for (const o of pomar) { if (o.off === !on) continue; o.off = !on; if (on) solid.push(o.solid); else solid.splice(solid.indexOf(o.solid), 1); } },
     /** Where something was built, or trodden down, no grass grows: name → [x0, x1, z0, z1]. */

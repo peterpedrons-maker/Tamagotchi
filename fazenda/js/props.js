@@ -8,19 +8,26 @@ export const S = { plain: 0, wood: 1, plaster: 2, tile: 3, straw: 4, leaf: 5, st
 
 export const SUN = new V3(-.38, .74, .56).normalize();
 const shared = { sun: { value: SUN } };
-/** cls 1 is drawn like a person (heavier outline), .5 like the scenery. */
-export function paintMat(env, { cls = .5, own = {}, see = false } = {}) {
-  return new THREE.ShaderMaterial({ lights: true, side: THREE.DoubleSide, defines: see ? { SEE: 1 } : {}, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, ...shared, eye: env.eye || { value: new THREE.Vector4() }, time: env.time, camPosW: env.camPos, hurt: { value: 0 }, gone: { value: 0 }, glow: { value: 1 }, spot: { value: new THREE.Vector2(16, .55) }, ...own },
+/** cls 1 is drawn like a person (heavier outline), .5 like the scenery. see: things of it can turn to glass (js/veu.js); ghost: the glass itself, 1 its depth, 2 its colour. */
+export function paintMat(env, { cls = .5, own = {}, see = false, ghost = 0 } = {}) {
+  return new THREE.ShaderMaterial({ lights: true, side: THREE.DoubleSide, defines: { ...(see ? { SEE: 1 } : {}), ...(ghost ? { GHOST: ghost } : {}) }, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, ...shared, ...(see ? { off: env.off } : {}), time: env.time, camPosW: env.camPos, hurt: { value: 0 }, gone: { value: 0 }, glow: { value: 1 }, spot: { value: new THREE.Vector2(16, .55) }, ...own },
     vertexShader: /* glsl */`
       #include <common>
       #include <shadowmap_pars_vertex>
-      attribute vec4 pa; attribute vec2 pb; uniform float time; varying vec3 vN, vW, vO, vON; varying vec4 vP; varying float vZ, vAO;
+      attribute vec4 pa; attribute vec2 pb; uniform float time;
+      #ifdef SEE
+      attribute float oid; uniform float off[12];
+      #endif
+      varying vec3 vN, vW, vO, vON; varying vec4 vP; varying float vZ, vAO;
       void main(){ mat4 MM = modelMatrix;
       #ifdef USE_INSTANCING
         MM = modelMatrix * instanceMatrix;
       #endif
         vec3 p = position; vec4 worldPosition = MM * vec4(p, 1.); if (pb.y > 0.) { float g = sin(time * 1.3 + worldPosition.x * .7 + worldPosition.z * .5) + .5 * sin(time * 3.1 + worldPosition.x * 2.1); worldPosition.xz += vec2(.022, .010) * g * pb.y; worldPosition.y += .006 * sin(time * 4.3 + worldPosition.x * 9. + worldPosition.z * 7.) * pb.y; }
         vec3 wn = normalize(mat3(MM) * normal); vec3 transformedNormal = normalize((viewMatrix * vec4(wn, 0.)).xyz); vec4 mv = viewMatrix * worldPosition; gl_Position = projectionMatrix * mv;
+        #ifdef SEE
+        for (int i = 0; i < 12; i++) if (abs(off[i] - oid) < .5 && oid > .5) gl_Position = vec4(2., 2., 2., 1.); // drawn as glass instead
+        #endif
         #include <shadowmap_vertex>
         vN = wn; vW = worldPosition.xyz; vO = p; vON = normal; vP = pa; vZ = -mv.z; vAO = pb.x; }`,
     fragmentShader: /* glsl */`
@@ -30,15 +37,19 @@ export function paintMat(env, { cls = .5, own = {}, see = false } = {}) {
       #include <shadowmap_pars_fragment>
       #include <shadowmask_pars_fragment>
       ${OUT}
-      uniform vec3 sun, camPosW; uniform float hurt, gone, time, glow; uniform vec4 eye; uniform vec2 spot; varying vec3 vN, vW, vO, vON; varying vec4 vP; varying float vZ, vAO;
+      uniform vec3 sun, camPosW; uniform float hurt, gone, time, glow; uniform vec2 spot;
+      #ifdef GHOST
+      uniform float veil;
+      #endif
+      varying vec3 vN, vW, vO, vON; varying vec4 vP; varying float vZ, vAO;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
       void main(){
+        #if defined(GHOST) && GHOST == 1
+        gl_FragColor = vec4(0.); gGeo = vec4(0.); return;
+        #endif
         vec3 n = normalize(vN), V = normalize(camPosW - vW), a = abs(vON); if (dot(n, V) < 0.) n = -n; int k = int(vP.z + .5); float alb = vP.x, ramp = vP.y, ink = 0., spec = 0.;
         vec2 q = a.y > .7 ? vO.xz : a.x > a.z ? vO.zy : vO.xy; float w1 = vn(q * 3.1 + vP.w * 40.), w2 = vn(q * 17. + vP.w * 90.);
-        #ifdef SEE
-        { vec3 ray = eye.xyz - camPosW; float far = length(ray); ray /= far; vec3 to = vW - camPosW; float al = dot(to, ray); if (al < far - .75 && vW.y > .55 && length(to - ray * al) < eye.w + .16 * vn(vW.xy * 5. + vW.z * 3.)) discard; }
-        #endif
         if (gone > 0. && vn(q * 14. + 3.) < gone * 1.05) discard;
         if (k == 1) { vec2 g = a.y > .7 ? q * vec2(3., 26.) : q * vec2(26., 3.); alb *= .80 + .22 * vn(g + vP.w * 70.) + .14 * w1; }
         else if (k == 2) { alb *= .90 + .14 * w1; alb *= mix(.80, 1., smoothstep(.0, .5, vO.y + .25 * w1)); }
@@ -54,7 +65,12 @@ export function paintMat(env, { cls = .5, own = {}, see = false } = {}) {
         float sh = getShadowMask(), d = dot(n, sun), kk = smoothstep(-.05, .95, d) * sh, up = .5 + .5 * n.y, fr = 1. - max(dot(n, V), 0.); vec3 H = normalize(sun + V);
         float L = (.22 + .20 * up + .08 * (1. - fr)) * vAO + .62 * kk * mix(.7, 1., vAO); if (spec > 0.) { float h = max(dot(n, H), 0.); L += .55 * pow(h, 30.) * sh + .20 * pow(fr, 2.) ; }
         float tone = k == 10 ? mix(.12, 1., glow) : pow(clamp(L * alb * 1.18, 0., 1.), .92); vec3 col = paint(tone, ramp, .22 + .55 * kk); if (k == 10) col = mix(col, vec3(1., .78, .30), glow); col = mix(col, vec3(1., .97, .88), hurt);
-        emitC(col, ink, ${cls.toFixed(1)}, (viewMatrix * vec4(n, 0.)).xyz, vZ, vP.w); }` });
+        #ifdef GHOST
+        emitGlass(col, veil);
+        #else
+        emitC(col, ink, ${cls.toFixed(1)}, (viewMatrix * vec4(n, 0.)).xyz, vZ, vP.w); 
+        #endif
+      }` });
 }
 
 /** Piles shapes into one geometry. `paint` = { t: how light, r: palette, k: surface, id, ao: [bottom, top], sway }. */
