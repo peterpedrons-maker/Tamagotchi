@@ -37,7 +37,9 @@ export function createDirector(W, { calm = false, lift = () => 0 } = {}) {
       const L = { wide: [at(mid, .16, 2.25, .02), at(mid, 0, 0, -.17), 34], wide2: [at(mid, .85, 1.75, .14), at(mid, -.05, 0, -.15), 34], // both of them
         over: [at(B, .60, .40, .07), at(A, .10, .06, -.09), 33], overMe: [at(A, -.60, .40, .09), at(B, -.10, .06, -.09), 33], // past a shoulder
         him: [at(A, .92, .40, .02), at(A, 0, 0, -.07), 27], me: [at(B, -.92, .40, .02), at(B, 0, 0, -.07), 27] };
-      const [w, , h] = W.room.META.size, got = {}; let score = 0; for (const [k, [eye, look, fov]] of Object.entries(L)) { eye.x = clamp(eye.x, -w / 2 + .15, w / 2 - .15); const hz = W.room.META.size[1] / 2 - .15; eye.z = clamp(eye.z, -hz, hz); eye.y = Math.min(eye.y, h - .2); const f = open(look, eye), need = k[0] === 'w' ? .62 : .80; if (f < need) continue; if (f < 1) eye.lerpVectors(look, eye, f); got[k] = { name: k, eye, look, fov: fov * (f < 1 ? 1 + (1 - f) * .8 : 1) }; score += k[0] === 'w' ? 1.5 * f : f; }
+      const [w, , h] = W.room.META.size, got = {}; let score = 0; for (const [k, [eye, look, fov]] of Object.entries(L)) { eye.x = clamp(eye.x, -w / 2 + .15, w / 2 - .15); const hz = W.room.META.size[1] / 2 - .15; eye.z = clamp(eye.z, -hz, hz); eye.y = Math.min(eye.y, h - .2); let f = open(look, eye); const need = k[0] === 'w' ? .62 : .80; if (f < need) continue; const far = eye.clone(); if (f < 1) eye.lerpVectors(look, far, f);
+        if (k[0] === 'w') { while (f >= .55 && (open(A, eye) < .96 || open(B, eye) < .96)) { f -= .08; eye.lerpVectors(look, far, f); } if (f < .55) continue; } // both faces, not one face and a curtain
+        got[k] = { name: k, eye, look, fov: fov * (f < 1 ? 1 + (1 - f) * .8 : 1) }; score += k[0] === 'w' ? 1.5 * f : f; }
       if (!best || score > best.score + .01) best = { score, got }; }
     for (const k in S) delete S[k]; Object.assign(S, best.got);
   }
