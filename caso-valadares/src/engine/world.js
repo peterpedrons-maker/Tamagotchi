@@ -1,6 +1,7 @@
 // The stage: renderer, rooms, people, player movement, moving parts, storm and camera.
 import { OUTDOORS, ABOARD, open, stormy } from './places.js';
-const CLEAR = new Set(['praca', 'recepcao', 'velorio', 'quarto7', 'cozinhah', 'cartorio', 'quartoleta', 'capela', 'portaria', 'enfermaria', 'raiosx', 'farmacia', 'diretoria', 'capelas', 'varanda', 'rouparia', 'restaurante', 'carro', 'cabine9', 'cabine4', 'cabine5', 'copa', 'bagagem']), THUNDER = n => !CLEAR.has(n); // the storm belongs to the first case
+const EXTRA = { tex_pl_pamonha: 0, tex_faixa_gloria: 1, tex_lousa_atraso: 2 };
+const CLEAR = new Set(['praca', 'recepcao', 'velorio', 'quarto7', 'cozinhah', 'cartorio', 'quartoleta', 'capela', 'portaria', 'enfermaria', 'raiosx', 'farmacia', 'diretoria', 'capelas', 'varanda', 'rouparia', 'restaurante', 'carro', 'cabine9', 'cabine4', 'cabine5', 'copa', 'bagagem', 'varandat', 'plataforma']), THUNDER = n => !CLEAR.has(n); // the storm belongs to the first case
 import * as THREE from 'three';
 import { createInk } from './ink.js';
 import { loadRoom } from './room.js';
@@ -101,13 +102,16 @@ export function createWorld(canvas, calm) {
   let doorArmed = false; const tmp = new V3(), tmp2 = new V3();
   W.enter = async (name, { from = null, at = null, stage = null, done = {}, cast: who = null } = {}) => {
     const R = await W.getRoom(name), cast = stage || who || R.META.people.filter(p => p.id !== 'iris'); let n = 1; const all = cast.length + 2, got = a => { W.onLoad?.(++n / all); return a; }; W.onLoad?.(1 / all); const people = await Promise.all(cast.map(async p => ({ ...p, at: [...p.at], actor: got(await W.getActor(p.id)) }))), me = got(await W.getActor('iris')); if (R.nodes.guarda_chuva) R.nodes.guarda_chuva.visible = false; await prepare([R.group, me.root, ...people.map(p => p.actor.root)]);
-    W.doors.end(); if (W.room) W.room.group.visible = false; for (const p of W.people) p.actor.root.visible = false; W.room = R; W.loaded[name] = R; R.group.visible = true; R.yard?.set(W.lush ?? 1); W.people = people; W.player = me; W.path = []; doorArmed = false; if (R.nodes.joia) R.nodes.joia.visible = !!done.vaso;
+    W.doors.end(); if (W.room) W.room.group.visible = false; for (const p of W.people) p.actor.root.visible = false; W.room = R; W.loaded[name] = R; if (name === 'plataforma') W.station(W.town || 0); R.group.visible = true; R.yard?.set(W.lush ?? 1); W.people = people; W.player = me; W.path = []; doorArmed = false; if (R.nodes.joia) R.nodes.joia.visible = !!done.vaso;
     for (const id of Object.keys(PARTS)) if (done[id]) W.act(id, true); for (const q of [me, ...people.map(p => p.actor)]) q.fig.floor = R.ground;
     for (const p of people) { p.actor.gone = undefined; p.actor.setPose(p.pose); p.actor.place(p.at[0], 0, p.at[2], p.yaw * D2R); p.actor.speed = 0; p.actor.root.visible = true; p.actor.light(R.META.lights, 0); p.actor.mo.express(p.expr || (p.pose === 'sleep' ? 'sleep' : 'neutral')); }
     const d = R.META.doors.find(d => d.to === from); let x = 0, z = 0, yaw = Math.PI; if (at) [x, z, yaw] = at; else if (d) { yaw = d.yaw * D2R; x = d.at[0] + Math.sin(yaw) * 1.55; z = d.at[2] + Math.cos(yaw) * 1.55; } if (R.nav) { R.nav.bodies = people.map(p => { const y = p.yaw * D2R, o = p.pose === 'sleep' ? .50 : 0; return [p.at[0] + Math.sin(y) * o, p.at[2] + Math.cos(y) * o, PERSON]; }); if (R.nav.room(x, z) < BODY) { const f = nearestFree(R.nav, x, z); if (f) [x, z] = R.nav.xz(...f); } } shared.brush.value.set(x, z, 0, 0); touch = null; stuck = 0;
     me.setPose('stand'); me.speed = 0; me.place(x, 0, z, yaw); me.light(R.META.lights, 0); me.root.visible = true; cam.s.yaw = yaw + Math.PI + .28; cam.s.pitch = .20; cam.s.want = cam.s.dist = vw < vh ? 3.0 : 2.8; const sky = OUTDOORS[name]; ink.mat.uniforms.rainy.value = sky?.rain || 0; ink.mat.uniforms.fog.value = sky?.fog || 0; if (me.fig.own.shut) me.fig.own.shut.value = sky?.coat || 0; shared.wind.value.set(...(sky ? sky.wind : name === 'jardim' ? [.55, 0, .3, .32] : [.22, 0, .12, .16])); W.mode = 'walk'; cam.walk();
     for (let i = 0; i < 3; i++) for (const a of [me, ...people.map(p => p.actor)]) a.update(1 / 60, null); cam.update(1, me.root.position, R.META.size, vw, vh, !open(name), R.META.solids); cam.snap();
   };
+
+  /** The four stations share one platform: n says which name hangs there and what the town has put out. */
+  W.station = n => { const R = W.loaded.plataforma; if (R) for (const [k, o] of Object.entries(R.nodes)) { const m = /^(?:est|tex_placa_est)(\d)$/.exec(k); if (m) o.visible = +m[1] === n; else if (EXTRA[k] !== undefined) o.visible = EXTRA[k] === n; } };
 
   // ---------- movement ----------
   W.doors = createDoors(W, prepare);
@@ -162,7 +166,7 @@ export function createWorld(canvas, calm) {
   // ---------- one tick ----------
   const camD = new V3(), mirrorEye = new V3();
   W.tick = dt => {
-    if (!W.room) return; const t = shared.time.value += dt; { const on = ABOARD.has(W.room.name); W.pace_ = (W.pace_ ?? 1) + ((W.halted ? 0 : 1) - (W.pace_ ?? 1)) * (1 - Math.exp(-dt * .5)); if (on) shared.rail.value = (shared.rail.value + dt * W.pace_ * (calm ? 3 : 15)) % 38000; cam.s.sway = on && !calm ? W.pace_ : 0; cam.s.t = t; } storm(dt); const a = W.player, L = W.room.META.lights, inside = !open(W.room.name), wet = stormy(W.room.name);
+    if (!W.room) return; const t = shared.time.value += dt; { const on = ABOARD.has(W.room.name); W.pace_ = (W.pace_ ?? 1) + ((W.halted ? 0 : 1) - (W.pace_ ?? 1)) * (1 - Math.exp(-dt * .5)); if (on) shared.rail.value = (shared.rail.value - dt * W.pace_ * (calm ? 3 : 15) + 38000) % 38000; cam.s.sway = on && !calm ? W.pace_ : 0; cam.s.t = t; } storm(dt); const a = W.player, L = W.room.META.lights, inside = !open(W.room.name), wet = stormy(W.room.name);
     if (inside || W.mode === 'walk') move(dt);
     if (a.fig.own.shut) { const s = a.fig.own.shut, v = wet && W.mode !== 'coat' && a.fig.own.flap.value < .02 ? 1 : 0; s.value += (v - s.value) * (1 - Math.exp(-dt * (v ? 5 : 11))); if (Math.abs(v - s.value) < .004) s.value = v; } // out in the storm her coat is buttoned
     for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt; const u = clamp(w.t / w.d, 0, 1); w.o[w.k][w.x] = w.a + (w.b - w.a) * u * u * (3 - 2 * u); if (u >= 1) tweens.splice(i, 1); }

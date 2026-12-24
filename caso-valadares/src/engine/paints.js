@@ -86,6 +86,7 @@ float az = atan(d.x, -d.z), el = d.y / max(.05, length(d.xz)); float r2 = floor(
 vec2 b = vec2((az - .20) * 13., (el + .13) * 17.); float A1 = abs(length((b - vec2(1.15, 0.)) * vec2(1., .82)) - .34), A2 = max(abs(abs(b.x) - (.40 - b.y) * .42) , step(.45, abs(b.y))), A3 = max(abs(b.y + .12), step(.24, abs(b.x))), A4 = max(abs(b.y - .74 - .11 * sin(b.x * 10.)) * .8, step(.31, abs(b.x))), P1 = max(abs(b.x + 1.40), step(.45, abs(b.y))), P2 = max(abs(length((b - vec2(-1.36, .18)) * vec2(.85, 1.)) - .26), step(b.x, -1.40));
 float dl = min(min(min(A1, A2), min(A3, A4)), min(P1, P2)), dim_ = (.80 + .20 * step(.08, fract(time * .37))) * (1. - .6 * day), sg = (smoothstep(.13, .05, dl) + .0) * dim_; if (day > .001) { vec3 sky = mix(paint(.86, 6., 1.), paint(.64, 7., .7), smoothstep(.0, .5, el)); sky = mix(sky, paint(.93, 6., .9), smoothstep(.45, .7, fbm(vec2(az * 3. + time * .012, el * 6.)))); sky = mix(sky, paint(.62, 7., .8), far * .7); float rr = hash(vec2(r2, 5.)); vec3 wl = paint(.66 + .10 * rr, rr < .4 ? 6. : rr < .7 ? 5. : 2., 1.); wl = mix(wl, paint(.28, 7., .6), step(max(abs(f.x) * 1.5, abs(f.y)), .32) * step(el, hh - .03)); sky = mix(sky, wl, k); sky = mix(sky, paint(.55, 3., 1.), sg * .8); emitC(mix(paint(clamp(max(glow, on * .74 + sg * .9), 0., 1.), on > .5 ? 5. : sg > .1 ? 2. : 7., .5), sky, day), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return; } float L = clamp(max(on * .74, sg * .95), 0., 1.) * (1. - .35 * w.y) + w.z * .3 * sg; if (L > .16) { emit(clamp(max(glow, L), 0., 1.), 0., on > .5 ? 5. : 2., 1., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return; }
  } } emit(clamp(glow, 0., 1.), 0., 7., 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
+  night_track: /* glsl */`emitC(cauda(camPosW, normalize(vW - camPosW)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
   night_hills: /* glsl */`emitC(serra(normalize(vW - camPosW)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
   night_train: /* glsl */`emitC(linha(camPosW, normalize(vW - camPosW)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
   night_square: /* glsl */`emitC(square(normalize(vW - camPosW)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
@@ -109,6 +110,23 @@ col = mix(col, paint(.60, 2., 1.), .55 * nt * smoothstep(.075, .0, length(q * ve
 { float D = 10., X = o.x + sx * D + rail, Y = o.y + sy * D, y = -1.05 + 1.15 * vn(vec2(X * .42, 3. + sd)) * vn(vec2(X * .13, 8.)) + .30 * vn(vec2(X * 2.3, 5.)) + .10 * vn(vec2(X * 11., 9.)), e = Y - y; vec3 b = mix(paint(.13 + .10 * vn(vec2(X * 5., Y * 5.)), 4., 0.), paint(.36 + .16 * vn(vec2(X * 5., Y * 5.)), 4., .8), 1. - nt); b += .07 * nt * smoothstep(-.16, .0, e) * vec3(.5, .8, .9); col = mix(col, b, sm(e, .04)); }
 { float D = 6.2, X = o.x + sx * D + rail, Y = o.y + sy * D, u = mod(X, 30.) - 15., cat = 2.55 + .42 * (u * u) / 225.; vec3 ik = mix(paint(.05, 14., 0.), paint(.24, 6., .5), 1. - nt); float a = 0.; for (int i = 0; i < 3; i++) a = max(a, sm(abs(Y - cat - .22 * float(i)) - .010, .012) * .8); float v = abs(u) > 14. ? 15. - abs(u) : 9.; // the wires dip between the poles
 a = max(a, sm(v - .11, .02) * step(Y, 3.65)); a = max(a, sm(max(v - .62, min(abs(Y - 3.42), abs(Y - 3.12)) - .05), .02)); a = max(a, sm(max(abs(v - .48) - .05, abs(Y - 3.54) - .08), .02)); col = mix(col, ik, a); }
+return col; }`,
+  // the same land from the balcony at the tail, in every direction: the track closes up behind, poles and trees shrink into the haze
+  cauda: /* glsl */`vec3 cauda(vec3 o, vec3 d){
+float go = 38000. - rail, h = max(.03, length(d.xz)); vec2 u = d.xz / h; float el = d.y / h, az = atan(u.y, u.x), nt = 1. - smoothstep(.15, .85, day); vec3 haze = mix(paint(.44, 14., .1), paint(.95, 6., 1.), 1. - nt), col = paint(.18 + .34 * smoothstep(.60, -.02, el), 14., 0.);
+vec2 sg = vec2(az * 46., el * 46.); col = mix(col, paint(.96, 6., 1.), step(.93, hash(floor(sg))) * smoothstep(.26, .06, length(fract(sg) - .5)) * smoothstep(.08, .32, el));
+vec2 mo = vec2(az + .30, el - .36); float md = length(mo); col = mix(col, paint(.70, 14., 0.), .70 * smoothstep(.55, .06, md)); col = mix(col, paint(.97, 5., 1.), sm(md - .060, .005)); col = mix(col, paint(.86, 5., 1.), sm(length(mo - vec2(.014, .010)) - .018, .005) * .8);
+col = mix(col, paint(.62, 14., 0.), smoothstep(.50, .74, fbm(vec2(az * 2.2 + time * .006, el * 9.))) * .6); col = mix(col, mix(paint(.95, 5., 1.), paint(.78, 7., .4), smoothstep(.0, .5, el)), 1. - nt);
+for (int i = 0; i < 3; i++) { float s = float(i), y = .155 - .052 * s + (.052 - .012 * s) * sin(az * (2.1 + s) + s * 2.4 + .6) + .022 * sin(az * (5.7 + s * 2.) + s) + .010 * vn(vec2(az * (30. + 30. * s), s * 7.)); vec3 hl = mix(paint(.48 - .10 * s, 14., 0.), paint(.74 - .08 * s, s < 1.5 ? 7. : 4., .5), 1. - nt); hl += .09 * nt * smoothstep(-.012, .0, el - y) * vec3(.55, .75, 1.); hl = mix(hl, haze, .80 * smoothstep(y - .01, y - .10, el)); col = mix(col, hl, sm(el - y, .003)); }
+vec3 dk = mix(paint(.10, 14., 0.), paint(.34, 4., .6), 1. - nt); float r2 = mod(go, 21.), k0 = floor(go / 21.);
+for (int i = 5; i > -2; i--) { float k = float(i), id = k - k0, a = hash(vec2(id, 3.)), b = hash(vec2(id, 8.)); vec2 P = vec2(k * 21. + r2 + a * 9., (b > .5 ? 1. : -1.) * (12. + 11. * a)) - o.xz; float al = dot(P, u), cr = u.x * P.y - u.y * P.x, Y = o.y + el * al + 1.15; if (al > 1.) { float t = 3.4 + 3.2 * b, w = .02 + al * .002, m = sm(abs(cr) - .14, w) * step(Y, t); m = max(m, sm(length(vec2(cr, (Y - t) * 1.25)) - 1.5 - .5 * a + .35 * vn(vec2(cr, Y) * 3. + id), w * 2.)); m = max(m, sm(length(vec2(cr - .9, (Y - t + .8) * 1.3)) - 1.0 + .3 * vn(vec2(cr, Y) * 4.), w * 2.)); col = mix(col, mix(dk, haze, 1. - exp(-al / 95.)), m); } }
+{ float s = ((u.y > 0. ? 8. : -8.) - o.z) / (abs(u.y) < .004 ? .004 : u.y), X = o.x + u.x * s - go, Y = o.y + el * s, nr = smoothstep(75., 12., s), y = -.75 + .75 * vn(vec2(X * .22, 5.)) + nr * (.32 * vn(vec2(X * 1.9, 2.)) + .10 * vn(vec2(X * 9., 9.))), e = Y - y; vec3 b = mix(paint(.12 + .10 * nr * vn(vec2(X * 5., Y * 5.)), 4., 0.), paint(.36 + .14 * nr * vn(vec2(X * 5., Y * 5.)), 4., .8), 1. - nt); b += .06 * nt * nr * smoothstep(-.16, .0, e) * vec3(.5, .8, .9); if (s > 0.) col = mix(col, mix(b, haze, 1. - exp(-s / 70.)), sm(e, .04 + s * .002)); }
+if (el < -.002) { float s = (-1.15 - o.y) / el, z = o.z + u.y * s, x = o.x + u.x * s, X = x - go, w = s * .0016, nr = smoothstep(46., 6., s), az_ = abs(z); if (az_ < 8.) {
+vec3 g = mix(paint(.13 + .11 * nr * vn(vec2(X * 4., z * 4.)), 4., 0.), paint(.40 + .16 * nr * vn(vec2(X * 4., z * 4.)), 4., .8), 1. - nt); float st = .5 + nr * (vn(vec2(X * 9., z * 9.)) - .5); g = mix(g, mix(paint(.20 + .24 * st, 14., .3), paint(.50 + .24 * st, 6., .6), 1. - nt), sm(az_ - 1.55 - .25 * vn(vec2(X * 1.7, z)), .10 + w)); // ballast
+float sl = abs(fract(X / .62) - .5) * .62; g = mix(g, mix(paint(.13, 2., .3), paint(.34, 2., .6), 1. - nt), mix(.36, sm(sl - .105, .02 + w), nr) * sm(az_ - .95, .02 + w)); float rl = abs(az_ - .50); g = mix(g, paint(.07, 14., 0.), sm(rl - .060, .012 + w)); g = mix(g, paint(.86, 14., .3), sm(rl - .024, .008 + w) * (.55 + .45 * nt)); // the moon runs along the rails
+g = mix(g, paint(.40, 3., 1.), .55 * nt * smoothstep(6.5, .5, length(vec2(x - 1.8, z * .8)))); col = mix(g, haze, 1. - exp(-s / 60.)); } }
+{ float r3 = mod(go, 30.); vec3 ik = mix(paint(.05, 14., 0.), paint(.24, 6., .5), 1. - nt); for (int i = 5; i > -2; i--) { vec2 P = vec2(float(i) * 30. + r3, 5.6) - o.xz; float al = dot(P, u), cr = u.x * P.y - u.y * P.x, Y = o.y + el * al, w = .008 + al * .0009; if (al > .8) { float m = sm(abs(cr) - .10, w) * step(Y, 3.65) * step(-1.2, Y); m = max(m, sm(max(abs(cr) - .10 - .55 * abs(u.x), min(abs(Y - 3.42), abs(Y - 3.12)) - .05), w)); col = mix(col, mix(ik, haze, 1. - exp(-al / 120.)), m); } }
+float s = (5.6 - o.z) / (abs(u.y) < .004 ? .004 : u.y); if (s > 0.) { float X = o.x + u.x * s - go, q = mod(X, 30.) - 15., c = 2.62 + .60 * (q * q) / 225., Y = o.y + el * s, m = 0.; for (int i = 0; i < 2; i++) m = max(m, sm(abs(Y - c - .28 * float(i)) - .010, .010 + s * .0012)); col = mix(col, ik, m * .8 * smoothstep(90., 20., s)); } }
 return col; }`,
   serra: /* glsl */`vec3 serra(vec3 d){
 float el = d.y / max(.05, length(d.xz)), az = atan(d.x, d.z); float t = .12 + .20 * smoothstep(.75, .0, el); vec3 col = paint(t, 14., 0.); vec2 sg = vec2(az * 46., el * 46.); float st = step(.955, hash(floor(sg))) * smoothstep(.22, .05, length(fract(sg) - .5)) * smoothstep(.12, .4, el); col = mix(col, paint(.92, 6., 1.), st * .8);
@@ -229,13 +247,14 @@ const FAMILIES = {
   night_square: ['night_square'],
   night_train: ['night_train'],
   night_hills: ['night_hills'],
+  night_track: ['night_track'],
 };
 export const FAMILY = {}; for (const [f, L] of Object.entries(FAMILIES)) for (const m of L) FAMILY[m] = f;
 const FLOORS = ['checker', 'parquet', 'tile', 'planks', 'terracotta'];
 
 /** Which family paints a triangle: its material, and for a few of them where it is or its tone. */
 export function familyOf(id, tone, place) {
-  const m = MATS[id]; if (m === 'night' && tone > 112 && place === 'open') return FAMILY.night_hills; if (m === 'night' && place !== 'open' && place !== 'storm') return FAMILY[tone > 200 ? 'night_train' : tone > 112 ? 'night_hills' : tone > 80 ? 'night_square' : tone > 48 ? 'night_office' : 'night'];
+  const m = MATS[id]; if (m === 'night' && tone > 112 && place === 'open') return tone > 200 ? FAMILY.night_track : FAMILY.night_hills; if (m === 'night' && place !== 'open' && place !== 'storm') return FAMILY[tone > 200 ? 'night_train' : tone > 112 ? 'night_hills' : tone > 80 ? 'night_square' : tone > 48 ? 'night_office' : 'night'];
   if (place === 'open') { if (m === 'cobble') return FAMILY.cobble_dry; if (m === 'flame') return FAMILY.bonfire; if (m === 'lamp') return FAMILY.lantern; } return FAMILY[m];
 }
 
@@ -263,7 +282,7 @@ export const VERTEX = /* glsl */`
       }`;
 
 export function fragment(family, clear) {
-  const L = FAMILIES[family], real = m => ({ cobble_dry: 'cobble', bonfire: 'flame', lantern: 'lamp', night_office: 'night', night_square: 'night', night_hills: 'night', night_train: 'night' }[m] || m), all = L.map(m => HOW[m]).join(' ');
+  const L = FAMILIES[family], real = m => ({ cobble_dry: 'cobble', bonfire: 'flame', lantern: 'lamp', night_office: 'night', night_square: 'night', night_hills: 'night', night_train: 'night', night_track: 'night' }[m] || m), all = L.map(m => HOW[m]).join(' ');
   const how = L.length === 1 ? `{ ${HOW[L[0]]} }` : L.map(m => `if (m == E_${real(m).toUpperCase()}) { ${HOW[m]} }`).join('\nelse ');
   return `${HEAD}\n${Object.keys(HELP).filter(k => all.includes(k + '(')).map(k => HELP[k]).join('\n')}\n${START}\n${how}\n${L.every(m => m.startsWith('night')) ? '' : `${LIGHT}\n${clear ? 'emitGlass(paint(clamp(t, 0., 1.), ramp, wf * .92), see); return;' : L.some(m => FLOORS.includes(m)) ? FLOOR + END : END}`}\n}`;
 }

@@ -1,5 +1,5 @@
 """Chapter 4, the night train: what every carriage is made of, the dining car and the corridor of the sleeping car.
-The train runs towards +x, engine first: baggage, dining car, sleeping car, last car with its open platform."""
+The engine is at -x and pulls that way: baggage, galley, dining car, sleeping car, and at +x the open platform at the tail."""
 import numpy as np
 from kit import *
 import props
