@@ -1,23 +1,24 @@
-# Íris na roça (demonstração)
+# Íris na roça
 
-Teste de animação para um futuro jogo de fazenda com visão isométrica, no visual do Pocketful of Lies.
-São duas partes, trocadas no alto da tela: a **Lida** (arar, plantar, regar, colher e levar a caixa) e o **Combate**.
-A cena se mostra sozinha até alguém tocar nos controles.
+Jogo de fazenda em visão isométrica, com criação de animais, melhoria de construções e combate à noite. Sem história: é o ciclo clássico de plantar, criar, vender, melhorar e defender.
 
-## Lida
+## Como se joga
 
-Os botões de baixo, ou as teclas 1 a 5, mandam a Íris até o canteiro mais próximo. Se nenhum precisar daquele trabalho, um deles é preparado na hora.
-J, espaço ou clique fazem o que a terra pede; com a caixa nas mãos, pousam a caixa. WASD ou o dedo na tela andam.
-
-## Combate
+- **De dia:** arar, plantar, regar e colher; pegar ovos, dar milho e feno, tirar leite e fazer carinho nos bichos. O que se colhe vai para a caixa, e a caixa se leva até a venda.
+- **Venda:** sementes (cenoura, beterraba, mandioca), ração, galinhas, vacas e ferramentas melhores.
+- **Placas com martelo:** casa, galinheiro, curral, cata-vento e roça têm níveis, e cada nível muda a construção na tela.
+- **De noite:** a partir das 20h os espantalhos se levantam e vão para as plantas. Íris puxa o facão do bolso quando um chega perto. Dormir em casa passa o dia; às 2h da manhã, ou sem vida, ela apaga e perde umas moedas.
 
 | | Teclado e mouse | Toque |
 |---|---|---|
 | Andar | WASD ou setas | arrastar o dedo na tela |
-| Sequência de três golpes | J ou clique, três vezes | Facão |
+| Fazer o que a etiqueta diz | E, J, espaço ou clique | botão grande |
+| Escolher a semente | 1, 2, 3 | botões das sementes |
+| Atacar (três golpes) | J ou clique, três vezes | Facão |
 | Golpe com salto | K, ou segurar J ou o clique | Salto |
 | Esquiva | espaço, L ou botão direito | Esquiva |
-| Aproximar a câmera | roda do mouse | botão "Câmera perto" |
+
+O jogo se salva sozinho no navegador (`localStorage`). "Ver a fazenda pronta" abre tudo no nível máximo, sem salvar.
 
 ## Rodar
 
@@ -25,17 +26,20 @@ Não há etapa de compilação, mas os módulos precisam de um servidor: `python
 
 ## Onde mexer
 
-- `js/work.js`: os trabalhos (`WORK`), escritos como os golpes, e as ferramentas: enxada, regador e saquinho de sementes. As mãos são medidas a partir do chão, e `on` prende a mão esquerda à ferramenta.
-- `js/plot.js`: canteiros, plantas, colheita e caixa. `js/lida.js`: o que cada canteiro pede, o caminho até ele e o efeito de cada movimento.
+- `js/game.js`: preços, dias, níveis das construções, missões, painéis e o salvamento. É aqui que se ajusta o equilíbrio.
+- `js/lida.js`: o que dá para fazer perto da Íris, o caminho até lá e o efeito de cada movimento.
+- `js/work.js`: os movimentos do trabalho (`WORK`) e as ferramentas. As mãos são medidas a partir do chão.
+- `js/plot.js`: canteiros, plantas, colheita e caixa. `js/bicho.js`: como galinhas e vacas vivem e se movem. `js/pele.js`: pelo, penas e couro delas. `js/build.js`: construções, venda e placas.
 - `js/hero.js`: os golpes da Íris (`ACTS`), escritos como poses no tempo, com alcance e força.
 - `js/foe.js`: os espantalhos. `js/farm.js`: a fazenda. `js/fx.js`: rastro do facão, palha e poeira.
-- `js/main.js`: regras, câmera, controles e a luta automática.
+- `js/main.js`: câmera, céu e luz, a noite dos espantalhos e os controles.
 - `engine/motion.js`: como o corpo obedece a esses golpes. `limb` cuida dos braços e `step` das pernas, os dois com limites de junta (ombro, cotovelo, pulso, quadril, tornozelo), então uma pose exagerada em `ACTS` é contida em vez de deformar a personagem.
 - `engine/` e `gen/`: motor de desenho e a personagem, copiados do Pocketful of Lies (branch `ccr-bd622982-lr3dvy`, pasta `caso-valadares/`), com ajustes para golpes de corpo inteiro.
 
-Com `#combate` no endereço, a página abre no combate. Com `#quadro` (combate) ou `#quadro-lida`, o relógio para e a cena avança por `__jogo.G.tick(segundos)` e `__jogo.G.draw()`, para testes e gravação.
+Com `#quadro` no endereço o relógio para, e a cena avança por `__jogo.G.tick(segundos)` e `__jogo.G.draw()`, para testes e gravação.
 
 ## Créditos
 
 - Música: "Moil", de Ruskerdax (CC0). Efeitos: gravações CC0 do OpenGameArt.
 - Three.js (licença MIT, em `vendor/LICENSE-three.txt`).
+- `tools/`: a argila digital de onde saem os corpos dos animais (`gen/vaca.js` e `gen/galinha.js`). Para mudar um deles: `npm i meshoptimizer` fora do projeto, `MESHOPT=<pasta>/node_modules/meshoptimizer/index.js node tools/vaca.mjs`. O jogo não usa esta pasta.

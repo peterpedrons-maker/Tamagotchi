@@ -3,61 +3,76 @@
 <head>
 <meta charset="utf-8">
 <title>Íris na roça</title>
-<meta name="claude:search" content="Demonstração jogável em 3D ilustrado, com visão isométrica: Íris, a detetive de Pocketful of Lies, ara, planta, rega, colhe e carrega a caixa no terreiro de uma fazenda em Minas, e luta de facão contra espantalhos. A cena se mostra sozinha até alguém assumir os controles, com teclado, mouse ou toque.">
+<meta name="claude:search" content="Jogo de fazenda em 3D ilustrado, com visão isométrica, no estilo dos clássicos de fazenda: arar, plantar, regar, colher e vender, criar galinhas e vacas, melhorar a casa, o galinheiro, o curral e o cata-vento, e à noite defender a roça dos espantalhos com o facão. Joga-se com teclado, mouse ou toque.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#17120f">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600&family=Limelight&display=swap">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 <style>
-:root{--ink:#17120f;--paper:#f1e7d0;--red:#c23a2b;--amber:#e3a63c;--display:Jost,"Century Gothic","Trebuchet MS",sans-serif;--title:Limelight,Jost,Georgia,serif;--l:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right));--t:max(14px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom))}
-*{box-sizing:border-box}
+:root{--ink:#17120f;--paper:#f1e7d0;--red:#c23a2b;--amber:#e3a63c;--leaf:#5d8a34;--display:Jost,"Century Gothic","Trebuchet MS",sans-serif;--title:Limelight,Jost,Georgia,serif;--l:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right));--t:max(14px,env(safe-area-inset-top));--b:max(16px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#17120f;color:var(--ink);font:500 16px/1.35 var(--display);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 #tela{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-header{position:fixed;left:var(--l);top:var(--t);pointer-events:none}
 .papel{background:var(--paper);border:2.5px solid var(--ink);border-radius:7px 9px 6px 10px/9px 6px 10px 7px}
-h1{font:400 21px/1 var(--title);margin:0;padding:9px 13px 8px;width:max-content}
-#vida{display:flex;gap:5px;margin:9px 0 0 2px}
-#vida i{width:21px;height:19px;background:var(--red);clip-path:path("M10.500 18.500 C2 12.500 .5 9 .5 5.800 C.5 2.500 3 .5 5.600 .5 C7.800 .5 9.600 1.700 10.500 3.600 C11.400 1.700 13.200 .5 15.400 .5 C18 .5 20.500 2.500 20.500 5.800 C20.500 9 19 12.500 10.500 18.500Z")}
-#vida i.foi{background:var(--ink);opacity:.45}
-#modo{display:flex;border:2.5px solid var(--ink);border-radius:9px 7px 10px 6px/7px 10px 6px 9px;overflow:hidden;background:var(--paper)}#modo button{border:0;background:none;padding:0 15px}nav #modo button[aria-pressed=true]{background:var(--red);color:var(--paper)}#modo button:focus-visible{outline-offset:-4px}
-#lida{position:fixed;left:50%;bottom:var(--b);transform:translateX(-50%);display:none;gap:8px;width:max-content;max-width:calc(100vw - 24px)}.lida #lida{display:flex}#lida button{min-height:52px;padding:0 18px;font-size:16px;touch-action:manipulation;white-space:nowrap}#lida button[aria-pressed=true]{background:var(--amber)}
-.lida #vida,.lida #conta,body:not(.lida) #colheita,.lida .briga,body:not(.lida) .roca,.lida #acoes{display:none!important}.lida #dica{bottom:calc(var(--b) + 68px)}
-#conta,#colheita{margin:7px 0 0 3px;color:var(--paper);text-shadow:0 0 3px var(--ink),0 1px 2px var(--ink),0 0 6px var(--ink);font-weight:600}
-nav{position:fixed;right:var(--r);top:var(--t);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:62vw}
-button{font:600 15px/1 var(--display);color:var(--ink);cursor:pointer;touch-action:none}
-nav button{min-height:44px;padding:0 14px;touch-action:manipulation}
-nav button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+button{font:600 16px/1 var(--display);color:var(--ink);cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
-#golpes{position:fixed;left:50%;top:17%;transform:translateX(-50%);font:400 34px/1 var(--title);color:var(--paper);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;pointer-events:none;white-space:nowrap}
-#golpes.bate{animation:bate .22s ease-out}@keyframes bate{from{transform:translateX(-50%) scale(1.45) rotate(-4deg)}}
-#fala,#dica{position:fixed;left:50%;transform:translateX(-50%);padding:9px 15px;pointer-events:none;text-align:center;text-wrap:balance;transition:opacity .25s}
-#fala{top:27%;opacity:0;font:400 20px/1.1 var(--title);width:max-content;max-width:88vw}#fala.on{opacity:1}
-#dica{bottom:var(--b);width:max-content;max-width:min(640px,calc(100vw - 32px))}#dica.off{opacity:0}
-.toque .tec,body:not(.toque) .tq{display:none}
-#acoes{position:fixed;right:var(--r);bottom:var(--b);width:204px;height:172px;display:none}.toque #acoes{display:block}
-#acoes button{position:absolute;border-radius:50%;display:grid;place-items:center;font-size:15px}
-#acoes button:active{background:var(--amber)}
-#b-golpe{width:96px;height:96px;right:0;bottom:0;font-size:18px!important}#b-forte{width:72px;height:72px;right:20px;bottom:104px}#b-esquiva{width:76px;height:76px;right:106px;bottom:4px}
-#manche{position:fixed;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;border:2.5px solid var(--ink);background:rgba(241,231,208,.38);pointer-events:none;display:none}#manche.on{display:grid;place-items:center}
-#pino{width:50px;height:50px;border-radius:50%;background:var(--paper);border:2.5px solid var(--ink)}
-.toque:not(.lida) #dica{bottom:auto;top:calc(var(--t) + 104px)}
-#abertura{position:fixed;inset:0;background:#17120f;color:var(--paper);display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;transition:opacity .6s}#abertura.fim{opacity:0;pointer-events:none}
-#abertura b{font:400 clamp(38px,8vw,58px)/1 var(--title)}#abertura p{margin:0;min-height:1.4em;max-width:36em}
+svg{width:30px;height:32px;flex:none;display:block}
+/* always there */
+#topo{position:fixed;left:var(--l);top:var(--t);display:grid;gap:7px;justify-items:start;pointer-events:none}
+#quadro{display:flex;align-items:center;gap:14px;padding:7px 14px 7px 10px;font-weight:600;font-size:17px}
+#ceu{--u:0;width:58px;height:32px;border:2px solid var(--ink);border-radius:30px 30px 5px 5px;background:#8cc4df;overflow:hidden;position:relative;transition:background 1.5s}#ceu.noite{background:#27264f}
+#ceu i{position:absolute;left:50%;bottom:-5px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#ffce3d;border:2px solid var(--ink);transform:rotate(calc(-80deg + 160deg*var(--u))) translateY(-23px)}#ceu.noite i{background:#f6eedd}
+.preco{display:inline-flex;align-items:center;gap:5px;font-weight:600;white-space:nowrap}.preco svg{width:21px;height:22px}
+#hora{min-width:7.2em}
+#na-caixa{color:var(--paper);font-weight:600;text-shadow:0 0 3px var(--ink),0 1px 2px var(--ink),0 0 6px var(--ink);margin-left:3px}
+#vida{display:flex;gap:4px;margin-left:2px}
+#vida i{width:21px;height:19px;background:var(--red);clip-path:path("M10.500 18.500 C2 12.500 .5 9 .5 5.800 C.5 2.500 3 .5 5.600 .5 C7.800 .5 9.600 1.700 10.500 3.600 C11.400 1.700 13.200 .5 15.400 .5 C18 .5 20.500 2.500 20.500 5.800 C20.500 9 19 12.500 10.500 18.500Z")}#vida i.foi{background:var(--ink);opacity:.45}
+nav{position:fixed;right:var(--r);top:var(--t);display:flex;gap:8px}nav button{min-height:44px;padding:0 14px;font-size:15px}nav button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#meta{position:fixed;right:var(--r);top:calc(var(--t) + 54px);width:min(270px,44vw);padding:9px 13px 10px;pointer-events:none;font-size:15px}#meta b{display:block;color:var(--red);font-size:14px}
+#sementes{position:fixed;left:var(--l);bottom:var(--b);display:flex;gap:7px}#sementes button{position:relative;display:flex;align-items:center;gap:4px;min-height:50px;padding:4px 11px 4px 7px;font-size:18px}#sementes button[aria-pressed=true]{background:var(--amber)}
+kbd{position:absolute;right:-5px;top:-9px;font:600 13px/19px var(--display);min-width:19px;text-align:center;background:var(--ink);color:var(--paper);border-radius:5px}.toque kbd{display:none}
+/* what the action button would do */
+#alvo{position:fixed;left:0;top:0;padding:6px 12px 6px 7px;display:flex;gap:8px;align-items:center;font-weight:600;white-space:nowrap;pointer-events:none;will-change:transform}#alvo b{background:var(--red);color:var(--paper);border-radius:6px;padding:3px 9px;font-size:16px}.toque #alvo b{display:none}.toque #alvo{padding-left:12px}
+.solto{position:fixed;left:0;top:0;pointer-events:none;font:400 27px/1 var(--title);color:#ffd769;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;white-space:nowrap}
+#fala{position:fixed;left:50%;top:23%;transform:translateX(-50%);padding:9px 16px;pointer-events:none;text-align:center;text-wrap:balance;transition:opacity .25s;opacity:0;font:400 20px/1.15 var(--title);width:max-content;max-width:88vw}#fala.on{opacity:1}
+#golpes{position:fixed;left:50%;top:15%;transform:translateX(-50%);font:400 34px/1 var(--title);color:var(--paper);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;pointer-events:none;white-space:nowrap}#golpes.bate{animation:bate .22s ease-out}@keyframes bate{from{transform:translateX(-50%) scale(1.45) rotate(-4deg)}}
+/* fingers */
+#acoes{position:fixed;right:var(--r);bottom:var(--b);width:210px;height:176px;display:none;pointer-events:none}.toque.joga #acoes{display:block}
+#acoes button{position:absolute;border-radius:50%;display:grid;place-items:center;font-size:15px;touch-action:none;pointer-events:auto;text-align:center;line-height:1.05;padding:4px}#acoes button:active{background:var(--amber)}
+#b-golpe{width:102px;height:102px;right:0;bottom:0;font-size:17px!important}#b-forte{width:72px;height:72px;right:22px;bottom:110px}#b-esquiva{width:76px;height:76px;right:112px;bottom:4px}body:not(.luta) :is(#b-forte,#b-esquiva){display:none!important}
+#manche{position:fixed;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;border:2.5px solid var(--ink);background:rgba(241,231,208,.38);pointer-events:none;display:none}#manche.on{display:grid;place-items:center}#pino{width:50px;height:50px;border-radius:50%;background:var(--paper);border:2.5px solid var(--ink)}
+/* panels */
+#painel{position:fixed;inset:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:14px;background:rgba(23,18,15,.42)}
+#painel-c{width:max-content;max-width:min(860px,100%);max-height:100%;overflow:auto;padding:16px 20px 18px;border-radius:12px 16px 11px 17px/16px 11px 17px 12px}
+#painel header{display:flex;align-items:center;gap:16px;margin-bottom:10px}#painel h2{font:400 29px/1 var(--title);margin:0 0 4px;flex:1}#painel h3{font-size:16px;margin:0 0 4px;color:var(--red)}#painel p{margin:4px 0}#painel hr{border:0;border-top:2px solid rgba(23,18,15,.25);margin:14px 0}
+.x{border:0;background:none;width:44px;height:44px;font-size:21px;margin:-8px -10px -8px 0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 26px}.lista{list-style:none;margin:0;padding:0}.lista li{display:flex;align-items:center;gap:11px;min-height:52px;padding:6px 0;border-bottom:1.5px solid rgba(23,18,15,.16)}.lista li:last-child{border:0}.lista li>span{flex:1}.lista b{font-weight:600}.lista em{font-style:normal;color:#6b5a45;font-size:14px;white-space:nowrap}.lista small{display:block;font-size:14px;color:#5a4a38;line-height:1.25}
+#painel .papel[data-x]{min-height:44px;padding:0 13px;background:#fffaf0;white-space:nowrap}#painel .papel[data-x]:hover:not(:disabled){background:var(--amber)}#painel button:disabled{opacity:.5;cursor:default}#painel .forte[data-x]{background:var(--amber);display:inline-flex;align-items:center;gap:10px;min-height:50px;font-size:17px}
+.obra{display:flex;align-items:center;gap:26px;justify-content:space-between}.obra>div{max-width:330px}.ganha{color:var(--leaf);font-weight:600}.falta{color:var(--red);font-weight:600}.nivel{display:flex;gap:5px;margin-bottom:6px}.nivel i{width:26px;height:9px;border:2px solid var(--ink);border-radius:5px}.nivel .tem{background:var(--amber)}.fim{margin-top:14px;text-align:right}
+/* first screen */
+#titulo{position:fixed;inset:0;display:grid;align-content:center;justify-items:start;gap:14px;padding:24px max(24px,7vw);background:linear-gradient(90deg,rgba(23,18,15,.66),rgba(23,18,15,.30) 45%,transparent 70%)}
+#titulo h1{font:400 clamp(44px,8.500vw,86px)/.95 var(--title);margin:0;color:var(--paper);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill}#titulo p{margin:0 0 6px;max-width:24em;color:var(--paper);font-size:18px;text-shadow:0 1px 3px var(--ink)}
+#titulo button{min-height:52px;padding:0 22px;font-size:18px}#titulo .um{background:var(--amber)}#titulo small{color:var(--paper);font-size:15px;text-shadow:0 1px 3px var(--ink);max-width:30em}#titulo .dupla{display:flex;flex-wrap:wrap;gap:10px}
+body:not(.joga) :is(#topo,#meta,#sementes,#alvo){display:none!important}.toque .tec,body:not(.toque) .tq{display:none}
+#abertura{position:fixed;inset:0;background:#17120f;color:var(--paper);display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;transition:opacity .6s}#abertura.fim{opacity:0;pointer-events:none}#abertura b{font:400 clamp(38px,8vw,58px)/1 var(--title)}#abertura p{margin:0;min-height:1.4em;max-width:36em}
 .trilho{width:min(280px,70vw);height:9px;border:2px solid var(--paper);border-radius:6px;padding:1px}#barra{height:100%;background:var(--amber);border-radius:3px;transform:scaleX(.04);transform-origin:left;transition:transform .3s}
-@media(max-width:640px){#lida{flex-wrap:wrap;justify-content:center}#lida button{min-height:48px;padding:0 15px;font-size:15px}.toque.lida #dica,.lida #dica{top:auto;bottom:calc(var(--b) + 122px)}h1{font-size:18px}nav{max-width:52vw}nav button{padding:0 11px;font-size:14px}#golpes{font-size:28px;top:25%}#fala{top:33%}.toque #dica{top:auto;bottom:calc(var(--b) + 190px)}}
-@media(max-height:460px){.toque.lida #dica{bottom:calc(var(--b) + 62px);max-width:70vw}#lida button{min-height:46px}#golpes{top:20%}.toque #dica{top:auto;bottom:var(--b);max-width:44vw;font-size:14px}}
+@media(max-width:720px){.cols{grid-template-columns:1fr}.cols h3{margin-top:10px}.obra{flex-wrap:wrap}#quadro{gap:9px;padding:5px 10px 5px 7px;font-size:15px}#hora{min-width:6.6em}nav button{padding:0 11px;font-size:14px}#b-perto{display:none}#meta{left:var(--l);right:auto;top:calc(var(--t) + 82px);width:min(290px,74vw);font-size:14px;padding:7px 11px 8px}#painel-c{padding:14px}.toque #sementes{flex-direction:column}#titulo{align-content:end;padding-bottom:48px;background:linear-gradient(0deg,rgba(23,18,15,.75),transparent 75%)}}
+@media(max-height:460px){#meta{width:230px;font-size:13px}#titulo{gap:8px}#titulo h1{font-size:44px}#titulo p{font-size:16px}}
 @media(prefers-reduced-motion:reduce){#golpes.bate{animation:none}}
 </style>
 </head>
 <body>
-<canvas id="tela" aria-label="Íris trabalha na roça e luta de facão contra espantalhos no terreiro da fazenda"></canvas>
-<header><h1 class="papel">Íris na roça</h1><div id="vida" role="img"></div><div id="conta">Espantalhos: <span id="placar">0</span></div><div id="colheita">Colhidos: <span id="colhidos">0</span></div></header>
-<nav aria-label="Opções"><div id="modo" role="group" aria-label="O que mostrar"><button id="m-lida" aria-pressed="true">Lida</button><button id="m-luta" aria-pressed="false">Combate</button></div><button class="papel" id="auto" aria-pressed="true">Sozinha</button><button class="papel" id="perto" aria-pressed="false">Câmera perto</button><button class="papel" id="lenta" aria-pressed="false">Câmera lenta</button><button class="papel" id="som" aria-pressed="true">Som</button></nav>
+<canvas id="tela" aria-label="A fazenda da Íris vista de cima, em diagonal"></canvas>
+<div id="topo"><div id="quadro" class="papel"><span id="ceu"><i></i></span><span id="hora"></span><span class="preco"><svg viewBox="0 0 32 34" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="#f2b632" stroke="#17120f" stroke-width="2"/><circle cx="16" cy="16" r="7.500" fill="#ffd769" stroke="#17120f" stroke-width="2"/></svg><span id="moedas">0</span></span></div><div id="na-caixa"></div><div id="vida" role="img" hidden></div></div>
+<nav aria-label="Opções"><button class="papel" id="b-perto" aria-pressed="false">Câmera perto</button><button class="papel" id="b-som" aria-pressed="true">Som</button></nav>
+<div id="meta" class="papel" hidden><b>Para fazer</b><span id="meta-t"></span></div>
+<div id="sementes" role="group" aria-label="Semente escolhida"></div>
+<div id="alvo" class="papel" hidden><b>E</b><span id="alvo-t"></span></div>
 <div id="golpes" aria-live="off"></div><div id="fala" class="papel" role="status"></div>
-<div id="dica" class="papel"><span class="roca"><span class="tec">Ela trabalha sozinha. Para mandar: use os botões (ou 1 a 5) e ande com WASD.</span><span class="tq">Ela trabalha sozinha. Para mandar: toque nos botões ou arraste o dedo para andar.</span></span><span class="briga"><span class="tec">Para jogar: WASD anda, J ou clique ataca (segure para o golpe forte), espaço esquiva.</span><span class="tq">Para jogar: arraste o dedo na tela para andar e use os botões.</span></span></div>
-<div id="lida" role="group" aria-label="Trabalhos da roça"><button class="papel" data-faz="arar" aria-pressed="false">Arar</button><button class="papel" data-faz="plantar" aria-pressed="false">Plantar</button><button class="papel" data-faz="regar" aria-pressed="false">Regar</button><button class="papel" data-faz="colher" aria-pressed="false">Colher</button><button class="papel" data-faz="caixa" aria-pressed="false">Levar a caixa</button></div>
 <div id="manche"><div id="pino"></div></div>
-<div id="acoes"><button class="papel" id="b-forte">Salto</button><button class="papel" id="b-esquiva">Esquiva</button><button class="papel" id="b-golpe">Facão</button></div>
+<div id="acoes"><button class="papel" id="b-forte">Salto</button><button class="papel" id="b-esquiva">Esquiva</button><button class="papel" id="b-golpe">Ação</button></div>
+<div id="painel" hidden><div id="painel-c" class="papel" role="dialog" aria-modal="true" aria-label="Painel"></div></div>
+<div id="titulo" hidden><h1>Íris na roça</h1><p>Plante, crie bichos, melhore a fazenda e defenda a roça quando a noite chegar.</p><button class="papel um" id="t-continua">Continuar</button><div class="dupla"><button class="papel" id="t-nova">Jogo novo</button><button class="papel" id="t-pronta">Ver a fazenda pronta</button></div><small><span class="tec">WASD anda. E, espaço ou clique faz a ação. À noite: J ou clique ataca (segure para o salto), espaço esquiva.</span><span class="tq">Arraste o dedo na tela para andar. O botão grande faz a ação e, à noite, ataca.</span></small></div>
 <div id="abertura"><b>Íris na roça</b><p id="carga">Abrindo a porteira…</p><div class="trilho"><div id="barra"></div></div></div>
 <script type="module" src="./js/main.js"></script>
 </body>

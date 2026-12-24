@@ -4,13 +4,13 @@ import { OUT, PAINT } from '../engine/ink.js';
 const V3 = THREE.Vector3;
 // palettes (engine/ink.js) and kinds of surface (patterns in the shader below)
 export const R = { night: 0, lamp: 1, orange: 2, wine: 3, green: 4, gold: 5, ivory: 6, blue: 7, brown: 11, silver: 13, slate: 14, camel: 15, coal: 16, rust: 17, meadow: 18, earth: 19, yellow: 20 };
-export const S = { plain: 0, wood: 1, plaster: 2, tile: 3, straw: 4, leaf: 5, stone: 6, cloth: 7, patch: 8, metal: 9, glow: 10 };
+export const S = { plain: 0, wood: 1, plaster: 2, tile: 3, straw: 4, leaf: 5, stone: 6, cloth: 7, patch: 8, metal: 9, glow: 10, spots: 11, down: 12 };
 
 export const SUN = new V3(-.38, .74, .56).normalize();
 const shared = { sun: { value: SUN } };
 /** cls 1 is drawn like a person (heavier outline), .5 like the scenery. */
 export function paintMat(env, { cls = .5, own = {} } = {}) {
-  return new THREE.ShaderMaterial({ lights: true, side: THREE.DoubleSide, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, ...shared, time: env.time, camPosW: env.camPos, hurt: { value: 0 }, gone: { value: 0 }, glow: { value: 1 }, ...own },
+  return new THREE.ShaderMaterial({ lights: true, side: THREE.DoubleSide, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, ...shared, time: env.time, camPosW: env.camPos, hurt: { value: 0 }, gone: { value: 0 }, glow: { value: 1 }, spot: { value: new THREE.Vector2(16, .55) }, ...own },
     vertexShader: /* glsl */`
       #include <common>
       #include <shadowmap_pars_vertex>
@@ -26,7 +26,7 @@ export function paintMat(env, { cls = .5, own = {} } = {}) {
       #include <shadowmap_pars_fragment>
       #include <shadowmask_pars_fragment>
       ${OUT}
-      uniform vec3 sun, camPosW; uniform float hurt, gone, time, glow; varying vec3 vN, vW, vO, vON; varying vec4 vP; varying float vZ, vAO;
+      uniform vec3 sun, camPosW; uniform float hurt, gone, time, glow; uniform vec2 spot; varying vec3 vN, vW, vO, vON; varying vec4 vP; varying float vZ, vAO;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
       void main(){
@@ -41,6 +41,8 @@ export function paintMat(env, { cls = .5, own = {} } = {}) {
         else if (k == 6) { alb *= .74 + .30 * w1 + .16 * w2; }
         else if (k == 7) { float t = vn(q * vec2(90., 90.)); alb *= .84 + .16 * w1 + .12 * t; }
         else if (k == 8) { vec2 c = q * 7.5; float s = step(.5, fract(c.x)) + step(.5, fract(c.y)); alb *= s > 1.5 ? .52 : s > .5 ? .80 : 1.08; alb *= .9 + .2 * w1; }
+        else if (k == 11) { vec3 h = vO * 2.9 + floor(vP.w * 1000. + .5) * 1.7; float m = sin(h.x * 1.7 + sin(h.y * 2.1)) + sin(h.y * 1.9 + sin(h.z * 1.6 + 1.)) + sin(h.z * 1.8 + sin(h.x * 1.3 + 2.)); if (m > .55) { ramp = spot.x; alb *= spot.y; } alb *= .92 + .12 * w1; }
+        else if (k == 12) { alb *= .84 + .16 * vn(q * vec2(34., 20.)) + .14 * w1; }
         else if (k == 9) { spec = 1.; alb *= .92 + .10 * w2; }
         float sh = getShadowMask(), d = dot(n, sun), kk = smoothstep(-.05, .95, d) * sh, up = .5 + .5 * n.y, fr = 1. - max(dot(n, V), 0.); vec3 H = normalize(sun + V);
         float L = (.22 + .20 * up + .08 * (1. - fr)) * vAO + .62 * kk * mix(.7, 1., vAO); if (spec > 0.) { float h = max(dot(n, H), 0.); L += .55 * pow(h, 30.) * sh + .20 * pow(fr, 2.) ; }
@@ -67,6 +69,12 @@ export class Kit {
   blob(r, at, paint, rough = .12, n = 1, s = 1, rot) { const g = new THREE.IcosahedronGeometry(r, n + 1), P = g.attributes.position, h = new Map(); for (let i = 0; i < P.count; i++) { const key = [P.getX(i), P.getY(i), P.getZ(i)].map(q => q.toFixed(3)).join(); if (!h.has(key)) h.set(key, 1 + (this.rnd() - .5) * 2 * rough); const f = h.get(key); P.setXYZ(i, P.getX(i) * f, P.getY(i) * f, P.getZ(i) * f); } g.deleteAttribute('normal'); g.deleteAttribute('uv'); return this.at(smooth(g), at, paint, rot, s); }
   geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('pa', new THREE.Float32BufferAttribute(this.a, 4)); g.setAttribute('pb', new THREE.Float32BufferAttribute(this.b, 2)); g.setIndex(this.i); return g; }
   mesh(mat) { const m = new THREE.Mesh(this.geometry(), mat); m.castShadow = m.receiveShadow = true; return m; }
+}
+/** A body drawn along z: rings of [z, y, half width, height above, depth below]. */
+export function loft(rings, n = 16) {
+  const P = [], I = []; for (const [z, y, w, u, d] of rings) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); P.push(c * w, y + s * (s > 0 ? u : d), z); }
+  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; I.push(a, b, a + n, b, b + n, a + n); } const e = P.length / 3, l = (rings.length - 1) * n; P.push(0, rings[0][1], rings[0][0], 0, rings.at(-1)[1], rings.at(-1)[0]); for (let i = 0; i < n; i++) { const j = (i + 1) % n; I.push(e, j, i, e + 1, l + i, l + j); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 /** Joins equal corners, so that the light runs smoothly over them. */
 export function smooth(g) { const P = g.attributes.position, m = new Map(), p = [], ix = []; for (let i = 0; i < P.count; i++) { const k = [P.getX(i), P.getY(i), P.getZ(i)].map(v => Math.round(v * 5e3)).join(); let j = m.get(k); if (j === undefined) { j = p.length / 3; m.set(k, j); p.push(P.getX(i), P.getY(i), P.getZ(i)); } ix.push(j); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); o.setIndex(ix); o.computeVertexNormals(); return o; }

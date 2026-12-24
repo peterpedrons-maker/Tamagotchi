@@ -1,0 +1,95 @@
+// Digital clay: an animal is a list of volumes (bones, muscles, folds) that melt into each other. From them come one closed
+// skin, its light, how each bone pulls it and which way the hair lies on it. Run by vaca.mjs and galinha.mjs, never by the game.
+import { gzipSync } from 'node:zlib';
+import { writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const { MeshoptSimplifier } = await import(process.env.MESHOPT || createRequire(import.meta.url).resolve('meshoptimizer'));
+await MeshoptSimplifier.ready;
+export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.hypot(a[0], a[1], a[2]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+export const V = { sub, dot, len, cross, norm, add: (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s] };
+let seed = 7; export const rnd = (a = 0, b = 1) => { seed = seed * 16807 % 2147483647; return a + seed / 2147483647 * (b - a); }, reseed = s => { seed = s; };
+/** Rotation matrix (rows) from angles about x, then y, then z. */
+export const rot = (a = 0, b = 0, c = 0) => { const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cc = Math.cos(c), sc = Math.sin(c); return [[cb * cc, sa * sb * cc - ca * sc, ca * sb * cc + sa * sc], [cb * sc, sa * sb * sc + ca * cc, ca * sb * sc - sa * cc], [-sb, sa * cb, ca * cb]]; };
+const mul = (M, v) => [dot(M[0], v), dot(M[1], v), dot(M[2], v)], tmul = (M, v) => [M[0][0] * v[0] + M[1][0] * v[1] + M[2][0] * v[2], M[0][1] * v[0] + M[1][1] * v[1] + M[2][1] * v[2], M[0][2] * v[0] + M[1][2] * v[1] + M[2][2] * v[2]];
+/** A place to work in: `at` maps local points to the animal, `to` the other way. */
+export const frame = (o, M) => ({ at: v => V.add(o, mul(M, v)), to: p => tmul(M, sub(p, o)), dir: v => mul(M, v) });
+
+// ---------- volumes: functions from a point to a distance ----------
+export const ball = (c, r, R = null) => { const q3 = Array.isArray(r) ? r : [r, r, r], f = p => { let q = sub(p, c); if (R) q = tmul(R, q); const a = q[0] / q3[0], b = q[1] / q3[1], d = q[2] / q3[2], k0 = Math.hypot(a, b, d); if (k0 < 1e-6) return -Math.min(...q3); const k1 = Math.hypot(a / q3[0], b / q3[1], d / q3[2]); return k0 * (k0 - 1) / k1; }; return f; };
+/** A limb through rings: { p, x: half width, u: radius to the front/top, d: radius to the back/bottom, e: squareness, b: {bone: weight} }. */
+export function tube(rings, { side = [1, 0, 0], n = 7, smooth = true } = {}) {
+  const S = []; const N = rings.length, at = i => rings[clamp(i, 0, N - 1)], cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  for (let i = 0; i < N - 1; i++) for (let j = 0; j < n || i === N - 2 && j === n; j++) { const t = j / n, A = at(i - 1), B = at(i), C = at(i + 1), D = at(i + 2), g = (k, q) => cr(k(A), k(B), k(C), k(D), t); S.push({ p: [0, 1, 2].map(k => g(r => r.p[k])), x: Math.max(.002, g(r => r.x)), u: Math.max(.002, g(r => r.u ?? r.x)), d: Math.max(.002, g(r => r.d ?? r.u ?? r.x)), e: mix(B.e ?? 2, C.e ?? 2, t), s: i + t }); }
+  for (let i = 0; i < S.length; i++) { const T = norm(sub(S[Math.min(i + 1, S.length - 1)].p, S[Math.max(i - 1, 0)].p)), s = norm(V.add(side, T, -dot(side, T))); S[i].T = T; S[i].X = s; S[i].U = cross(T, s); }
+  // the place along the limb that a point belongs to; where two places are as close (inside of a bend) it glides from one to the other
+  const D = new Float64Array(S.length), U = new Float64Array(S.length); const near = p => { let bd = 1e9, bi = 0; for (let i = 0; i < S.length - 1; i++) { const a = S[i].p, b = S[i + 1].p, abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2], t = clamp(((p[0] - a[0]) * abx + (p[1] - a[1]) * aby + (p[2] - a[2]) * abz) / (abx * abx + aby * aby + abz * abz), 0, 1), dx = p[0] - a[0] - abx * t, dy = p[1] - a[1] - aby * t, dz = p[2] - a[2] - abz * t, d = dx * dx + dy * dy + dz * dz; D[i] = d; U[i] = i + t; if (d < bd) { bd = d; bi = i; } }
+    const r = Math.min(S[bi].x, S[bi].u), h = .10 * r * r + .06 * Math.sqrt(bd) * r + 1e-9; let w = 0, q = 0; for (let i = 0; i < S.length - 1; i++) { const e = (D[i] - bd) / h; if (e < 14) { const k = Math.exp(-e); w += k; q += k * U[i]; } } q = clamp(q / w, 0, S.length - 1 - 1e-6); const i = Math.floor(q); return [i, q - i]; };
+  const f = p => { const [i, t] = near(p), A = S[i], B = S[i + 1], m = k => mix(A[k], B[k], t), v = k => [0, 1, 2].map(j => mix(A[k][j], B[k][j], t)), q = sub(p, v('p')), T = v('T'), x = dot(q, v('X')), u = dot(q, v('U')), w = dot(q, T), rx = m('x'), ru = u > 0 ? m('u') : m('d'), rw = Math.min(rx, ru), e = m('e'), a = x / rx, b = u / ru, c = w / rw, k2 = e === 2 ? Math.sqrt(a * a + b * b) : Math.pow(Math.pow(Math.abs(a), e) + Math.pow(Math.abs(b), e), 1 / e), k0 = Math.hypot(k2, c); if (k0 < 1e-6) return -rw; const k1 = Math.hypot(a / rx, b / ru, c / rw); return Math.max(k0 * (k0 - 1) / Math.max(k1, 1e-6), -rw); };
+  f.near = p => { const [i, t] = near(p); return mix(S[i].s, S[i + 1].s, t); }; f.samples = S; f.dirAt = p => { const [i, t] = near(p); return norm([0, 1, 2].map(j => mix(S[i].T[j], S[i + 1].T[j], t))); };
+  if (rings.some(r => r.b)) f.bones = p => { const s = f.near(p), i = Math.min(N - 2, Math.floor(s)), t = s - i, o = {}; for (const [r, w] of [[rings[i], 1 - t], [rings[i + 1], t]]) for (const [b, q] of Object.entries(r.b)) o[b] = (o[b] || 0) + q * w; return o; };
+  return f;
+}
+export const both = f => { const g = p => f([Math.abs(p[0]), p[1], p[2]]); g.pair = f; if (f.bones) g.bones = p => { const o = f.bones([Math.abs(p[0]), p[1], p[2]]), s = p[0] >= 0 ? 'L' : 'R'; return Object.fromEntries(Object.entries(o).map(([b, w]) => [b.replace('*', s), w])); }; if (f.dirAt) g.dirAt = p => { const d = f.dirAt([Math.abs(p[0]), p[1], p[2]]); return [p[0] >= 0 ? d[0] : -d[0], d[1], d[2]]; }; return g; };
+
+/** The lump of clay itself. */
+export class Clay {
+  constructor() { this.ops = []; }
+  /** Melts a volume in. k: how wide the seam is; bones: { name: weight } or read from the volume; hair: which way it lies there; tag: { mask: 1 }. */
+  add(f, k = .03, o = {}) { this.ops.push({ kind: 0, f, k, ...o }); return this; }
+  cut(f, k = .01) { this.ops.push({ kind: 1, f, k }); return this; }
+  /** Presses (amp > 0) or pulls out a soft spot. `g` gives 0..1. */
+  press(g, amp, reach = .3) { this.ops.push({ kind: 2, g, amp, reach }); return this; }
+  dent(c, r, amp, R = null) { const q3 = Array.isArray(r) ? r : [r, r, r]; const h = p => { let q = sub(p, c); if (R) q = tmul(R, q); return Math.exp(-((q[0] / q3[0]) ** 2 + (q[1] / q3[1]) ** 2 + (q[2] / q3[2]) ** 2)); }; return this.press(c[0] ? p => h(p) + h([-p[0], p[1], p[2]]) : h, amp); }
+  /** A narrow furrow along a line of points. */
+  furrow(pts, w, amp, mirror = true) { const seg = p => { let b = 1e9, bs = 0; const L = pts.length - 1; for (let i = 0; i < L; i++) { const a = pts[i], ab = sub(pts[i + 1], a), t = clamp(dot(sub(p, a), ab) / dot(ab, ab), 0, 1), d = len(sub(p, V.add(a, ab, t))); if (d < b) { b = d; bs = (i + t) / L; } } return Math.exp(-((b / w) ** 2)) * sstep(0, .18, bs) * sstep(1, .82, bs); }; return this.press(mirror ? p => seg([Math.abs(p[0]), p[1], p[2]]) : seg, amp); }
+  eval(p, ops = this.ops) { let d = 1e3; for (const o of ops) { if (o.kind === 2) { d += o.amp * o.g(p); continue; } let e = o.f(p); if (o.f.pair && Math.abs(p[0]) < o.k * 1.6 && o.kind === 0) { const e2 = o.f.pair([-Math.abs(p[0]), p[1], p[2]]), h = Math.max(o.k - Math.abs(e - e2), 0) / o.k; e = Math.min(e, e2) - h * h * o.k * .25; } if (o.kind === 0) { const h = Math.max(o.k - Math.abs(d - e), 0) / o.k; d = Math.min(d, e) - h * h * h * o.k / 6; } else { e = -e; const h = Math.max(o.k - Math.abs(d - e), 0) / o.k; d = Math.max(d, e) + h * h * h * o.k / 6; } } return d; }
+  grad(p, h = .0012) { const f = q => this.eval(q); return norm([f([p[0] + h, p[1], p[2]]) - f([p[0] - h, p[1], p[2]]), f([p[0], p[1] + h, p[2]]) - f([p[0], p[1] - h, p[2]]), f([p[0], p[1], p[2] + h]) - f([p[0], p[1], p[2] - h])]); }
+  /** Pulls the skin off the clay. axes: [[from, to, step], ...] per direction, finer where the detail is. */
+  skin(axes, tris, { weight = .5, err = .02, sym = true } = {}) {
+    const ax = axes.map(L => { const o = [L[0][0]]; for (const e of L) { const b = e.at(-2), s = e.at(-1), a = o.at(-1), n = Math.max(1, Math.round((b - a) / s)); for (let i = 1; i <= n; i++) o.push(a + (b - a) * i / n); } return o; }), [X, Y, Z] = ax, nx = X.length, ny = Y.length, nz = Z.length, G = new Float32Array(nx * ny * nz).fill(1), B = 8, id = (i, j, k) => (k * ny + j) * nx + i;
+    for (let kz = 0; kz < nz; kz += B) for (let jy = 0; jy < ny; jy += B) for (let ix = 0; ix < nx; ix += B) { // block by block, with only the volumes that matter there
+      const i1 = Math.min(ix + B, nx) - 1, j1 = Math.min(jy + B, ny) - 1, k1 = Math.min(kz + B, nz) - 1; if (sym && X[i1] < -1e-9) continue; const c = [(X[ix] + X[i1]) / 2, (Y[jy] + Y[j1]) / 2, (Z[kz] + Z[k1]) / 2], R = Math.hypot(X[i1] - X[ix], Y[j1] - Y[jy], Z[k1] - Z[kz]) / 2 * 1.25 + .004, d0 = this.eval(c);
+      if (Math.abs(d0) > R * 2.2 + .06) { for (let k = kz; k <= k1; k++) for (let j = jy; j <= j1; j++) for (let i = ix; i <= i1; i++) G[id(i, j, k)] = d0; continue; }
+      const ops = this.ops.filter(o => o.kind === 2 ? true : o.kind === 1 ? o.f(c) < R * 2.5 + .10 : o.f(c) < Math.max(d0, 0) + R * 2.5 + o.k * 2 + .12); for (let k = kz; k <= k1; k++) for (let j = jy; j <= j1; j++) for (let i = ix; i <= i1; i++) if (!sym || X[i] > -1e-9) G[id(i, j, k)] = this.eval([X[i], Y[j], Z[k]], ops); }
+    if (sym) for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx >> 1; i++) G[id(i, j, k)] = G[id(nx - 1 - i, j, k)];
+    const at = new Int32Array(nx * ny * nz).fill(-1), P = [], I = [], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const v = [0, 1, 2, 3, 4, 5, 6, 7].map(q => G[id(i + (q & 1), j + (q >> 1 & 1), k + (q >> 2))]); let m = 0; for (let q = 0; q < 8; q++) if (v[q] < 0) m++; if (!m || m === 8) continue; let n = 0, s = [0, 0, 0]; for (const [a, b] of E) if (v[a] < 0 !== v[b] < 0) { const t = v[a] / (v[a] - v[b]); for (let q = 0; q < 3; q++) { const A = a >> q & 1, C = b >> q & 1; s[q] += A + (C - A) * t; } n++; } at[id(i, j, k)] = P.length / 3; P.push(mix(X[i], X[i + 1], s[0] / n), mix(Y[j], Y[j + 1], s[1] / n), mix(Z[k], Z[k + 1], s[2] / n)); }
+    const quad = (a, b, c, d, fl) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; fl ? I.push(a, c, b, b, c, d) : I.push(a, b, c, b, d, c); };
+    for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const s = G[id(i, j, k)] < 0; if (s !== G[id(i + 1, j, k)] < 0) quad(at[id(i, j - 1, k - 1)], at[id(i, j, k - 1)], at[id(i, j - 1, k)], at[id(i, j, k)], !s); if (s !== G[id(i, j + 1, k)] < 0) quad(at[id(i - 1, j, k - 1)], at[id(i, j, k - 1)], at[id(i - 1, j, k)], at[id(i, j, k)], s); if (s !== G[id(i, j, k + 1)] < 0) quad(at[id(i - 1, j - 1, k)], at[id(i, j - 1, k)], at[id(i - 1, j, k)], at[id(i, j, k)], !s); }
+    const n = P.length / 3, pos = new Float32Array(P), nor = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const p = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]; let g; for (let q = 0; q < 2; q++) { g = this.grad(p, .0015); const d = clamp(this.eval(p), -.004, .004); for (let c = 0; c < 3; c++) p[c] -= g[c] * d * .9; } pos.set(p, i * 3); nor.set(g, i * 3); }
+    const [ix, e] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(I), pos, 3, nor, 3, [weight, weight, weight], null, Math.round(tris) * 3, err, []);
+    const map = new Map(), out = { pos: [], nor: [], idx: [] }; for (const v of ix) { if (!map.has(v)) { map.set(v, map.size); const p = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]]; out.pos.push(...p); out.nor.push(...this.grad(p, .002)); } out.idx.push(map.get(v)); }
+    console.log(`  ${n} pontos -> ${map.size} pontos, ${ix.length / 3} triangulos, erro ${e.toFixed(4)}`); return out;
+  }
+  /** How open the sky is at a point of the skin: 0 in a deep fold, 1 in the open. */
+  open(p, n, far = .22) { let o = 0, w = 0; for (let i = 1; i <= 6; i++) { const h = far * (i / 6) ** 1.6, d = this.eval(V.add(p, n, h)), k = 1 / i; o += clamp(d / h, 0, 1) * k; w += k; } return o / w; }
+  /** Mean of something the volumes carry, by how close each one is to the point. */
+  blend(p, pick, h = .018) { let s = 0; const L = []; for (const o of this.ops) { if (o.kind) continue; const v = pick(o, p); if (v === undefined || v === null) continue; const w = Math.exp(-Math.max(o.f(p), -.03) / h); L.push([v, w]); s += w; } return [L, s || 1]; }
+  weights(p, bones) { const w = new Float64Array(bones.length), [L, s] = this.blend(p, (o, q) => o.bones ? o.bones : o.f.bones?.(q)); for (const [b, k] of L) for (const [n, q] of Object.entries(b)) { const m = n.includes('*') ? n.replace('*', p[0] >= 0 ? 'L' : 'R') : n, i = bones.findIndex(x => x[0] === m); if (i < 0) throw new Error('osso ' + m); w[i] += k * q / s; } return w; }
+}
+
+/** Collects all the parts of an animal and writes them out. */
+export class Beast {
+  constructor(bones) { this.bones = bones; this.n = 0; this.pos = []; this.nor = []; this.w = []; this.flow = []; this.mask = []; this.att = []; this.lod = [[], [], []]; }
+  bone(n) { const i = this.bones.findIndex(b => b[0] === n); if (i < 0) throw new Error('osso ' + n); return i; }
+  /** mesh: { pos, nor, idx }; w(p, n, i) -> weights array or { bone: w }; flow -> direction of the hair; mask -> 4 numbers 0..1; att -> [open sky, id, kind, extra] */
+  put(mesh, { w, flow, mask, att, relax = 0, lods = [] }) {
+    const n = mesh.pos.length / 3, W = [], nb = this.bones.length, at = i => [mesh.pos[i * 3], mesh.pos[i * 3 + 1], mesh.pos[i * 3 + 2]], no = i => [mesh.nor[i * 3], mesh.nor[i * 3 + 1], mesh.nor[i * 3 + 2]];
+    for (let i = 0; i < n; i++) { let q = w(at(i), no(i), i); if (!(q instanceof Float64Array)) { const o = new Float64Array(nb); for (const [b, v] of Object.entries(q)) o[this.bone(b)] += v; q = o; } W.push(q); }
+    if (relax) { const N = Array.from({ length: n }, () => new Set()); for (let i = 0; i < mesh.idx.length; i += 3) for (let k = 0; k < 3; k++) { N[mesh.idx[i + k]].add(mesh.idx[i + (k + 1) % 3]); N[mesh.idx[i + (k + 1) % 3]].add(mesh.idx[i + k]); } for (let r = 0; r < relax; r++) { const O = W.map(x => x.slice()); for (let i = 0; i < n; i++) { const c = [...N[i]]; if (!c.length) continue; for (let b = 0; b < nb; b++) { let s = 0; for (const j of c) s += O[j][b]; W[i][b] = O[i][b] * .5 + s / c.length * .5; } } } }
+    for (let i = 0; i < n; i++) { const p = at(i), m = no(i); this.pos.push(...p); this.nor.push(...m); let f = flow ? flow(p, m, i) : [0, -1, 0]; f = norm(V.add(f, m, -dot(f, m))); this.flow.push(...f); this.mask.push(...(mask ? mask(p, m, i) : [0, 0, 0, 0])); this.att.push(...att(p, m, i)); const top = [...W[i]].map((v, b) => [v, b]).sort((a, b) => b[0] - a[0]).slice(0, 4), s = top.reduce((a, x) => a + x[0], 0) || 1; this.w.push(top.map(x => [x[0] / s, x[1]])); }
+    const levels = [mesh.idx, lods[0] || mesh.idx, lods[1] || lods[0] || mesh.idx]; levels.forEach((L, k) => { for (const i of L) this.lod[k].push(this.n + i); }); this.n += n; return this;
+  }
+  write(path, name, extra = {}) { const K = extra.shrink || 1; if (K !== 1) { this.pos = this.pos.map(v => v / K); this.bones = this.bones.map(([b, p, h]) => [b, p, h.map(v => v / K)]); }
+    const n = this.n, lo = [0, 1, 2].map(k => { let m = 1e9; for (let i = 0; i < n; i++) m = Math.min(m, this.pos[i * 3 + k]); return m; }), hi = [0, 1, 2].map(k => { let m = -1e9; for (let i = 0; i < n; i++) m = Math.max(m, this.pos[i * 3 + k]); return m; }), chunks = [], at = {}; let off = 0; const put = (k, A) => { const b = Buffer.from(A.buffer, A.byteOffset, A.byteLength), pad = (4 - off % 4) % 4; chunks.push(Buffer.alloc(pad), b); off += pad; at[k] = off; off += b.length; };
+    const pos = new Uint16Array(n * 3), nor = new Int8Array(n * 4), flow = new Int8Array(n * 4), bi = new Uint8Array(n * 4), bw = new Uint8Array(n * 4), mask = new Uint8Array(n * 4), att = new Uint8Array(n * 4), s8 = v => Math.round(clamp(v, -1, 1) * 127), u8 = v => Math.round(clamp(v, 0, 1) * 255);
+    for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { pos[i * 3 + k] = Math.round((this.pos[i * 3 + k] - lo[k]) / (hi[k] - lo[k]) * 65535); nor[i * 4 + k] = s8(this.nor[i * 3 + k]); flow[i * 4 + k] = s8(this.flow[i * 3 + k]); } let r = 255; this.w[i].forEach(([v, b], k) => { bi[i * 4 + k] = b; const q = k === 3 ? 0 : Math.round(v * 255); bw[i * 4 + k] = q; r -= q; }); if (r < 0) { bw[i * 4] += r; r = 0; } if (this.w[i].length > 3) bw[i * 4 + 3] = r; else bw[i * 4] += r; for (let k = 0; k < 4; k++) { mask[i * 4 + k] = u8(this.mask[i * 4 + k]); att[i * 4 + k] = u8(this.att[i * 4 + k]); } }
+    put('pos', pos); put('nor', nor); put('flow', flow); put('bi', bi); put('bw', bw); put('mask', mask); put('att', att); const lod = this.lod.map(L => { const A = n > 65535 ? new Uint32Array(L) : new Uint16Array(L); put('i', A); return [at.i, L.length]; }); delete at.i;
+    const META = { n, lo, hi, at, lod, big: n > 65535, bones: this.bones, ...extra }, z = gzipSync(Buffer.concat(chunks), { level: 9 }).toString('base64'); writeFileSync(path, `// Generated by tools/${name}.mjs. Do not edit.\nexport const META = ${JSON.stringify(META, (k, v) => typeof v === 'number' ? +v.toFixed(5) : v)};\nexport const DATA = '${z}';\n`); console.log(name, n, 'pontos', this.lod.map(l => l.length / 3).join('/'), 'triangulos', (z.length / 1024).toFixed(0) + ' KB');
+  }
+}
+/** A lighter version of the same points, for shadows and for far away. */
+export const lighter = (mesh, tris, err = .05) => [...MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(mesh.idx), new Float32Array(mesh.pos), 3, new Float32Array(mesh.nor), 3, [.3, .3, .3], null, Math.round(tris) * 3, err, [])[0]];
+/** A blade of hair or a feather: rows across a curved line. shape(t) = half width; line(t) = { p, x, n } */
+export function blade(line, shape, rows, cols, cup = 0) { const pos = [], nor = [], idx = [], uv = []; for (let i = 0; i <= rows; i++) { const t = i / rows, { p, x, n } = line(t), w = shape(t); for (let j = 0; j <= cols; j++) { const u = j / cols * 2 - 1; pos.push(...V.add(V.add(p, x, u * w), n, -cup * u * u * w)); nor.push(...norm(V.add(n, x, u * cup * 1.6))); uv.push(u, t); } } for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const a = i * (cols + 1) + j, b = a + 1, c = a + cols + 1, d = c + 1; idx.push(a, b, c, b, d, c); } return { pos, nor, idx, uv }; }
