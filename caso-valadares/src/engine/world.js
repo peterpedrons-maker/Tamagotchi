@@ -1,6 +1,6 @@
 // The stage: renderer, rooms, people, player movement, moving parts, storm and camera.
-import { OUTDOORS, open, stormy } from './places.js';
-const CLEAR = new Set(['praca', 'recepcao', 'velorio', 'quarto7', 'cozinhah', 'cartorio', 'quartoleta', 'capela', 'portaria', 'enfermaria', 'raiosx', 'farmacia', 'diretoria', 'capelas', 'varanda', 'rouparia']), THUNDER = n => !CLEAR.has(n); // the storm belongs to the first case
+import { OUTDOORS, ABOARD, open, stormy } from './places.js';
+const CLEAR = new Set(['praca', 'recepcao', 'velorio', 'quarto7', 'cozinhah', 'cartorio', 'quartoleta', 'capela', 'portaria', 'enfermaria', 'raiosx', 'farmacia', 'diretoria', 'capelas', 'varanda', 'rouparia', 'restaurante', 'carro']), THUNDER = n => !CLEAR.has(n); // the storm belongs to the first case
 import * as THREE from 'three';
 import { createInk } from './ink.js';
 import { loadRoom } from './room.js';
@@ -17,7 +17,7 @@ const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), D2R 
 export function createWorld(canvas, calm) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: /Windows/.test(navigator.userAgent) ? 'default' : 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.setClearColor(0, 0);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .04, 90), coarse = matchMedia('(pointer: coarse)').matches;
-  const shared = { time: { value: 0 }, flash: { value: 0 }, camPos: { value: camera.position }, cut: { value: new THREE.Vector4() }, torch: { value: new THREE.Vector4() }, power: { value: 1 }, ghost: { value: 0 }, /* 0 night, 1 day */ day: { value: 0 }, beamP: { value: new THREE.Vector4() }, beamD: { value: new THREE.Vector3(0, 0, 1) }, dot: { value: .001 }, /* one drawn dot, at one metre */ wind: { value: new THREE.Vector4() }, /* x, z: draught; w: restless air */ brush: { value: new THREE.Vector4() }, reflect: REFLECT() };
+  const shared = { time: { value: 0 }, flash: { value: 0 }, camPos: { value: camera.position }, cut: { value: new THREE.Vector4() }, torch: { value: new THREE.Vector4() }, power: { value: 1 }, ghost: { value: 0 }, /* 0 night, 1 day */ day: { value: 0 }, /* metres the night train has run */ rail: { value: 0 }, beamP: { value: new THREE.Vector4() }, beamD: { value: new THREE.Vector3(0, 0, 1) }, dot: { value: .001 }, /* one drawn dot, at one metre */ wind: { value: new THREE.Vector4() }, /* x, z: draught; w: restless air */ brush: { value: new THREE.Vector4() }, reflect: REFLECT() };
   const sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048); sun.shadow.bias = -.0008; sun.shadow.normalBias = .010; sun.shadow.radius = 3; Object.assign(sun.shadow.camera, { left: -2.3, right: 2.3, top: 2.3, bottom: -2.3, near: .3, far: 11 }); scene.add(sun, sun.target);
   const ink = createInk(renderer), cam = createCamera(camera), rooms = {}, actors = {}, W = { renderer, scene, camera, shared, ink, cam, actors, rooms, room: null, people: [], player: null, mode: 'walk', path: [], input: { x: 0, y: 0, run: false }, onStep: null, onThunder: null, onDoor: null, coarse }; W.reflect = createReflect(W);
 
@@ -162,7 +162,7 @@ export function createWorld(canvas, calm) {
   // ---------- one tick ----------
   const camD = new V3(), mirrorEye = new V3();
   W.tick = dt => {
-    if (!W.room) return; const t = shared.time.value += dt; storm(dt); const a = W.player, L = W.room.META.lights, inside = !open(W.room.name), wet = stormy(W.room.name);
+    if (!W.room) return; const t = shared.time.value += dt; { const on = ABOARD.has(W.room.name); W.pace_ = (W.pace_ ?? 1) + ((W.halted ? 0 : 1) - (W.pace_ ?? 1)) * (1 - Math.exp(-dt * .5)); if (on) shared.rail.value = (shared.rail.value + dt * W.pace_ * (calm ? 3 : 15)) % 38000; cam.s.sway = on && !calm ? W.pace_ : 0; cam.s.t = t; } storm(dt); const a = W.player, L = W.room.META.lights, inside = !open(W.room.name), wet = stormy(W.room.name);
     if (inside || W.mode === 'walk') move(dt);
     if (a.fig.own.shut) { const s = a.fig.own.shut, v = wet && W.mode !== 'coat' && a.fig.own.flap.value < .02 ? 1 : 0; s.value += (v - s.value) * (1 - Math.exp(-dt * (v ? 5 : 11))); if (Math.abs(v - s.value) < .004) s.value = v; } // out in the storm her coat is buttoned
     for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt; const u = clamp(w.t / w.d, 0, 1); w.o[w.k][w.x] = w.a + (w.b - w.a) * u * u * (3 - 2 * u); if (u >= 1) tweens.splice(i, 1); }

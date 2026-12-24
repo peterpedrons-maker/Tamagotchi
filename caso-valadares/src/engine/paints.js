@@ -87,12 +87,29 @@ vec2 b = vec2((az - .20) * 13., (el + .13) * 17.); float A1 = abs(length((b - ve
 float dl = min(min(min(A1, A2), min(A3, A4)), min(P1, P2)), dim_ = (.80 + .20 * step(.08, fract(time * .37))) * (1. - .6 * day), sg = (smoothstep(.13, .05, dl) + .0) * dim_; if (day > .001) { vec3 sky = mix(paint(.86, 6., 1.), paint(.64, 7., .7), smoothstep(.0, .5, el)); sky = mix(sky, paint(.93, 6., .9), smoothstep(.45, .7, fbm(vec2(az * 3. + time * .012, el * 6.)))); sky = mix(sky, paint(.62, 7., .8), far * .7); float rr = hash(vec2(r2, 5.)); vec3 wl = paint(.66 + .10 * rr, rr < .4 ? 6. : rr < .7 ? 5. : 2., 1.); wl = mix(wl, paint(.28, 7., .6), step(max(abs(f.x) * 1.5, abs(f.y)), .32) * step(el, hh - .03)); sky = mix(sky, wl, k); sky = mix(sky, paint(.55, 3., 1.), sg * .8); emitC(mix(paint(clamp(max(glow, on * .74 + sg * .9), 0., 1.), on > .5 ? 5. : sg > .1 ? 2. : 7., .5), sky, day), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return; } float L = clamp(max(on * .74, sg * .95), 0., 1.) * (1. - .35 * w.y) + w.z * .3 * sg; if (L > .16) { emit(clamp(max(glow, L), 0., 1.), 0., on > .5 ? 5. : 2., 1., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return; }
  } } emit(clamp(glow, 0., 1.), 0., 7., 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
   night_hills: /* glsl */`emitC(serra(normalize(vW - camPosW)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
+  night_train: /* glsl */`emitC(linha(camPosW, normalize(vW - camPosW)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
   night_square: /* glsl */`emitC(square(normalize(vW - camPosW)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
 };
 
 // what a few of them share
 const HELP = {
   damask: /* glsl */`float damask(vec2 p){ vec2 c = p; c.x += .5 * mod(floor(c.y), 2.); vec2 f = fract(c) - .5; f.y *= 1.25; vec2 g = vec2(abs(f.x), f.y); float a = atan(g.x, g.y + .02), r = length(g * vec2(1.15, 1.)); float v = sm(r - .20 - .085 * cos(a * 5.), .008) - sm(r - .125 - .05 * cos(a * 5.), .008) + sm(r - .055, .008); float lf = sm(length((g - vec2(.29, -.22)) * mat2(.8, .6, -.6, .8) * vec2(1., 2.5)) - .13, .008), l2 = sm(length((g - vec2(.13, .42)) * mat2(.6, -.8, .8, .6) * vec2(1., 2.7)) - .12, .008); float st = sm(abs(g.x - .40 - .07 * sin(f.y * 6.283)) - .012, .006); return clamp(v + lf + l2 + st, 0., 1.); }`,
+  // the land seen from the train: flat cut-outs at true distances, so the poles whip past while the mountains hardly move. rail: metres travelled
+  linha: /* glsl */`vec3 linha(vec3 o, vec3 d){
+float k = 1. / max(.05, abs(d.z)), sx = d.x * k, sy = d.y * k, sd = d.z > 0. ? 41. : 0., el = d.y / max(.05, length(d.xz)), az = atan(d.x, abs(d.z)), nt = 1. - smoothstep(.15, .85, day); vec3 col = paint(.20 + .30 * smoothstep(.60, -.05, el), 14., 0.);
+vec2 sg = vec2(az * 46. + sd, el * 46.); col = mix(col, paint(.96, 6., 1.), step(.93, hash(floor(sg))) * smoothstep(.26, .06, length(fract(sg) - .5)) * smoothstep(.06, .30, el));
+vec2 mo = vec2(az - (sd > 1. ? .30 : -.34), el - .27); float md = length(mo); col = mix(col, paint(.70, 14., 0.), .70 * smoothstep(.50, .06, md)); col = mix(col, paint(.97, 5., 1.), sm(md - .062, .005)); col = mix(col, paint(.86, 5., 1.), sm(length(mo - vec2(.014, .010)) - .018, .005) * .8);
+float cl = fbm(vec2(az * 2.2 + rail * .0004 + sd, el * 9.)); col = mix(col, paint(.62, 14., 0.), smoothstep(.50, .72, cl) * .65); vec3 dawn = mix(paint(.95, 5., 1.), paint(.78, 7., .4), smoothstep(.0, .5, el)); col = mix(col, dawn, 1. - nt);
+for (int i = 0; i < 4; i++) { float s = float(i), D = i == 0 ? 900. : i == 1 ? 340. : i == 2 ? 105. : 36., X = (o.x + sx * D + rail) / D + sd + s * 9., Y = (o.y + sy * D) / D, H = i == 0 ? .150 : i == 1 ? .085 : i == 2 ? .030 : -.020;
+float y = H + (.050 - .008 * s) * sin(X * (2.1 + s * .7) + s * 2.) + .024 * sin(X * (5.3 + s) + s) + (i > 1 ? .034 * vn(vec2(X * (i == 2 ? 26. : 15.), s * 7.)) + .012 * vn(vec2(X * 90., s)) : .010 * vn(vec2(X * 30., s))), e = Y - y, in_ = sm(e, .003);
+vec3 hl = paint((i == 0 ? .50 : i == 1 ? .38 : i == 2 ? .27 : .17) + (i > 1 ? .07 * vn(vec2(X * 60., Y * 60.)) : 0.), i < 3 ? 14. : 4., 0.); hl = mix(hl, paint(.72 - .10 * s, s < 1.5 ? 7. : 4., .5), 1. - nt); hl += .10 * nt * smoothstep(-.012, .0, e) * vec3(.55, .75, 1.); // the moon on every ridge
+float fog = smoothstep(-.012, -.10, e) * (.55 + .35 * fbm(vec2(X * 2. + time * .02, Y * 14. + s * 5.))); hl = mix(hl, mix(paint(.66, 14., .1), paint(.97, 6., 1.), 1. - nt), fog * (i < 3 ? .85 : .10)); col = mix(col, hl, in_);
+if (i == 2) { float g = X * 1.7, c = floor(g), f = (fract(g) - .5) / 1.7, u = hash(vec2(c, 11. + sd)); if (u > .45) { vec2 q = vec2(f + (u - .7) * .3, Y - (H - .020 - .02 * u)); float rf = q.y - .011 - .010 * (1. - abs(q.x) / .024), wall = sm(max(abs(q.x) - .018, max(-q.y - .012, q.y - .010)), .0015), roof = sm(max(abs(q.x) - .024, max(rf, .009 - q.y)), .0015); // farmhouses, and somebody still awake in them
+col = mix(col, paint(.60, 2., 1.), .55 * nt * smoothstep(.075, .0, length(q * vec2(1., 1.3)))); col = mix(col, mix(paint(.42, 6., .3), paint(.90, 6., 1.), 1. - nt), wall); col = mix(col, paint(.24 + .3 * (1. - nt), 3., .5), roof); vec2 w = vec2(abs(q.x) - .009, q.y + .001); col = mix(col, paint(mix(.30, .88, nt), 5., 1.), sm(max(abs(w.x) - .0040, abs(w.y) - .0050), .0012)); } } }
+{ float D = 10., X = o.x + sx * D + rail, Y = o.y + sy * D, y = -1.05 + 1.15 * vn(vec2(X * .42, 3. + sd)) * vn(vec2(X * .13, 8.)) + .30 * vn(vec2(X * 2.3, 5.)) + .10 * vn(vec2(X * 11., 9.)), e = Y - y; vec3 b = mix(paint(.13 + .10 * vn(vec2(X * 5., Y * 5.)), 4., 0.), paint(.36 + .16 * vn(vec2(X * 5., Y * 5.)), 4., .8), 1. - nt); b += .07 * nt * smoothstep(-.16, .0, e) * vec3(.5, .8, .9); col = mix(col, b, sm(e, .04)); }
+{ float D = 6.2, X = o.x + sx * D + rail, Y = o.y + sy * D, u = mod(X, 30.) - 15., cat = 2.55 + .42 * (u * u) / 225.; vec3 ik = mix(paint(.05, 14., 0.), paint(.24, 6., .5), 1. - nt); float a = 0.; for (int i = 0; i < 3; i++) a = max(a, sm(abs(Y - cat - .22 * float(i)) - .010, .012) * .8); float v = abs(u) > 14. ? 15. - abs(u) : 9.; // the wires dip between the poles
+a = max(a, sm(v - .11, .02) * step(Y, 3.65)); a = max(a, sm(max(v - .62, min(abs(Y - 3.42), abs(Y - 3.12)) - .05), .02)); a = max(a, sm(max(abs(v - .48) - .05, abs(Y - 3.54) - .08), .02)); col = mix(col, ik, a); }
+return col; }`,
   serra: /* glsl */`vec3 serra(vec3 d){
 float el = d.y / max(.05, length(d.xz)), az = atan(d.x, d.z); float t = .12 + .20 * smoothstep(.75, .0, el); vec3 col = paint(t, 14., 0.); vec2 sg = vec2(az * 46., el * 46.); float st = step(.955, hash(floor(sg))) * smoothstep(.22, .05, length(fract(sg) - .5)) * smoothstep(.12, .4, el); col = mix(col, paint(.92, 6., 1.), st * .8);
 vec2 mo = vec2(sin(az - .55), el - .60); float md = length(mo); col = mix(col, paint(.56, 14., 0.), .60 * smoothstep(.55, .06, md)); col = mix(col, paint(.96, 5., 1.), sm(md - .085, .006)); col = mix(col, paint(.84, 5., 1.), sm(length(mo - vec2(.02, .015)) - .026, .006) * .7);
@@ -139,7 +156,7 @@ ${IDS}
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 ${OUT}
-uniform float power, day; uniform vec4 beamP; uniform vec3 beamD; uniform float time, flash, gain, outside, studio, powder; uniform vec3 camPosW; uniform vec4 cut, torch; uniform vec2 hs, slitW; uniform vec4 slit; uniform sampler2D tPaper, tMir[2], tFloor; uniform vec4 mirO[2], mirU[2], mirV[2]; uniform mat4 floorM; uniform float floorK;
+uniform float power, day, rail; uniform vec4 beamP; uniform vec3 beamD; uniform float time, flash, gain, outside, studio, powder; uniform vec3 camPosW; uniform vec4 cut, torch; uniform vec2 hs, slitW; uniform vec4 slit; uniform sampler2D tPaper, tMir[2], tFloor; uniform vec4 mirO[2], mirU[2], mirV[2]; uniform mat4 floorM; uniform float floorK;
 varying vec3 vP, vN, vW, vNo; varying vec2 vUv, vL; varying float vTone, vAO, vZ; flat varying float vMat, vId;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
@@ -210,6 +227,7 @@ const FAMILIES = {
   night: ['night'],
   night_office: ['night_office'],
   night_square: ['night_square'],
+  night_train: ['night_train'],
   night_hills: ['night_hills'],
 };
 export const FAMILY = {}; for (const [f, L] of Object.entries(FAMILIES)) for (const m of L) FAMILY[m] = f;
@@ -217,7 +235,7 @@ const FLOORS = ['checker', 'parquet', 'tile', 'planks', 'terracotta'];
 
 /** Which family paints a triangle: its material, and for a few of them where it is or its tone. */
 export function familyOf(id, tone, place) {
-  const m = MATS[id]; if (m === 'night' && tone > 112 && place === 'open') return FAMILY.night_hills; if (m === 'night' && place !== 'open' && place !== 'storm') return FAMILY[tone > 112 ? 'night_hills' : tone > 80 ? 'night_square' : tone > 48 ? 'night_office' : 'night'];
+  const m = MATS[id]; if (m === 'night' && tone > 112 && place === 'open') return FAMILY.night_hills; if (m === 'night' && place !== 'open' && place !== 'storm') return FAMILY[tone > 200 ? 'night_train' : tone > 112 ? 'night_hills' : tone > 80 ? 'night_square' : tone > 48 ? 'night_office' : 'night'];
   if (place === 'open') { if (m === 'cobble') return FAMILY.cobble_dry; if (m === 'flame') return FAMILY.bonfire; if (m === 'lamp') return FAMILY.lantern; } return FAMILY[m];
 }
 
@@ -245,7 +263,7 @@ export const VERTEX = /* glsl */`
       }`;
 
 export function fragment(family, clear) {
-  const L = FAMILIES[family], real = m => ({ cobble_dry: 'cobble', bonfire: 'flame', lantern: 'lamp', night_office: 'night', night_square: 'night', night_hills: 'night' }[m] || m), all = L.map(m => HOW[m]).join(' ');
+  const L = FAMILIES[family], real = m => ({ cobble_dry: 'cobble', bonfire: 'flame', lantern: 'lamp', night_office: 'night', night_square: 'night', night_hills: 'night', night_train: 'night' }[m] || m), all = L.map(m => HOW[m]).join(' ');
   const how = L.length === 1 ? `{ ${HOW[L[0]]} }` : L.map(m => `if (m == E_${real(m).toUpperCase()}) { ${HOW[m]} }`).join('\nelse ');
   return `${HEAD}\n${Object.keys(HELP).filter(k => all.includes(k + '(')).map(k => HELP[k]).join('\n')}\n${START}\n${how}\n${L.every(m => m.startsWith('night')) ? '' : `${LIGHT}\n${clear ? 'emitGlass(paint(clamp(t, 0., 1.), ramp, wf * .92), see); return;' : L.some(m => FLOORS.includes(m)) ? FLOOR + END : END}`}\n}`;
 }

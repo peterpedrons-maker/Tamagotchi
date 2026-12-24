@@ -20,7 +20,7 @@ export function createCamera(cam) {
       }
       const a = 1 - Math.exp(-dt * s.k); s.eye.lerp(s.tEye, a); s.look.lerp(s.tLook, a); s.fov += (s.wantFov - s.fov) * a; s.shift += (s.wantShift - s.shift) * a; s.side += (s.wantSide - s.side) * a;
       let f = s.fov; if (s.mode === 'shot' && asp < 1) f = 2 * Math.atan(Math.tan(f * Math.PI / 360) * mix(1, 1.55, clamp((1 - asp) / .5, 0, 1))) * 180 / Math.PI;
-      cam.position.copy(s.eye); cam.lookAt(s.look); cam.fov = f; cam.aspect = asp; cam.near = .04; cam.far = 90; cam.setViewOffset(w, h, Math.round(s.side * w), Math.round(s.shift * h), w, h); cam.updateMatrixWorld();
+      cam.position.copy(s.eye); cam.lookAt(s.look); cam.fov = f; cam.aspect = asp; cam.near = .04; cam.far = 90; if (s.sway) { const t = s.t, k = s.sway; cam.position.y += .0045 * k * (Math.sin(t * 7.1) * .5 + Math.sin(t * 2.3)); cam.rotateZ(k * (.0042 * Math.sin(t * 1.25) + .0018 * Math.sin(t * 2.9 + 1.))); } cam.setViewOffset(w, h, Math.round(s.side * w), Math.round(s.shift * h), w, h); cam.updateMatrixWorld();
     },
   };
 }
