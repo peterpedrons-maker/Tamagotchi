@@ -16,7 +16,7 @@ const HOW = {
   wood: /* glsl */`vec2 g = an.y > .7 ? (vP.xz) : q; float along = an.y > .7 ? g.x : (hash(vec2(vId, 3.)) > .5 ? g.y : g.x), ac = an.y > .7 ? g.y : (along == g.y ? g.x : g.y); float gr = vn(vec2(ac * 60., along * 2.5 + vId)) * .5 + vn(vec2(ac * 190., along * 5.)) * .3 + .3 * sin(ac * 70. + vn(vec2(along * 3., ac * 5. + vId)) * 8.) ; alb = (m == E_WOOD ? .40 : .235) * (1. + (gr - .4) * .55 * mix(.3, 1., near)); spec = (m == E_WOOD ? .10 : .20) * pow(nh, 22.) + .10 * fr;`,
   parquet: /* glsl */`vec2 c = mat2(.7071, -.7071, .7071, .7071) * vP.xz * 5.6; float k = floor(c.x) + floor(c.y); vec2 f; float bid; float md = mod(floor(c.x) - floor(c.y), 4.); // herringbone
 vec2 i = floor(c); float t = mod(i.x + i.y * 1., 4.); bool hz = mod(i.x - i.y, 4.) < 2.; vec2 o = hz ? vec2(mod(i.x - i.y, 4.), 0.) : vec2(0., 3. - mod(i.x - i.y, 4.)); vec2 b0 = i - (hz ? vec2(o.x, 0.) : vec2(0., 1. - (3. - mod(i.x - i.y, 4.)))); vec2 l = c - b0; bid = hash(b0 + (hz ? .3 : .7)); vec2 e = hz ? vec2(l.x / 2., l.y) : vec2(l.y / 2., l.x); float aw = fwidth(c.x) + .01; float gap = 1. - smoothstep(0., .05 + aw, min(min(e.x * 2., (1. - e.x) * 2.), min(e.y, 1. - e.y))); alb = .30 + .22 * bid + .08 * vn(vec2(e.x * 5. + bid * 40., e.y * 26.)); alb *= 1. - gap * .7 * smoothstep(.6, .1, aw); if (outside < .5) { vec2 e2 = hs - abs(vP.xz); float bd = min(e2.x, e2.y); if (bd < .46) { float al = e2.x < e2.y ? vP.z : vP.x, bw = bd < .30 ? floor(bd / .15) : 9.; alb = .34 + .10 * hash(vec2(floor(al * .8 + bw * .37), bw)) + .06 * vn(vec2(al * 5., bd * 90.)); if (bd > .30) alb = bd > .33 && bd < .43 ? (abs(fract(al * 5.) - .5) + abs(bd - .38) * 7. < .34 ? .62 : .15) : .46; alb *= 1. - .5 * sm(abs(fract(bd / .15) - .0) * .15 - .003, .003) * step(bd, .30); } } spec = .34 * pow(nh, 30.) + .30 * fr; ramp = 0.;`,
-  checker: /* glsl */`vec2 c = vP.xz / .62; float ck = mod(floor(c.x) + floor(c.y), 2.); vec2 f = fract(c); float vein = smoothstep(.06, .0, abs(fbm(vP.xz * 3.1 + ck * 9.) - .5)) ; alb = ck > .5 ? .86 - .16 * vein : .16 + .16 * vein; float dd = max(abs(f.x - .5), abs(f.y - .5)); alb *= 1. - .6 * smoothstep(.485, .5, dd); if (outside < .5) { vec2 e2 = hs - abs(vP.xz); float bd = min(e2.x, e2.y); if (bd < .40 && bd > 0.) { alb = bd < .30 ? .50 + .12 * vein + .06 * vn(vP.xz * 5.) : .13; alb *= 1. - .5 * sm(abs(bd - .30) - .003, .003); } } spec = .5 * pow(nh, 40.) + .34 * fr;`,
+  checker: /* glsl */`bool sm_ = vTone > 1.3; vec2 c = vP.xz / (sm_ ? .44 : .62); if (sm_) w0 = 1. / vTone; float ck = mod(floor(c.x) + floor(c.y), 2.); vec2 f = fract(c); float vein = smoothstep(.06, .0, abs(fbm(vP.xz * 3.1 + ck * 9.) - .5)) * (sm_ ? .22 : 1.); if (sm_) vein += .35 * vn(vP.xz * 9.); alb = ck > .5 ? .86 - .16 * vein : .16 + .16 * vein; float dd = max(abs(f.x - .5), abs(f.y - .5)); alb *= 1. - .6 * smoothstep(.485, .5, dd); if (outside < .5) { vec2 e2 = hs - abs(vP.xz); float bd = min(e2.x, e2.y); if (bd < .40 && bd > 0.) { alb = bd < .30 ? .50 + .12 * vein + .06 * vn(vP.xz * 5.) : .13; alb *= 1. - .5 * sm(abs(bd - .30) - .003, .003); } } spec = .5 * pow(nh, 40.) + .34 * fr;`,
   tile: /* glsl */`vec2 c = vP.xz / .34; float ck = mod(floor(c.x) + floor(c.y), 2.); vec2 f = fract(c) - .5; float d1 = abs(f.x) + abs(f.y); alb = .74 - .36 * step(d1, .24) + .30 * step(d1, .12) - .26 * step(.62, d1); alb *= 1. - .5 * smoothstep(.47, .5, max(abs(f.x), abs(f.y))); spec = .3 * pow(nh, 30.) + .2 * fr; ramp = 0.;`,
   stone: /* glsl */`alb = .66 - .22 * fbm(q * 4.) - .10 * vn(q * 40.) * near; if (an.y > .7 && outside < .5 && vP.y < .02) { vec2 c = vP.xz / vec2(.9, .6); c.x += .5 * mod(floor(c.y), 2.); vec2 f = abs(fract(c) - .5); alb *= (.78 + .3 * hash(floor(c))) * (1. - .65 * smoothstep(.47, .495, max(f.x, f.y))); spec = .16 * pow(nh, 16.) + .16 * fr; }`,
   damask: /* glsl */`float d = damask(q * vec2(2.3, 1.75)); alb = .30 + .20 * d + .03 * vn(q * vec2(160., 20.)) * near; ramp = 14.;`,
@@ -85,12 +85,21 @@ float az = atan(d.x, -d.z), el = d.y / max(.05, length(d.xz)); float r2 = floor(
 vec2 b = vec2((az - .20) * 13., (el + .13) * 17.); float A1 = abs(length((b - vec2(1.15, 0.)) * vec2(1., .82)) - .34), A2 = max(abs(abs(b.x) - (.40 - b.y) * .42) , step(.45, abs(b.y))), A3 = max(abs(b.y + .12), step(.24, abs(b.x))), A4 = max(abs(b.y - .74 - .11 * sin(b.x * 10.)) * .8, step(.31, abs(b.x))), P1 = max(abs(b.x + 1.40), step(.45, abs(b.y))), P2 = max(abs(length((b - vec2(-1.36, .18)) * vec2(.85, 1.)) - .26), step(b.x, -1.40));
 float dl = min(min(min(A1, A2), min(A3, A4)), min(P1, P2)), dim_ = (.80 + .20 * step(.08, fract(time * .37))) * (1. - .6 * day), sg = (smoothstep(.13, .05, dl) + .0) * dim_; if (day > .001) { vec3 sky = mix(paint(.86, 6., 1.), paint(.64, 7., .7), smoothstep(.0, .5, el)); sky = mix(sky, paint(.93, 6., .9), smoothstep(.45, .7, fbm(vec2(az * 3. + time * .012, el * 6.)))); sky = mix(sky, paint(.62, 7., .8), far * .7); float rr = hash(vec2(r2, 5.)); vec3 wl = paint(.66 + .10 * rr, rr < .4 ? 6. : rr < .7 ? 5. : 2., 1.); wl = mix(wl, paint(.28, 7., .6), step(max(abs(f.x) * 1.5, abs(f.y)), .32) * step(el, hh - .03)); sky = mix(sky, wl, k); sky = mix(sky, paint(.55, 3., 1.), sg * .8); emitC(mix(paint(clamp(max(glow, on * .74 + sg * .9), 0., 1.), on > .5 ? 5. : sg > .1 ? 2. : 7., .5), sky, day), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return; } float L = clamp(max(on * .74, sg * .95), 0., 1.) * (1. - .35 * w.y) + w.z * .3 * sg; if (L > .16) { emit(clamp(max(glow, L), 0., 1.), 0., on > .5 ? 5. : 2., 1., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return; }
  } } emit(clamp(glow, 0., 1.), 0., 7., 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
+  night_hills: /* glsl */`emitC(serra(normalize(vW - camPosW)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
   night_square: /* glsl */`emitC(square(normalize(vW - camPosW)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
 };
 
 // what a few of them share
 const HELP = {
   damask: /* glsl */`float damask(vec2 p){ vec2 c = p; c.x += .5 * mod(floor(c.y), 2.); vec2 f = fract(c) - .5; f.y *= 1.25; vec2 g = vec2(abs(f.x), f.y); float a = atan(g.x, g.y + .02), r = length(g * vec2(1.15, 1.)); float v = sm(r - .20 - .085 * cos(a * 5.), .008) - sm(r - .125 - .05 * cos(a * 5.), .008) + sm(r - .055, .008); float lf = sm(length((g - vec2(.29, -.22)) * mat2(.8, .6, -.6, .8) * vec2(1., 2.5)) - .13, .008), l2 = sm(length((g - vec2(.13, .42)) * mat2(.6, -.8, .8, .6) * vec2(1., 2.7)) - .12, .008); float st = sm(abs(g.x - .40 - .07 * sin(f.y * 6.283)) - .012, .006); return clamp(v + lf + l2 + st, 0., 1.); }`,
+  serra: /* glsl */`vec3 serra(vec3 d){
+float el = d.y / max(.05, length(d.xz)), az = atan(d.x, d.z); float t = .12 + .20 * smoothstep(.75, .0, el); vec3 col = paint(t, 14., 0.); vec2 sg = vec2(az * 46., el * 46.); float st = step(.955, hash(floor(sg))) * smoothstep(.22, .05, length(fract(sg) - .5)) * smoothstep(.12, .4, el); col = mix(col, paint(.92, 6., 1.), st * .8);
+vec2 mo = vec2(sin(az - .55), el - .60); float md = length(mo); col = mix(col, paint(.56, 14., 0.), .60 * smoothstep(.55, .06, md)); col = mix(col, paint(.96, 5., 1.), sm(md - .085, .006)); col = mix(col, paint(.84, 5., 1.), sm(length(mo - vec2(.02, .015)) - .026, .006) * .7);
+vec3 dawn = mix(paint(.95, 5., 1.), paint(.80, 7., .4), smoothstep(.0, .55, el)); float sd = length(vec2(sin(az * .5 - .9), el - .13)); dawn = mix(dawn, paint(.98, 5., 1.), smoothstep(.42, .1, sd)); col = mix(col, dawn, smoothstep(.15, .85, day));
+for (int i = 0; i < 5; i++) { float s = float(i), y = .30 - .085 * s + .055 * sin(az * (2.1 + s * .9) + s * 2.1) + .030 * sin(az * (5.3 + s * 1.7) + s) + (.010 + .006 * s) * vn(vec2(az * (22. + s * 14.), s * 7.)); float in_ = sm(el - y, .005);
+vec3 hl = mix(paint(.46 - .085 * s, 14., 0.), paint(.74 - .10 * s, s < 2.5 ? 7. : 4., .5), smoothstep(.15, .85, day)); float fog = smoothstep(y - .015, y - .11, el) * (.62 + .25 * fbm(vec2(az * 3. + time * .012 * (1. + s), el * 9. + s * 5.))); hl = mix(hl, mix(paint(.60, 14., .1), paint(.97, 6., 1.), smoothstep(.15, .85, day)), fog * (s < 3.5 ? 1. : .35)); col = mix(col, hl, in_); }
+return col;
+}`,
   square: /* glsl */`vec3 morning(float el, float az){
 vec3 col = mix(paint(.90, 6., 1.), paint(.70, 7., .8), smoothstep(.02, .60, el)); col = mix(col, paint(.97, 6., 1.), smoothstep(.50, .72, fbm(vec2(az * 2.2 + time * .010, el * 5.))) * .8);
 float h1 = .23 + .07 * sin(az * 3.1 + 1.) + .03 * sin(az * 7.), h2 = .15 + .05 * sin(az * 4.3 + 4.); col = mix(col, mix(paint(.62, 4., .8), col, .45), sm(el - h1, .006)); col = mix(col, paint(.50 + .06 * vn(vec2(az * 60., el * 60.)), 4., .9), sm(el - h2, .006));
@@ -199,13 +208,14 @@ const FAMILIES = {
   night: ['night'],
   night_office: ['night_office'],
   night_square: ['night_square'],
+  night_hills: ['night_hills'],
 };
 export const FAMILY = {}; for (const [f, L] of Object.entries(FAMILIES)) for (const m of L) FAMILY[m] = f;
 const FLOORS = ['checker', 'parquet', 'tile', 'planks', 'terracotta'];
 
 /** Which family paints a triangle: its material, and for a few of them where it is or its tone. */
 export function familyOf(id, tone, place) {
-  const m = MATS[id]; if (m === 'night' && place !== 'open' && place !== 'storm') return FAMILY[tone > 80 ? 'night_square' : tone > 48 ? 'night_office' : 'night'];
+  const m = MATS[id]; if (m === 'night' && place !== 'open' && place !== 'storm') return FAMILY[tone > 112 ? 'night_hills' : tone > 80 ? 'night_square' : tone > 48 ? 'night_office' : 'night'];
   if (place === 'open') { if (m === 'cobble') return FAMILY.cobble_dry; if (m === 'flame') return FAMILY.bonfire; if (m === 'lamp') return FAMILY.lantern; } return FAMILY[m];
 }
 
@@ -233,7 +243,7 @@ export const VERTEX = /* glsl */`
       }`;
 
 export function fragment(family, clear) {
-  const L = FAMILIES[family], real = m => ({ cobble_dry: 'cobble', bonfire: 'flame', lantern: 'lamp', night_office: 'night', night_square: 'night' }[m] || m), all = L.map(m => HOW[m]).join(' ');
+  const L = FAMILIES[family], real = m => ({ cobble_dry: 'cobble', bonfire: 'flame', lantern: 'lamp', night_office: 'night', night_square: 'night', night_hills: 'night' }[m] || m), all = L.map(m => HOW[m]).join(' ');
   const how = L.length === 1 ? `{ ${HOW[L[0]]} }` : L.map(m => `if (m == E_${real(m).toUpperCase()}) { ${HOW[m]} }`).join('\nelse ');
   return `${HEAD}\n${Object.keys(HELP).filter(k => all.includes(k + '(')).map(k => HELP[k]).join('\n')}\n${START}\n${how}\n${L.every(m => m.startsWith('night')) ? '' : `${LIGHT}\n${clear ? 'emitGlass(paint(clamp(t, 0., 1.), ramp, wf * .92), see); return;' : L.some(m => FLOORS.includes(m)) ? FLOOR + END : END}`}\n}`;
 }
