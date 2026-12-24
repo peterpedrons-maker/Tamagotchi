@@ -4,7 +4,7 @@ import numpy as np
 from multiprocessing import Pool
 from build_people import Pack
 from kit import MATS
-import rooms, wing, office, hotel, wake, room7, sereno, leta, ward, clinic, chapel, gallery, train, items
+import rooms, wing, office, hotel, wake, room7, sereno, leta, ward, clinic, chapel, gallery, train, cabins, items
 rooms.ROOMS['itens'] = items.itens; OUTDOORS = ('fachada', 'praca', 'varanda')
 def one(name):
     try:
@@ -22,5 +22,5 @@ def one(name):
         mb = P.write('room_' + name, meta); print(name, 'verts', len(V), 'MB', round(mb, 2), 'warm p50/p95', np.percentile(warm, [50, 95]).round(2), 'cool', np.percentile(cool, [50, 95]).round(2), round(time.time() - t, 1), 's', flush=True)
     except Exception: print(name); traceback.print_exc()
 if __name__ == '__main__':
-    order = ['fachada', 'jardim', 'salao', 'hall', 'biblioteca', 'jantar', 'quarto', 'cozinha', 'banheiro', 'corredor', 'adega', 'lavabo', 'escritorio', 'praca', 'recepcao', 'velorio', 'cozinhah', 'cartorio', 'quartoleta', 'capela', 'portaria', 'enfermaria', 'raiosx', 'farmacia', 'diretoria', 'capelas', 'varanda', 'rouparia', 'restaurante', 'carro', 'itens']
+    order = ['fachada', 'jardim', 'salao', 'hall', 'biblioteca', 'jantar', 'quarto', 'cozinha', 'banheiro', 'corredor', 'adega', 'lavabo', 'escritorio', 'praca', 'recepcao', 'velorio', 'cozinhah', 'cartorio', 'quartoleta', 'capela', 'portaria', 'enfermaria', 'raiosx', 'farmacia', 'diretoria', 'capelas', 'varanda', 'rouparia', 'restaurante', 'carro', 'cabine9', 'cabine4', 'cabine5', 'itens']
     with Pool(4) as p: p.map(one, sys.argv[1:] or order, chunksize=1)

@@ -1,6 +1,6 @@
 // The stage: renderer, rooms, people, player movement, moving parts, storm and camera.
 import { OUTDOORS, ABOARD, open, stormy } from './places.js';
-const CLEAR = new Set(['praca', 'recepcao', 'velorio', 'quarto7', 'cozinhah', 'cartorio', 'quartoleta', 'capela', 'portaria', 'enfermaria', 'raiosx', 'farmacia', 'diretoria', 'capelas', 'varanda', 'rouparia', 'restaurante', 'carro']), THUNDER = n => !CLEAR.has(n); // the storm belongs to the first case
+const CLEAR = new Set(['praca', 'recepcao', 'velorio', 'quarto7', 'cozinhah', 'cartorio', 'quartoleta', 'capela', 'portaria', 'enfermaria', 'raiosx', 'farmacia', 'diretoria', 'capelas', 'varanda', 'rouparia', 'restaurante', 'carro', 'cabine9', 'cabine4', 'cabine5']), THUNDER = n => !CLEAR.has(n); // the storm belongs to the first case
 import * as THREE from 'three';
 import { createInk } from './ink.js';
 import { loadRoom } from './room.js';

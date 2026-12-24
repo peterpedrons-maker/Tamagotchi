@@ -131,7 +131,7 @@ def restaurante(R):
 def carro(R):
     """The corridor: windows on one side, eight doors on the other, and everybody's shoes."""
     W, D = 6.3, .93; props.rn = g_(81); g = g_(82); SP = 2.22; f = plane(W * 2, D * 2, .075); f.uv = None; R.add('planks', f, .9)
-    DX = [-5.15 + 1.36 * i for i in range(8)]; NUM = [2, 3, 4, 5, 6, 7, 8, 9]; OPEN = {5: 'cabine5', 9: 'cabine9'}; WX = [-4.7 + 1.62 * i for i in range(7)]
+    DX = [-5.15 + 1.36 * i for i in range(8)]; NUM = [2, 3, 4, 5, 6, 7, 8, 9]; OPEN = {4: 'cabine4', 5: 'cabine5', 9: 'cabine9'}; WX = [-4.7 + 1.62 * i for i in range(7)]
     B, Rt, F, L = R.walls([[gap(x + W, .74, 2.0) for x in DX], [gap(D, .86, 2.05)], [(W - x - .56, W - x + .56, .92, 1.88) for x in WX], [gap(D, .86, 2.05)]], mat='wood', dado=.84, dadomat='darkwood', skirt=True, corn=False, tone=.80); vault(R, SP, .50, [-W + .04, *[x + .81 for x in WX[:-1]], W - .04])
     for i, x in enumerate(WX): pane(R, F, W - x, w=1.12, h=.96, blind=(.20, .55, .12, .30, .08, .42, .22)[i], cloth=3.32, seed=i)
     R.add('gold', tube([[-W + .5, .90, D - .10], [W - .5, .90, D - .10]], .015, 9), 1.); [R.add('gold', tube([[x, .90, D - .10], [x, .87, D - .01]], .009, 6), 1., walk=False) for x in [w + .81 for w in WX[:-1]]]
