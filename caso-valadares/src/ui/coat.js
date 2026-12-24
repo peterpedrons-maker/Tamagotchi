@@ -133,7 +133,7 @@ export function createCoat(X) {
   function close() { open = false; X.W.table = false; X.overlay(null, E, false); }
   const leave = () => { const b = back; close(); b?.(); };
   const go = d => { const i = list.indexOf(cur) + d; if (i >= 0 && i < list.length) { S.pocket(); put(list[i]); } };
-  $('brush').addEventListener('click', () => { brush = !brush; note = null; X.W.studio.powder(brush); S.fx('pincel', { v: .8 }); say = brush ? 'Pincel com pó: passe o dedo por cima e veja se alguma coisa aparece. Guarde o pincel para voltar a girar.' : ''; sheet(); }); $('sewThis').addEventListener('click', () => { const id = cur; close(); X.bagBack(); show('costurar').then(() => { first = id; draw(); S.fx('agulha', { v: .8 }); }); });
+  $('brush').addEventListener('click', () => { brush = !brush; note = null; X.W.studio.powder(brush); S.fx('pincel', { v: .8 }); say = brush ? 'Pincel com pó: passe o dedo por cima e veja se alguma coisa aparece. Guarde o pincel para voltar a girar.' : ''; sheet(); }); $('spin').addEventListener('click', () => { if (brush) $('brush').click(); X.W.studio.flip(); S.fx('pano', { v: .5 }); }); $('sewThis').addEventListener('click', () => { const id = cur; close(); X.bagBack(); show('costurar').then(() => { first = id; draw(); S.fx('agulha', { v: .8 }); }); });
   B.querySelector('.bar .close').addEventListener('click', () => hide()); E.querySelector('.close').addEventListener('click', () => { S.pocket(); leave(); }); E.querySelector('.prev').addEventListener('click', () => go(-1)); E.querySelector('.next').addEventListener('click', () => go(1));
 
   // ---------- fingers on the item ----------
