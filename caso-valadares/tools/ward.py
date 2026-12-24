@@ -53,7 +53,7 @@ def ward_bed(R, x, z, back, n, wool=WOOL, who=None, made='slept', seed=0):
         R.add('cloth', P(cushion(w - .05, .20, l - .05, 9, 26), 0, .437, 0), 1.15); y = .552
         if n == 9: # what is under the pillow of a man who left in a hurry and tidied up first
             rb = P0(P, .02, y, -.70); R.add('cloth', P(lathe([(0, -.045), (.036, -.045), (.038, 0), (.036, .045), (0, .045)], 22).t(rz=90), .02, y + .036, -.70, 14), 1.45, walk=False); [R.add('cloth', P(lathe([(r_, .046), (r_ + .003, .047)], 22).t(rz=90), .02, y + .036, -.70, 14), .9, walk=False, two=True) for r_ in (.010, .020, .029)]; R.add('cloth', P(box(.088, .003, .16, .001), .03, y + .003, -.60, 14), 1.4, walk=False); R.node('travesseiro9', P0(P, 0, y + .02, -.93))
-        R.add('cloth', P(cushion(.62, .14 if who is None else .11, .38, 3.0), 0, y + .045, -.77, 0, -10), 1.32, walk=False)
+        R.add('cloth', P(cushion(.62, .14 if who is None else .11, .38, 3.0), 0, y + .045, -.77, 0, -10), 1.32, walk=False, cast=n != 9)
         if n == 9: R.end()
         lump = who if who else None
         if made == 'envelope': # nobody makes a bed like this at three in the morning
@@ -61,7 +61,7 @@ def ward_bed(R, x, z, back, n, wool=WOOL, who=None, made='slept', seed=0):
             for sg in (1, -1): R.add('cloth', P(M([[sg * (w / 2 + .004), 0, 0], [sg * (w / 2 + .004), 0, -.44], [0, .004, 0]], [[0, 1, 2]] if sg > 0 else [[0, 2, 1]]), 0, y + .018, .97), 1.3, walk=False, two=True)
         elif made == 'left': # thrown back
             if n == 8: R.node('manta8b', P0(P, 0, y, 0))
-            R.add('dye', P(blanket(w, 1.05, .22, seed=seed, slack=2.2, lump=lambda X, v: .10 * np.exp(-((v - .06) / .06) ** 2) * (1 + .6 * np.sin(X * 11))), .05, y + .006, -.05, 4), wool, two=True, walk=False); R.add('cloth', P(blanket(w - .06, .34, .16, n=18, seed=seed + 2, slack=3., lump=lambda X, v: .10 * np.sin(v * 3.14) * (1 + .5 * np.sin(X * 14))), .03, y + .012, -.33, 7), 1.35, two=True, walk=False)
+            R.add('dye', P(blanket(w, 1.05, .22, seed=seed, slack=2.2, lump=lambda X, v: .10 * np.exp(-((v - .06) / .06) ** 2) * (1 + .6 * np.sin(X * 11))), .05, y + .006, -.05, 4), wool, two=True, walk=False, cast=n != 8); R.add('cloth', P(blanket(w - .06, .34, .16, n=18, seed=seed + 2, slack=3., lump=lambda X, v: .10 * np.sin(v * 3.14) * (1 + .5 * np.sin(X * 14))), .03, y + .012, -.33, 7), 1.35, two=True, walk=False, cast=n != 8)
             if n == 8: R.end()
         else:
             R.add('dye', P(blanket(w, 1.42, .24, seed=seed, lump=lump), 0, y + .006, -.45), wool, two=True, walk=False); R.add('cloth', P(blanket(w + .010, .22, .22, n=16, seed=seed, out=.046, lump=lump and (lambda X, v: lump(X, v * .15))), 0, y + .016, -.50), 1.35, two=True, walk=False)
@@ -147,8 +147,8 @@ def enfermaria(R):
     R.node('item_chinelos', (XS[2] - .80, .03, 2.0))
     for sx, zz, r in ((-.10, 0, -6), (.10, .05, 9)): Q = at(XS[2] - .80 + sx, .02, 1.98 + zz, 180 + r); R.add('leather', Q(M(cushion(.095, .05, .27, 2.6).v, cushion(.095, .05, .27, 2.6).f), 0, .025, 0), 1.2, walk=False); R.add('velvet', Q(cushion(.098, .075, .14, 2.4), 0, .055, .065), 1.1, walk=False)
     R.end(); R.spot('chinelos', [XS[2] - .80, .10, 1.98], [XS[2] - 1.02, .98, 1.02], [XS[2] - .80, .06, 1.96], 40, [XS[2] - 1.15, 1.05])
-    def legs(X, v): r = lambda c, w_: np.exp(-((X - c) / w_) ** 2); t = np.clip(1 - v * .25, 0, 1); return (.150 * np.maximum(r(-.10, .105), r(.10, .105)) * t + .045 * r(0, .24)) * np.clip((1.06 - v) * 14, 0, 1) + .05 * np.exp(-((v - .93) / .05) ** 2) * np.maximum(r(-.10, .07), r(.10, .07)) + .06 * np.exp(-((v - .02) / .07) ** 2) * r(0, .30)
-    R.node('manta8', P0(P8, 0, .56, 0)); R.add('dye', P8(blanket(.92, 1.34, .24, seed=8, lump=legs, slack=1.2), 0, .562, -.36), 3.34, two=True, walk=False); R.add('cloth', P8(blanket(.93, .20, .22, n=16, seed=8, out=.046, lump=lambda X, v: legs(X, v * .15) + .008), 0, .572, -.42), 1.35, two=True, walk=False); R.end()
+    def legs(X, v): flat_ = lambda q, a, b, e: np.clip((q - a) / e, 0, 1) ** 1.2 * np.clip((b - q) / e, 0, 1) ** 1.2; r = np.exp(-(np.abs(X) / .27) ** 6); return r * (.27 - .055 * np.exp(-(X / .045) ** 2)) * flat_(v, .14, .86, .13) + .07 * r * np.exp(-((v - .62) / .07) ** 2)
+    R.node('manta8', P0(P8, 0, .56, 0)); R.add('dye', P8(blanket(.92, 1.34, .24, seed=8, lump=legs, slack=1.2), 0, .562, -.36), 3.34, two=True, walk=False, cast=False); R.add('cloth', P8(blanket(.93, .20, .22, n=16, seed=8, out=.046, lump=lambda X, v: legs(X, v * .15) + .008), 0, .572, -.42), 1.35, two=True, walk=False, cast=False); R.end()
     # bed 9: the tidiest thing in the building
     def nine(P, y): R.add('china', P(lathe([(0, 0), (.055, 0), (.095, .014), (.097, .017), (.05, .006), (0, .006)], 26), .0, y, .03), 1., walk=False); g = np.random.default_rng(1); R.many('cake', [P(box(.012, .008, .010, .002), g.normal(0, .035), y + .010, .03 + g.normal(0, .03)) for _ in range(12)], list(g.uniform(.7, 1.2, 12)), walk=False); R.add('metal', P(tube([[0, 0, 0], [.05, .003, .02], [.13, .002, .05]], [.004, .003, .008], 7), -.03, y + .017, .02), 1.2, walk=False); R.add('glass', P(lathe([(0, .004), (.024, .004), (.030, .085)], 14), -.14, y, -.08), 1., walk=False, two=True); R.add('cloth', P(box(.10, .006, .10, .002), .13, y, -.09), 1.4, walk=False)
     bedside(R, XS[3] + .80, 3.62, False, nine); x9 = XS[3]; rail_curtain(R, [(x9 - .86, 3.86), (x9 - .86, 1.36), (x9 + 1.12, 1.36), (x9 + 1.12, 3.86)], [(.05, .62, 7), (4.55, 4.98 + 1.3, 9)])

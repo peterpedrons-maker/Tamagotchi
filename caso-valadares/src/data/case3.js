@@ -53,7 +53,7 @@ export const CASE = {
     esqueleto: ['Esqueleto', 'De chapéu, muito bem-educado. É o único aqui que não esconde nada.'],
     negatoscopio: ['Vidro aceso', 'Um vidro com luz por trás. Papel mente, gente mente, mas osso não tem imaginação. Há um lugar vago na fila.'],
     // farmácia
-    pegadas: ['Cal derramada', 'Um balde de cal, tombado de lado, e um pé que pisou nele, foi até o armário e voltou. Pé de chinelo. Não é de freira: a Irmã contaria os passos.'],
+    pegadas: ['Pegadas brancas', 'Alguém pisou no balde de cal, no escuro, e foi até o armário. Sola lisa, sem salto, e só a ponta do pé. Pé de chinelo. Não é de freira: a Irmã contaria os passos.'],
     armario: ['Armário trancado', 'Fileiras de vidrinhos de estreptomicina atrás de um cadeado novo. Cada um custa o salário de um mês. São iguaizinhos. Alguns são mais claros.'],
     // diretoria
     mesa: ['Mesa do diretor', 'Um jogo de carimbos, uma lupa que ele diz ser enfeite e uma foto dele mesmo virada para a visita. O carimbo mais gasto é “NÃO LI”.'],
@@ -202,7 +202,7 @@ export const CASE = {
         rol: ['neutral', 'P, G e M. A média dá M. É o que eu uso. Digo, usava. Digo, amém.'],
       }, other: [['nervous', 'Não me diz nada. E se dissesse, seria segredo de confissão.'], ['neutral', 'Uma unidade de… o que quer que seja. Anotado.']] },
 
-    aristeu: { name: 'Comendador Aristeu', role: 'Leito 8, há onze anos',
+    aristeu: { name: 'Comendador Aristeu', role: 'Leito 8',
       hello: [['suspicious', 'Quem é a moça? Fale alto, que eu sou velho. Não tão alto, que eu não sou surdo.'], ['iris', 'Íris, detetive. Vim por causa do seu vizinho.'], ['happy', 'Finalmente uma visita com enredo! Puxe a cadeira. Não, essa é do soro. A outra.']],
       hurt: [['angry', 'Ai! A bala! Mexeu! …Passou.'], ['suspicious', 'Não se fala assim com um homem deitado, moça.']], closed: ['Estou em repouso absoluto. Volte quando for relativo.', 'Agora não. A bala está sensível.'],
       again: ['Já lhe contei da bala? Já? Conto de novo, melhorou.', 'Se passar pela cozinha, traga um pão. Se a Irmã vir, é para o inspetor.', 'Estou aqui, moça. Eu estou sempre aqui. É o meu charme.'],
@@ -228,6 +228,7 @@ export const CASE = {
       }, other: [['neutral', 'Tire isso da minha colcha, moça.'], ['happy', 'No meu tempo isso era feito de madeira.']] },
 
     barros: { name: 'Inspetor Barros', role: 'Leito 10', inspector: true,
+      hurt: [['sad', 'A senhorita está me interrogando. Eu sei como é. Eu costumo estar do outro lado.'], ['neutral', 'E isso não prova nada. Eu queria que provasse. Estou muito entediado.']],
       hello: [['happy', 'Detetive! A senhorita veio! Trouxe…? Não. Não trouxe. Fez bem. Trouxe?'], ['iris', 'O senhor está de pijama, inspetor.'], ['sad', 'E de chapéu. Um homem tem de se agarrar a alguma coisa.'], ['neutral', 'A senhorita já almoçou?'], ['iris', 'São quatro da manhã.'], ['suspicious', 'Então ainda não.']],
       closed: ['Estou em observação. Sou eu o observado. É horrível.'],
       again: ['Me tomaram o cinto, o caderno de multas e um bolo. Do bolo eu sinto falta.', 'Eu sou testemunha, detetive. Nunca fui tão malvisto por mim mesmo.', 'O Comendador já lhe contou da bala? Eu sei de cor. Na terceira vez a gente chora. Na quinta, corrige.'],
@@ -459,9 +460,9 @@ export const CASE = {
     ],
     proofAsk: ['suspicious', 'Agora uma prova. Uma que faça um homem deitado ficar em pé.'], proofs: ['chinelos', 'bala', 'curado', 'cortina8', 'pilha'], proofMiss: 'É boa, mas ele responde com a bala, e eu choro de novo. Vamos lá mesmo assim. Tive uma ideia. Quer dizer, tive um sonho.',
   },
-  finale: { room: 'enfermaria', at: [1.45, .35, Math.PI], rise: [-1.22, 2.05, 165], feet: [[-1.75, .42, .75], [-1.2, .16, 2.05], 34], end: [[1.9, 1.75, -.75], [-.7, 1.1, 2.3], 50], other: ['barros', 'inacio'] },
+  finale: { room: 'enfermaria', at: [1.45, .35, Math.PI], rise: [-1.24, 2.15, 160], feet: [[-.98, .34, .92], [-1.24, .20, 2.15], 40], end: [[1.9, 1.75, -.75], [-.7, 1.1, 2.3], 50], other: ['barros', 'inacio'] },
   stage: [
-    { id: 'aristeu', at: [-.4, 0, 3.12], yaw: 180, pose: 'leito' }, { id: 'barros', at: [-1.75, 0, 1.15], yaw: 40, pose: 'stand' }, { id: 'custodia', at: [.95, 0, 1.65], yaw: -60, pose: 'clasp' },
+    { id: 'aristeu', at: [-.4, 0, 3.12], yaw: 180, pose: 'leito' }, { id: 'barros', at: [-1.95, 0, .95], yaw: 92, pose: 'stand' }, { id: 'custodia', at: [.95, 0, 1.65], yaw: -60, pose: 'clasp' },
     { id: 'norma', at: [-2.65, 0, .45], yaw: 45, pose: 'stand' }, { id: 'inacio', at: [.55, 0, .35], yaw: -20, pose: 'clasp' }, { id: 'heitor', at: [-.75, 0, .05], yaw: 5, pose: 'stand' }, { id: 'olimpia', at: [1.75, 0, 1.05], yaw: -55, pose: 'clasp' }],
   ending: [
     ['barros', 'neutral', 'Comendador, desculpe acordar o senhor. É uma coisinha à toa. O senhor está preso.'],
