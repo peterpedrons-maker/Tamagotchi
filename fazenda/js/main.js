@@ -29,7 +29,7 @@ async function boot() {
 
   // ---------- picture ----------
   let w = 1, h = 1, rung = null; const resize = () => { w = innerWidth; h = innerHeight; const k = Math.min(devicePixelRatio || 1, 2, Math.sqrt((rung?.px || 1.25) * 1e6 / (w * h))), iw = Math.ceil(w * k), ih = Math.ceil(h * k); renderer.setPixelRatio(1); renderer.setSize(iw, ih, false); ink.resize(iw, ih, Math.max(1, Math.round(k * .8))); };
-  const pace = createPace(renderer, coarse, q => { rung = q; actor.locks.share(q.hair); farm.lush(clamp(q.lush * 1.1, .25, 1)); DETAIL.near = q.near * 1.6; DETAIL.far = q.far * 1.6; if (sun.shadow.mapSize.x !== Math.max(1024, q.sm)) { sun.shadow.mapSize.setScalar(Math.max(1024, q.sm)); sun.shadow.map?.dispose(); sun.shadow.map = null; } resize(); });
+  const pace = createPace(renderer, coarse, q => { rung = q; actor.locks.share(q.hair); farm.lush(clamp(q.lush * 1.1, .25, 1)); DETAIL.near = q.near ? 99 : 0; DETAIL.far = 99; /* never her coarsest mesh: it crumples where she bends */ if (sun.shadow.mapSize.x !== Math.max(1024, q.sm)) { sun.shadow.mapSize.setScalar(Math.max(1024, q.sm)); sun.shadow.map?.dispose(); sun.shadow.map = null; } resize(); });
   pace.start(MANUAL ? 'alta' : 'auto'); addEventListener('resize', resize); resize();
   const cam = { yaw: Math.PI / 4, pitch: .56, dist: MANUAL ? 14.2 : 27, want: 14.2, at: new V3(0, .8, 0), shake: 0, kick: new V3(), close: false };
   const aim = dt => { const asp = w / h, tall = asp < 1 ? 1.35 : 1; cam.dist += ((cam.close ? 6.6 : cam.want) * tall - cam.dist) * (1 - Math.exp(-dt * (G.wave > 1 || cam.dist < 15.5 || cam.close ? 4 : .95))); const p = hero.root.position, f = nearest(); v1.set(p.x, cam.close ? .82 : .62, p.z); if (f && f.d < 5) v1.lerp(v2.set(f.f.x, v1.y, f.f.z), cam.close ? .16 : .28); cam.at.lerp(v1, 1 - Math.exp(-dt * 4.5)); cam.shake = Math.max(0, cam.shake - dt * 3.4); cam.kick.multiplyScalar(Math.exp(-dt * 13)); const k = cam.shake * cam.shake * .10, t = shared.time.value * 60, pt = cam.pitch - (cam.close ? .22 : 0);
@@ -64,9 +64,12 @@ async function boot() {
   const reset = () => { hero.life = 5; hearts(); G.over = 0; for (const f of foes) { f.state = 'away'; f.root.visible = false; } hero.leave(); hero.root.position.set(0, 0, .6); G.calm = .5; };
 
   /** Nobody at the controls: she shows by herself what she can do. */
-  let bt = 0, plan = ''; function pilot(dt) {
-    inp.x = inp.y = 0; bt -= dt; const n = nearest(), p = hero.root.position; if (!n) return; const danger = foes.find(f => f.state === 'aim' && f.t > .42 && Math.hypot(f.x - p.x, f.z - p.z) < 1.5); if (danger && hero.free() && Math.random() < .8 && hero.safe <= 0) { const a = Math.atan2(p.x - danger.x, p.z - danger.z) + (Math.random() < .5 ? 1.2 : -1.2) - cam.yaw; inp.x = Math.sin(a); inp.y = Math.cos(a); ask('esquiva'); return; }
-    if (!plan) plan = Math.random() < .30 ? 'salto' : 'corte'; const reach = plan === 'salto' ? 2.1 : 1.35; if (n.d > reach) { if (!hero.busy()) { const a = Math.atan2(n.f.x - p.x, n.f.z - p.z) - cam.yaw; inp.x = Math.sin(a); inp.y = Math.cos(a); } } else if (hero.free() && bt <= 0) { ask(plan === 'salto' ? 'forte' : 'golpe'); bt = plan === 'salto' ? 1.0 : .05; if (plan === 'salto' || hero.name === 'corte2') { plan = ''; bt = .5; } } }
+  let bt = 0, plan = '', wait = 0; function pilot(dt) {
+    inp.x = inp.y = 0; bt -= dt; const n = nearest(), p = hero.root.position; if (!n) return; const go = a => { a -= cam.yaw; inp.x = Math.sin(a); inp.y = Math.cos(a); }, to = f => Math.atan2(f.x - p.x, f.z - p.z);
+    const danger = foes.find(f => (f.state === 'aim' && f.t > .42 || f.state === 'strike') && Math.hypot(f.x - p.x, f.z - p.z) < 1.6); if (danger && hero.free() && hero.safe <= 0) { const a = to(danger) + Math.PI, s = Math.sin(a + 1.25) * p.x + Math.cos(a + 1.25) * p.z < Math.sin(a - 1.25) * p.x + Math.cos(a - 1.25) * p.z ? 1.25 : -1.25; go(a + s); ask('esquiva'); plan = Math.random() < .5 ? 'salto' : 'corte'; bt = .30; return; }
+    if (!plan) { const u = Math.random(); plan = u < .26 ? 'salto' : u < .58 ? 'espera' : 'corte'; wait = 2.2; }
+    if (plan === 'espera') { wait -= dt; if (n.d > 1.45) { if (!hero.busy()) go(to(n.f)); } if (wait <= 0) plan = 'corte'; return; } // lets it come, to slip away at the last moment
+    const reach = plan === 'salto' ? 2.1 : 1.35; if (n.d > reach) { if (!hero.busy()) go(to(n.f)); } else if (hero.free() && bt <= 0) { ask(plan === 'salto' ? 'forte' : 'golpe'); bt = plan === 'salto' ? 1.0 : .05; if (plan === 'salto' || hero.name === 'corte2') { plan = ''; bt = .5; } } }
 
   G.tick = real => {
     let dt = Math.min(real, .05); if (G.slow) dt *= .28; if (G.slowmo > 0) { G.slowmo -= dt; dt *= .30; } const whole = dt; if (G.stop > 0) { G.stop -= real; dt *= .04; }

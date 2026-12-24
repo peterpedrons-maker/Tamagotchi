@@ -36,7 +36,7 @@ const grow = K => /* glsl */`
     N = normalize(O * .95 + S * hair.y * .55 + ax * s * .35 + V * .22); vIn = smoothstep(.25, -.35, dot(O, V)); return W; }`;
 
 /** How much of the movement of the head the hair follows at once; js/hero.js raises it for the quick moves of a fight. */
-export const HAIR = { drag: .80 };
+export const HAIR = { drag: .80, inertia: 1 }; // inertia: how much a jerk of the head throws the hair about
 export async function growHair(who, fig, shared, dressed = who, style = 'wavy') {
   if (BALD.includes(who)) { const no = () => {}; return { mesh: null, bow: null, look: new THREE.Vector4(), count: 0, guides: 0, step: no, reset: no, rest: no, part: no, share: no, dispose: no }; } // all of it is under the linen
   const { META, DATA } = who === 'iris' ? (await import(`../gen/hair_${dressed}.js`)).HAIR[style] : (await (file ||= import('../gen/hair.js'))).HAIR[who], buf = await unpack(DATA), { n, k: K, lo, hi, at, skull } = META, cut = CUT[META.style], GROW = grow(K);
@@ -101,16 +101,17 @@ export async function growHair(who, fig, shared, dressed = who, style = 'wavy') 
   for (let i = 0; i < n * K; i++) room[i] = Math.min(.0085, Math.max(-.02, dist(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]) - .0005));
   for (let i = 0; i < n * K; i++) still[i] = dist(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]); calm();
   const rests = !['bob', 'curto'].includes(META.style); // these end above the collar
-  const off = new Float32Array(n * K * 3), near4 = new Float32Array(n * K).fill(1); let brush = null, ready = false, t = 0, idle = false;
+  const off = new Float32Array(n * K * 3), gone = new Float32Array(n * K * 3), near4 = new Float32Array(n * K).fill(1); let brush = null, ready = false, t = 0, idle = false, lastH = 0;
   const place = out => { const e = M.elements; for (let i = 0; i < n * K; i++) { const o = i * 3, x = rest[o], y = rest[o + 1], z = rest[o + 2]; out[o] = e[0] * x + e[4] * y + e[8] * z + e[12]; out[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; out[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } };
   function step(dt, wind) {
     M.multiplyMatrices(B.head.matrixWorld, headInv); mine.headM.value.copy(M);
     Fs.forEach((F, j) => { const m = F.elements; m.fill(0); for (const b of worn[j]) { T4.multiplyMatrices(b.b.matrixWorld, b.inv); for (let i = 0; i < 16; i++) m[i] += T4.elements[i] * b.w; } }); mine.wear0.value.copy(Fs[0]).invert(); mine.wear1.value.copy(Fs[1]).invert();
     if (idle) { if (ready) { calm(); ready = false; } return; }
-    if (!ready || dt <= 0) { if (!ready) { place(g1); g0.set(g1); p.set(g1); q.set(g1); off.fill(0); ready = true; } return; }
-    dt = Math.min(dt, .05); t += dt; g0.set(g1); place(g1); const e = M.elements, S = Math.max(1, Math.ceil(dt / .0175)), h = dt / S, gx = 9.8 * e[4], gy = 9.8 * e[5] - 9.8, gz = 9.8 * e[6];
+    if (!ready || dt <= 0) { if (!ready) { place(g1); g0.set(g1); p.set(g1); q.set(g1); off.fill(0); gone.fill(0); ready = true; } return; }
+    dt = Math.min(dt, .05); t += dt; g0.set(g1); place(g1); const e = M.elements, S = Math.max(1, Math.ceil(dt / .0175)), h = dt / S, slow = Math.min(1.5, h / (lastH || h)), gx = 9.8 * e[4], gy = 9.8 * e[5] - 9.8, gz = 9.8 * e[6];
     for (let f = 0; f < 256; f++) { const u = f / 255, w = (HOLD + 66 * (1 - u) * (1 - u)) * (FIRM[META.style] || 1); PULL[f] = Math.min(1, w * w * h * h); DAMP[f] = Math.exp(-(SETTLE + 30 * (1 - u) * (1 - u)) * h); }
-    const m = Fs[0].elements, m1 = Fs[1].elements, DRAG = HAIR.drag;
+    lastH = h; if (Math.abs(slow - 1) > .01) for (let i = 0; i < p.length; i++) { q[i] = p[i] - (p[i] - q[i]) * slow; gone[i] *= slow; } /* when time slows down, speeds are measured in smaller steps */
+    const m = Fs[0].elements, m1 = Fs[1].elements, DRAG = HAIR.drag, IN = HAIR.inertia;
     for (const c of caps) { c.a.getWorldPosition(A); c.b.getWorldPosition(C).sub(A); c.v.set([A.x, A.y, A.z, C.x, C.y, C.z, 1 / Math.max(1e-6, C.lengthSq())]); }
     const cX = e[0] * cx + e[4] * cy + e[8] * cz + e[12], cY = e[1] * cx + e[5] * cy + e[9] * cz + e[13], cZ = e[2] * cx + e[6] * cy + e[10] * cz + e[14];
     for (let s = 1; s <= S; s++) { const a = s / S, tm = t - dt + a * dt;
@@ -119,7 +120,7 @@ export async function growHair(who, fig, shared, dressed = who, style = 'wavy') 
         for (let k = 0; k < K; k++) { const c = c0 + k, o = c * 3, f = loose[c], tx = g0[o] + (g1[o] - g0[o]) * a, ty = g0[o + 1] + (g1[o + 1] - g0[o + 1]) * a, tz = g0[o + 2] + (g1[o + 2] - g0[o + 2]) * a;
           if (!k || f < 6) { p[o] = q[o] = tx; p[o + 1] = q[o + 1] = ty; p[o + 2] = q[o + 2] = tz; continue; }
           const fr = f / 255, hh = h * h * fr, dm = DAMP[f], pl = PULL[f], rx = (g1[o] - g0[o]) / S * DRAG, ry = (g1[o + 1] - g0[o + 1]) / S * DRAG, rz = (g1[o + 2] - g0[o + 2]) / S * DRAG;
-          let x = p[o], y = p[o + 1], z = p[o + 2]; const nx = x + rx + (x - q[o] - rx) * dm + (gx + wx) * hh, ny = y + ry + (y - q[o + 1] - ry) * dm + (gy + wy) * hh, nz = z + rz + (z - q[o + 2] - rz) * dm + (gz + wz) * hh; q[o] = x; q[o + 1] = y; q[o + 2] = z;
+          let x = p[o], y = p[o + 1], z = p[o + 2]; const vx = gone[o] + (rx - gone[o]) * IN, vy = gone[o + 1] + (ry - gone[o + 1]) * IN, vz = gone[o + 2] + (rz - gone[o + 2]) * IN; gone[o] = rx; gone[o + 1] = ry; gone[o + 2] = rz; const nx = x + rx + (x - q[o] - vx) * dm + (gx + wx) * hh, ny = y + ry + (y - q[o + 1] - vy) * dm + (gy + wy) * hh, nz = z + rz + (z - q[o + 2] - vz) * dm + (gz + wz) * hh; q[o] = x; q[o + 1] = y; q[o + 2] = z;
           x = nx + (tx - nx) * pl; y = ny + (ty - ny) * pl; z = nz + (tz - nz) * pl;
           if (k > 1) { // a lock bends in one curve: what a point has moved carries on into the next
             const o1 = o - 3, o2 = o - 6, ex = tx + off[o1] * 1.75 - off[o2] * .75, ey = ty + off[o1 + 1] * 1.75 - off[o2 + 1] * .75, ez = tz + off[o1 + 2] * 1.75 - off[o2 + 2] * .75; x += (ex - x) * stiff; y += (ey - y) * stiff; z += (ez - z) * stiff;

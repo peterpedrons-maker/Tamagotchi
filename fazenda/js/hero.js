@@ -30,36 +30,36 @@ export const ACTS = {
   corte2: { dur: .66, next: .32, hit: [.13, .24], reach: 1.45, arc: 1.3, power: 1, trail: [.105, .28], go: [[0, 0], [.08, .0], [.20, .42], [.32, .52], [.66, .52]],
     keys: [
       { t: .085, hip: [.03, -.13, .02], yaw: .60, lean: .12, roll: -.04, tw: .60, bend: .14, side: -.10, R: [[.25, -.22, .16], [.58, -.30, -.75], [-.70, .15, -.62]], L: [.25, -.26, -.10] },
-      { t: .145, hip: [.02, -.11, .07], yaw: .15, lean: .08, tw: .18, bend: .08, side: -.04, R: [[.17, -.10, .36], [.92, -.06, .38], [.36, .26, .90]], L: [.29, -.20, -.04] },
-      { t: .185, hip: [.0, -.15, .10], yaw: -.18, lean: .09, tw: -.16, bend: .02, side: .02, R: [[-.06, .02, .43], [.10, .16, .98], [-.92, .36, .06]], L: [.32, -.14, -.02] },
-      { t: .235, hip: [-.03, -.17, .11], yaw: -.50, lean: .06, tw: -.46, bend: .0, side: .12, R: [[-.34, .14, .24], [-.86, .36, .30], [-.28, .30, -.90]], L: [.33, -.10, .02] },
-      { t: .32, hip: [-.04, -.17, .11], yaw: -.62, lean: .05, tw: -.56, bend: -.02, side: .15, R: [[-.40, .17, .06], [-.70, .48, -.53], [.40, .42, -.80]], L: [.33, -.10, .06] },
-      { t: .43, hip: [-.03, -.14, .08], yaw: -.56, lean: .04, tw: -.44, bend: .0, side: .10, R: [[-.38, .10, .06], [-.62, .56, -.50], [.20, .55, -.80]], L: [.29, -.13, .14] },
+      { t: .145, hip: [.02, -.11, .07], yaw: .15, lean: .08, tw: .18, bend: .08, side: -.04, R: [[.17, -.10, .36], [.92, -.06, .38], [.36, .26, .90]], L: [.25, -.19, .12] },
+      { t: .185, hip: [.0, -.15, .10], yaw: -.18, lean: .09, tw: -.16, bend: .02, side: .02, R: [[-.06, .02, .43], [.10, .16, .98], [-.92, .36, .06]], L: [.22, -.16, .20] },
+      { t: .235, hip: [-.03, -.17, .11], yaw: -.50, lean: .06, tw: -.46, bend: .0, side: .12, R: [[-.34, .14, .24], [-.86, .36, .30], [-.28, .30, -.90]], L: [.15, -.16, .28] },
+      { t: .32, hip: [-.04, -.17, .11], yaw: -.62, lean: .05, tw: -.56, bend: -.02, side: .15, R: [[-.40, .17, .06], [-.70, .48, -.53], [.40, .42, -.80]], L: [.09, -.17, .31] },
+      { t: .43, hip: [-.03, -.14, .08], yaw: -.56, lean: .04, tw: -.44, bend: .0, side: .10, R: [[-.38, .10, .06], [-.62, .56, -.50], [.20, .55, -.80]], L: [.12, -.18, .30] },
       { t: .66, ...GUARD }],
     steps: [['L', .06, .19, .17, .88, .10, .07], ['R', .19, .30, -.18, .12, -.85, .03], ['L', .52, .66, .10, .65, -.05, .03], ['R', .44, .57, -.13, .35, -.62, .03]] },
-  // 3: a whole turn with the coat flying, and a low finish
-  giro: { dur: .98, next: .70, hit: [.20, .50], reach: 1.75, arc: 9, power: 2, trail: [.17, .60], go: [[0, 0], [.12, .0], [.36, .46], [.56, .68], [.98, .68]], spin: [[0, 0], [.12, -.12], [.20, .55], [.36, 3.5], [.48, 5.6], [.57, 6.20], [.66, TAU], [.98, TAU]],
+  // 3: a whole turn on the ball of the left foot, the other leg carried round by the body, and a low finish
+  giro: { dur: .98, next: .70, hit: [.20, .50], reach: 1.75, arc: 9, power: 2, trail: [.17, .60], go: [[0, 0], [.10, .04], [.20, .30], [.46, .40], [.58, .66], [.98, .66]], spin: [[0, 0], [.12, -.12], [.20, .55], [.36, 3.5], [.48, 5.6], [.57, 6.20], [.66, TAU], [.98, TAU]],
     keys: [
-      { t: .12, hip: [-.02, -.17, .0], yaw: -.50, lean: .10, roll: .03, tw: -.62, bend: .12, side: .06, R: [[-.40, .02, -.10], [-.55, .22, -.80], [-.78, -.10, .55]], L: [.10, -.05, .33] },
-      { t: .22, hip: [.0, -.12, .02], yaw: .05, lean: .05, roll: -.05, tw: -.15, bend: .04, side: .02, R: [[-.42, -.05, .16], [-.92, .02, .40], [.38, -.08, .92]], L: [.34, .02, .04] },
-      { t: .34, hip: [.0, -.08, .02], yaw: .10, lean: .03, roll: -.07, tw: .05, bend: .02, side: -.03, R: [[-.38, -.03, .25], [-.80, .06, .60], [.60, -.05, .80]], L: [.36, .06, -.06] },
-      { t: .47, hip: [.02, -.13, .05], yaw: .15, lean: .08, roll: -.03, tw: .20, bend: .08, side: -.04, R: [[-.24, -.12, .37], [-.35, -.10, .93], [.93, -.10, .33]], L: [.35, .0, -.08] },
-      { t: .57, hip: [.04, -.22, .08], yaw: .45, lean: .16, roll: .0, tw: .55, bend: .18, side: -.08, R: [[.22, -.20, .34], [.90, -.18, .20], [.20, -.10, -.96]], L: [.34, -.05, -.14] },
-      { t: .72, hip: [.04, -.23, .08], yaw: .50, lean: .17, roll: .0, tw: .60, bend: .19, side: -.08, R: [[.27, -.22, .24], [.84, -.24, -.42], [.0, -.92, -.35]], L: [.33, -.08, -.16] },
+      { t: .12, hip: [-.02, -.13, .0], yaw: -.45, lean: .08, roll: .03, tw: -.50, bend: .10, side: .06, R: [[-.38, .02, -.02], [-.60, .30, -.70], [-.78, -.10, .55]], L: [.12, -.05, .33] },
+      { t: .22, hip: [.0, -.08, .02], yaw: .05, lean: .04, roll: -.04, tw: -.15, bend: .04, side: .02, R: [[-.42, -.05, .16], [-.92, .02, .40], [.38, -.08, .92]], L: [.32, -.04, .10] },
+      { t: .34, hip: [.0, -.05, .02], yaw: .10, lean: .03, roll: -.05, tw: .05, bend: .02, side: -.03, R: [[-.38, -.03, .25], [-.80, .06, .60], [.60, -.05, .80]], L: [.33, -.03, .06] },
+      { t: .47, hip: [.02, -.09, .05], yaw: .15, lean: .07, roll: -.03, tw: .20, bend: .07, side: -.04, R: [[-.24, -.12, .37], [-.35, -.10, .93], [.93, -.10, .33]], L: [.33, -.06, .02] },
+      { t: .57, hip: [.03, -.16, .08], yaw: .40, lean: .14, roll: .0, tw: .45, bend: .15, side: -.08, R: [[.20, -.20, .34], [.90, -.18, .20], [.20, -.10, -.96]], L: [.33, -.10, -.04] },
+      { t: .72, hip: [.03, -.17, .08], yaw: .45, lean: .15, roll: .0, tw: .50, bend: .16, side: -.08, R: [[.25, -.22, .25], [.84, -.24, -.42], [.0, -.92, -.35]], L: [.32, -.12, -.06] },
       { t: .98, ...GUARD }],
-    steps: [['L', .10, .24, .02, .36, 1.5, .05], ['R', .20, .44, -.12, 1.00, 5.9, .12], ['L', .42, .56, .16, .40, TAU + .75, .06], ['R', .74, .90, -.13, .51, TAU - .62, .04], ['L', .82, .96, .10, .81, TAU - .05, .03]] },
+    steps: [['L', .06, .19, .05, .32, .35, .05], ['L', .19, .54, 0, 0, .28, 0, 'pivot'], ['R', .16, .28, -.21, -.15, -.35, .085, 'ride'], ['R', .45, .57, -.13, .98, TAU - .10, .05], ['L', .54, .62, .15, .34, TAU + .60, .02], ['R', .74, .90, -.13, .49, TAU - .62, .04], ['L', .82, .96, .10, .79, TAU - .05, .03]] },
   // held: a leap, and the blade comes down with all her weight
   salto: { dur: 1.16, next: .92, hit: [.50, .60], reach: 1.55, arc: 1.0, power: 3, slam: .555, trail: [.44, .63], go: [[0, 0], [.20, -.04], [.36, .55], [.54, 1.30], [.62, 1.36], [1.16, 1.36]],
     keys: [
-      { t: .17, hip: [0, -.26, -.06], yaw: -.25, lean: .26, tw: -.30, bend: .22, R: [[-.27, -.30, -.10], [-.25, -.35, -.90], [-.30, -.88, .36]], L: [.24, -.32, -.10] },
-      { t: .32, hip: [0, .16, .0], yaw: -.18, lean: -.02, tw: -.22, bend: -.10, R: [[-.18, .33, .10], [-.10, .55, -.83], [0, .83, .55]], L: [.06, .34, .16] },
-      { t: .43, hip: [0, .27, .04], yaw: -.10, lean: -.06, tw: -.12, bend: -.22, R: [[-.12, .40, .04], [0, .15, -.99], [0, .99, .15]], L: [.07, .40, .08] },
-      { t: .51, hip: [0, .05, .08], yaw: .04, lean: .16, tw: .06, bend: .18, R: [[-.06, .22, .40], [0, .55, .83], [0, -.83, .55]], L: [.07, .20, .38] },
-      { t: .56, hip: [0, -.28, .08], yaw: .10, lean: .30, tw: .12, bend: .36, R: [[-.02, -.26, .36], [.06, -.24, .97], [0, -.97, -.24]], L: [.10, -.25, .32] },
-      { t: .64, hip: [0, -.33, .07], yaw: .10, lean: .32, tw: .12, bend: .40, R: [[-.01, -.31, .31], [.06, -.36, .93], [0, -.93, -.36]], L: [.10, -.30, .28] },
-      { t: .82, hip: [0, -.30, .06], yaw: .08, lean: .30, tw: .10, bend: .36, R: [[-.02, -.30, .31], [.06, -.32, .94], [0, -.94, -.32]], L: [.12, -.30, .26] },
+      { t: .17, hip: [0, -.18, -.04], yaw: -.25, lean: .20, tw: -.30, bend: .18, R: [[-.27, -.29, .10], [-.34, .42, .84], [-.10, -.88, .42]], L: [.17, -.20, .28] },
+      { t: .32, hip: [0, .16, .0], yaw: -.18, lean: -.02, tw: -.22, bend: -.10, R: [[-.25, .20, .20], [-.14, .80, -.58], [0, .58, .80]], L: [.18, -.02, .36] },
+      { t: .43, hip: [0, .27, .04], yaw: -.10, lean: -.06, tw: -.12, bend: -.22, R: [[-.21, .29, .15], [-.04, .45, -.89], [0, .89, .45]], L: [.17, .02, .37] },
+      { t: .51, hip: [0, .05, .08], yaw: .04, lean: .16, tw: .06, bend: .18, R: [[-.06, .22, .40], [0, .55, .83], [0, -.83, .55]], L: [.24, -.12, .26] },
+      { t: .56, hip: [0, -.20, .08], yaw: .10, lean: .30, tw: .12, bend: .32, R: [[-.02, -.26, .36], [.06, -.24, .97], [0, -.97, -.24]], L: [.27, -.26, .16] },
+      { t: .64, hip: [0, -.235, .07], yaw: .10, lean: .32, tw: .12, bend: .40, R: [[-.01, -.31, .31], [.06, -.36, .93], [0, -.93, -.36]], L: [.27, -.29, .13] },
+      { t: .82, hip: [0, -.21, .06], yaw: .08, lean: .30, tw: .10, bend: .36, R: [[-.02, -.30, .31], [.06, -.32, .94], [0, -.94, -.32]], L: [.26, -.29, .14] },
       { t: 1.16, ...GUARD }],
-    steps: [['R', .18, .555, -.15, 1.62, -.12, .46], ['L', .22, .545, .16, 1.02, .45, .50], ['L', .84, .98, .10, 1.49, -.05, .04], ['R', .96, 1.12, -.13, 1.19, -.62, .04]] },
+    steps: [['R', .18, .555, -.15, 1.62, -.12, .36], ['L', .20, .545, .16, 1.02, .45, .38], ['L', .84, .98, .10, 1.49, -.05, .04], ['R', .96, 1.12, -.13, 1.19, -.62, .04]] },
   // out of the way
   esquiva: { dur: .40, next: .30, safe: .32, go: [[0, 0], [.05, .20], [.22, 1.65], [.32, 1.92], [.40, 1.95]],
     keys: [
@@ -107,13 +107,13 @@ export function createHero(actor, scene) {
   /** What the body is doing right now, as numbers: the next action starts from exactly there. */
   function capture() {
     const y = root.rotation.y, c = Math.cos(y), s = Math.sin(y), w = K.w;
-    for (const f of ['L', 'R']) { const g = mo.tgt[f], old = F[f]; if (w > .98 && old) { F[f] = { ...old }; continue; } const x = g.x ?? 0, z = (g.z ?? .09); F[f] = { x: root.position.x + x * c + z * s, z: root.position.z - x * s + z * c, yaw: y + (g.yaw || 0), lift: Math.max(0, g.lift || 0), pitch: 0 }; }
+    for (const f of ['L', 'R']) { const g = mo.tgt[f], old = F[f]; if (w > .98 && old) { F[f] = { ...old }; continue; } const x = g.x ?? 0, z = (g.z ?? .09); F[f] = { x: root.position.x + x * c + z * s, z: root.position.z - x * s + z * c, yaw: y + (g.yaw || 0), lift: Math.max(0, g.lift || 0), pitch: g.pitch || 0 }; }
     mo.where(W); fig.B['wrist.R'].updateWorldMatrix(true, false); palmOf(fig.B, 'R', kh, m); un.copy(root.matrixWorld).invert(); m.premultiply(un); const e = m.elements, HX = new V3(e[0], e[1], e[2]).normalize(), Z = new V3(e[8], e[9], e[10]).normalize(), D = HX.clone().multiplyScalar(LEAN[0]).addScaledVector(Z, LEAN[2]), E = HX.multiplyScalar(LEAN[2]).addScaledVector(Z, -LEAN[0]);
     const b = [K.hip.x, K.hip.y, K.hip.z, K.yaw, K.lean, K.roll, K.tw, K.bend, K.side]; for (let i = 0; i < 9; i++) from[i] = b[i] * w; W.R.sub(W.mid).divideScalar(kh); W.L.sub(W.mid).divideScalar(kh); from.set([...W.R.toArray(), ...D.toArray(), ...E.toArray(), ...W.L.toArray()], 9);
   }
   H.play = (name, heading = H.heading) => {
     const A = ACTS[name]; if (!A) return; capture(); at0.copy(root.position); h0 = heading; let turned = root.rotation.y - heading; turned = Math.atan2(Math.sin(turned), Math.cos(turned)); H.turned = turned; H.act = A; H.name = name; H.t = 0; H.done = new Set(); H.slammed = false; spun = 0; H.swing = (H.swing || 0) + 1;
-    chan = A.chan.map((P, i) => [[0, from[i]], ...P]); steps = A.steps.map(([s, a, b, x, z, yaw, h]) => ({ s, a, b, x, z, yaw, h, from: null })); K.w = 1; if (A.safe) H.safe = A.safe;
+    chan = A.chan.map((P, i) => [[0, from[i]], ...P]); steps = A.steps.map(([s, a, b, x, z, yaw, h, how]) => ({ s, a, b, x, z, yaw, h, how, from: null })); if (A.safe) H.safe = A.safe;
   };
   H.free = () => !H.act || H.name === 'guard' || H.t >= (H.act.next ?? H.act.dur); H.busy = () => !!H.act && H.name !== 'guard';
   H.leave = () => { H.act = null; H.name = ''; };
@@ -122,19 +122,23 @@ export function createHero(actor, scene) {
   const tick = (dt, floor) => {
     H.safe = Math.max(0, H.safe - dt); const A = H.act;
     if (!A) { K.w = Math.max(0, K.w - dt / .16); root.rotation.y = actor.heading = H.heading; for (const f of ['L', 'R']) foot(f); return; }
-    H.t += dt; const t = H.t; for (let i = 0; i < N; i++) cur[i] = curve(chan[i], t);
+    K.w = Math.min(1, K.w + dt / .07); H.t += dt; const t = H.t; for (let i = 0; i < N; i++) cur[i] = curve(chan[i], t);
     K.hip.set(cur[0], cur[1], cur[2]); [K.yaw, K.lean, K.roll, K.tw, K.bend, K.side] = cur.subarray(3, 9); K.R.p.set(cur[9], cur[10], cur[11]); K.R.D.set(cur[12], cur[13], cur[14]).normalize(); K.R.E.set(cur[15], cur[16], cur[17]); K.R.E.addScaledVector(K.R.D, -K.R.E.dot(K.R.D)).normalize(); K.L.p.set(cur[18], cur[19], cur[20]);
     spun = A.spin ? curve(A.spin, t) : 0; const settle = 1 - ss(0, .09, t); H.heading = h0; actor.heading = h0 + spun + H.turned * settle; K.look = A.spin ? -clamp(Math.sin(spun) * .9, -.9, .9) : 0;
     const g = curve(A.go, t); world(0, g, v); const step = H.ground ? H.ground(v.x, v.z) : v; root.position.x = step.x; root.position.z = step.z; const ox = step.x - v.x, oz = step.z - v.z;
-    for (const s of steps) { const f = F[s.s]; if (t < s.a) continue; if (!s.from) { s.from = { ...f }; s.dy = s.yaw + h0 - f.yaw; if (!A.spin) s.dy = Math.atan2(Math.sin(s.dy), Math.cos(s.dy)); } if (s.landed) continue; const u = clamp((t - s.a) / (s.b - s.a), 0, 1), e = u * u * (3 - 2 * u); world(s.x, s.z + .09, v); f.x = mix(s.from.x, v.x + ox, e); f.z = mix(s.from.z, v.z + oz, e); f.yaw = s.from.yaw + s.dy * e; f.lift = mix(s.from.lift, 0, e) + s.h * Math.sin(Math.PI * Math.pow(u, .85)); f.pitch = .5 * Math.sin(Math.PI * u) * (1 - u) * Math.min(1, s.h * 14); if (u >= 1) { s.landed = true; f.lift = f.pitch = 0; H.onStep?.(f.x, f.z, s.h); } }
+    for (const s of steps) { const f = F[s.s]; if (t < s.a) continue; if (!s.from) { s.from = { ...f }; s.dy = s.yaw + h0 - f.yaw; if (!A.spin) s.dy = Math.atan2(Math.sin(s.dy), Math.cos(s.dy)); } if (s.landed) continue;
+      if (s.how) { // a turn: one foot spins where it stands, the other is carried round with the hips
+        if (steps.some(o => o !== s && o.s === s.s && o.a > s.a && t >= o.a)) { s.landed = true; continue; } const y = actor.heading, e = ss(0, 1, (t - s.a) / (s.how === 'pivot' ? .08 : s.b - s.a)); f.yaw = mix(s.from.yaw, y + s.yaw, e); if (s.how === 'pivot') { f.pitch = .20 * Math.sin(Math.PI * clamp((t - s.a) / (s.b - s.a), 0, 1)); continue; }
+        const c = Math.cos(y), n = Math.sin(y); f.x = mix(s.from.x, root.position.x + s.x * c + s.z * n, e); f.z = mix(s.from.z, root.position.z - s.x * n + s.z * c, e); f.lift = mix(s.from.lift, s.h, e); continue; }
+      const u = clamp((t - s.a) / (s.b - s.a), 0, 1), e = u * u * (3 - 2 * u); world(s.x, s.z + .09, v); f.x = mix(s.from.x, v.x + ox, e); f.z = mix(s.from.z, v.z + oz, e); f.yaw = s.from.yaw + s.dy * e; f.lift = mix(s.from.lift, 0, e) + s.h * Math.sin(Math.PI * Math.pow(u, .85)); f.pitch = mix(s.from.pitch, 0, e) + .5 * Math.sin(Math.PI * u) * (1 - u) * Math.min(1, s.h * 14); if (u >= 1) { s.landed = true; f.lift = f.pitch = 0; H.onStep?.(f.x, f.z, s.h); } }
     for (const f of ['L', 'R']) foot(f);
     if (A.slam && t >= A.slam && !H.slammed) { H.slammed = true; H.onSlam?.(); }
     if (t >= A.dur) { if (H.name === 'vitoria') H.t = A.dur; else H.play('guard'); }
   };
   /** From the ground of the farm to the way she faces. */
-  function foot(s) { const f = F[s], o = K.feet[s]; if (!f) return; const y = actor.heading, c = Math.cos(y), n = Math.sin(y), dx = f.x - root.position.x, dz = f.z - root.position.z; o.x = dx * c - dz * n; o.z = dx * n + dz * c; o.yaw = f.yaw - y; o.lift = f.lift; const back = K.hip.z + .06 - (o.z - .09); o.pitch = f.lift > .012 ? f.pitch : Math.max(f.pitch, .80 * ss(.14, .56, back)); /* the heel comes up behind her */ }
+  function foot(s) { const f = F[s], o = K.feet[s]; if (!f) return; const y = actor.heading, sg = s === 'L' ? 1 : -1, d = f.yaw - y - K.yaw, out = Math.atan2(Math.sin(d), Math.cos(d)) * sg; f.yaw += sg * (clamp(out, -.30, .95) - out); /* a hip turns only so far, then the foot turns with it */ const c = Math.cos(y), n = Math.sin(y), dx = f.x - root.position.x, dz = f.z - root.position.z; o.x = dx * c - dz * n; o.z = dx * n + dz * c; o.yaw = Math.atan2(Math.sin(f.yaw - y), Math.cos(f.yaw - y)); /* a whole turn is no turn at all: counting it wrings the leg */ o.lift = f.lift; const back = K.hip.z + .06 - (o.z - .09); o.pitch = f.lift > .012 ? f.pitch : Math.max(f.pitch, .80 * ss(.14, .56, back)); /* the heel comes up behind her */ }
   H.update = (dt, speed) => {
-    HAIR.drag += ((H.busy() ? .95 : .80) - HAIR.drag) * (H.busy() ? 1 : 1 - Math.exp(-dt * 5)); tick(dt); actor.speed = H.act ? 0 : speed; actor.update(dt, H.look || null); H.was.base.copy(H.base); H.was.tip.copy(H.tip);
+    HAIR.drag += ((H.busy() ? .95 : .80) - HAIR.drag) * (H.busy() ? 1 : 1 - Math.exp(-dt * 5)); HAIR.inertia += ((H.busy() ? .30 : 1) - HAIR.inertia) * (H.busy() ? 1 : 1 - Math.exp(-dt * 3)); tick(dt); actor.speed = H.act ? 0 : speed; actor.update(dt, H.look || null); H.was.base.copy(H.base); H.was.tip.copy(H.tip);
     fig.B['wrist.R'].updateWorldMatrix(true, false); palmOf(fig.B, 'R', kh, blade.matrix).multiply(SEAT); blade.matrixWorldNeedsUpdate = true; H.base.set(0, BLADE[0], 0).applyMatrix4(blade.matrix); H.tip.set(0, BLADE[1], 0).applyMatrix4(blade.matrix);
   };
   H.trailing = () => !!H.act?.trail && H.t >= H.act.trail[0] && H.t <= H.act.trail[1];

@@ -20,6 +20,7 @@ Não há etapa de compilação, mas os módulos precisam de um servidor: `python
 - `js/hero.js`: os golpes da Íris (`ACTS`), escritos como poses no tempo, com alcance e força.
 - `js/foe.js`: os espantalhos. `js/farm.js`: a fazenda. `js/fx.js`: rastro do facão, palha e poeira.
 - `js/main.js`: regras, câmera, controles e a luta automática.
+- `engine/motion.js`: como o corpo obedece a esses golpes. `limb` cuida dos braços e `step` das pernas, os dois com limites de junta (ombro, cotovelo, pulso, quadril, tornozelo), então uma pose exagerada em `ACTS` é contida em vez de deformar a personagem.
 - `engine/` e `gen/`: motor de desenho e a personagem, copiados do Pocketful of Lies (branch `ccr-bd622982-lr3dvy`, pasta `caso-valadares/`), com ajustes para golpes de corpo inteiro.
 
 Com `#quadro` no endereço, o relógio para e a cena avança por `__jogo.G.tick(segundos)` e `__jogo.G.draw()`, para testes e gravação.
