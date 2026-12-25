@@ -67,6 +67,7 @@ def ward_bed(R, x, z, back, n, wool=WOOL, who=None, made='slept', seed=0):
             R.add('dye', P(blanket(w, 1.42, .24, seed=seed, lump=lump), 0, y + .006, -.45), wool, two=True, walk=False); R.add('cloth', P(blanket(w + .010, .22, .22, n=16, seed=seed, out=.046, lump=lump and (lambda X, v: lump(X, v * .15))), 0, y + .016, -.50), 1.35, two=True, walk=False)
             if who: # a nightcap is all one sees of the patient
                 sd = 1 if seed % 2 else -1; R.add('floral' if seed % 3 else 'cloth', P(M(ball(.115, 2).v * [.92, .95, 1.1], ball(.115, 2).f), .05 * sd, y + .135, -.72), 1.15, walk=False); R.add('cloth', P(tube(curve([[0, .05, -.05], [.04 * sd, .09, -.13], [.13 * sd, .05, -.17], [.17 * sd, -.05, -.17]], 12), np.linspace(.085, .016, 12), 10), .05 * sd, y + .135, -.72), 1.15, walk=False); R.add('cloth', P(ball(.026, 1), .05 * sd + .17 * sd, y + .075, -.89), 1.3, walk=False)
+    if not n: return P      # a bed of the school: no number, no fever
     if n != 6: label(R, P, f'n{n}', 0, 1.07, .17, .17, -l / 2 + .032)
     else: # one nail gone: the plate has swung round the other, and a 6 hangs there as a 9
         z_ = -l / 2 + .032; q = P0(P, 0, 1.10, z_); R.add('iron', P(ball(.009, 1), 0, 1.10, z_ + .010), 1.3, walk=False); R.add('ink', P(ball(.006, 1), 0, 1.245, z_ - .004), 1., walk=False); R.node('placa6', q); R.add('dye', P(box(.19, .19, .008, .003), 0, .925, z_ - .006), WHITE, walk=False); R.end(); R.node('tex_n6@placa6', q); R.add('tex', P(sheet(.17, .17, .05).t(rz=187), 0, 1.02, z_ + .004), 1., walk=False, cast=False); R.end()

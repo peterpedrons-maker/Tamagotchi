@@ -90,6 +90,7 @@ float dl = min(min(min(A1, A2), min(A3, A4)), min(P1, P2)), dim_ = (.80 + .20 * 
   night_hills: /* glsl */`emitC(serra(normalize(vW - camPosW)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
   night_train: /* glsl */`emitC(linha(camPosW, normalize(vW - camPosW)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
   night_yard: /* glsl */`emitC(recreio(normalize(vW - camPosW)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
+  night_above: /* glsl */`vec3 D0 = normalize(vW - camPosW); D0.y += .20 * length(D0.xz); emitC(recreio(normalize(D0)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
   night_square: /* glsl */`emitC(square(normalize(vW - camPosW)), 0., .5, (viewMatrix * vec4(n, 0.)).xyz, vZ, vId / 255.); return;`,
 };
 
@@ -256,6 +257,7 @@ const FAMILIES = {
   night_office: ['night_office'],
   night_square: ['night_square'],
   night_yard: ['night_yard'],
+  night_above: ['night_above'],
   night_train: ['night_train'],
   night_hills: ['night_hills'],
   night_track: ['night_track'],
@@ -265,7 +267,7 @@ const FLOORS = ['checker', 'parquet', 'tile', 'planks', 'terracotta'];
 
 /** Which family paints a triangle: its material, and for a few of them where it is or its tone. */
 export function familyOf(id, tone, place) {
-  const m = MATS[id]; if (m === 'night' && tone > 112 && place === 'open') return tone > 200 ? FAMILY.night_track : FAMILY.night_hills; if (m === 'night' && place !== 'open' && place !== 'storm') return FAMILY[tone > 200 ? 'night_train' : tone > 160 ? 'night_yard' : tone > 112 ? 'night_hills' : tone > 80 ? 'night_square' : tone > 48 ? 'night_office' : 'night'];
+  const m = MATS[id]; if (m === 'night' && tone > 112 && place === 'open') return tone > 200 ? FAMILY.night_track : FAMILY.night_hills; if (m === 'night' && place !== 'open' && place !== 'storm') return FAMILY[tone > 200 ? 'night_train' : tone > 180 ? 'night_above' : tone > 160 ? 'night_yard' : tone > 112 ? 'night_hills' : tone > 80 ? 'night_square' : tone > 48 ? 'night_office' : 'night'];
   if (place === 'open') { if (m === 'cobble') return FAMILY.cobble_dry; if (m === 'flame') return FAMILY.bonfire; if (m === 'lamp') return FAMILY.lantern; } return FAMILY[m];
 }
 
@@ -293,7 +295,7 @@ export const VERTEX = /* glsl */`
       }`;
 
 export function fragment(family, clear) {
-  const L = FAMILIES[family], real = m => ({ cobble_dry: 'cobble', bonfire: 'flame', lantern: 'lamp', night_office: 'night', night_square: 'night', night_yard: 'night', night_hills: 'night', night_train: 'night', night_track: 'night' }[m] || m), all = L.map(m => HOW[m]).join(' ');
+  const L = FAMILIES[family], real = m => ({ cobble_dry: 'cobble', bonfire: 'flame', lantern: 'lamp', night_office: 'night', night_square: 'night', night_yard: 'night', night_above: 'night', night_hills: 'night', night_train: 'night', night_track: 'night' }[m] || m), all = L.map(m => HOW[m]).join(' ');
   const how = L.length === 1 ? `{ ${HOW[L[0]]} }` : L.map(m => `if (m == E_${real(m).toUpperCase()}) { ${HOW[m]} }`).join('\nelse ');
   return `${HEAD}\n${Object.keys(HELP).filter(k => all.includes(k + '(')).map(k => HELP[k]).join('\n')}\n${START}\n${how}\n${L.every(m => m.startsWith('night')) ? '' : `${LIGHT}\n${clear ? 'emitGlass(paint(clamp(t, 0., 1.), ramp, wf * .92), see); return;' : L.some(m => FLOORS.includes(m)) ? FLOOR + END : END}`}\n}`;
 }
