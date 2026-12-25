@@ -1,12 +1,13 @@
 // O que falta fazer agora, com pistas em três graus. Só vale o que a jogadora já poderia saber.
 const p=(ok,t,...d)=>({ok,t,d});const h=(G,k)=>(G.inv[k]||0)>0||!!(G.F.usada||{})[k],ab=(G,id)=>!G.W.over[id]?.locked;
 /* onde fica cada objetivo; [id] = lugar secreto, só aparece no mapa depois de todas as pistas */
-const ALVO={1:['planta','registro','doses','armario_rem','alavanca','caldeira','banheira','carta','orgao','altar',['cama13'],'quadro_mc','cabine'],2:['diario','relogio2','bonecas','velas','tumba','sino','elev'],3:['bomba','balanca','molde','chapa3','gaveta_f','veias','cofre3','porta_cor','arteria','saida3']};
+const ALVO={1:['planta','registro','doses','r_enf','armario_rem','alavanca','caldeira','banheira','carta','orgao','altar','tome','armario_br','gerador','caixa_ch','tome',['cama13'],'quadro_mc','cabine'],2:['diario','relogio2','bonecas','velas','tumba','sino','elev'],3:['bomba','balanca','molde','chapa3','gaveta_f','veias','cofre3','porta_cor','arteria','saida3']};
 export const METAS={
-1:G=>{const F=G.F;return[
+1:G=>{const F=G.F,mc=h(G,'chave_mc')||F.lift;return[
  p(h(G,'mapa')||F.registro||F.doses||F.rem,'Pegar a planta da ala, na parede da recepção.','A planta vira o seu mapa. Nele, o círculo vermelho mostra aonde ir.'),
  p(F.registro||F.leitos||F.doses||F.rem,'Ler o livro de registro, no balcão.','Se eu nasci aqui, meu nome está nesse livro.'),
  p(F.doses||F.rem||h(G,'chave_cir'),'Descobrir na enfermaria quem cuidava do Leito 13.','Leia os papéis na mesa da enfermeira.','A partir daí você não estará mais sozinha. Repare onde dá para se esconder.'),
+ p(F.tom1||F.rem||mc,'Atender o interfone da enfermaria.','Alguém está chamando. Espere Anselmo ir embora e volte lá.'),
  p(F.rem,'Abrir o armário de remédios da enfermaria.','São quatro números. O bilhete preso com alfinete diz de quem.','Placas dos falecidos: quem morreu e quando. Papel dobrado: em que leito cada um dormia. Doses da noite: quantas gotas por leito.','Ponha os quatro mortos em ordem de data. Para cada um, ache o leito e depois as gotas daquele leito. As gotas, nessa ordem, são o segredo.'),
  p(F.alav,'Entrar na Cirurgia com a chave nova.','A porta da Cirurgia tem uma cruz gravada.','Procure entre os instrumentos, perto do corpo na mesa.'),
  p(F.ralo,'Esvaziar as banheiras da hidroterapia.','A caldeira controla o ralo. Ela precisa da alavanca.',`O tanque A tem de ficar com exatamente ${G.S.T?.[3]} litros.`,'Encha o menor com o do meio, devolva ao A e repita: a sobra que fica nos tanques é o que muda a conta.'),
@@ -14,6 +15,11 @@ export const METAS={
  p(F.carta,'Entrar no Quarto 13.','A chave nº 13 abre a porta.','Leia tudo o que está lá dentro. E olhe a cama.'),
  p(F.altar,'Descobrir o que o altar da capela esconde.','A carta do Quarto 13 diz qual hino tocar e como.','O quadro de hinos dá os números de cima para baixo. O hinário dá as notas de cada número.','Toque as seis notas do hino certo começando pela última.'),
  p(F.chmc,'Pegar o que está dentro do altar.','O altar da capela se abriu.'),
+ p(F.tom2||mc,'Entrar no Isolamento e achar Tomé.','A chave do altar abre a porta de ferro, no fim do Corredor Norte ou do Corredor Sul.','O Isolamento é a porta do norte, no corredor fechado. Fale com ele pela grade.'),
+ p(F.brinq||mc,'Achar a manivela do gerador, na Escola.','O armário dos brinquedos abre com a ordem dos seis cabides. O quadro-negro dá as pistas.','Falta uma pista no quadro: a que Tomé lembrou. Está nos seus documentos.','Escreva seis lugares e comece pela pista que gruda dois bichos ou diz quantos cabides há entre eles. Depois teste as pontas.'),
+ p(F.forca||mc,'Ligar o gerador na Casa de Força.','Encaixe a manivela no volante. A folha na bancada diz quantos ampères.',`São ${G.S.amp?.t} ampères. Isolamento e Central já somam ${(G.S.amp?.a[0]||0)+(G.S.amp?.a[1]||0)}: procure o que completa o resto.`,'Capela e Lavanderia nunca juntas. Cirurgia só com a Caldeira. O barulho chama Anselmo: escolha antes onde se esconder.'),
+ p(F.cela||mc,'Abrir a caixa de chaves da Central.','Com a força ligada, a porta da Central destrava.','Os três números são ramais de interfone. Cada interfone tem o seu na plaqueta.','Ele reza na Capela, lava as crianças na Hidroterapia e acordou na Cirurgia. Os interfones ficam na parede dessas salas.'),
+ p(F.tom3||mc,'Levar a chave da cela para Tomé.','Ele prometeu a chave do monta-cargas em troca.'),
  p(F.fusP||h(G,'fusivel'),'Achar um fusível para o quadro do monta-cargas.','Alguém o escondeu de propósito, num quarto.','Apalpe o colchão da cama 13.'),
  p(F.lift,'Ligar o monta-cargas.','O quadro fica ao lado da cabine e pede o fusível e a chave.'),
  p(0,'Sobreviver até o monta-cargas chegar e entrar nele.','Dê voltas longe da porta. A cabine demora menos de um minuto.')]},

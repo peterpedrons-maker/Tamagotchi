@@ -1,4 +1,5 @@
 // Capítulo 2: a Baronesa. História, puzzles sorteados e sustos.
+import {BILHETE} from './tome.js';
 import {rnd,pick,THREE,clamp,lerp} from './gfx.js';import {A} from './audio.js';import {ROOMS} from './world.js';import {mkWoman,mkPatient} from './actors.js';import {glints,solto} from './story.js';import {FACES,portrait} from './world2.js';
 const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 export const FL=['rosa','lírio','cravo','papoula'],ANOS=[1890,1918,1946,1974];
@@ -14,7 +15,7 @@ export function sortear2(){const expr=shuf(FACES),flor=shuf(FL);/* flor[i] = flo
  const h0=1+(rnd(11)|0),a=pick([20,35,40,50,55]),b=1+(rnd(3)|0),c=pick([10,15,25,35,45]);const t=(h0*60+a+b*60+c)%720;
  const N=shuf(['Helena','Amália','Leonor','Beatriz','Inês','Clarice','Violeta','Augusta']).slice(0,7);const n28=pick([3,4]);const id=shuf([...Array(n28).fill(28),...shuf([27,29,18,8,26,19,38]).slice(0,7-n28)]);const alvo=id.map(x=>x===28?1:0);let v=[...alvo];do{for(let k=0;k<7;k++)if(Math.random()<.5)for(const q of[k,(k+1)%7,(k+6)%7])v[q]^=1}while(v.join()===alvo.join());
  return{expr,flor,clues:P.map(x=>x.t),h0,a,b,c,t,esp:(720-t)%720,N,id,alvo,v0:v,hino:[]}}
-export const DOCS2={
+export const DOCS2={bilhete_t:BILHETE,
  aviso:()=>['Bilhete da Irmã Amélia',`<p>Se você desceu, já sabe que o sanatório é só o telhado.</p><p>Embaixo está o castelo que o Barão trouxe de Portugal, pedra por pedra. <b>A Baronesa Violante nunca saiu.</b></p><p>Ela costurou os próprios olhos para não ver mais nenhuma filha morrer. Então escute:</p><p>1. Você vai ouvir a caixinha de música antes de vê-la. Quando caça, ela sente o calor das luzes e apaga todas as da sala. <b>Acenda de novo:</b> ela sempre para para apagar.</p><p>2. Ela sente <b>movimento</b>. Correr é a pior coisa que você pode fazer.</p><p>3. <b>Pare. Prenda a respiração.</b> Ela passa a mão no ar e vai embora.</p><p class="r">Amélia</p>`],
  retratos:s=>['Os quatro retratos',`<p>Quatro molduras, a mesma mulher. Embaixo de cada uma, um ano de nascimento.</p><table>${ANOS.slice(0,3).map((y,i)=>`<tr><td><b>${y}</b></td><td>a que ${s.expr[i]}</td></tr>`).join('')}<tr><td><b>1974</b></td><td>tela preta. Só o nome: HELENA</td></tr></table><p>No verso do último: <i>“São quatro as minhas filhas: a que chora, a que ri, a que grita e a que dorme.”</i></p><p>De uma para a outra passam sempre vinte e oito anos. Você tem vinte e oito.</p>`],
  diario:s=>['Diário da Baronesa',`<p>${s.h0===1?'À uma hora':`Às ${s.h0} horas`} em ponto as criadas trouxeram a minha menina, fria.</p><p>Costurei o vestido dela nela mesma. Levei <b>${s.a} minutos</b>.</p><p>Depois a velei no salão por <b>${s.b===1?'uma hora':s.b+' horas'} e ${s.c} minutos</b>. Quando acabou, mandei parar o relógio grande naquele instante.</p><p>Quem o puser de novo na hora certa abre a caixa do pêndulo. Lá está a chave do ateliê, onde eu a refiz.</p>`],
