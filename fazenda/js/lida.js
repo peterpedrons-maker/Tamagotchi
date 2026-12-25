@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { learn } from './hero.js';
 import { WORK, ROSE, createTools } from './work.js';
 import { createField, createHarvest, eggGeometry } from './plot.js';
-import { NESTS, HAY, SIGNS, SHOP } from './build.js';
+import { NESTS, HAY, SIGNS } from './build.js';
 import { CAMPO, POCO, CAIXA, depth } from './sitio.js';
 import { Kit, R, S, paintMat } from './props.js';
 const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -51,7 +51,7 @@ export function createLida({ scene, env, hero, animals, builds, farm, bits, puff
     if (need.galinhas) put('racao', `Dar milho (${need.galinhas} de ração)`, COCHO.x, COCHO.z, 1.75, .8, 'galinhas'); if (need.vacas) put('racao', `Encher o cocho (${need.vacas} de ração)`, HAY.x, HAY.z, 1.9, .8, 'vacas');
     for (const o of builds.trees) if (!o.off) put('fruta', 'Colher laranjas', o.x, o.z, 2.0, 1.9, o, -.1);
     if (on.goods()) put('entregar', 'Pôr na caixa de venda', CAIXA[0], CAIXA[1], 2.0, 1.6, null, -.3);
-    if (builds.canoa.u < .1) put('loja', 'Comprar na canoa', SHOP[0], SHOP[1] - .6, 2.0, 1.9, null, .1); for (const n in SIGNS) { const [x, z] = SIGNS[n]; if (n === 'casa') put('casa', 'Entrar em casa', x, z + .5, 1.55, 2.0, n, .1); else { const t = on.sign(n); if (t) put('placa', t, x, z, 1.25, 1.25, n, .1); } }
+    for (const n in SIGNS) { const [x, z] = SIGNS[n]; if (n === 'casa') put('casa', 'Entrar em casa', x, z + .5, 1.55, 2.0, n, .1); else { const t = on.sign(n); if (t) put('placa', t, x, z, 1.25, 1.25, n, .1); } }
     const T = best?.soil ? best : null, m = T && (T.obj.bed ? T.obj : T.obj.cell); mark.visible = !!m && !W.job && G.on; if (m) { const e = 1 + .02 * Math.sin(env.time.value * 5); mark.position.set(m.x, .03, m.z); mark.scale.set(e, 1, e); }
     return W.target = best;
   };
@@ -74,7 +74,7 @@ export function createLida({ scene, env, hero, animals, builds, farm, bits, puff
   /** Does what the target asks for. Returns false when there was nothing to do. */
   W.do = (T = W.target) => {
     if (T?.room) { if (hero.act?.work || W.job) return false; W.hold = false; W.on.room(T); return true; }
-    if (!T || W.armed || hero.act?.work && hero.t < hero.act.dur - .25 || W.job) return false; const w = T.what, on = W.on; if (w === 'loja' || w === 'placa' || w === 'casa') { W.hold = false; on.panel(w, T.obj); return true; } if (w === 'seco') { W.hold = false; say('O regador está vazio. Encha no poço ou na beira da lagoa.'); snd.no(); return true; }
+    if (!T || W.armed || hero.act?.work && hero.t < hero.act.dur - .25 || W.job) return false; const w = T.what, on = W.on; if (w === 'placa' || w === 'casa') { W.hold = false; on.panel(w, T.obj); return true; } if (w === 'seco') { W.hold = false; say('O regador está vazio. Encha no poço ou na beira da lagoa.'); snd.no(); return true; }
     if (w === 'plantar' && !on.canPlant() || w === 'racao' && !on.canFeed(T.obj) || !on.able(w, T.obj)) { W.hold = false; return true; }
     W.job = { what: w, act: { catar: 'ovo', obra: 'martelar', quebrar: T.obj?.kind === 'rocha' ? 'quebraralto' : 'quebrar', encher: T.obj === 'poco' ? 'encherpoco' : 'encher' }[w] || w, obj: T.obj, at0: { x: T.x, z: T.z }, phase: 0, n: 0, t: 0, kind: W.seed, bed: T.obj?.bed ? T.obj : null, lixo: T.obj?.B ? T.obj : null }; if (T.obj?.kind === 'vaca' || w === 'afago') T.obj.hold = 12; last = FIELD.has(w) ? w : null; lastT = 5; return true;
   };

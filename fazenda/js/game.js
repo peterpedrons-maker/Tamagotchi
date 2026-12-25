@@ -1,8 +1,11 @@
 // The farm as a business: the days, what things cost and bring in, what gets built, the panels where it is decided, and the save.
-import { CAMPO, CAIXA, depth } from './sitio.js';
-import { SIGNS, SHOP, LOTS } from './build.js';
+import { CAMPO, CAIXA, SAIDAS, depth } from './sitio.js';
+import { SIGNS, LOTS } from './build.js';
 import { LIXO } from './plot.js';
 import { createLar, procura } from './lar.js';
+import { createVendas } from './vendas.js';
+import { PREDIOS, VILA } from './cidade.js';
+import { SEMANA, semana } from './gente.js';
 const $ = i => document.getElementById(i), KEY = 'iris-na-roca-2', plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 /** `dias`: nights with watered earth until it is ripe. */
 export const CROPS = { cenoura: { nome: 'Cenoura', um: 'cenoura', custo: 4, vale: 11, dias: 2 }, beterraba: { nome: 'Beterraba', um: 'beterraba', custo: 8, vale: 25, dias: 4 }, mandioca: { nome: 'Mandioca', um: 'mandioca', custo: 14, vale: 50, dias: 6 } };
@@ -35,16 +38,16 @@ const zero = { v: 2, dia: 1, h: 6.5, moedas: 60, madeira: 0, pedra: 0, racao: 0,
 const fresh = () => ({ ...structuredClone(zero), campo: wildField(), chao: wildYard(), roca: [] });
 /** Everything built, to look at. */
 const full = () => ({ ...structuredClone(zero), dia: 84, moedas: 4200, madeira: 60, pedra: 45, racao: 60, sementes: { cenoura: 24, beterraba: 24, mandioca: 24 }, guarda: { cenoura: 9, beterraba: 6, mandioca: 4, ovo: 8, queijo: 3, laranja: 6 }, ganhou: 18600, nv: { casa: 3, galinheiro: 3, curral: 2, catavento: 2, celeiro: 1, queijaria: 1, pomar: 1, estufa: 1 }, tem: { enxada: true, regador: true, marreta: true }, agua: 48, folego: 250, galinhas: [0, 1, 2, 3, 4, 0, 1, 2].map(c => ({ c, a: 4 })), vacas: [0, 1, 2, 3].map(c => ({ c, a: 3, m: c < 2 })), fruta: 2, campo: '', chao: [], roca: Array.from({ length: NC * NL }, (_, i) => { const l = Math.floor(i / NC); return [i, Math.floor(l / 2) % 3, 1, l % 4 < 2 ? 9 : l % 4 === 2 ? 2 : 1, 1]; }), passo: 99 });
-/** What to do next, and where: text, when it is done, the place the arrow points to. */
+/** What to do next, and where: text, when it is done, the place the arrow points to (a name: a building of the village). */
 const STEPS = [
   ['Abra espaço no campo: corte mato, junte galhos e quebre pedras. Segure a ação para continuar.', f => (f.rocar || 0) + (f.catar || 0) + (f.quebrar || 0) + (f.cortar || 0) >= 8, [CAMPO[0] + 3, CAMPO[1] + 2]],
   ['Are 9 canteiros com a enxada.', f => f.arar >= 9, [CAMPO[0] + 3, CAMPO[1] + 2]],
-  ['Vá até o píer, na lagoa, e compre sementes na canoa do mercado. Ela fica das 7h às 18h.', f => f.comprar >= 1, SHOP],
+  ['Vá até a vila, pela estrada a leste, e compre sementes na Mercearia do Alcides. Abre às 8h.', f => f.comprar >= 1, 'mercearia'],
   ['Plante as sementes. Cada movimento cobre três canteiros lado a lado.', f => f.plantar >= 6, [CAMPO[0] + 3, CAMPO[1] + 2]],
   ['Regue o que plantou. O regador se enche no poço ou na lagoa.', f => f.regar >= 6, [CAMPO[0] + 3, CAMPO[1] + 2]],
   ['Limpe mais um pouco, se quiser, entre em casa e durma na cama. As plantas crescem de noite, se a terra estiver molhada.', f => f.dormir >= 1, SIGNS.casa],
   ['Regue todo dia até as cenouras ficarem prontas, e colha.', f => f.colher >= 3, [CAMPO[0] + 3, CAMPO[1] + 2]],
-  ['Ponha a colheita na caixa vermelha. O dinheiro chega na manhã seguinte.', f => f.entregar >= 1, CAIXA],
+  ['Ponha a colheita na caixa vermelha, que paga amanhã cedo, ou venda na mercearia, que paga na hora.', f => f.entregar >= 1, CAIXA],
   ['Junte moedas, madeira e pedra, e construa o galinheiro na placa do martelo.', (f, S) => S.nv.galinheiro >= 1, SIGNS.galinheiro],
   ['Dê milho às galinhas e pegue os ovos de manhã.', f => f.ovo >= 2, [-6.5, 2.8]],
   ['Construa o curral. Ele vem com uma vaca.', (f, S) => S.nv.curral >= 1, SIGNS.curral],
@@ -76,6 +79,9 @@ const ART = {
   radio: `<path d="M5 13h22v16H5z" fill="#8d3f1f" ${ink}/><circle cx="12" cy="20" r="4.500" fill="#f1d47a" ${ink}/><path d="M20 18h4M20 22h4M22 13l5-10" ${ink} fill="none"/>`,
   machado: `<path d="M20 6L8 30" ${ink} stroke-width="5"/><path d="M20 6L8 30" stroke="#b98f60" stroke-width="2"/><path d="M13 5c5-3 10-2 14 2-1 5-4 8-9 9 0-4-2-8-5-11z" fill="#cfd3dc" ${ink}/>`,
   foice: `<path d="M12 20L7 30" ${ink} stroke-width="5"/><path d="M12 20L7 30" stroke="#b98f60" stroke-width="2"/><path d="M12 20C7 8 16 1 28 6c-9-1-14 4-11 13z" fill="#cfd3dc" ${ink}/>`,
+  pao: `<path d="M4 20c0-7 5-10 12-10s12 3 12 10c0 4-3 6-12 6S4 24 4 20z" fill="#d9964a" ${ink}/><path d="M11 13l3 5M17 12l3 5" ${ink} fill="none"/>`,
+  cafe: `<path d="M6 14h16v7c0 5-3 7-8 7s-8-2-8-7z" fill="#fff3dc" ${ink}/><path d="M22 16c6-1 6 7 0 7" ${ink} fill="none"/><path d="M8 17h12" stroke="#8a5632" stroke-width="3"/><path d="M11 10c-2-2 2-3 0-6M17 10c-2-2 2-3 0-6" ${ink} fill="none"/>`,
+  bolo: `<path d="M4 16l12-7 12 7v10H4z" fill="#f2b632" ${ink}/><path d="M4 16h24v4H4z" fill="#ea8029" ${ink}/><circle cx="16" cy="9" r="3" fill="#c23a2b" ${ink}/>`,
   casa: `<path d="M6 15h20v14H6z" fill="#fff3dc" ${ink}/><path d="M3 16L16 4l13 12z" fill="#d8682c" ${ink}/><path d="M13 20h6v9h-6z" fill="#3f79bd" ${ink}/>`,
 };
 export const icon = n => `<svg viewBox="0 0 32 34" aria-hidden="true">${ART[n]}</svg>`;
@@ -83,7 +89,7 @@ const coins = n => `<span class="preco">${icon('moeda')}${n}</span>`;
 
 export function createGame({ L, animals, builds, snd, say, G, pop, pens }) {
   let S = fresh(), keep = true, panel = null, last = []; const F = L.field, P = F.cells, on = L.on, sum = o => Object.values(o).reduce((a, b) => a + b, 0), worth = o => Object.entries(o).reduce((a, [k, n]) => a + Math.round(PRICE[k] * (k === procura(S) ? 1.25 : 1)) * n, 0);
-  const K = { get S() { return S; }, get open() { return !!panel; }, get lifeMax() { return 5; }, get energy() { return [0, 140, 190, 250][S.nv.casa]; }, get can() { return S.tem.regador ? 48 : 24; } };
+  const K = { get S() { return S; }, /** Where the arrow points, in the place she is in. */ get where() { const w = STEPS[S.passo]?.[2]; if (!w) return null; const far = typeof w === 'string'; return G.place === 'vila' ? far ? PREDIOS[w].frente : [VILA[0], -18] : far ? SAIDAS.palafitas : w; }, get open() { return !!panel; }, get lifeMax() { return 5; }, get energy() { return [0, 140, 190, 250][S.nv.casa]; }, get can() { return S.tem.regador ? 48 : 24; } };
 
   // ---------- save ----------
   const pack = () => { S.campo = P.map(p => p.lixo ? p.lixo.kind === 'rocha' ? 'r' : p.lixo.kind[0] : '.').join(''); S.chao = F.lixo.filter(q => !q.cell).map(q => [LIXO.indexOf(q.kind), q.x, q.z]); S.roca = P.filter(p => p.tilled || p.seeded).map(p => [p.i, Object.keys(CROPS).indexOf(p.kind), +p.seeded, p.age, +(p.wet > .3)]); S.ovos = L.eggs.map(e => e.nest); animals.hens.forEach((h, i) => { S.galinhas[i] = { c: h.c, a: h.love, p: h.petted }; }); animals.cows.forEach((h, i) => { S.vacas[i] = { c: h.c, a: h.love, p: h.petted, m: h.milk }; }); S.pes = builds.trees.map(o => +!o.off); return S; };
@@ -102,16 +108,16 @@ export function createGame({ L, animals, builds, snd, say, G, pop, pens }) {
 
   // ---------- what her work brings ----------
   const did = K.did = (w, n = 1) => { S.fez[w] = (S.fez[w] || 0) + n; goal(); };
-  const goal = () => { const was = S.passo; while (S.passo < STEPS.length && STEPS[S.passo][1](S.fez, S)) S.passo++; if (S.passo !== was) snd.chime(1); $('meta').hidden = S.passo >= STEPS.length; if (S.passo < STEPS.length) $('meta-t').textContent = STEPS[S.passo][0]; K.where = STEPS[S.passo]?.[2] || null; K.goalText = STEPS[S.passo]?.[0] || ''; };
+  const goal = () => { const was = S.passo; while (S.passo < STEPS.length && STEPS[S.passo][1](S.fez, S)) S.passo++; if (S.passo !== was) snd.chime(1); $('meta').hidden = S.passo >= STEPS.length; if (S.passo < STEPS.length) $('meta-t').textContent = STEPS[S.passo][0];  K.goalText = STEPS[S.passo]?.[0] || ''; };
   const give = (k, n, p) => { S[k] += n; if (p) pop(`+${n}`, p, k); };
   on.label = () => S.sementes[L.seed] > 0 ? `Plantar ${CROPS[L.seed].um}` : 'Plantar'; on.seeds = () => sum(S.sementes) > 0; on.water = () => S.agua > 0; on.full = () => S.agua >= K.can; on.goods = () => sum(S.bolso) > 0;
-  on.canPlant = () => { if (S.sementes[L.seed] > 0) return true; const k = Object.keys(CROPS).find(k => S.sementes[k] > 0); if (k) { L.seed = k; hud(); return true; } say('Sem sementes. A canoa do mercado, no píer, tem.'); snd.no(); return false; };
+  on.canPlant = () => { if (S.sementes[L.seed] > 0) return true; const k = Object.keys(CROPS).find(k => S.sementes[k] > 0); if (k) { L.seed = k; hud(); return true; } say('Sem sementes. A mercearia, na vila, tem.'); snd.no(); return false; };
   on.sow = (k, p) => { if (!(S.sementes[k] > 0)) return false; S.sementes[k]--; p.need = CROPS[k].dias; p.age = S.nv.estufa ? 1 : 0; did('plantar'); hud(); return true; };
   /** Has she the strength, and the tool, for this? */
-  on.able = (w, o) => { if (o?.kind === 'rocha' && !S.tem.marreta) { say('Essa rocha pede uma marreta pesada. A canoa vende.'); snd.no(); return false; } if (S.folego >= (TIRE[w] || 0) || !TIRE[w]) return true; say('Íris está sem fôlego. Durma para descansar.'); snd.no(); return false; };
+  on.able = (w, o) => { if (o?.kind === 'rocha' && !S.tem.marreta) { say('Essa rocha pede uma marreta pesada. O Tião, na vila, faz uma.'); snd.no(); return false; } if (S.folego >= (TIRE[w] || 0) || !TIRE[w]) return true; say('Íris está sem fôlego. Durma para descansar.'); snd.no(); return false; };
   on.tire = w => { if (!TIRE[w]) return; S.folego = Math.max(0, S.folego - TIRE[w]); breath(); };
   on.hungry = () => ({ galinhas: !S.comeu.galinhas && S.galinhas.length, vacas: S.nv.curral === 1 && !S.comeu.vacas && S.vacas.length });
-  on.canFeed = w => { if (S.racao >= S[w].length) return true; say('Falta ração. A canoa do mercado tem.'); snd.no(); return false; };
+  on.canFeed = w => { if (S.racao >= S[w].length) return true; say('Falta ração. A mercearia e a Casa do Campo têm.'); snd.no(); return false; };
   on.sign = n => { const b = BUILD[n]; if (n === 'casa' || b.pede && !S.nv[b.pede]) return null; return b.nv[S.nv[n] + 1] ? (S.nv[n] ? b.fazer : b.novo) : null; };
   on.unload = () => { const L2 = Object.entries(S.bolso).flatMap(([k, n]) => Array(n).fill(k)); const v = worth(S.bolso), n = L2.length; for (const [k, m] of Object.entries(S.bolso)) S.caixa[k] = (S.caixa[k] || 0) + m; S.bolso = {}; hud(); say(`${plural(n, 'produto', 'produtos')} na caixa. Amanhã cedo chegam ${v} moedas.`); return L2.sort(() => Math.random() - .5).slice(0, 8); };
   const pocket = (k, p, n = 1) => { S.bolso[k] = (S.bolso[k] || 0) + n; if (p) pop(`+${n}`, p, k); hud(); };
@@ -125,7 +131,7 @@ export function createGame({ L, animals, builds, snd, say, G, pop, pens }) {
   // ---------- the days ----------
   /** One night goes by. `fell`: she did not walk to bed by herself. */
   K.dawn = ({ fell = false } = {}) => {
-    const R = [], v = worth(S.caixa), n = sum(S.caixa); if (fell) R.push(['cama', 'Você caiu no sono no sítio e acordou cansada.']); if (n) { S.moedas += v; S.ganhou += v; S.caixa = {}; R.push(['moeda', `A venda de ${plural(n, 'produto', 'produtos')} rendeu ${v} moedas.`]); did('vender'); }
+    const R = [], v = worth(S.caixa), n = sum(S.caixa); if (fell) R.push(['cama', G.place === 'vila' ? 'Você caiu no sono na vila. Alguém trouxe você para casa.' : 'Você caiu no sono no sítio e acordou cansada.']); if (n) { S.moedas += v; S.ganhou += v; S.caixa = {}; R.push(['moeda', `A venda de ${plural(n, 'produto', 'produtos')} rendeu ${v} moedas.`]); did('vender'); }
     S.dia++; S.h = 6; for (const p of P) p.dawn(); const ripe = P.filter(p => p.ripe).length; if (ripe) R.push(['cenoura', `${plural(ripe, 'canteiro pronto', 'canteiros prontos')} para colher.`]);
     // the land goes on by itself: weeds come back to what is left alone, the wind brings down twigs
     const idle = P.filter(p => !p.lixo && !p.tilled); for (let i = 0; i < Math.min(3, Math.floor(idle.length / 25)); i++) { const p = idle[Math.floor(Math.random() * idle.length)]; if (!p.lixo) F.put(Math.random() < .8 ? 'mato' : 'galho', p.x, p.z, p); } const free = F.lixo.filter(q => !q.cell).length; for (let i = 0, k = 0; i < 40 && k < (free < 45 ? 5 : 0); i++) { const x = -24 + Math.random() * 54, z = -24 + Math.random() * 62; if (depth(x, z) > -2 || x > CAMPO[0] - 1 && x < CAMPO[2] + 1 && z > CAMPO[1] - 1 && z < CAMPO[3] + 1) continue; const g = G.free(x, z); if (!g) continue; F.put(Math.random() < .5 ? 'galho' : Math.random() < .5 ? 'pedra' : 'mato', +x.toFixed(2), +z.toFixed(2)); k++; }
@@ -135,26 +141,26 @@ export function createGame({ L, animals, builds, snd, say, G, pop, pens }) {
     for (const a of [...animals.hens, ...animals.cows]) a.petted = false; S.comeu = { galinhas: false, vacas: false }; S.folego = Math.round(K.energy * (fell ? .6 : 1)); if (!fell) did('dormir'); hud(); K.save(); last = R; return R;
   };
   K.morning = () => show(`<h2>Dia ${S.dia}</h2><ul class="lista">${(last.length ? last : [['casa', 'Bom dia! Tudo calmo na fazenda.']]).map(([i, t]) => `<li>${icon(i)}<span>${t}</span></li>`).join('')}</ul><div class="fim"><button class="papel forte" data-x="fecha">Começar o dia</button></div>`);
-  K.tick = dt => { S.h += dt * .034; builds.canoa.here = S.h >= 7 && S.h < 18; if (Math.floor(S.h * 6) !== K.m) { K.m = Math.floor(S.h * 6); clock(); } };
+  K.tick = dt => { S.h += dt * .034; if (Math.floor(S.h * 6) !== K.m) { K.m = Math.floor(S.h * 6); clock(); } };
 
   // ---------- panels ----------
-  const box = $('painel'), show = html => { $('painel-c').innerHTML = html; const was = box.hidden; box.hidden = false; panel = true; if (was) { snd.tap(); box.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }); } };
-  K.close = () => { if (!panel) return; box.hidden = true; panel = null; document.activeElement?.blur(); snd.tap(); };
+  const box = $('painel'), show = html => { $('painel-c').innerHTML = html; box.classList.toggle('conversa', html.includes('class="frase"')); const was = box.hidden; box.hidden = false; panel = true; if (was) { snd.tap(); (box.querySelector('.fim button:not(:disabled)') || box.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true }); } };
+  K.close = () => { if (!panel) return; box.hidden = true; panel = null; V.encerra(); G.gente?.hush(); document.activeElement?.blur(); snd.tap(); };
   const row = (i, n, t, price, id, off, tag = '', many = 0) => `<li>${icon(i)}<span><b>${n}</b>${tag ? ` <em>${tag}</em>` : ''}<small>${t}</small></span>${many ? `<button class="papel" data-x="${id}:${many}" ${S.moedas < price * many ? 'disabled' : ''} aria-label="Comprar ${many}">${many}×</button>` : ''}<button class="papel" data-x="${id}" ${off ? 'disabled' : ''}>${off && typeof off === 'string' ? off : coins(price)}</button></li>`;
-  const shop = () => { const roomH = ROOM.galinhas[S.nv.galinheiro] - S.galinhas.length, roomC = ROOM.vacas[S.nv.curral] - S.vacas.length, m = S.moedas; show(`<header><h2>Canoa do mercado</h2>${coins(m)}<button class="x" data-x="fecha" aria-label="Fechar">✕</button></header><div class="cols"><section><h3>Sementes e materiais</h3><ul class="lista">${Object.entries(CROPS).map(([k, c]) => row(k, `Semente de ${c.um}`, `Pronta em ${c.dias} dias, vende por ${c.vale}`, c.custo, 's:' + k, m < c.custo, `tem ${S.sementes[k]}`, 6)).join('')}${row('madeira', 'Madeira', 'Cinco tábuas', WOOD, 'madeira', m < WOOD, `tem ${S.madeira}`)}${row('pedra', 'Pedra', 'Cinco blocos', STONE, 'pedra', m < STONE, `tem ${S.pedra}`)}</ul></section><section><h3>Bichos e ferramentas</h3><ul class="lista">${row('racao', 'Saco de ração', '10 porções para os bichos', FEED, 'racao', m < FEED, `tem ${S.racao}`)}${row('galinha', 'Galinha', S.nv.galinheiro ? roomH > 0 ? 'Bota um ovo por dia se comer' : 'O galinheiro está cheio' : 'Primeiro construa o galinheiro', HEN, 'galinha', !S.nv.galinheiro ? 'Sem lugar' : roomH <= 0 ? 'Cheio' : m < HEN, S.nv.galinheiro ? `${S.galinhas.length} de ${ROOM.galinhas[S.nv.galinheiro]}` : '')}${row('vaca', 'Vaca', S.nv.curral ? roomC > 0 ? 'Dá leite toda manhã' : 'O curral está cheio' : 'Primeiro construa o curral', COW, 'vaca', !S.nv.curral ? 'Sem lugar' : roomC <= 0 ? 'Cheio' : m < COW, S.nv.curral ? `${S.vacas.length} de ${ROOM.vacas[S.nv.curral]}` : '')}${Object.entries(TOOLS).map(([k, t]) => row(k, t.nome, t.t, t.custo, 't:' + k, S.tem[k] ? 'Já tem' : m < t.custo)).join('')}</ul></section></div>`); };
   const lacks = x => { const L2 = []; if (S.moedas < x.custo) L2.push(plural(x.custo - S.moedas, 'moeda', 'moedas')); if (S.madeira < x.m) L2.push(`${x.m - S.madeira} de madeira`); if (S.pedra < x.p) L2.push(`${x.p - S.pedra} de pedra`); return L2; }, need = (k, n) => n ? `<span class="preco ${S[k === 'moeda' ? 'moedas' : k] < n ? 'curto' : ''}">${icon(k)}${n}</span>` : '';
   const build = n => { const b = BUILD[n], lv = S.nv[n], x = b.nv[lv + 1], max = b.nv.length - 1, stars = max > 1 ? `<span class="nivel" aria-label="Nível ${lv} de ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < lv ? 'tem' : ''}"></i>`).join('')}</span>` : ''; if (!x) return `<div class="obra"><div>${stars}<p><b>No nível máximo.</b></p></div></div>`; const f = lacks(x); return `<div class="obra"><div>${stars}<p><b>${x.t}</b></p><p class="ganha">${x.b}</p><p class="gasta">${need('moeda', x.custo)}${need('madeira', x.m)}${need('pedra', x.p)}</p></div><button class="papel forte" data-x="obra:${n}" ${f.length ? 'disabled' : ''}>${lv ? 'Melhorar' : n === 'pomar' ? 'Plantar' : 'Construir'}</button></div>${f.length ? `<p class="falta">Falta: ${f.join(', ')}.</p>` : ''}`; };
   const head = t => `<header><h2>${t}</h2>${coins(S.moedas)}<button class="x" data-x="fecha" aria-label="Fechar">✕</button></header>`;
-  on.panel = (w, n) => { if (w === 'loja') shop(); else if (w === 'placa') show(head(BUILD[n].nome) + build(n)); else if (w === 'casa') G.enter('casa'); else if (lar[w]) lar[w](); };
-  const lar = createLar({ K, G, L, snd, say, icon, show, head, build, hud: () => hud(), pop, TOOLS, CROPS, PRICE, onde: 'na canoa' });
+  on.panel = (w, n) => { if (w === 'placa') show(head(BUILD[n].nome) + build(n)); else if (w === 'casa') G.enter('casa'); else if (lar[w]) lar[w](); };
+  const lar = createLar({ K, G, L, snd, say, icon, show, head, build, hud: () => hud(), pop, TOOLS, CROPS, PRICE, onde: 'na Oficina do Tião' });
+  const V = K.vendas = createVendas({ K, G, L, snd, say, icon, show, coins, row, hud: () => hud(), pop, tune, animals, CROPS, PRICE, TOOLS, custo: { racao: FEED, madeira: WOOD, pedra: STONE, galinha: HEN, vaca: COW }, vagas: () => [ROOM.galinhas[S.nv.galinheiro] - S.galinhas.length, ROOM.vacas[S.nv.curral] - S.vacas.length] });
   box.addEventListener('click', e => {
-    if (e.target === box) return K.close(); const b = e.target.closest('[data-x]'); if (!b || b.disabled) return; const [a, n, q] = b.dataset.x.split(':'); if (a === 'fecha') return K.close(); if (a === 'lar') return lar.click([n, q]); if (a === 'dorme') { K.close(); G.sleep(); return; } if (a === 'obra') { const x = BUILD[n].nv[S.nv[n] + 1]; if (lacks(x).length) return; S.moedas -= x.custo; S.madeira -= x.m; S.pedra -= x.p; hud(); K.close(); if (n === 'casa') on.built('casa'); else L.build(n); return; }
+    if (e.target === box) return K.close(); const b = e.target.closest('[data-x]'); if (!b || b.disabled) return; const [a, n, q] = b.dataset.x.split(':'); if (a === 'fecha') return K.close(); if (a === 'v') return V.click(n, q); if (a === 'lar') return lar.click([n, q]); if (a === 'dorme') { K.close(); G.sleep(); return; } if (a === 'obra') { const x = BUILD[n].nv[S.nv[n] + 1]; if (lacks(x).length) return; S.moedas -= x.custo; S.madeira -= x.m; S.pedra -= x.p; hud(); K.close(); if (n === 'casa') on.built('casa'); else L.build(n); return; }
     if (a === 's') { const m = +q || 1; S.moedas -= CROPS[n].custo * m; S.sementes[n] += m; L.seed = n; did('comprar', m); } if (a === 'racao') { S.moedas -= FEED; S.racao += 10; } if (a === 'madeira') { S.moedas -= WOOD; S.madeira += 5; } if (a === 'pedra') { S.moedas -= STONE; S.pedra += 5; } if (a === 'galinha') { S.moedas -= HEN; const c = S.galinhas.length % 5; S.galinhas.push({ c, a: 0 }); animals.hen(c); goal(); } if (a === 'vaca') { S.moedas -= COW; const c = S.vacas.length; S.vacas.push({ c, a: 0 }); animals.cow(c); goal(); } if (a === 't') { S.moedas -= TOOLS[n].custo; S.tem[n] = true; tune(); if (n === 'regador') S.agua = K.can; }
-    snd.coin(0); hud(); const y = box.firstElementChild.scrollTop; shop(); box.firstElementChild.scrollTop = y; box.querySelector(`[data-x="${b.dataset.x}"]:not(:disabled)`)?.focus({ preventScroll: true }); K.save();
+    snd.coin(0); hud(); const y = box.firstElementChild.scrollTop; V.again(); box.firstElementChild.scrollTop = y; box.querySelector(`[data-x="${b.dataset.x}"]:not(:disabled)`)?.focus({ preventScroll: true }); K.save();
   });
 
   // ---------- what is always on the screen ----------
-  const clock = () => { const h = S.h % 24, m = Math.floor((h % 1) * 6) * 10; $('hora').textContent = `Dia ${S.dia}, ${String(Math.floor(h)).padStart(2, '0')}:${String(m).padStart(2, '0')}`; $('ceu').style.setProperty('--u', String(Math.min(1, Math.max(0, (S.h - 6) / 20)))); $('ceu').classList.toggle('noite', S.h >= 19.2); };
+  const clock = () => { const h = S.h % 24, m = Math.floor((h % 1) * 6) * 10; $('hora').textContent = `${SEMANA[semana(S.dia)].slice(0, 3)}, dia ${S.dia} · ${String(Math.floor(h)).padStart(2, '0')}:${String(m).padStart(2, '0')}`; $('ceu').style.setProperty('--u', String(Math.min(1, Math.max(0, (S.h - 6) / 20)))); $('ceu').classList.toggle('noite', S.h >= 19.2); };
   const breath = () => { const u = S.folego / K.energy, e = $('folego'); e.style.setProperty('--u', u.toFixed(3)); e.classList.toggle('pouco', u < .25); e.setAttribute('aria-label', `Fôlego: ${S.folego} de ${K.energy}`); $('agua').style.setProperty('--u', (S.agua / K.can).toFixed(3)); $('agua').setAttribute('aria-label', `Água no regador: ${S.agua} de ${K.can}`); };
   const hud = K.hud = () => { builds.hay.visible = S.nv.curral > 0 && S.comeu.vacas; $('moedas').textContent = S.moedas; const n = sum(S.bolso), c = sum(S.caixa); $('na-caixa').textContent = [n ? `No bolso: ${n} (vale ${worth(S.bolso)})` : '', c ? `Na caixa: ${worth(S.caixa)} moedas amanhã` : ''].filter(Boolean).join(' · '); $('mat').innerHTML = [['madeira', S.madeira], ['pedra', S.pedra], ['racao', S.racao]].map(([k, v]) => `<span class="preco" title="${k === 'racao' ? 'ração' : k}">${icon(k)}${v}</span>`).join(''); $('sementes').innerHTML = Object.entries(CROPS).map(([k, c], i) => `<button class="papel" data-s="${k}" aria-pressed="${L.seed === k}" aria-label="${c.nome}: ${S.sementes[k]} sementes">${icon(k)}<b>${S.sementes[k]}</b><kbd>${i + 1}</kbd></button>`).join(''); K.hearts(); breath(); clock(); goal(); };
   K.hearts = () => { const n = G.hero.life, m = K.lifeMax; $('vida').innerHTML = Array.from({ length: m }, (_, i) => `<i class="${i < n ? '' : 'foi'}"></i>`).join(''); $('vida').setAttribute('aria-label', `Vida: ${n} de ${m}`); $('vida').hidden = !G.treino; };

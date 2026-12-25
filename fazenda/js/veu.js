@@ -46,7 +46,7 @@ export function createVeil(env, scene) {
       if (--wait <= 0 || !on) { wait = 4; const far = 16;
         for (const o of shown) o.want = false; const mark = (o, share) => { if (share >= (o.a < 1 ? .12 : .30)) { o.want = true; o.hold = .25; if (!shown.includes(o)) shown.push(o); } };
         if (on) { for (const o of solids) if (seen(o.mesh)) { o.mesh.updateWorldMatrix(true, false); mark(o, hides(o.G, o.only, o.mesh.matrixWorld)); }
-          for (const h of herds) if (!h.mute) for (const o of h.bando.L) { if (o.off || Math.abs(o.x - p.x) > far || Math.abs(o.z - p.z) > far || (o.x - p.x) * d.x + (o.z - p.z) * d.z < -2.5) continue; o.a ??= 1; o.herd = h; mark(o, hides(h.G, 0, place(o, M))); }
+          for (const h of herds) if (!h.mute && seen(h.bando.home || h.bando.m.parent)) for (const o of h.bando.L) { if (o.off || Math.abs(o.x - p.x) > far || Math.abs(o.z - p.z) > far || (o.x - p.x) * d.x + (o.z - p.z) * d.z < -2.5) continue; o.a ??= 1; o.herd = h; mark(o, hides(h.G, 0, place(o, M))); }
           // some things go together: the porch and the house, the wheel and the windmill, a tree and its fruit
           for (const o of [...shown]) if (o.want) for (const b of [...(links.get(o) || []), ...(links.get(o.mesh) || [])]) { if (b.isMesh) { if (seen(b)) for (const s of solids) if (s.mesh === b) mark(s, 1); } else if (b.h) { b.o.a ??= 1; b.o.herd = b.h; mark(b.o, 1); } else mark(b, 1); } } }
       for (let i = shown.length; i--;) { const o = shown[i]; if (!o.want && (o.hold -= dt) > 0) continue; o.a = clamp(o.a + (o.want ? -dt / .16 : dt / .22) * (1 - CLEAR), CLEAR, 1); if (o.a >= 1 && !o.want) { shown.splice(i, 1); if (o.herd) { o.veil = false; o.herd.bando.dirty = true; } } }

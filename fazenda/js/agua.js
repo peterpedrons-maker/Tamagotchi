@@ -12,8 +12,9 @@ export const LAKE = /* glsl */`uniform sampler2D tLake;
   vec2 lakeAt(vec2 p){ vec2 s = vec2(${W}., ${H}.), u = (p - vec2(${X0}., ${Z0}.)) / ${N} , i = floor(u - .5), f = u - .5 - i, f2 = f * f, f3 = f2 * f; vec2 w0 = (1. - f) * (1. - f) * (1. - f) / 6., w1 = (4. - 6. * f2 + 3. * f3) / 6., w3 = f3 / 6., w2 = 1. - w0 - w1 - w3, a = w0 + w1, b = w2 + w3, A = (i - .5 + w1 / a + 0.) / s, B = (i + 1.5 + w3 / b) / s;
     return (texture2D(tLake, vec2(A.x, A.y)).rg * a.x + texture2D(tLake, vec2(B.x, A.y)).rg * b.x) * a.y + (texture2D(tLake, vec2(A.x, B.y)).rg * a.x + texture2D(tLake, vec2(B.x, B.y)).rg * b.x) * b.y; }`;
 
-const tex = new THREE.DataTexture(new Uint16Array(W * H * 2), W, H, THREE.RGFormat, THREE.HalfFloatType); tex.minFilter = tex.magFilter = THREE.LinearFilter;
-export const lakeU = { value: tex };
+const sheet = () => { const t = new THREE.DataTexture(new Uint16Array(W * H * 2), W, H, THREE.RGFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; return t; };
+/** The lagoon of the place she is in: every water has a sheet of its own (`use` below puts it on). */
+export const lakeU = { value: null }; let baked = null;
 
 /** Two tiles that repeat without a seam. waves: the lean of the surface (rg) and its height (b), from many small wind waves; light: where the
     sun, bent by the ripples, gathers on the sand. */
@@ -28,15 +29,16 @@ function tiles() {
 }
 
 /** things: [x, z, r] of all that stands in the water. */
-export function createWater(env, scene, depth, things) {
+export function createWater(env, scene, depth, things, [px0, px1, pz0, pz1] = [16, 80, -52, 30]) {
+  const tex = sheet(); lakeU.value = tex;
   { let A = new Float32Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) A[j * W + i] = depth(X0 + (i + .5) * N, Z0 + (j + .5) * N);
     for (let n = 0; n < 4; n++) { const B = A.slice(); for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { const o = j * W + i; B[o] = (A[o] * 4 + (A[o - 1] + A[o + 1] + A[o - W] + A[o + W]) * 2 + A[o - W - 1] + A[o - W + 1] + A[o + W - 1] + A[o + W + 1]) / 16; } A = B; }
     const C = new Float32Array(W * H).fill(3), h = THREE.DataUtils.toHalfFloat, D = tex.image.data; for (const [x, z, r] of things) { const ci = (x - X0) / N, cj = (z - Z0) / N; for (let j = Math.max(0, Math.floor(cj - 13)); j < Math.min(H, cj + 13); j++) for (let i = Math.max(0, Math.floor(ci - 13)); i < Math.min(W, ci + 13); i++) { const d = Math.hypot(i + .5 - ci, j + .5 - cj) * N - r; if (d < C[j * W + i]) C[j * W + i] = d; } }
     for (let i = 0; i < W * H; i++) { D[i * 2] = h(Math.max(-60, Math.min(60, A[i]))); D[i * 2 + 1] = h(C[i]); } tex.needsUpdate = true; }
 
-  const g = new THREE.PlaneGeometry(64, 82, 64, 82); g.rotateX(-Math.PI / 2); g.translate(48, LEVEL, -11); { const P = g.attributes.position, ix = g.index.array, keep = [], D = i => depth(P.getX(i), P.getZ(i)); for (let i = 0; i < ix.length; i += 3) if (Math.max(D(ix[i]), D(ix[i + 1]), D(ix[i + 2])) > -1.3) keep.push(ix[i], ix[i + 1], ix[i + 2]); g.setIndex(keep); }
+  const g = new THREE.PlaneGeometry(px1 - px0, pz1 - pz0, px1 - px0, pz1 - pz0); g.rotateX(-Math.PI / 2); g.translate((px0 + px1) / 2, LEVEL, (pz0 + pz1) / 2); { const P = g.attributes.position, ix = g.index.array, keep = [], D = i => depth(P.getX(i), P.getZ(i)); for (let i = 0; i < ix.length; i += 3) if (Math.max(D(ix[i]), D(ix[i + 1]), D(ix[i + 2])) > -1.3) keep.push(ix[i], ix[i + 1], ix[i + 2]); g.setIndex(keep); }
   const glass = new THREE.WebGLRenderTarget(4, 4, { count: 2, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true }), tm = new THREE.Matrix4(), own = { tMirror: { value: glass.textures[0] }, tm: { value: tm }, seen: { value: 0 } };
-  const [waves, light] = tiles(), drops = Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)); let next = 0;
+  const [waves, light] = baked ||= tiles(), drops = Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)); let next = 0;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ lights: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...PAINT, time: env.time, camPos: env.camPos, night: env.lit, sun: { value: SUN }, tLake: lakeU, tWaves: { value: waves }, tLight: { value: light }, drops: { value: drops }, ...own },
     vertexShader: `#include <common>
       #include <shadowmap_pars_vertex>
@@ -81,10 +83,10 @@ export function createWater(env, scene, depth, things) {
   // ---------- the mirror ----------
   const eye = new THREE.PerspectiveCamera(), v = new V3(), dir = new V3(); /* is there water anywhere in the picture? */ const inSight = c => { for (let i = -4; i <= 4; i++) for (let j = -3; j <= 3; j++) { v.set(i / 3.9, j / 2.9, .5).unproject(c).sub(c.position); if (v.y > -1e-4) continue; const k = (LEVEL - c.position.y) / v.y; if (depth(c.position.x + v.x * k, c.position.z + v.z * k) > -1.2) return true; } return false; }; eye.layers.set(MIRROR); let turn = 0, cleared = new THREE.Color();
   /** Draws what the water mirrors. size: how many dots wide, 0 for none; every: only once in so many pictures. */
-  return { mesh: m, /** Something stirs the water: a ring runs out from there. */ stir(x, z, much = 1) { drops[next++ % 8].set(x, z, .02, much); }, update(dt) { for (const q of drops) if (q.w > 0 && (q.z += dt * .55) >= 1) q.w = 0; }, mirror(renderer, camera, size, every = 1) {
+  return { mesh: m, use() { lakeU.value = tex; }, /** Something stirs the water: a ring runs out from there. */ stir(x, z, much = 1) { drops[next++ % 8].set(x, z, .02, much); }, update(dt) { for (const q of drops) if (q.w > 0 && (q.z += dt * .55) >= 1) q.w = 0; }, mirror(renderer, camera, size, every = 1) {
     if (!size || !inSight(camera)) { own.seen.value = 0; return false; } if (own.seen.value && turn++ % every) return false;
     const w = Math.ceil(size), h = Math.ceil(size / camera.aspect); if (glass.width !== w || glass.height !== h) glass.setSize(w, h);
     camera.getWorldPosition(v); camera.getWorldDirection(dir); eye.position.set(v.x, 2 * LEVEL - v.y, v.z); eye.up.set(0, 1, 0).applyQuaternion(camera.quaternion); eye.up.y *= -1; eye.lookAt(v.x + dir.x, 2 * LEVEL - v.y - dir.y, v.z + dir.z); eye.near = camera.near; eye.far = camera.far; eye.fov = camera.fov; eye.projectionMatrix.copy(camera.projectionMatrix); eye.projectionMatrixInverse.copy(camera.projectionMatrixInverse); eye.updateMatrixWorld();
     tm.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse);
-    const auto = renderer.shadowMap.autoUpdate, a = renderer.getClearAlpha(), hide = m.visible; renderer.getClearColor(cleared); renderer.shadowMap.autoUpdate = false; m.visible = false; renderer.setClearColor(0, 0); renderer.setRenderTarget(glass); renderer.clear(); renderer.render(scene, eye); renderer.setRenderTarget(null); renderer.setClearColor(cleared, a); renderer.shadowMap.autoUpdate = auto; m.visible = hide; own.seen.value = 1; return true; } };
+    const auto = renderer.shadowMap.autoUpdate, a = renderer.getClearAlpha(), hide = m.visible; renderer.getClearColor(cleared); renderer.shadowMap.autoUpdate = false; m.visible = false; renderer.setClearColor(0, 0); renderer.setRenderTarget(glass); renderer.clear(); { let top = scene; while (top.parent) top = top.parent; renderer.render(top, eye); } renderer.setRenderTarget(null); renderer.setClearColor(cleared, a); renderer.shadowMap.autoUpdate = auto; m.visible = hide; own.seen.value = 1; return true; } };
 }

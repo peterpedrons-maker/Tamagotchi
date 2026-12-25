@@ -11,7 +11,7 @@ const CUT = { wavy: [14, 22, .90, 6, 1.7, .52], bob: [13, 13, .92, 5, 1.0], tail
 // How heavy hair is: how firmly it goes back to its shape, how soon it stops, and how much of the movement of the head it follows at once.
 const FIRM = { bob: 1.7, curto: 1.5, coque: 1.4 }; // short hair keeps its shape better
 const HOLD = 12.5, SETTLE = 17, AIR = .45;
-let file = null; const SERENO = ['leta', 'fausto', 'tonico', 'jussara', 'vidal', 'anacleto']; const SERRA = ['aristeu', 'norma', 'heitor', 'olimpia', 'inacio'], BALD = ['custodia'];
+let file = null; const SERENO = ['leta', 'fausto', 'tonico', 'jussara', 'vidal', 'anacleto']; const SERRA = ['aristeu', 'norma', 'heitor', 'olimpia', 'inacio'], BALD = ['custodia', 'zefa'];
 
 const grow = K => /* glsl */`
   attribute vec4 hair; attribute vec3 own; uniform highp sampler2D tNode; uniform mat4 headM; uniform vec3 ctr; uniform vec4 cut; uniform float drawnH;
