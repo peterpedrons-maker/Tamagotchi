@@ -6,6 +6,7 @@ import { OUT, PAINT, GLASS } from './engine/ink.js';
 import { palmOf } from './engine/grip.js';
 import { filmProps } from './engine/film-props.js';
 import { el } from './ui/kit.js';
+import { createPassages } from './passages.js';
 import { alive, groove, laugh, mouthLaugh, dance, walk, turn, feet, body, relax, own, hand, follow, near, HANG } from './engine/acts.js';
 const V3 = THREE.Vector3, D2R = Math.PI / 180, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a + (b - a) * t;
 
@@ -45,9 +46,9 @@ export function createFilm(X) {
   const keep = (o, k) => { if (o) saved.push([o, k, o[k]?.clone ? o[k].clone() : o[k]]); return o; }, hide = (...L) => { for (const n of L) { const o = W.room.nodes[n]; if (o) { keep(o, 'visible'); o.visible = false; } } }, show = n => { const o = W.room.nodes[n]; if (o) { keep(o, 'visible'); o.visible = true; } };
   const restore = () => { for (const [o, k, v] of saved.reverse()) v?.clone ? o[k].copy(v) : o[k] = v; saved = []; };
   /** people come on: { id: [x, z, yaw, pose, mood] } */
-  async function set(room, L) {
-    restore(); await W.enter(room, { at: [0, 0, 0], stage: Object.entries(L).map(([id, [x, z, yaw, pose, expr]]) => ({ id, at: [x, 0, z], yaw, pose: POSES[pose] || pose === 'stand' ? pose : 'stand', expr, extra: /^(conviva|dama)/.test(id) })) });
-    for (const k in P) delete P[k]; for (const p of W.people) P[p.id] = p; W.staged = true; W.mode = 'close'; W.player.root.visible = false; W.lead = null; W.glance = null; for (const id in L) { relax(P[id].actor); own(P[id].actor, L[id][3]); P[id].road = {}; } props.clear();
+  async function set(room, L, town = null) {
+    const crowd = W.riders; W.riders = null; if (town !== null) W.town = town; restore(); await W.enter(room, { at: [0, 0, 0], stage: Object.entries(L).map(([id, [x, z, yaw, pose, expr]]) => ({ id, at: [x, 0, z], yaw, pose: POSES[pose] || pose === 'stand' ? pose : 'stand', expr, extra: /^(conviva|dama|moca|senhora|roceiro|recruta|viajante|carteiro|alguem)/.test(id) })) }); W.riders = crowd;
+    for (const k in P) delete P[k]; for (const p of W.people) P[p.id] = p; W.staged = true; W.mode = 'close'; W.player.root.visible = false; W.lead = null; W.glance = null; for (const id in L) { relax(P[id].actor); own(P[id].actor, L[id][3]); P[id].road = {}; } props?.clear();
   }
   const gaze = (id, x, y, z) => { P[id].gaze = { head: v => v.set(x, y, z) }; }, eyes = (id, other) => { P[id].gaze = { head: v => P[other].actor.head(v) }; }, A_ = id => P[id].actor, D = d => d * D2R;
   /** each one's place follows the body, so that what is out of the picture is not drawn */
@@ -191,21 +192,29 @@ export function createFilm(X) {
   /** by lightning a man's shadow is as tall as the wall, and as crooked as the curtain it falls through */
   function tall(k) { ortho.left = -1.12; ortho.right = 1.12; ortho.top = .70; ortho.bottom = -.70; ortho.updateProjectionMatrix(); const e = ortho.projectionMatrix.elements; e[4] += (k ? -.42 : .34); ortho.projectionMatrixInverse.copy(ortho.projectionMatrix).invert(); ortho.position.set(k ? .1 : -.15, 1.22, 35); ortho.quaternion.set(0, 0, 0, 1); ortho.updateMatrixWorld(); W.mask = mask; }
 
+  // ---------- the scenes between chapters ----------
+  const pass = createPassages({ W, S, set, look, rail, at, paint, say, hide, show, keep, gaze, eyes, A_, P, clip, placed, feet_ });
+
   // ---------- the projector ----------
-  async function go(i) { SCENES[scene]?.leave?.(); hushAll(); say(''); cue = []; W.mask = null; scene = i; t = 0; if (i >= SCENES.length) return end(); busy = true; await SCENES[i].enter(); busy = false; W.sync = true; if (over) restore(); }
-  function end() { if (over) return; over = true; SCENES[scene]?.leave?.(); hushAll(.3); S.shut(); say(''); restore(); props?.clear(); W.mask = W.beam = W.candles = W.lead = W.torch = null; W.shared.torch.value.w = 0; W.shared.beamP.value.w = 0; W.staged = false; W.dark = S.still = false; for (const p of W.people) { relax(p.actor); p.gaze = null; p.actor.speed = p.actor.turn = 0; p.actor.mo.talk(0); } S.far(15000); on = false; skip.hidden = true; document.body.classList.remove('film'); finish?.(); }
+  let reel = SCENES, town_ = 0;
+  async function go(i) { reel[scene]?.leave?.(); hushAll(); say(''); cue = []; W.mask = null; scene = i; t = 0; if (i >= reel.length) return end(); busy = true; await reel[i].enter(); busy = false; W.sync = true; if (over) restore(); }
+  function end() { if (over) return; over = true; reel[scene]?.leave?.(); pass.clear(); W.town = town_; hushAll(.3); S.shut(); say(''); restore(); props?.clear(); W.mask = W.beam = W.candles = W.lead = W.torch = null; W.shared.torch.value.w = 0; W.shared.beamP.value.w = 0; W.staged = false; W.dark = S.still = false; for (const p of W.people) { relax(p.actor); p.gaze = null; p.actor.speed = p.actor.turn = 0; p.actor.mo.talk(0); } S.far(15000); on = false; skip.hidden = true; document.body.classList.remove('film'); finish?.(); }
+  async function run(from) { town_ = W.town; on = true; over = false; scene = -1; document.body.classList.add('film'); const done = new Promise(r => { finish = r; }); await go(from); return done; }
   const F = {
     get on() { return on; }, SCENES, get t() { return t; }, get scene() { return scene; },
     /** loads all it needs while the title is on the screen */
     stock: () => stocked ||= (async () => { await W.stock(SETS, CAST); if (!props) { props = filmProps(W); stains(); } S.reel('parabens', 'festa', 'ronco'); S.cast('filme'); })().catch(e => { stocked = null; throw e; }), get ready() { return !!props; },
     /** Plays it. Resolves when it is over or somebody had enough. */
-    async play(from = 0) { await F.stock(); S.cast('filme'); on = true; over = false; scene = -1; document.body.classList.add('film'); const done = new Promise(r => { finish = r; }); await go(from); return done; },
+    async play(from = 0) { await F.stock(); reel = SCENES; S.cast('filme'); return run(from); },
+    passages: pass, get reel() { return reel; },
+    /** the scene a closed case leaves behind; `ready` is told when it is about to begin */
+    async pass(id, fallen, ready, from = 0) { const Q = pass.of(id, fallen); await W.stock(Q.sets, Q.cast); reel = Q.scenes; S.cast('passagens'); S.reel('sino', 'palmas', 'apito'); ready?.(); await run(from); },
     go, skip() { if (on && !busy) { end(); } },
     /** the button to leave comes with the first touch */
     ask() { if (!on) return; skip.hidden = false; clearTimeout(F.timer); F.timer = setTimeout(() => { skip.hidden = true; }, 3500); },
-    tick(dt) { if (!on || busy) return; if (W.sync) { W.sync = false; } else t += dt; const C = SCENES[scene]; if (t >= C.dur) { go(scene + 1).catch(e => { console.error(e); busy = false; end(); }); return; } for (let i = 0; i < cue.length; i++) if (t >= cue[i][0]) cue.splice(i--, 1)[0][1](); C.tick(t, dt); },
+    tick(dt) { if (!on || busy) return; if (W.sync) { W.sync = false; } else t += dt; const C = reel[scene]; if (t >= C.dur) { go(scene + 1).catch(e => { console.error(e); busy = false; end(); }); return; } for (let i = 0; i < cue.length; i++) if (t >= cue[i][0]) cue.splice(i--, 1)[0][1](); C.tick(t, dt); },
     /** once everybody stands where they stand: what they hold, and their shadows */
-    after() { if (on && !busy) { props.follow(); } },
+    after() { if (on && !busy) { reel === SCENES ? props.follow() : pass.follow(); } },
   };
   skip.addEventListener('click', e => { e.stopPropagation(); S.click(); F.skip(); });
   return F;

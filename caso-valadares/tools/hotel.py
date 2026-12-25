@@ -12,15 +12,16 @@ WHITE, BLUE, YELLOW, RED, GREEN = 5.93, .42, 4.62, 2.46, 3.44
 # ---------- the town ----------
 def shutter(h, w=.42):
     n = int((h - .16) / .10); return join(*[box(.05, h, .035, .004).t(a, 0, 0) for a in (-w / 2 + .025, w / 2 - .025)], *[box(w - .1, .07, .033, .004).t(0, y, 0) for y in (0, h * .5 - .035, h - .07)], *[box(w - .09, .078, .010, .002, False).t(rx=-34).t(0, .11 + j * .10, 0) for j in range(n)])
-def opening(R, put, q, y, w, h, col, lit=0., door=False, open_=24, seed=0):
+def opening(R, put, q, y, w, h, col, lit=0., door=False, open_=24, seed=0, node=None):
     """A colonial window: segmental arch, painted frame, sashes and louvred shutters."""
     f = lambda m, a=0, b=0, c=0: put(m, q + a, y + b, c); t = np.linspace(-1, 1, 15); A = [(x * (w / 2 + .13), .20 * (1 - x * x)) for x in t]
     for sg in (1, -1): R.add('dye', f(box(.13, h, .11, .012), sg * (w / 2 + .065), 0, .02), col + .06)
     R.add('dye', f(extrude([(-w / 2 - .13, -.02)] + [(a, b + .11) for a, b in A] + [(w / 2 + .13, -.02)], .13), 0, h, .03), col + .06)
     if not door: R.add('dye', f(box(w + .40, .10, .20, .012), 0, -.10, .05), col + .10)
     if door: return
+    if node: R.node(node, P0(lambda m, a, b, c: put(m, a, b, c), q, y, -.05))
     R.add('lamp' if lit else 'night', f(sheet(w, h, .3), 0, h / 2, -.10), .30 + .55 * lit, cast=False)
-    R.add('dye', f(box(.05, h, .045, .004), 0, 0, -.05), 5.8); R.many('dye', [f(box(w, .030, .035, .004), 0, h * i / 5, -.05) for i in range(1, 5)] + [f(box(.026, h, .035, .004), a * w / 4, 0, -.05) for a in (-1, 1)], [5.8] * 6)
+    R.add('dye', f(box(.05, h, .045, .004), 0, 0, -.05), 5.8); R.many('dye', [f(box(w, .030, .035, .004), 0, h * i / 5, -.05) for i in range(1, 5)] + [f(box(.026, h, .035, .004), a * w / 4, 0, -.05) for a in (-1, 1)], [5.8] * 6); R.end()
     for sg in (1, -1): R.add('dye', put(shutter(h, w / 2).t(sg * w / 4, 0, 0).t(0, 0, 0, -sg * open_), q + sg * (w / 2 + .10), y, .09), col)
     if lit: R.light(*f(M([[0, 0, 0]], [[0, 0, 0]]), 0, h * .5, .85).v[0], 1.3 * lit, .25)
 def tiles(R, put, q0, q1, y, out=.75, back=3., rise=1.5):
@@ -104,11 +105,13 @@ def praca(R):
     put, _ = facade(R, (-w / 2, z0), (w / 2, z0), H, BLUE, [gap(7.5, 1.7, 2.75)] + [(a - .55, a + .55, 1.05, 2.85) for a in dn] + [(a - .55, a + .55, 4.35, 6.35) for a in up])
     lit = {1.7: (.8, 0), 4.6: (1., .55), 7.5: (0, .9), 10.4: (1., 1.05), 13.3: (.55, 0)}
     for a in dn: opening(R, put, a, 1.05, 1.1, 1.8, BLUE, lit[a][0], open_=22 + a)
-    for a in up: opening(R, put, a, 4.35, 1.1, 2.0, BLUE, lit[a][1], open_=30 - a)
+    for a in up: opening(R, put, a, 4.35, 1.1, 2.0, BLUE, lit[a][1], open_=30 - a, node='janela7' if a == 10.4 else None)
     opening(R, put, 7.5, 0, 1.7, 2.75, BLUE, door=True); R.add('dye', put(box(w, .14, .16, .014, s=.6), w / 2, 3.60, .08), BLUE + .10)
     # room 7: a hat and a pair of shoulders behind the curtain, every night
     hat = [(-.30, 0), (-.29, .22), (-.10, .33), (-.10, .40), (-.13, .50), (-.24, .52), (-.24, .55), (-.12, .56), (-.10, .70), (.10, .70), (.12, .56), (.24, .55), (.24, .52), (.13, .50), (.10, .40), (.10, .33), (.29, .22), (.30, 0)]; R.node('silhueta', P0(lambda m, a, b, c: put(m, a, b, c), 10.4, 4.6, -.085)); R.add('ink', put(extrude([(a * 1.15, b * 1.5) for a, b in hat], .004), 10.52, 4.38, -.085), 1.6, cast=False, walk=False); R.end()
+    R.node('cortina_7', P0(lambda m, a, b, c: put(m, a, b, c), 10.4, 4.6, -.075))
     for sg in (1, -1): u = np.linspace(0, 1, 12); V = np.concatenate([np.c_[sg * (.54 - .40 * u * (1 - .55 * y ** 2)), np.full(12, 4.36 + 1.98 * y), -.075 + .012 * np.sin(u * 20)] for y in np.linspace(0, 1, 9)]); R.add('lace', put(M(V, orient(V, grid_f(12, 9), np.tile([0, 0, 1.], (len(V), 1)))), 10.4, 0), 1., two=True, cast=False, walk=False)
+    R.end()
     # the balcony, the sign, and a black sash over the party flags
     R.add('stone', put(box(12.4, .14, .86, .02, s=.5), w / 2, 4.02, .43), 1.15); [R.add('stone', put(box(.14, .30, .60, .02), a, 3.72, .30), 1.2) for a in (1.6, 4.4, 6.1, 8.9, 10.6, 13.4)]
     xs = np.linspace(1.35, 13.65, 76); R.many('iron', [put(lathe([(.010, 0), (.016, .12), (.010, .30), (.018, .52), (.010, .84)], 5), a, 4.16, .80) for a in xs], [1.2] * len(xs), walk=False); R.add('iron', put(box(12.4, .045, .06, .006, s=.5), w / 2, 5.0, .80), 1.3, walk=False)

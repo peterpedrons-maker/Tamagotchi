@@ -163,10 +163,12 @@ def jantar(R):
     P = long_cloth(R, 0, -.05, 4.3, 1.25, .78, 0, .42, 3); g = np.random.default_rng(21); y = .782
     seats = [(-1.65, 1), (-.85, 1), (-.05, 1), (.75, 1), (1.55, 1), (-1.65, -1), (-.85, -1), (-.05, -1), (.75, -1), (1.55, -1)]
     for i, (x, sg) in enumerate(seats):
-        x += .05; z = -.05 + sg * .43; plate(R, x, y, z); cutlery(R, at(x, 0, z, 0 if sg > 0 else 180), 0, y, 0); flute(R, x + .15, y, z - sg * .20, i % 3 == 0, .9); push = [.0, .16, .05, .30, .10, .02, .22, .0, .12, .06][i]; chair(R, x + (.12 if i == 3 else 0), -.05 + sg * (.92 + push), (180 if sg > 0 else 0) + [0, 14, 0, -26, 6, 0, -12, 0, 8, 0][i])
+        x += .05; z = -.05 + sg * .43; R.node('lugar', (x, y, z)) if i == 8 else None; plate(R, x, y, z); cutlery(R, at(x, 0, z, 0 if sg > 0 else 180), 0, y, 0); flute(R, x + .15, y, z - sg * .20, i % 3 == 0, .9); push = [.0, .16, .05, .30, .10, .02, .22, .0, .12, .06][i]; R.end(); chair(R, x + (.12 if i == 3 else 0), -.05 + sg * (.92 + push), (180 if sg > 0 else 0) + [0, 14, 0, -26, 6, 0, -12, 0, 8, 0][i])
+        R.node('lugar', (x, y, z)) if i == 8 else None
         cd = extrude([(-.045, 0), (0, .045), (.045, 0), (.040, 0), (0, .040), (-.040, 0)], .001); R.add('ivory', box(.085, .046, .004, .001), 1.2, x=x, y=y + .004, z=z - sg * .16, rx=-14 * sg, walk=False)
         if i % 2: R.add('cake', box(.07, .05, .05, .006), 1.1, x=x + .02, y=y + .01, z=z, ry=20 * i, walk=False); R.add('petal', ball(.012, 1), 1., x=x + .02, y=y + .068, z=z, walk=False)
         else: q = cushion(.16, .05, .12, 2.4, 14); R.add('cloth', q, .95, x=x - .02, y=y + .03, z=z + sg * .02, ry=g.uniform(-40, 40), walk=False)
+        R.end()
     for x, a in ((-2.62, 90), (2.62, -90)): plate(R, x * .77, y, -.05); cutlery(R, at(x * .77, 0, -.05, 90), 0, y, 0); chair(R, x + (.12 if x < 0 else .02), -.05, a)
     candelabra(R, -1.05, y, -.05, .40, .8); candelabra(R, 1.05, y, -.05, .40, .8); flowers(R, 0, y, -.05, .95, 2.72, 12, n=26); R.add('metal', lathe([(.9, 0), (1., .02), (1.02, .06), (.95, .02), (0, .012)], 40).t(k=1.), 1.) if False else None
     for x in (-.45, .42): c = lathe([(0, 0), (.9, 0), (1., .05), (1.02, .06), (.92, .01), (0, .008)], 40); c.v = c.v * [.20, .5, .13]; R.add('metal', c, 1.2, x=x, y=y, z=-.05, walk=False); R.many('dye', [ball(.026, 2).t(x + np.sin(q * 2.4) * .11 * np.sqrt(q / 9), y + .035, -.05 + np.cos(q * 2.4) * .07 * np.sqrt(q / 9)) for q in range(9)], [2.45, 1.6, 4.7] * 3, walk=False)

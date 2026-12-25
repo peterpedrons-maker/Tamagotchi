@@ -26,4 +26,5 @@ if (C.id === 'cap1') for (const c of [...Object.values(O.calls), ...Object.value
 if (C.id === 'cap1') for (const f of Object.values(H.favors)) for (const k of ['hello', 'done', 'yes', 'no']) if (f[k]) add('escritorio', f.who, ...f[k]);
 // the opening scene
 if (C.id === 'cap1') add('filme', 'lia', 'happy', 'Todo mundo sorrindo!');
+if (C.id === 'cap1') for (const L of [['celeste', 'happy', 'Esta é a da ponta.'], ['celeste', 'neutral', 'Com garfo, inspetor.'], ['leta', 'happy', 'Bom dia, Sereno.'], ['tonico', 'happy', 'Bom dia, Seu V.! …Dona V.!'], ['barros', 'neutral', 'Bom dia.'], ['barros', 'sad', '…Boa tarde, então.'], ['custodia', 'neutral', 'Duzentas e doze. Acabou.'], ['abilio', 'neutral', 'Quatro minutos de atraso. …Valeu.'], ['abilio', 'sad', 'Trinta passagens. Trinta e um passageiros.'], ['jovino', 'sad', 'Trinta passagens. Trinta e um passageiros.']]) add('passagens', ...L); // the scenes between chapters
 console.log(JSON.stringify(out));

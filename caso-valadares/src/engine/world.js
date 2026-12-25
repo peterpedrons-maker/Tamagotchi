@@ -1,7 +1,7 @@
 // The stage: renderer, rooms, people, player movement, moving parts, storm and camera.
 import { OUTDOORS, ABOARD, open, stormy } from './places.js';
 const EXTRA = { tex_pl_pamonha: 0, tex_faixa_gloria: 1, tex_lousa_atraso: 2 };
-const CLEAR = new Set(['praca', 'recepcao', 'velorio', 'quarto7', 'cozinhah', 'cartorio', 'quartoleta', 'capela', 'portaria', 'enfermaria', 'raiosx', 'farmacia', 'diretoria', 'capelas', 'varanda', 'rouparia', 'restaurante', 'carro', 'cabine9', 'cabine4', 'cabine5', 'copa', 'bagagem', 'varandat', 'plataforma']), THUNDER = n => !CLEAR.has(n); // the storm belongs to the first case
+const CLEAR = new Set(['praca', 'recepcao', 'velorio', 'quarto7', 'cozinhah', 'cartorio', 'quartoleta', 'capela', 'portaria', 'enfermaria', 'raiosx', 'farmacia', 'diretoria', 'capelas', 'varanda', 'rouparia', 'restaurante', 'carro', 'cabine9', 'cabine4', 'cabine5', 'copa', 'bagagem', 'varandat', 'plataforma', 'cela', 'patio']), THUNDER = n => !CLEAR.has(n); // the storm belongs to the first case
 import * as THREE from 'three';
 import { createInk } from './ink.js';
 import { loadRoom } from './room.js';
@@ -143,7 +143,7 @@ export function createWorld(canvas, calm) {
       if (W.path.length) { stuck = real < .12 ? stuck + dt : 0; if (stuck > .6) { const e = W.path[W.path.length - 1], f = W.arrive; W.stop(); stuck = 0; if (Math.hypot(e[0] - p.x, e[1] - p.z) < .6) f?.(); } }
     }
     if (touch && nav.room(p.x, p.z) > BODY + .05) touch = null;
-    { const b = shared.brush.value, k = 1 - Math.exp(-dt * 7); b.x += (p.x - b.x) * k; b.y += (p.z - b.y) * k; b.w += (1 - b.w) * k; const L = nav.leafy(p.x, p.z); if (L && a.speed > .5 && (rustle -= dt * a.speed) < 0) { rustle = .55; W.onRustle?.(); } else if (!L) rustle = Math.min(rustle, .1); }
+    { const b = shared.brush.value, k = 1 - Math.exp(-dt * 7); b.x += (p.x - b.x) * k; b.y += (p.z - b.y) * k; b.w += (1 - b.w) * k; const L = nav?.leafy(p.x, p.z); if (L && a.speed > .5 && (rustle -= dt * a.speed) < 0) { rustle = .55; W.onRustle?.(); } else if (!L) rustle = Math.min(rustle, .1); }
     const ph = Math.floor(a.mo.state.phase * 2); if (ph !== stepPhase && a.speed > .4) W.onStep?.(); stepPhase = ph;
     // camera drifts behind the player when nobody is steering it
     if (top && !W.mouse && !W.dragging && Date.now() - (W.dragAt || 0) > 900) cam.s.yaw += wrap(a.heading + Math.PI - cam.s.yaw) * (1 - Math.exp(-dt * (W.path.length ? 1.5 : .7))) * (Math.abs(wrap(a.heading + Math.PI - cam.s.yaw)) > 2.4 ? .15 : 1);
