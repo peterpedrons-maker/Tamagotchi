@@ -50,6 +50,11 @@ def kerchief(s, mat='tie'):
     for i, y in enumerate(ys):
         o = np.interp(y, [chin, chin + .03, eye - .03, eye + .02, eye + .055, eye + .085, top], [.50, .92, 1.22, 1.20, .96, .30, .02]); a = np.linspace(o, 2 * np.pi - o, n); D = np.c_[np.sin(a), 0 * a, np.cos(a)]; q = np.minimum(r(min(y, top - .032), a), .112) + .019 + .014 * np.clip(-np.cos(a), 0, 1) ** 2 * sstep(top - .06, chin + .04, y); k_ = np.clip((y - (top - .055)) / .083, 0, 1); V.append(D * (gaussian_filter1d(q, 3, mode='nearest') * np.sqrt(max(1 - k_ * k_, .0004)) + .003 * np.sin(a * 17 + i * .3) * sstep(top - .05, eye - .03, y))[:, None] + [0, y, cz])
     G = gaussian_filter(np.array(V), (.9, .8, 0), mode='nearest'); two_faced(s, 'coif', mat, G, .004, hw[None]); K = np.array([0, chin - .022, (G[-1][0, 2] + G[-1][-1, 2]) / 2 + .012]); b = trimesh.creation.icosphere(2, 1.); s.add('knot', mat, K + b.vertices * [.017, .013, .013], b.faces, np.repeat(hw[None], len(b.vertices), 0), tone=.95)
+    from scipy.spatial import cKDTree; P_ = G.reshape(-1, 3); tr = cKDTree(P_)
+    for p in s.parts:  # the bun is under the scarf, not through it
+        if p.mat != 'hair' or p.name in ('brow', 'lash'): continue
+        g = P_[tr.query(p.v)[1]]; ra = lambda q: np.linalg.norm((q - [0, 0, cz]) * [1, 0, 1], axis=1); out = (ra(p.v) > ra(g) - .004) & (p.v[:, 2] < cz + .02) | (p.v[:, 1] > g[:, 1] + .003); f = p.f[~out[p.f].any(1)]
+        if len(f) > 4: p.f = f
     for e, sg in ((G[-1][0], 1), (G[-1][-1], -1)): s.tube('knot', mat, np.array([e, e * .5 + K * .5 + [0, -.004, .004], K]), [.013, .012, .010], hw, 8); t = np.linspace(0, 1, 9)[:, None]; q = np.linspace(-1, 1, 7); P = K + t * np.array([sg * .040, -.052, .016]); two_faced(s, 'knot', mat, P[:, None] + (q[None] * (.006 + .020 * t))[..., None] * np.array([.8, sg * .55, .1]) + np.array([0, 0, .004]) * np.cos(q * 5)[None, :, None], .003, hw[None], .92)
 
 def widow(s):

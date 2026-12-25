@@ -50,7 +50,7 @@ export function createDoors(W, prepare) {
       const w = J.phase === 'walk' ? ss(.55, .05, Math.hypot(J.x - side, STAND - depth)) * .35 : J.phase === 'hand' ? Math.max(.35, ss(0, .34, J.t)) : 1 - ss(.26, .60, J.t); J.w = (J.w || 0) + (w - (J.w || 0)) * (1 - Math.exp(-dt * 16));
       a.root.updateMatrixWorld(true); for (const s of ['R', 'L']) { const o = pose[s]; if (!o || o === J.full) continue; const l = M.one ? M.leaves[0] : M.leaves.find(l => (l.knob > 0) === (s === 'R')) || M.leaves[0], r = M.one ? M.len - .055 : M.len - .17;
         tmp.copy(M.e).multiplyScalar(l.dir * r).addScaledVector(M.n, M.one ? KNOB : .035).applyAxisAngle(Y, l.o.rotation.y).add(l.hinge); tmp.y = M.S.y + (M.one ? 1.022 : 1.20); a.root.worldToLocal(tmp).multiplyScalar(1 / a.fig.kh); const sg = s === 'R' ? -1 : 1;
-        o.hand = M.one ? [-.20, .10, .97] : [-.10, .80, .58]; o.palm = M.one ? [-.35, -.90, .02] : [-.05, -.58, .80]; const reach = M.one ? .092 : .085, H = Math.hypot(...o.hand), P = Math.hypot(...o.palm); [tmp.x * sg, tmp.y, tmp.z].forEach((v, i) => { o.at[i] = v - o.hand[i] / H * reach - o.palm[i] / P * .026; }); o.w = J.w; }
+        o.hand = M.one ? [-.20, .10, .97] : [-.10, .80, .58]; o.palm = M.one ? [-.35, -.90, .02] : [-.05, -.58, .80]; const reach = M.one ? .092 : .085, H = Math.hypot(...o.hand), P = Math.hypot(...o.palm); [tmp.x * sg, tmp.y - (a.mo.state.rise || 0) / a.fig.kh, tmp.z].forEach((v, i) => { o.at[i] = v - o.hand[i] / H * reach - o.palm[i] / P * .026; }); o.w = J.w; }
       return true;
     },
     /** the next room is on stage, or she stays where she was after all */

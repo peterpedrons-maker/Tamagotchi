@@ -270,6 +270,7 @@ class Tailor:
         c = s.J('neck01') * .55 + s.J('neck03') * .45; s.nring = lambda e, dy, a: c + np.c_[np.sin(a), 0 * a, np.cos(a) * 1.06] * (.060 * s.kh + e) + np.c_[0 * a, dy + .012 * (1 - np.cos(a)) * .5 - .012, 0 * a + .004]
 
     def coat(s, hem=.50, gap=(.150, .105, .078, .070, .062, .052), mat='coat', trim='trim', ease=.024, chains=True, lapel=(.004, .034, .078, .084, .058, .046), buttons=((1.095, .16), (1.015, .16), (.935, .16)), pockets=True, belt=True, collar=True, sleeves=True, flare=.046, name='coat', slim=.93, from_row=15, both=True, straight=0.):
+        if not straight and mat != 'vest': straight = .90  # every coat falls in one line at the back, without a shelf over the seat
         s.pressed = straight; hem = s.Y(hem); S, D, R, Wt = s.surface(hem, ease, flare, 1., chains, True, None, .030, slim, straight); nh, NR = s.nh, s.NR; NT = 120; nB = Wt.shape[2]
         g = np.interp(np.arange(NR), [0, nh * .5, nh, nh + 14, nh + 26, NR - 1], np.array(gap) * s.kh); nu = 100; V = np.zeros((NR, nu, 3)); W = np.zeros((NR, nu, nB)); s.edge, s.edgeR = [], []
         for j in range(NR):
@@ -346,7 +347,7 @@ class Tailor:
             # smooth axis through shoulder, elbow, wrist
             top = sh + (sh - el) * .20 + np.array([-sg * .030, 0, 0]); wr2 = wr + (wr - el) * -.02; P = np.array([top, sh, sh * .5 + el * .5, el, el * .5 + wr2 * .5, wr2]); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; ns, nu = 58, 44; t = np.linspace(0, L[-1], ns); ax = np.c_[[np.interp(t, L, P[:, k]) for k in range(3)]].T; ax = gaussian_filter1d(ax, 3, axis=0, mode='nearest'); T = norm(np.gradient(ax, axis=0)); fw = norm(np.array([0, 0, 1.]) - T * T[:, 2:3]); si = np.cross(fw, T); a = np.linspace(0, 2 * np.pi, nu, endpoint=False)
             D = np.cos(a)[None, :, None] * fw[:, None] + np.sin(a)[None, :, None] * si[:, None]; O = np.repeat(ax[:, None], nu, 1); r = np.array([s.cast(mesh, O[i], D[i]) for i in range(ns)]); r = np.clip(r, .02, .095); r = gaussian_filter(r, (2.5, 2), mode=('nearest', 'wrap')); u = t / L[-1]
-            tgt = np.interp(u, [0, .08, .2, .5, .75, 1], np.array([.052, .062, .061, .053, .047, .047]) * s.kh)[:, None]; r = np.maximum(r + .012, tgt); inner = .5 + .5 * np.cos(a)[None]; ue = L[3] / L[-1]
+            tgt = np.interp(u, [0, .08, .2, .5, .75, 1], np.array([.052, .062, .061, .053, .044, .0395]) * s.kh)[:, None]; r = np.maximum(r + .012, tgt); inner = .5 + .5 * np.cos(a)[None]; ue = L[3] / L[-1]
             r += .0040 * np.exp(-((u - ue) / .08) ** 2)[:, None] * np.sin(u[:, None] * 62 + 1.4 * np.sin(a)[None]) * inner + .0030 * np.sin(u[:, None] * 58 + 2.2 * np.sin(a)[None]) * np.exp(-((u - .86) / .07) ** 2)[:, None] + .0022 * np.sin(u[:, None] * 34 + 3 * np.cos(a)[None]) * np.exp(-((u - .28) / .09) ** 2)[:, None]
             r *= np.sqrt(np.clip(u / .11 + .05, 0, 1))[:, None]; V = ax[:, None] + D * r[..., None]; W = s.pad(s.weights(V.reshape(-1, 3), m & (s.wHand < .5), 10)); W3 = W.reshape(ns, nu, -1)
             for k in range(W3.shape[2]):
@@ -357,11 +358,11 @@ class Tailor:
             if cuff == 'shirt':
                 Vc = np.concatenate([ax[-1] + T[-1] * q + D[-1] * (r[-1] - e2)[:, None] for q, e2 in ((-.01, .006), (.016, .008), (.016, .013), (-.01, .016))]); s.add('shirtcuff', 'shirt', Vc, orient(Vc, grid_f(nu, 4, True), np.tile(D[-1], (4, 1)) * np.repeat([1, 1, 0, 0], nu)[:, None]), np.concatenate([W3[-1]] * 4)); continue
             # turned cuff with strap and buttons
-            pro = [(-7, .003), (-7, .008), (-4, .0095), (-1, .0095), (.0, .006), (.0, -.006), (-4, -.010)]; Vc, Wc = [], []
+            pro = [(-7, .002), (-7, .0055), (-4, .0065), (-1, .0060), (.0, .0035), (.0, -.006), (-4, -.010)]; Vc, Wc = [], []
             for di, dr in pro: i = int(ns - 1 + di); Vc.append(ax[i] + D[i] * (r[i] + dr)[:, None]); Wc.append(W3[i])
             Vq = np.concatenate(Vc); s.add('cuff', trim, Vq, orient(Vq, grid_f(nu, len(pro), True), Vq - ax[ns - 5] - (Vq - ax[ns - 5]) @ T[-5][:, None] * T[-5]), np.concatenate(Wc), group='coat')
             if cuff == 'roll': continue
-            for k in (0, 1, 2): i = ns - 3 - k * 2; ia = int(nu * .60); q = ax[i] + D[i, ia] * (r[i, ia] + .009); s.button(q, D[i, ia], W3[i, ia], .0065)
+            for k in (0, 1, 2): i = ns - 3 - k * 2; ia = int(nu * .60); q = ax[i] + D[i, ia] * (r[i, ia] + .006); s.button(q, D[i, ia], W3[i, ia], .0065)
 
     # ---- scarf ----
     def scarf(s):

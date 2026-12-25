@@ -119,6 +119,47 @@ def waistline(T, moved):
         for j, e in enumerate((-.006, .0065, .0095, .0095, .0065, -.006)): V[j] = np.c_[0 * mid[:, 0], V[j, :, 1], c[:, 2]] + d * (R + e)[:, None]
         p.v = V.reshape(-1, 3); W = T.pad(sk.W); i = cKDTree(sk.v).query(V[2])[1]; ring = np.stack([gaussian_filter1d(W[i][:, k], 3, mode='wrap') for k in range(W.shape[1])], 1); p.W = np.tile(ring / ring.sum(1, keepdims=True), (len(V), 1))  # it moves with the waist it is tied round
 
+def armhole(T):
+    """The body of a coat is one closed shell that belongs to the trunk, and the sleeve turns in it like an arm in its socket. So a raised arm neither drags
+    the side of the coat along nor opens a hole under the arm. Under the sleeve the shell lies a little deeper, out of sight."""
+    sl = [p for p in T.parts if p.name == 'sleeve']; coats = [p for p in T.parts if p.group == 'coat' and p.name in ('coat', 'edgeL', 'edgeR', 'lapel', 'lapelE', 'flap', 'flapE', 'pocket', 'pocketE', 'halfbelt', 'halfbeltE', 'button', 'hole', 'collar', 'coatcollar')]
+    if not sl: return
+    ix = T.B.idx; k = T.kh
+    for p in coats:
+        W = T.pad(p.W).copy()
+        if p.name in ('button', 'hole') and W[:, [ix['lowerarm01.L'], ix['lowerarm01.R'], ix['wrist.L'], ix['wrist.R']]].sum(1).mean() > .3:  # on a cuff
+            sd = 'L' if p.v[:, 0].mean() > 0 else 'R'; W[:] = 0; W[:, ix['lowerarm01.' + sd]] = 1; p.W = W; continue
+        for sd in 'LR':
+            a = [i for b, i in ix.items() if b.startswith(('upperarm', 'lowerarm', 'wrist', 'metacarpal', 'finger')) and b.endswith(sd)]; q = W[:, a].sum(1); W[:, a] = 0; low = sstep(T.J('upperarm01.L')[1] - .05 * k, T.J('upperarm01.L')[1] + .03 * k, p.v[:, 1]); W[:, ix[f'shoulder01.{sd}']] += q * low * .92; W[:, ix['spine02']] += q * (1 - low * .92)
+        if p.name == 'coat':
+            A = adjacency(len(p.v), p.f)
+            for _ in range(10): W = .5 * W + .5 * (A @ W)
+            v = p.v; dv = np.zeros_like(v)
+            for sd, g in (('L', 1), ('R', -1)):
+                s_, e_ = T.J('upperarm01.' + sd), T.J('lowerarm01.' + sd); d = norm(e_ - s_); t = (v - s_) @ d; r = np.linalg.norm(v - s_ - t[:, None] * d, axis=1); w = sstep(-.02 * k, .03 * k, t) * sstep(.24 * k, .15 * k, t) * sstep(.105 * k, .085 * k, r) * (v[:, 0] * g > 0); x = v[:, 0] * g; a = s_[0] * g - .012 * k; over = np.maximum(x - a, 0); tgt = np.minimum(x, a + .030 * k * np.tanh(over / (.030 * k)))
+                dv[:, 0] += (tgt - x) * g * w; ax = s_[2]; dv[:, 2] -= (v[:, 2] - ax) * .10 * w * sstep(.0, .03 * k, over)
+            for _ in range(5): dv = .5 * dv + .5 * (A @ dv)
+            p.v = v + dv
+        p.W = W / W.sum(1, keepdims=True)
+    coat = next((p for p in coats if p.name == 'coat'), None)
+    if coat is not None:  # hem and front edges are sewn to the very threads they end
+        tr = cKDTree(coat.v)
+        for p in T.parts:
+            if p.group == 'coat' and p.name in ('hem', 'edgeL', 'edgeR') and p.mat not in ('vest', 'dress', 'skirt') and len(p.v) % 2 == 0:
+                n = len(p.v) // 2; dst, i = tr.query(p.v[:n])
+                if np.median(dst) > .02: continue
+                dv = coat.v[i] - p.v[:n]; p.v = p.v + np.tile(dv, (2, 1)); p.W = np.tile(coat.W[i], (2, 1))
+        low = coat.v[:, 1].min(); sk = [p for p in T.parts if p.name == 'skirt' and p.mat != 'vest']
+        if low > .74 * k and sk:  # under a short jacket the skirt goes with the jacket, and lies well inside it
+            C = Collider(); C.add(coat.v, coat.f, 40000)
+            for p in sk:
+                w = sstep(low - .07 * k, low + .01 * k, p.v[:, 1]); near = w > 0; i = tr.query(p.v[near])[1]; W = T.pad(p.W).copy(); W[near] = W[near] * (1 - w[near])[:, None] + coat.W[i] * w[near][:, None]; p.W = W / W.sum(1, keepdims=True)
+                q, n, ok = C.near(p.v); h = np.where(ok, ((p.v - q) * n).sum(1), -1); dv = -n * (np.clip(h + .008, 0, .03) * sstep(low - .05 * k, low - .005 * k, p.v[:, 1]))[:, None]; A = adjacency(len(p.v), p.f)
+                for _ in range(8): dv = .5 * dv + .5 * (A @ dv)
+                p.v = p.v + dv
+    for p in sl:  # all of it is arm, from the cap down
+        W = T.pad(p.W).copy(); sd = 'L' if p.v[:, 0].mean() > 0 else 'R'; a = [i for b, i in ix.items() if b.startswith(('upperarm', 'lowerarm')) and b.endswith(sd)]; h = [i for b, i in ix.items() if b.startswith(('wrist', 'metacarpal', 'finger')) and b.endswith(sd)]; own = np.zeros(W.shape[1], bool); own[a] = True; W[:, ix['lowerarm01.' + sd]] += W[:, h].sum(1); W[:, h] = 0; lost = W[:, ~own].sum(1); W[:, ~own] = 0; W[:, ix['upperarm01.' + sd]] += lost; p.W = W / W.sum(1, keepdims=True)
+
 def drape(T, fine=False):
     B = T.B; body = Collider(); body.add(B.v, T.bt, 60000); C = body; info = []; sheets = [p for p in T.parts if p.name in SHEETS and len(p.v) > 500]; moved = []; under = False
     for p in sheets:
@@ -127,6 +168,11 @@ def drape(T, fine=False):
         x = simulate(T, p, C, dict(sweater=.006, shirt=.004, dress=.004, trousers=.005).get(p.name, .0055))
         if getattr(p, 'tuck', None): w = sstep(p.tuck + .035, p.tuck, p.v[:, 1])[:, None]; x = x * (1 - w) + (p.v - vnormals(p.v, p.f) * .004) * w  # what goes into a skirt lies flat
         if getattr(p, 'cut', None): h = T.J('root')[1]; w = sstep(h - .06, h + .02, p.v[:, 1])[:, None]; x = x * (1 - w) + p.v * w  # and the band of the skirt lies flat on it
+        if p.name == 'sleeve' and any(q.name == 'coat' for q in T.parts):  # the cap of the sleeve goes into the shoulder and stays round there, instead of lying on the coat
+            sd = 'L' if p.v[:, 0].mean() > 0 else 'R'; s_, e_ = T.J('upperarm01.' + sd), T.J('lowerarm01.' + sd); a = norm(e_ - s_); t = (p.v - s_) @ a; o = p.v - s_ - t[:, None] * a; inner = np.clip(-o[:, 0] * (1 if sd == 'L' else -1) / (np.linalg.norm(o, axis=1) + 1e-6), -1, 1); end = (.050 + .095 * sstep(-.3, .6, inner)) * T.kh; w = sstep(end + .075 * T.kh, end - .015 * T.kh, t)[:, None]; k = T.kh; v = p.v.copy()
+            ro = np.linalg.norm(o, axis=1); lim = (.060 + .32 * np.maximum(t / k, 0) + .02 * np.clip(-inner, 0, 1)) * k; o = o * np.minimum(1, lim / np.maximum(ro, 1e-6))[:, None]; q = o + t[:, None] * a; far = np.linalg.norm(q, axis=1); q = np.where((t < 0)[:, None], q * np.minimum(1, .060 * k / np.maximum(far, 1e-6))[:, None], q); x = x * (1 - w) + (s_ + q) * w; A = adjacency(len(x), p.f); y = (sstep(.0, .04 * k, t) * sstep(.17 * k, .11 * k, t))[:, None] * .5
+            for _ in range(12): x = x + (A @ x - x) * y
+            # behind the joint it is a ball, which looks the same however the arm turns
         moved.append((p, p.v.copy(), x - p.v)); info.append((p.name, round(float(np.linalg.norm(x - p.v, axis=1).mean()) * 1000, 1))); p.v = x
         C.add(p.v, p.f, 26000)
     # trimmings follow the cloth they are sewn to
@@ -135,7 +181,7 @@ def drape(T, fine=False):
         if any(p is q for q, _, _ in moved) or p.name in ('belt', 'sash') or (p.mat in hard and p.name != 'buckle') or p.group == 'boots' or not moved: continue
         sel = [k for k, (q, _, _) in enumerate(moved) if q.group == p.group] or range(len(moved)); d = [np.median(trees[k].query(p.v)[0]) for k in sel]; k = list(sel)[int(np.argmin(d))]
         if min(d) > .05: continue
-        dist, i = trees[k].query(p.v, k=6); w = 1 / (dist + .002) ** 2; w /= w.sum(1, keepdims=True); mv = (moved[k][2][i] * w[..., None]).sum(1); p.v = p.v + (mv.mean(0) + ([0, 0, .0035] if p.group == 'base' else 0) if p.name in ('button', 'hole') else mv)
+        dist, i = trees[k].query(p.v, k=2 if p.name in ('hem', 'edgeL', 'edgeR') else 6); w = 1 / (dist + .002) ** 2; w /= w.sum(1, keepdims=True); mv = (moved[k][2][i] * w[..., None]).sum(1); p.v = p.v + (mv.mean(0) + ([0, 0, .0035] if p.group == 'base' else 0) if p.name in ('button', 'hole') else mv)
     rest_on(T, ('scarf', 'stole', 'fringe'), moved)
     waistline(T, moved)
     if not under or any(p.name == 'skirt' for p in sheets): rest_on(T, ('sash', 'belt'), [m for m in moved if m[0].name in ('dress', 'skirt', 'trousers', 'shirt', 'sweater')])
@@ -149,6 +195,7 @@ def drape(T, fine=False):
         A = adjacency(len(p.v), p.f); vn = vnormals(p.v, p.f); s_ = p.v
         for _ in range(6): s_ = A @ s_
         h = ((s_ - p.v) * vn).sum(1); q = np.percentile(np.abs(h), 92) + 1e-6; p.tone = p.tone * (1 - np.clip(h / q, -1, 1) * .20)
+    armhole(T)
     return info
 
 LAYER = dict(skin=0, shirt=1, sweater=1, dress=1, glove=0, trousers=1, tie=1.5, vest=2, coat=3, trim=3, satin=3, scarf=4, fur=4)
@@ -157,6 +204,9 @@ def hide(T, open_side=False):
     open_side: keep what is under the left front of the coat, because that side can be opened."""
     def lay(p): return 1.6 if p.name in ('belt', 'sash', 'buckle') else 3 if p.group == 'coat' and p.mat not in ('vest', 'dress', 'skirt', 'fur') else 2 if p.name == 'skirt' else .5 if p.group == 'boots' else LAYER.get(p.mat, 1.2)
     k = np.arange(9) * 2.4; cone = np.r_[[[0, 0, 1.]], np.c_[np.cos(k) * .62, np.sin(k) * .62, np.full(9, .785)]]; gone = 0
+    if any(p.name == 'coat' for p in T.parts):
+        for p in T.parts:
+            if p.name in ('sash', 'belt') or p.mat == 'vest' and p.name not in ('button', 'hole'): p.front = True
     for p in T.parts:
         if getattr(p, 'front', False):
             keep = (p.v[p.f][:, :, 2] > T.zc(T.Y(1.0)) - .045).any(1); u, i = np.unique(p.f[keep], return_inverse=True); p.f = i.reshape(-1, 3)
@@ -178,7 +228,7 @@ def hide(T, open_side=False):
         for _ in range(r): e = np.minimum(e, (A @ (e > .5) > .999).astype(float))
         s_ = c
         for _ in range(3): s_ = A @ s_
-        p.cover = np.minimum(c, s_).clip(0, 1); keep = ~(e[p.f] > .5).all(1) | (p.group == 'coat' and p.name not in ('vest', 'skirt', 'coat')); gone += (~keep).sum()
+        p.cover = np.minimum(c, s_).clip(0, 1); keep = ~(e[p.f] > .5).all(1) | (p.group == 'coat' and p.name not in ('vest', 'skirt')); gone += (~keep).sum()
         if open_side and p.name in ('sweater', 'trousers', 'belt', 'sash', 'buckle', 'shirt', 'skirt', 'vest', 'dress', 'tie'): keep |= (p.v[p.f][:, :, 0] > -.03).all(1)
         if p.mat == 'skin' and hasattr(T, 'shins'): keep |= (p.v[p.f][:, :, 1] < T.shins).all(1)  # a long step shows them
         if not keep.all() and keep.any():

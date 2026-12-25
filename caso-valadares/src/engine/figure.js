@@ -30,7 +30,7 @@ export async function loadFigure(who, shared, dressed = who) { // `dressed`: the
   META.bones.forEach(([, p, h], i) => { const o = p < 0 ? [0, 0, 0] : META.bones[p][2]; bones[i].position.set(h[0] - o[0], h[1] - o[1], h[2] - o[2]); if (p >= 0) bones[p].add(bones[i]); });
   const root = new THREE.Group(); root.add(bones[0]); root.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(bones);
   const id = n => META.bones.findIndex(b => b[0] === n), rest = n => new THREE.Vector3(...META.bones[id(n)][2]);
-  const own = { dim: { value: 1 }, warmth: { value: .5 }, keyDir: { value: new THREE.Vector3(.4, .8, .5).normalize() }, fillUp: { value: 1 }, caps: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, .01)) }, bend: { value: new THREE.Vector4() }, flap: { value: 0 }, shut: { value: 0 }, flow: { value: new THREE.Vector4() }, wrA: { value: new THREE.Vector4() }, wrB: { value: new THREE.Vector4() }, agape: { value: 1 }, crease: { value: new THREE.Vector4() }, breath: { value: 0 }, slackL: { value: new THREE.Vector3() }, slackR: { value: new THREE.Vector3() }, hinge: { value: new THREE.Vector4(rest('upperarm01.L').x * .93, 0, rest('upperarm01.L').y, META.kh) } };
+  const own = { dim: { value: 1 }, press: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -9, 0, 0)) }, warmth: { value: .5 }, keyDir: { value: new THREE.Vector3(.4, .8, .5).normalize() }, fillUp: { value: 1 }, caps: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, .01)) }, bend: { value: new THREE.Vector4() }, flap: { value: 0 }, shut: { value: 0 }, flow: { value: new THREE.Vector4() }, wrA: { value: new THREE.Vector4() }, wrB: { value: new THREE.Vector4() }, agape: { value: 1 }, crease: { value: new THREE.Vector4() }, breath: { value: 0 }, slackL: { value: new THREE.Vector3() }, slackR: { value: new THREE.Vector3() }, hinge: { value: new THREE.Vector4(rest('upperarm01.L').x * .93, 0, rest('upperarm01.L').y, META.kh) } };
   const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...own, ...PAINT, camPosW: shared.camPos, time: shared.time, flash: shared.flash,
     look: { value: META.mats.map(m => { const l = lookOf(dressed, m); return new THREE.Vector4(...l); }) }, face: { value: new THREE.Vector4(...(LOOKS[who]?.face || [.5, 0, 0, 0])) }, lip: { value: new THREE.Vector4(...(LOOKS[who]?.lip || [.70, .30, .28, .5])) },
     armA: { value: rest('upperarm01.L') }, armE: { value: rest('lowerarm01.L') }, armB: { value: rest('wrist.L') }, neckY: { value: rest('neck01').y }, eyeP: { value: rest('eye.L') }, hipY: { value: rest('root').y }, cutOf: { value: new THREE.Vector2(META.wide ? 0 : 1, META.short ? 1.24 : 1) }, /* side seams; how the pockets of a short coat sit */ kneeP: { value: rest('lowerleg01.L') } };
@@ -51,12 +51,14 @@ export async function loadFigure(who, shared, dressed = who) { // `dressed`: the
   }
   const eyes = META.eyes.map(e => { const s = new THREE.Mesh(new THREE.SphereGeometry(e.r, 28, 20), eyeMaterial(shared, own, LOOKS[who]?.iris)); const h = META.bones[e.bone][2]; s.position.set(e.c[0] - h[0], e.c[1] - h[1], e.c[2] - h[2]); bones[e.bone].add(s); return s; });
   const B = Object.fromEntries(bones.map(b => [b.name, b]));
+  // a sleeve and its cuff belong to the forearm; the hand turns inside them
+  { const g = meshes.body.geometry, A = g.attributes.att.array, E = g.attributes.ext.array, I = g.attributes.skinIndex; if (!g.userData.cuffed && !I.cuffed) { I.cuffed = true; const to = META.bones.map((b, i) => { const m = /^(wrist|metacarpal|finger).*\.([LR])$/.exec(b[0]); return m ? META.bones.findIndex(c => c[0] === 'lowerarm01.' + m[2]) : i; }), bare = META.mats.map(m => /skin|glove|metal|leather|gem|glass/.test(m)); for (let i = 0; i < I.count; i++) if (E[i * 4 + 3] > 127 && !bare[A[i * 4 + 1]]) for (let k = 0; k < 4; k++) I.array[i * 4 + k] = to[I.array[i * 4 + k]]; I.needsUpdate = true; } }
   // legs and forearms push the hanging cloth away, vertex by vertex
   const capB = [['upperleg01', 'lowerleg01', .094, .074], ['lowerleg01', 'foot', .074, .062], ['lowerarm01', 'wrist', .052, .040]], tmp = new THREE.Vector3();
   function capsules() { let k = 0; const kh = META.kh; for (const s of ['L', 'R']) for (const [a, b, r0, r1] of capB) { B[`${a}.${s}`].getWorldPosition(tmp); own.caps.value[k++].set(tmp.x, tmp.y, tmp.z, r0 * kh); B[`${b}.${s}`].getWorldPosition(tmp); own.caps.value[k++].set(tmp.x, tmp.y, tmp.z, r1 * kh); } }
   let sat = false; const ways = {};
   const sit = on => { if (on === sat || !META.bones.some(b => b[0].startsWith('coat'))) return; sat = on; for (const [name, m] of Object.entries(meshes)) { if (name === 'head') continue; const g = m.geometry, k = file + name + ':sit'; ways[name] ||= { up: Object.fromEntries(SEATED.map(n => [n, g.attributes[n]])), down: TWINS.get(k) || seated(g, META) }; if (META.crowd && !TWINS.has(k)) TWINS.set(k, ways[name].down); const A = on ? ways[name].down : ways[name].up; if (A) for (const n of SEATED) g.setAttribute(n, A[n]); } };
-  return { sit, crowd: !!META.crowd, look: uniforms.look, who, root, material, bones, skeleton, meshes, eyes, META, id, rest, B, own, capsules, mask, morph: (n, v) => mask?.set(n, v), kh: META.kh, /** How much the clothes hold the legs back: 0 (free) to 1. */ get tight() { return Math.max(META.narrow[0], META.narrow[1] * own.shut.value); },
+  return { sit, file, crowd: !!META.crowd, look: uniforms.look, who, root, material, bones, skeleton, meshes, eyes, META, id, rest, B, own, capsules, mask, morph: (n, v) => mask?.set(n, v), kh: META.kh, /** How much the clothes hold the legs back: 0 (free) to 1. */ get tight() { return Math.max(META.narrow[0], META.narrow[1] * own.shut.value); },
     dispose() { root.removeFromParent(); for (const m of Object.values(meshes)) { m.geometry.dispose(); m.material.forEach(q => q.dispose()); m.customDepthMaterial?.dispose(); } skeleton.dispose(); } };
 }
 
@@ -86,7 +88,7 @@ function stuffMaterial(META, uniforms, snug, face, stuff) {
       ${face ? 'attribute vec3 mP, mN;' : ''} uniform float breath; uniform vec3 slackL, slackR, armA; uniform float neckY, hipY;
       #include <skinning_pars_vertex>
       #include <shadowmap_pars_vertex>
-      uniform vec4 caps[12]; uniform vec4 bend; uniform vec3 armE, kneeP; ${FLAP.replace('M_SCARF_', 'M_SCARF')} ${snug ? SNUG : ''} varying float vLeaf; varying vec3 vRest, vN, vW, vRN; varying float vTone, vAO, vZ, vNail, vCover; flat varying float vMat; varying vec2 vPart;
+      uniform vec4 caps[12], press[4]; uniform vec4 bend; uniform vec3 armE, kneeP; ${FLAP.replace('M_SCARF_', 'M_SCARF')} ${snug ? SNUG : ''} varying float vLeaf; varying vec3 vRest, vN, vW, vRN; varying float vTone, vAO, vZ, vNail, vCover; flat varying float vMat; varying vec2 vPart;
       void main(){
         #include <beginnormal_vertex>
         ${snug ? 'objectNormal = normalize(mix(objectNormal, shutN.xyz, shut));' : ''}${face ? 'objectNormal = normalize(objectNormal + mN);' : ''}
@@ -110,10 +112,17 @@ function stuffMaterial(META, uniforms, snug, face, stuff) {
         #ifdef WORN_SKIRT
         if (mt == M_SKIRT || mt == M_DRESS) carry = 1.;
         #endif
-        if (carry * ext.y > .004) { vec3 rs = position${snug ? ' + shutP * shut' : ''};
+        #ifdef WORN_SKIRT
+        float low = ext.y * smoothstep(.80, .68, position.y / hinge.w);
+        #else
+        float low = ext.y;
+        #endif
+        if (carry * low > .004) { vec3 rs = position${snug ? ' + shutP * shut' : ''};
           vec3 g = normalize((modelMatrix * vec4(rs.x, 0., rs.z - .03, 0.)).xyz); float mv = 0.; for (int i = 0; i < 4; i++) { vec4 A = caps[i * 2], C = caps[i * 2 + 1]; vec3 d = C.xyz - A.xyz; float t = clamp(dot(wp.xyz - A.xyz, d) / dot(d, d), 0., 1.); vec3 o = wp.xyz - A.xyz - d * t; float r = mix(A.w, C.w, t) + (mt == M_COAT ? .020 : ext.z > .5 ? .027 : .006), b = dot(o, g), q = length(o - g * b), s = sqrt(max(r * r - q * q, 0.)) - b; mv = max(mv, min(s, .5) * smoothstep(r * 2.8, r * .95, q)); }
-          wp.xyz += g * max(mv, 0.) * ext.y * carry; }
-        if (ext.y * (1. - carry) > .004) for (int i = 0; i < 6; i++) { vec4 A = caps[i * 2], C = caps[i * 2 + 1]; vec3 d = C.xyz - A.xyz; float t = clamp(dot(wp.xyz - A.xyz, d) / dot(d, d), 0., 1.); vec3 o = wp.xyz - A.xyz - d * t; float l = length(o), r = mix(A.w, C.w, t) + (mt == M_COAT || mt == M_DRESS || mt == M_SKIRT ? 0. : .006); if (l < r + .03) { float k = l < r - .03 ? r - l : (r + .03 - l) * (r + .03 - l) / .12; wp.xyz += o / max(l, 1e-4) * k * ext.y * (1. - carry); } }
+          wp.xyz += g * max(mv, 0.) * low * carry;
+          // somebody else's legs, in a dance: the skirt gives way to them
+          for (int i = 0; i < 2; i++) { vec4 A = press[i * 2], C = press[i * 2 + 1]; if (A.w < .001) continue; vec3 d = C.xyz - A.xyz; float t = clamp(dot(wp.xyz - A.xyz, d) / dot(d, d), 0., 1.); vec3 o = wp.xyz - A.xyz - d * t; float l = length(o), r = mix(A.w, C.w, t); if (l < r) wp.xyz -= g * (sqrt(max(r * r - l * l, 0.)) * .9 + (r - l) * .5) * low * carry; } }
+        if (low * (1. - carry) > .004) for (int i = 0; i < 6; i++) { vec4 A = caps[i * 2], C = caps[i * 2 + 1]; vec3 d = C.xyz - A.xyz; float t = clamp(dot(wp.xyz - A.xyz, d) / dot(d, d), 0., 1.); vec3 o = wp.xyz - A.xyz - d * t; float l = length(o), r = mix(A.w, C.w, t) + (mt == M_COAT || mt == M_DRESS || mt == M_SKIRT ? 0. : .006); if (l < r + .03) { float k = l < r - .03 ? r - l : (r + .03 - l) * (r + .03 - l) / .12; wp.xyz += o / max(l, 1e-4) * k * low * (1. - carry); } }
         // a sleeve hangs from the arm inside it and swings a little late: only the side it hangs to moves away from the arm
         if (ext.w > .5 && mt != M_HAIR && mt != M_SKIN) { vec3 S = position.x > 0. ? slackL : slackR; float ln = length(S); if (ln > .0004) { vec3 nw = normalize((vec4(transformedNormal, 0.) * viewMatrix).xyz); float t = distance(rq, armA); wp.xyz += S * max(0., dot(nw, S / ln)) * smoothstep(.06, .20, t) * (1. - .55 * smoothstep(.03, .0, abs(t - .235))) * smoothstep(.40, .12, ext.x); } }
         vec4 mvPosition = viewMatrix * wp; vec4 worldPosition = wp; gl_Position = projectionMatrix * mvPosition;

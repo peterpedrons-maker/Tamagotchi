@@ -1,4 +1,5 @@
 // A person on stage: figure + motion + what they hold + how the lamps of the room reach them.
+import { createHull } from './hull.js';
 import * as THREE from 'three';
 import { OUT, PAINT, GLASS } from './ink.js';
 import { loadFigure } from './figure.js';
@@ -35,7 +36,7 @@ const HOLD = { xicara: [['R', teacup, seat([0, 0, 1], [0, 1, 0], [.080, PALM + .
 }
 
 export async function createActor(who, shared, wear = {}) {
-  const dressed = wear.set ? `${who}_${wear.set}` : who, fig = await loadFigure(who, shared, dressed); let locks = await growHair(who, fig, shared, dressed, wear.hair); const air = new THREE.Vector4(), mo = createMotion(fig), wind = new V3(), a = { who, fig, mo, crowd: fig.crowd, get locks() { return locks; }, root: fig.root, heading: 0, speed: 0, turn: 0, held: [], pose: 'stand' };
+  const dressed = wear.set ? `${who}_${wear.set}` : who, fig = await loadFigure(who, shared, dressed); if (who !== 'iris') fig.hull = createHull(fig); /* her coat opens and her hands go into it: hers are placed one by one */ let locks = await growHair(who, fig, shared, dressed, wear.hair); const air = new THREE.Vector4(), mo = createMotion(fig), wind = new V3(), a = { who, fig, mo, crowd: fig.crowd, get locks() { return locks; }, root: fig.root, heading: 0, speed: 0, turn: 0, held: [], pose: 'stand' };
   const wq = new Q(), up = new V3(), tq = new Q(), un = new THREE.Matrix4(), m0 = new THREE.Matrix4(), v0 = new V3(), v1 = new V3();
   fig.busy = s => a.held.some(h => h.s.includes(s) && a.pose !== 'notes') || (a.pose === 'notes' && s === 'L');
   a.setPose = name => { a.held.forEach(h => { h.obj.removeFromParent(); h.obj.traverse(o => o.geometry?.dispose()); }); a.held = []; a.pose = name; fig.sit(!!POSES[name]?.seat?.lap); const own = HOLD[name] ? { ...POSES[name] } : POSES[name] || null; for (const [s, make, place, shape, most] of HOLD[name] || []) { const obj = make(); obj.traverse(o => { o.frustumCulled = false; }); obj.matrixAutoUpdate = false; fig.root.add(obj); a.held.push({ s, obj, place }); own[s] = { ...own[s], fit: null, grip: solidIn(fig.B, s, fig.kh, place, shape, most) }; } if (FIXED[name]) { const [make, at, ry, rx] = FIXED[name], obj = make(), k = fig.kh; obj.traverse(o => { o.frustumCulled = false; }); obj.position.set(...at.map(v => v * k)); obj.rotation.set(rx, ry, 0); obj.scale.setScalar(k); fig.root.add(obj); obj.matrixAutoUpdate = true; a.held.push({ s: 'LR', obj, fixed: true, at, k }); if (name === 'trico') for (const s of ['L', 'R']) own[s] = { ...own[s], at: [...own[s].at] }; } a.own = own; mo.setPose(own); };

@@ -27,7 +27,7 @@ def ao(v, n, occ, dist=.22, rays=32):
 def still_chest(T, p):
     """Cloth over the breastbone follows the spine only: arms that reach forward must not pinch it."""
     w = T.pad(p.W).copy()
-    if p.mat not in ('dress', 'shirt', 'sweater', 'vest', 'coat', 'satin', 'trim', 'button', 'fur') or p.name in ('sleeve', 'cuff', 'shirtcuff'): return w
+    if p.mat not in ('dress', 'shirt', 'sweater', 'vest', 'coat', 'satin', 'trim', 'button', 'fur') or p.name in ('sleeve', 'cuff', 'shirtcuff') or p.name in ('button', 'hole') and w[:, [i for i, b in enumerate(T.B.order) if b.startswith('lowerarm')]].sum(1).mean() > .9: return w
     arm = [i for i, b in enumerate(T.B.order) if b.startswith(('upperarm', 'lowerarm', 'shoulder', 'clavicle'))]; ss = outfit.sstep; sx = T.J('upperarm01.L')[0]; y = T.J('upperarm01.L')[1]; k = T.kh; a = w[:, arm].sum(1)
     q = ss(.74, .50, np.abs(p.v[:, 0]) / sx) * ss(y + .10, y + .04, p.v[:, 1]) * (p.v[:, 2] > 0)
     # below the armpit, and on the back between the shoulder blades, the cloth stays with the body: a raised arm pulls its sleeve, not the whole side of the coat
