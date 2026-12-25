@@ -197,7 +197,7 @@ class Tailor:
 
     def surface(s, hem, ease=.024, flare=.046, fold=1., chains=True, neck=True, waist=None, lift=.030, slim=.93, straight=0.):
         """Polar cloth surface around the torso: a skirt below the hips and, for coats, rows up to the neck."""
-        NT, k = 120, s.kh; hip, yc = s.J('root')[1] + .03 * k, s.J('upperarm01.L')[1] - .10 * k; m = s.torso_mesh(); th = np.linspace(-np.pi, np.pi, NT, endpoint=False); nh = 26 if chains else max(6, int((hip - hem) / .014)); top = yc if neck else waist
+        NT, k = 120, s.kh; hip, yc = max(s.J('root')[1] + .03 * k, hem + .045 * k), s.J('upperarm01.L')[1] - .10 * k; m = s.torso_mesh(); th = np.linspace(-np.pi, np.pi, NT, endpoint=False); nh = 26 if chains else max(6, int((hip - hem) / .014)); top = yc if neck else waist
         ys = np.concatenate([np.linspace(hem, hip, nh, endpoint=False), np.linspace(hip, top, 26, endpoint=False)]); el = np.radians(np.linspace(0, 74, 26)) if neck else []; O = []; D = []
         for y in ys: O.append(np.tile([0, y, s.zc(y)], (NT, 1))); D.append(np.c_[np.sin(th), 0 * th, np.cos(th)])
         for e in el: O.append(np.tile([0, yc, s.zc(yc)], (NT, 1))); D.append(np.c_[np.sin(th) * np.cos(e), np.full(NT, np.sin(e)), np.cos(th) * np.cos(e)])

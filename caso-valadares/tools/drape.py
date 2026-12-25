@@ -230,6 +230,8 @@ def hide(T, open_side=False):
         for _ in range(3): s_ = A @ s_
         p.cover = np.minimum(c, s_).clip(0, 1); keep = ~(e[p.f] > .5).all(1) | (p.group == 'coat' and p.name not in ('vest', 'skirt')); gone += (~keep).sum()
         if open_side and p.name in ('sweater', 'trousers', 'belt', 'sash', 'buckle', 'shirt', 'skirt', 'vest', 'dress', 'tie'): keep |= (p.v[p.f][:, :, 0] > -.03).all(1)
+        if p.name == 'skirt' and p.mat != 'vest':  # sitting down, the lap comes out from under a jacket
+            hem = [q.v[:, 1].min() for q in T.parts if q.name == 'coat' and q.mat != 'vest']; keep |= (p.v[p.f][:, :, 1] < (hem[0] if hem else 0) + .10 * T.kh).all(1)
         if p.mat == 'skin' and hasattr(T, 'shins'): keep |= (p.v[p.f][:, :, 1] < T.shins).all(1)  # a long step shows them
         if not keep.all() and keep.any():
             u, inv = np.unique(p.f[keep], return_inverse=True); p.f = inv.reshape(-1, 3); p.v, p.W, p.tone, p.nail, p.ink, p.cover = p.v[u], p.W[u], p.tone[u], p.nail[u], p.ink[u], p.cover[u]
