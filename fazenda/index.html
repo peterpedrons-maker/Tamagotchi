@@ -38,6 +38,7 @@ kbd{position:absolute;right:-5px;top:-9px;font:600 13px/19px var(--display);min-
 #alvo{position:fixed;left:0;top:0;padding:6px 12px 6px 7px;display:flex;gap:8px;align-items:center;font-weight:600;white-space:nowrap;pointer-events:none;will-change:transform}#alvo b{background:var(--red);color:var(--paper);border-radius:6px;padding:3px 9px;font-size:16px}.toque #alvo b{display:none}.toque #alvo{padding-left:12px}
 .solto svg{width:26px;height:28px;display:inline-block;vertical-align:-5px;margin-right:3px}.solto{position:fixed;left:0;top:0;pointer-events:none;font:400 27px/1 var(--title);color:#ffd769;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;white-space:nowrap}
 #fala{position:fixed;left:50%;top:23%;transform:translateX(-50%);padding:9px 16px;pointer-events:none;text-align:center;text-wrap:balance;transition:opacity .25s;opacity:0;font:400 20px/1.15 var(--title);width:max-content;max-width:min(88vw,max(330px,100vw - 590px))}#fala.on{opacity:1}
+@media (min-width:1000px){#fala{top:max(14px,env(safe-area-inset-top));max-width:calc(100vw - 720px)}}
 #golpes{position:fixed;left:50%;top:15%;transform:translateX(-50%);font:400 34px/1 var(--title);color:var(--paper);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;pointer-events:none;white-space:nowrap}#golpes.bate{animation:bate .22s ease-out}@keyframes bate{from{transform:translateX(-50%) scale(1.45) rotate(-4deg)}}
 /* fingers */
 #acoes{position:fixed;right:var(--r);bottom:var(--b);width:210px;height:176px;display:none;pointer-events:none}.toque.joga #acoes{display:block}
