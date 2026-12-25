@@ -79,7 +79,7 @@ const only = (src, k) => (k === 2 ? src : src.replace(/\/\/\[fabric[\s\S]*?\/\/\
 
 function clothMaterial(META, uniforms, snug = false, face = false) { return NAMES.map((n, k) => stuffMaterial(META, uniforms, snug, face, k)); }
 function stuffMaterial(META, uniforms, snug, face, stuff) {
-  const IDS = META.mats.map((m, i) => `#define M_${m.toUpperCase()} ${i}`).join('\n'), D = IDS + `\n#define LEGS ${{ iris_saia: '.36', iris_gala: '.17' }[META.dressed] || '0.'}` + `\n#define HEM ${META.hem.toFixed(2)}` + (META.skirt ? '\n#define WORN_SKIRT' : '');
+  const IDS = META.mats.map((m, i) => `#define M_${m.toUpperCase()} ${i}`).join('\n'), D = IDS + `\n#define LEGS ${{ iris_saia: '.36', iris_gala: '.17' }[META.dressed] || '0.'}` + `\n#define HEM ${META.hem.toFixed(2)}` + (META.skirt ? '\n#define WORN_SKIRT' : '') + (/^iris/.test(META.dressed) ? '' : '\n#define COAT_FRONT') + `\n#define TROUSER ${/^iris/.test(META.dressed) ? '.020' : '.042'}`;
   return new THREE.ShaderMaterial({
     name: 'person_' + NAMES[stuff], lights: true, side: THREE.DoubleSide, uniforms,
     vertexShader: /* glsl */`
@@ -117,8 +117,11 @@ function stuffMaterial(META, uniforms, snug, face, stuff) {
         #else
         float low = ext.y;
         #endif
+        #ifdef COAT_FRONT
+        if (ext.z > .5 && ext.w < .5) { float hi = position.y / hinge.w; carry = smoothstep(.0, .05, position.z - .035 * smoothstep(.54, .64, hi)) * smoothstep(.80, .72, hi); low = mix(low, smoothstep(.0, .45, low), carry); } // the front of a coat goes ahead of the knee, never through it
+        #endif
         if (carry * low > .004) { vec3 rs = position${snug ? ' + shutP * shut' : ''};
-          vec3 g = normalize((modelMatrix * vec4(rs.x, 0., rs.z - .03, 0.)).xyz); float mv = 0.; for (int i = 0; i < 4; i++) { vec4 A = caps[i * 2], C = caps[i * 2 + 1]; vec3 d = C.xyz - A.xyz; float t = clamp(dot(wp.xyz - A.xyz, d) / dot(d, d), 0., 1.); vec3 o = wp.xyz - A.xyz - d * t; float r = mix(A.w, C.w, t) + (mt == M_COAT ? .020 : ext.z > .5 ? .027 : .006), b = dot(o, g), q = length(o - g * b), s = sqrt(max(r * r - q * q, 0.)) - b; mv = max(mv, min(s, .5) * smoothstep(r * 2.8, r * .95, q)); }
+          vec3 g = normalize((modelMatrix * vec4(rs.x, 0., rs.z - .03, 0.)).xyz); float mv = 0.; for (int i = 0; i < 5; i++) { if (i == 2) continue; /* a forearm */ vec4 A = caps[i * 2], C = caps[i * 2 + 1]; vec3 d = C.xyz - A.xyz; float t = clamp(dot(wp.xyz - A.xyz, d) / dot(d, d), 0., 1.); vec3 o = wp.xyz - A.xyz - d * t; float r = mix(A.w, C.w, t) + (mt == M_COAT ? TROUSER : ext.z > .5 ? TROUSER + .007 : .006), b = dot(o, g), q = length(o - g * b), s = sqrt(max(r * r - q * q, 0.)) - b; mv = max(mv, min(s, .5) * smoothstep(r * 2.8, r * .95, q)); }
           wp.xyz += g * max(mv, 0.) * low * carry;
           // somebody else's legs, in a dance: the skirt gives way to them
           for (int i = 0; i < 2; i++) { vec4 A = press[i * 2], C = press[i * 2 + 1]; if (A.w < .001) continue; vec3 d = C.xyz - A.xyz; float t = clamp(dot(wp.xyz - A.xyz, d) / dot(d, d), 0., 1.); vec3 o = wp.xyz - A.xyz - d * t; float l = length(o), r = mix(A.w, C.w, t); if (l < r) wp.xyz -= g * (sqrt(max(r * r - l * l, 0.)) * .9 + (r - l) * .5) * low * carry; } }
