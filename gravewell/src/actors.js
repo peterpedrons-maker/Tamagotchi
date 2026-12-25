@@ -66,13 +66,11 @@ export class Player{
   /* pânico: perto dele sobe, longe dele desce */const N=G.nurse;let d=99;if(N.on){d=Math.hypot(N.p.x-this.p.x,N.p.z-this.p.z);const see=d<13&&W.los(N.p.x,N.p.z,this.p.x,this.p.z);this.addPanic(dt*(N.state==='caca'?(see?.05:.028):see?.075:d<6?.03:-.014))}else this.addPanic(-dt*.03);if(this.state==='escondida'&&d>5)this.addPanic(-dt*.03);this.panic=clamp(this.panic,0,1);this.nd=d;
   this.sync();if(!G.cine?.on)this.act.face.tick(dt);this.act.blood.value=lerp(this.act.blood.value,[.8,.62,.4,this.G.stain||0][this.hp],dt*2);this.act.update(dt)}
  /* o que o corpo mostra: ritmo, medo, ferida, para onde ela olha */
- corpo(dt,snk){const G=this.G,N=G.nurse,K=this.act.corpo,W=G.W;const real=this.state==='entrando'||this.state==='saindo'?this.vz||0:this.porta?this.md||0:this.v>.05?Math.min(this.v,Math.max(this.md||0,this.v*.45)):0;K.vira=lerp(K.vira,aang(this.hv??this.h,this.h)/Math.max(dt,.004),1-Math.exp(-dt*10));this.hv=this.h;K.medo=clamp(this.panic*1.05+(N.on&&this.nd<7?.25:0),0,1);K.fere=this.hp===1?1:this.hp===2?.35:0;K.cansa=this.cs||0;
+ corpo(dt,snk){const G=this.G,N=G.nurse,K=this.act.corpo,W=G.W;const real=this.state==='entrando'||this.state==='saindo'?this.vz||0:this.porta||G.ag?.f<1?this.md||0:this.v>.05?Math.min(this.v,Math.max(this.md||0,this.v*.45)):0;K.vira=lerp(K.vira,aang(this.hv??this.h,this.h)/Math.max(dt,.004),1-Math.exp(-dt*10));this.hv=this.h;K.medo=clamp(this.panic*1.05+(N.on&&this.nd<7?.25:0),0,1);K.fere=this.hp===1?1:this.hp===2?.35:0;K.cansa=this.cs||0;
   /* correndo dele, espia por cima do ombro; parada, olha o que dá para usar ou o que a assusta */let o=null;if(N.on&&this.nd<16){const v=(this.ve=(this.ve||0)+dt);if(this.v>1.8&&N.state==='caca'){if(v%3.4<.75)o={x:N.p.x,y:1.6,z:N.p.z,tras:1}}else if(this.nd<11&&W.los(N.p.x,N.p.z,this.p.x,this.p.z))o={x:N.p.x,y:1.6,z:N.p.z}}
   if(!o&&G.tg&&this.v<1.2){const t=G.tg,d=t.door||t.hide||t;o={x:d.x,y:t.door?1.05:t.hide?1:t.y??1,z:d.z}}K.olha=o;this.act.loco(real,snk,dt)}
  /* esbarrou num móvel: o corpo cede para o lado contrário e o passo falha */
  esbarra(nx,nz,f){if(this.esT>this.G.time-.7)return;this.esT=this.G.time;const c=Math.cos(this.h),s=Math.sin(this.h),lado=nx*c-nz*s,fr=nx*s+nz*c;this.act.esbarra(lado,fr,f);this.trop=Math.max(this.trop||0,.16+f*.26);this.v*=.45;if(f>.6)A.play('hurt1',{v:.16+f*.1,rate:1.35})}
- /* alcança com a mão; o que está baixo faz ela se curvar */
- usa(x,y,z){const a=this.act;this.h=Math.hypot(x-this.p.x,z-this.p.z)>.15?Math.atan2(x-this.p.x,z-this.p.z):this.h;if(y<.72)a.gesto('ajoelha',{d:.95,i:1.2,r:.8,e:.3,s:.35});a.alcanca(x,clamp(y,.15,1.75),z,y<.72?.9:.65)}
 }
 
 /* ritmo de todos os perseguidores: na mesma proporção dela, que segue só um pouco mais rápida */const RIT=.7;
