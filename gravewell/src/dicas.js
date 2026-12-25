@@ -1,7 +1,7 @@
 // O que falta fazer agora, com pistas em três graus. Só vale o que a jogadora já poderia saber.
 const p=(ok,t,...d)=>({ok,t,d});const h=(G,k)=>(G.inv[k]||0)>0||!!(G.F.usada||{})[k],ab=(G,id)=>!G.W.over[id]?.locked;
 /* onde fica cada objetivo; [id] = lugar secreto, só aparece no mapa depois de todas as pistas */
-const ALVO={1:['planta','registro','doses','r_enf','armario_rem','alavanca','caldeira','banheira','carta','orgao','altar','tome','armario_br','gerador','caixa_ch','tome',['cama13'],'quadro_mc','cabine'],2:['diario','relogio2','bonecas','velas','tumba','sino','elev'],3:['bomba','balanca','molde','chapa3','gaveta_f','veias','cofre3','porta_cor','arteria','saida3']};
+const ALVO={1:['planta','registro','doses','r_enf','armario_rem','alavanca','caldeira','banheira','carta','orgao','altar','tome','armario_br','gerador','caixa_ch','tome',['cama13'],'quadro_mc','cabine'],2:['diario','relogio2','bonecas','tubo','velas','tumba','vitrine','bastidor','tacho','lentes','vitrine','sino','elev'],3:['bomba','balanca','molde','chapa3','gaveta_f','veias','cofre3','porta_cor','arteria','saida3']};
 export const METAS={
 1:G=>{const F=G.F,mc=h(G,'chave_mc')||F.lift;return[
  p(h(G,'mapa')||F.registro||F.doses||F.rem,'Pegar a planta da ala, na parede da recepção.','A planta vira o seu mapa. Nele, o círculo vermelho mostra aonde ir.'),
@@ -23,13 +23,19 @@ export const METAS={
  p(F.fusP||h(G,'fusivel'),'Achar um fusível para o quadro do monta-cargas.','Alguém o escondeu de propósito, num quarto.','Apalpe o colchão da cama 13.'),
  p(F.lift,'Ligar o monta-cargas.','O quadro fica ao lado da cabine e pede o fusível e a chave.'),
  p(0,'Sobreviver até o monta-cargas chegar e entrar nele.','Dê voltas longe da porta. A cabine demora menos de um minuto.')]},
-2:G=>{const F=G.F;return[
+2:G=>{const F=G.F,tw=h(G,'chave_torre')||F.sino;return[
  p(F.dia,'Entender que lugar é este.','Procure o diário da Baronesa na sala de costura.'),
  p(F.rel,'Acertar o relógio parado do salão.','O diário conta a que horas a menina chegou e quanto tempo passou depois.','Some tudo à hora da chegada: os minutos da costura e as horas do velório.','O espelho avisa que nesta casa a hora é a do reflexo: vire o ponteiro ao contrário. Três e dez vira oito e cinquenta.'),
  p(F.bon,'Dar a cada boneca do ateliê a sua flor.','Os retratos dizem quem nasceu em que ano: a que chora, a que ri, a que grita, a que dorme.','Há três pistas de flores: no livro da biblioteca, no prato do jantar e na tabuleta do canteiro.','Faça uma tabela com os quatro anos e as quatro flores e risque o que cada pista proíbe. Só sobra uma combinação.'),
+ p(F.tb1||F.tum||F.vel,'Descobrir quem está cantando dentro da parede.','O som sai de uma boca de latão, no claustro sul, perto da porta do ateliê.'),
  p(F.vel,'Acender as velas certas na cripta.','A lista das lápides dá a idade de cada uma, na ordem dos candelabros.','Só ficam acesas as que viveram exatos vinte e oito anos.','Cada vela mexe nas duas vizinhas. Comece em qualquer uma e corrija a anterior com a seguinte, dando a volta no círculo.'),
  p(F.tum,'Abrir a tumba que se mexeu.','A tampa cedeu na cripta.'),
- p(F.sino,'Tocar o sino da torre.','A chave da torre é um osso. A torre fica no fim da galeria.'),
+ p(F.cv1||tw,'Achar a moça que canta, nos aposentos das filhas.','A chave que estava na tumba abre a porta do claustro leste.','Ela está na sala das vitrines, no fundo da galeria dos vestidos.'),
+ p(F.bor||tw,'Pegar a forma do rosto, atrás do tear.','Termine o bordado. Cada número é um grupo de pontos seguidos, com pelo menos um vazio entre os grupos.','Comece pelas filas com números maiores: o que aparece em todas as posições possíveis é ponto certo.','Marque os vazios também. Uma fila fechada diz coisas novas sobre as colunas.'),
+ p(F.masc||tw,'Fazer o rosto de cera, na cozinha.','São quatro camadas diferentes, entre seis. A tira diz quantas estão certas.','Mude uma ou duas camadas de cada vez e compare as tiras.','Se quatro camadas somam três acertos, as duas que ficaram de fora têm exatamente uma certa.'),
+ p(F.luz||tw,'Levar a luz da lua até a vitrine.','A porta dos espelhos conhece as filhas pelo rosto.','Na mesa dos espelhos, a luz tem de passar pelos três cristais antes de sair na lente.','Comece pela lente: veja que espelho pode mandar a luz para ela e volte até a entrada.'),
+ p(tw,'Chamar a moça da vitrine pelo nome verdadeiro.','O caderno das costureiras, no tear, tem cinco nomes.','Três sinais: o ano na etiqueta do vestido branco, a mão do dedal e o sonho dela.',G.S.mo?`Ela costura com a mão ${G.S.mo.e?'esquerda':'direita'}, veio ${G.S.mo.m?'da praia':'da serra'} e chegou ${G.S.mo.d?'depois':'antes'} de 1956. Só uma do caderno é assim.`:''),
+ p(F.sino,'Tocar o sino da torre.','A chave da torre é um osso. A torre fica no fim da galeria dos retratos.'),
  p(0,'Fugir para o monta-cargas.','Fica do outro lado do castelo. Se ela chegar perto, pare e prenda o ar.')]},
 3:G=>{const F=G.F;return[
  p(F.bom,'Fazer a bomba do banco de sangue funcionar.','A regra da transfusão está na mesa ao lado. As provas estão no berçário.','As placas das incubadoras dizem que fita é de que ano. As provas dizem o sangue de cada fita.','Só no soro 1 é A, só no soro 2 é B, nos dois é AB, em nenhum é O. Ligue de 1890 até 1974.'),

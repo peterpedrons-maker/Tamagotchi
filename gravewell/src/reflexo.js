@@ -4,7 +4,7 @@ import {THREE,U,clamp} from './gfx.js';
 const V=THREE.Vector3,n=new V(),r=new V(),c=new V(),v=new V(),t=new V(),up=new V(),q=new THREE.Quaternion(),rm=new THREE.Matrix4(),PV=new THREE.Matrix4(),pl=new THREE.Plane(),p4=new THREE.Vector4(),q4=new THREE.Vector4();
 const BIAS=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
 /* quanto cada sala brilha no chão: água no piso reflete mais */
-const MOLHO={1:{hid:2.6,cir:1.3,recep:1.25},2:{salao:1.7,gal:1.4,cost:1.2,poco:2,crip:1.6},3:{lav:2.6,ca:1.8,inc:1.6,bio:1.3,fri:1.8,cb:1.5}};
+const MOLHO={1:{hid:2.6,cir:1.3,recep:1.25},2:{salao:1.7,gal:1.4,cost:1.2,poco:2,crip:1.6,vit:1.4,esp:1.5},3:{lav:2.6,ca:1.8,inc:1.6,bio:1.3,fri:1.8,cb:1.5}};
 let MAT=null;
 const mat=()=>MAT??=new THREE.ShaderMaterial({uniforms:{t:{value:null},m:{value:new THREE.Matrix4()},on:{value:0},cubo:U.cubo,uSnap:U.snapM},vertexShader:`uniform mat4 m;uniform vec2 uSnap;varying vec4 P;varying vec3 W;varying vec3 N;varying vec2 u;void main(){vec4 w=modelMatrix*vec4(position,1.);W=w.xyz;N=normalize(mat3(modelMatrix)*normal);u=uv;P=m*w;gl_Position=projectionMatrix*viewMatrix*w;}`,
  fragmentShader:`uniform sampler2D t;uniform samplerCube cubo;uniform float on;varying vec4 P;varying vec3 W;varying vec3 N;varying vec2 u;

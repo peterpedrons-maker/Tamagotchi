@@ -34,6 +34,11 @@ const PINT={
   float na=smoothstep(.016,.006,abs(vBP.x))*smoothstep(1.632,1.638,vBP.y)*smoothstep(1.655,1.645,vBP.y)*step(.15,vBP.z);diffuseColor.rgb*=1.-na*.28;
   float quei=smoothstep(1.6,1.55,vBP.y)*step(1.5,vBP.y);diffuseColor.rgb*=1.-quei*.26;float jo=smoothstep(.07,.02,abs(vBP.y-.47))*step(.02,vBP.z)*step(vBP.y,.8);diffuseColor.rgb*=1.-jo*(.18+.3*n3(vBP*60.));
   float su=smoothstep(.55,.72,n3(vBP*vec3(16.,11.,16.)));diffuseColor.rgb*=1.-su*.3*step(vBP.y,1.5);`,
+ MPele:`vec3 q=vec3(abs(vBP.x),vBP.yz);float ol=smoothstep(.03,.012,distance(q,vec3(.046,1.69,.15)));diffuseColor.rgb*=mix(vec3(1.),vec3(.7,.56,.54),ol);
+  float bo=smoothstep(.034,.01,distance(q,vec3(.06,1.648,.135)));diffuseColor.rgb*=mix(vec3(1.),vec3(1.1,.8,.74),bo);
+  float na=smoothstep(.016,.006,abs(vBP.x))*smoothstep(1.632,1.638,vBP.y)*smoothstep(1.655,1.645,vBP.y)*step(.15,vBP.z);diffuseColor.rgb*=1.-na*.28;
+  float quei=smoothstep(1.6,1.55,vBP.y)*step(1.5,vBP.y);diffuseColor.rgb*=1.-quei*.26;float jo=smoothstep(.07,.02,abs(vBP.y-.47))*step(.02,vBP.z)*step(vBP.y,.8);diffuseColor.rgb*=1.-jo*(.18+.3*n3(vBP*60.));
+  float su=smoothstep(.55,.72,n3(vBP*vec3(16.,11.,16.)));diffuseColor.rgb*=1.-su*.3*step(vBP.y,1.5);{float me=smoothstep(-.006,.012,vBP.x)*step(1.45,vBP.y);vec3 ce=vec3(.93,.84,.62)*(.86+.2*n3(vBP*30.));diffuseColor.rgb=mix(diffuseColor.rgb,ce*.8,me*.72);float ra=abs(vBP.x-.004+.012*sin(vBP.y*70.)+.006*sin(vBP.y*173.));diffuseColor.rgb*=1.-smoothstep(.006,.001,ra)*step(1.5,vBP.y)*step(0.,vBP.z)*.75;float go=smoothstep(.62,.7,n3(vBP*vec3(60.,9.,60.)))*me;diffuseColor.rgb*=1.+go*.25;float ju=smoothstep(.012,.004,abs(vBP.y-1.5-.01*sin(vBP.x*60.)));diffuseColor.rgb*=1.-ju*.5;}`,
  Red:`float an=atan(vBP.x,vBP.z-.02);float me=n3(vec3(an*15.,vBP.y*5.+vBP.z*4.,3.)),fi=h3(floor(vec3(an*34.,vBP.y*9.,vBP.z*9.)));diffuseColor.rgb*=.42+1.15*me+.4*(fi-.5);
   float br=smoothstep(.022,.0,abs(vBP.y-1.775+.02*sin(an*9.)));diffuseColor.rgb+=vec3(.1,.052,.026)*br*fi;`,
  LimeGreen:`float an=atan(vBP.x,vBP.z-.06);float sa=step(vBP.y,1.13);float pr=sin(an*13.+n3(vBP*9.)*2.6);diffuseColor.rgb*=1.+sa*pr*.26*smoothstep(1.13,.95,vBP.y);
