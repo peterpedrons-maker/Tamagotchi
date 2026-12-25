@@ -1,7 +1,7 @@
 // O que falta fazer agora, com pistas em três graus. Só vale o que a jogadora já poderia saber.
 const p=(ok,t,...d)=>({ok,t,d});const h=(G,k)=>(G.inv[k]||0)>0||!!(G.F.usada||{})[k],ab=(G,id)=>!G.W.over[id]?.locked;
 /* onde fica cada objetivo; [id] = lugar secreto, só aparece no mapa depois de todas as pistas */
-const ALVO={1:['planta','registro','doses','r_enf','armario_rem','alavanca','caldeira','banheira','carta','orgao','altar','tome','armario_br','gerador','caixa_ch','tome',['cama13'],'quadro_mc','cabine'],2:['diario','relogio2','bonecas','tubo','velas','tumba','vitrine','bastidor','tacho','lentes','vitrine','sino','elev'],3:['bomba','balanca','molde','chapa3','gaveta_f','veias','cofre3','porta_cor','arteria','saida3']};
+const ALVO={1:['planta','registro','doses','r_enf','armario_rem','alavanca','caldeira','banheira','carta','orgao','altar','tome','armario_br','gerador','caixa_ch','tome',['cama13'],'quadro_mc','cabine'],2:['diario','relogio2','bonecas','tubo','velas','tumba','vitrine','bastidor','tacho','lentes','vitrine','sino','elev'],3:['bomba','balanca','molde','chapa3','gaveta_f','veias','cofre3','agulha','tubos','pele','funil','porta_cor','arteria','saida3']};
 export const METAS={
 1:G=>{const F=G.F,mc=h(G,'chave_mc')||F.lift;return[
  p(h(G,'mapa')||F.registro||F.doses||F.rem,'Pegar a planta da ala, na parede da recepção.','A planta vira o seu mapa. Nele, o círculo vermelho mostra aonde ir.'),
@@ -37,7 +37,7 @@ export const METAS={
  p(tw,'Chamar a moça da vitrine pelo nome verdadeiro.','O caderno das costureiras, no tear, tem cinco nomes.','Três sinais: o ano na etiqueta do vestido branco, a mão do dedal e o sonho dela.',G.S.mo?`Ela costura com a mão ${G.S.mo.e?'esquerda':'direita'}, veio ${G.S.mo.m?'da praia':'da serra'} e chegou ${G.S.mo.d?'depois':'antes'} de 1956. Só uma do caderno é assim.`:''),
  p(F.sino,'Tocar o sino da torre.','A chave da torre é um osso. A torre fica no fim da galeria dos retratos.'),
  p(0,'Fugir para o monta-cargas.','Fica do outro lado do castelo. Se ela chegar perto, pare e prenda o ar.')]},
-3:G=>{const F=G.F;return[
+3:G=>{const F=G.F,ol=h(G,'olho3')||F.pc3||F.porta3;return[
  p(F.bom,'Fazer a bomba do banco de sangue funcionar.','A regra da transfusão está na mesa ao lado. As provas estão no berçário.','As placas das incubadoras dizem que fita é de que ano. As provas dizem o sangue de cada fita.','Só no soro 1 é A, só no soro 2 é B, nos dois é AB, em nenhum é O. Ligue de 1890 até 1974.'),
  p(F.bal||F.pc1,'Achar o coração que ainda está cheio, no museu.','São nove, um pesa diferente, e a balança aguenta três pesagens.','Comece com três contra três. O lado que se mexe mostra onde ele está.','Na segunda pesagem, troque três do prato pelos três que ficaram de fora: assim você descobre se ele é leve ou pesado. A terceira é um contra um.'),
  p(F.mao||F.pc2,'Fazer uma mão de cera.','A cera está no vestiário. O molde está na sala das mãos.','A fornalha amolece a cera, e ela endurece em meio minuto.','Deixe as portas do caminho abertas antes de derreter: garganta, corredor úmido, sala das mãos.'),
@@ -45,6 +45,10 @@ export const METAS={
  p(F.corte,'Pegar a chave que ela engoliu.','O corpo está na câmara fria.','É preciso o bisturi da mesa de aula. Vai sujar muito: a pia do preparo fica perto.'),
  p(F.mv,'Abrir a mão fechada da sala de preparo.','Falta sangue nas veias dela. O painel fica na parede.','Gire as peças até ligar a entrada da esquerda à saída da direita.','Comece pelas duas pontas e deixe o meio para o fim. Nem todas as peças são usadas.'),
  p(F.cof||F.pc3,'Abrir o cofre do Barão.','O diário na mesa dele explica o segredo.','As alturas estão no batente da porta do quarto de Helena, pela cor da fita.','Ano → fita (placas do berçário) → altura (batente). Use só o último algarismo, na ordem do diário.'),
+ p(F.agu||ol,'Entrar na maternidade, no corredor das costelas.','A chave estava no cofre, embaixo do veludo. A porta fica no meio do corredor das costelas, do lado direito.','Na sala de parto há agulha e linha.'),
+ p(F.sep||ol,'Separar o sangue da minha mãe, na lavanderia.','Uma cor só cai em cima da mesma cor, ou num tubo vazio.','Esvazie primeiro um tubo inteiro. Guarde os vazios para as cores que estão por cima de muita coisa.',G.S.cor?`Ela nasceu em 1918. A fita dela é ${['azul','amarela','vermelha','verde'][G.S.cor[1]]}.`:''),
+ p(F.cost||ol,'Costurar a porta de pele, no corredor da maternidade.','A linha passa uma única vez por cada corte.','Conte os cortes que chegam em cada ponto. Só dois pontos têm número ímpar: comece por um deles.','Você vai terminar no outro ponto ímpar. Não passe por ele cedo demais.'),
+ p(F.mae||ol,'Descobrir qual das duas vozes é a minha mãe.','O funil entre as camas leva o sangue até elas.','A casa sabe tudo o que foi escrito aqui dentro, e nada do que aconteceu lá fora. Quando não sabe, ela concorda.','Pergunte uma mentira sobre a nossa casa em São Paulo, que está na fotografia da carteira. Quem corrigir é a minha mãe.'),
  p(F.porta3,'Levar as três partes à porta viva, na garganta.','O coração, a mão e o olho.'),
  p(F.morto,F.livre?'Cortar as três artérias do coração.':'Cortar as três artérias do coração. Ou antes ver o que há na gaveta do quarto.','Cada corte cobre você de sangue. A pia da garganta fica logo na saída.',F.livre?'Corte, saia, lave-se, volte.':'O bilhete perto da fornalha explica o que falta para isso acabar de verdade.'),
  p(0,'Sair pelo escoadouro.','Porta à direita do coração, no fundo. Não pare.')]}};

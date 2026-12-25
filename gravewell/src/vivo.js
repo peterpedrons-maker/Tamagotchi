@@ -1,7 +1,7 @@
 // Pequenas coisas vivas: cadeira que balança sozinha e ratos que fogem da luz.
 import {rnd,pick,clamp} from './gfx.js';import {A} from './audio.js';
 const CAD={1:[['q13',16.72,24.15,1.35],['dorm',28.55,2.5,-1.9]],2:[['cost',6.3,7.8,-1.57]],3:[]};
-const COR={1:['cn','ger','cen','ca','cb','cw','ce','arq','rou','esc','hid','dorm'],2:['cb','cw','ce','crip','poco','bib','gal','ate','salao','gv','cer'],3:['cb','cw','ce','ca','forn','esg','vest','lav']};
+const COR={1:['cn','ger','cen','ca','cb','cw','ce','arq','rou','esc','hid','dorm'],2:['cb','cw','ce','crip','poco','bib','gal','ate','salao','gv','cer'],3:['cb','cw','ce','ca','forn','esg','vest','lav','cm','lavd']};
 export function vivo(W,G){const cap=W.cap,V={c:[],r:[],t:4,room:null};
  for(const[id,x,z,ry]of CAD[cap]){W.id=id;const g=W.parte(L=>L.obj('balanco',0,0,0,1,'#d8c0a4'),x,z,ry,0,0,0);W.solid(x,z,.72,.72,.95);V.c.push({g,id,t:rnd(6),a:0})}
  for(let k=0;k<2;k++){W.id=COR[cap][0];const g=W.parte(L=>L.obj('rato',0,0,0,1.75,'#b0a090'),0,0,0,0,0,0);g.visible=false;g.removeFromParent();W.scene.add(g);V.r.push({g,on:0})}
