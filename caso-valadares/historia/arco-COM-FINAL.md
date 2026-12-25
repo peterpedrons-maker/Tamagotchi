@@ -44,7 +44,7 @@ São **dez capítulos em três partes**. Até o nono são casos fechados, com cu
 - **Cap. 3:** a bala de 32 contada muitas vezes, com o Barros sabendo de cor. A caderneta dele aparece pela primeira vez, e ele não deixa Íris ler. O médico manda cuidar do coração, e todo mundo passa a achar que o perigo é a pamonha.
 - **Cap. 3:** ele pergunta se ela já comeu. Passa a perguntar em todos.
 - **Cap. 4:** Severino pede a Íris que guarde as luvas de reserva.
-- **Cap. 5:** o Barros promete a uma criança voltar para a festa de fim de ano.
+- **Cap. 5:** o Barros promete ao Bento voltar para a festa de São João do ano que vem. (Detalhes em `capitulo5-COM-FINAL.md`.)
 - **Cap. 6:** um mágico faz sumir a caderneta e devolve. O Barros não acha graça, e é a única vez que ele não ri.
 - **Cap. 7:** a voz dele fica gravada num disco da rádio. Volta no escritório, depois do fim.
 - **Cap. 8:** ele não está. O jogador precisa sentir falta e ficar aliviado quando ele volta, com um guarda-chuva quebrado.
