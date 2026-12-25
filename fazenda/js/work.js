@@ -55,6 +55,8 @@ function axe(mat) {
   const k = new Kit(48); pole(k); const T = .016, sec = [[.030, .745, .815, T], [-.020, .742, .818, T], [-.070, .728, .832, .010], [-.128, .700, .858, .002]], P = [], I = []; for (const [x, a, b, t] of sec) P.push(x, b, -t, x, b, t, x, a, t, x, a, -t); for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { const a = i * 4 + j, b = i * 4 + (j + 1) % 4; I.push(a, b, a + 4, b, b + 4, a + 4); } I.push(0, 2, 1, 0, 3, 2, 12, 13, 14, 12, 14, 15);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const f = g.toNonIndexed(); f.computeVertexNormals(); k.at(f, [0, 0, 0], steel); k.box(.034, .074, .036, [.008, .780, 0], { t: .8, r: R.wine, k: S.metal, id: .79 }); return k.mesh(mat);
 }
+/** A wooden spoon, held like a stake: the bowl of it is below the fist. */
+function spoon(mat) { const k = new Kit(52), p = { t: .82, r: R.camel, k: S.wood }; k.rod([0, .07, 0], [0, -.23, 0], .0095, .0085, p, 8); k.at(new THREE.SphereGeometry(.032, 10, 7), [0, -.255, 0], p, [], [1, 1.3, .45]); return k.mesh(mat); }
 function sledge(mat) { const k = new Kit(49); pole(k); k.box(.17, .092, .092, [0, .79, 0], { ...steel, t: .70 }); for (const e of [-1, 1]) k.box(.022, .104, .104, [e * .094, .79, 0], steel); return k.mesh(mat); }
 
 export function createTools(env, scene, fig) {
@@ -67,6 +69,7 @@ export function createTools(env, scene, fig) {
     martelo: { mesh: hammer(mat), grip: G('R', .0145, .08), carry: { R: [[-.265, -.40, .10], [.10, -.35, .93], [0, -.93, -.35]], swing: .05, bob: .006 } },
     balde: { mesh: pail(mat), pivot: true, grip: G('R', .0135, .05), carry: { R: [[-.275, -.415, .06], [.93, 0, .36], [.06, -.98, -.16]], tilt: 0, swing: .055, bob: .006 } },
     leite: { mesh: pail(mat, true), pivot: true, grip: G('R', .0135, .05), carry: { R: [[-.275, -.415, .06], [.93, 0, .36], [.06, -.98, -.16]], tilt: 0, swing: .04, bob: .006 } },
+    colher: { mesh: spoon(mat), grip: G('R', .0095, .05), carry: { R: [[-.24, -.24, .24], [-.10, .93, .30], [.55, -.2, .8]], swing: .02, bob: .006 } },
     sementes: { mesh: bag(mat), left: true, carry: { L: [[.17, -.30, .17], [-.62, .02, .78], [0, 1, 0]], cL: .55, swing: .012, bob: .006 } },
   };
   for (const n of ['machado', 'marreta']) T[n] = { ...T.enxada, mesh: T[n].mesh }; for (const n in T) { const t = T[n]; t.name = n; t.mesh.matrixAutoUpdate = false; t.mesh.frustumCulled = false; t.mesh.visible = false; scene.add(t.mesh); } return T;
@@ -240,6 +243,15 @@ export const WORK = {
       { t: 1.195, hip: [0, -.09, .06], yaw: .06, lean: .18, tw: .08, bend: .13, nod: .05, R: [[-.13, 1.07, .34], [.05, -.02, 1], [0, -1, -.02]], L: [[.10, 1.06, .40], [-.5, .3, .8], [-.3, -.2, .9]], cL: .55 },
       { t: 1.62, ...UP, R: [[-.265, .87, .19], [.10, -.35, .93], [0, -.93, -.35]], L: [[.25, .87, .17], [0, -.95, .3], [-1, 0, 0]], cL: .35 }],
     steps: [['L', .04, .22, .13, .16, .10, .03], ['L', 1.32, 1.50, .12, .04, .10, .03]] },
+  // at the stove: a pot stirred round and round, a taste of it
+  cozinhar: { dur: 4.4, turn: .25, marks: [[.5, 'mexe'], [1.1, 'mexe'], [1.7, 'mexe'], [2.3, 'mexe'], [4.1, 'provou']],
+    keys: [
+      { t: .40, hip: [0, -.02, .01], yaw: -.05, lean: .10, roll: 0, tw: -.04, bend: .08, side: 0, nod: .20, on: 0, R: [[-.10, 1.21, .43], [-.12, .95, -.28], [.4, .2, .85]], L: [[.22, 1.02, .24], [-.55, .10, .80], [0, -1, .1]], cL: .35 },
+      ...Array.from({ length: 17 }, (_, i) => { const a = i * .785; return { t: .52 + i * .14, tw: .05 * Math.sin(a), side: .02 * Math.cos(a), R: [[-.05 + .055 * Math.cos(a), 1.195, .47 + .045 * Math.sin(a)], [-.10 - .12 * Math.cos(a), .95, -.20 - .10 * Math.sin(a)], [.4, .2, .85]] }; }),
+      { t: 3.10, hip: [0, -.01, 0], lean: .02, bend: .02, tw: 0, side: 0, nod: .10, R: [[-.08, 1.36, .36], [-.30, .86, -.35], [.4, .3, .85]] },
+      { t: 3.45, hip: [0, -.01, 0], lean: .0, bend: .0, nod: .02, R: [[-.10, 1.47, .25], [-.85, .20, .40], [.3, .5, .8]], L: LEFT, cL: .35 }, { t: 3.90, nod: -.05, R: [[-.10, 1.47, .25], [-.85, .20, .40], [.3, .5, .8]] },
+      { t: 4.4, ...UP, R: [[-.265, .87, .19], [-.10, .93, .30], [.55, -.2, .8]], L: LEFT, cL: .35 }],
+    steps: [['L', .06, .26, .11, .05, .10, .03], ['R', .12, .32, -.12, .0, -.15, .03]] },
   // everything she needs comes out of the pocket of her coat
   bolso: { dur: .62, turn: .15, marks: [[.24, 'troca'], [.25, 'pano']],
     keys: [

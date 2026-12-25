@@ -25,6 +25,9 @@ export function createLida({ scene, env, hero, animals, builds, farm, bits, puff
   const dropEgg = e => { scene.remove(e.m); W.eggs.splice(W.eggs.indexOf(e), 1); };
   W.reset = () => { for (const e of [...W.eggs]) dropEgg(e); harvest.drop(); W.held = null; W.job = W.target = last = null; W.armed = W.hold = false; pull = fill = 0; snd.water(0); tools.balde.mesh.visible = false; hero.leave(); hero.bear(null); hero.take(null); K.quick = 16; K.bendy = 1.25; };
 
+  /** Hands free and at rest, wherever she stands: nothing else on the farm changes. */
+  W.calm = () => { if (W.held) { harvest.drop(); W.held = null; } W.job = W.target = last = null; W.hold = false; W.swap = null; pull = fill = 0; snd.water(0); tools.balde.mesh.visible = false; hero.leave(); hero.bear(null); hero.take(null); mark.visible = false; };
+
   // ---------- machete out, machete away ----------
   W.arm = () => { if (W.armed) return; W.armed = true; W.job = W.target = null; snd.water(0); pull = 0; if (W.held) { harvest.drop(); W.held = null; } tools.balde.mesh.visible = false; hero.leave(); hero.bear(null); W.swap = 'facao'; hero.play('bolso', hero.heading); };
   W.disarm = () => { if (!W.armed) return; W.armed = false; hero.leave(); K.quick = 16; K.bendy = 1.25; W.swap = null; hero.play('bolso', hero.heading); };
@@ -36,7 +39,7 @@ export function createLida({ scene, env, hero, animals, builds, farm, bits, puff
   W.scan = () => {
     const P = root.position, y = hero.heading, fx = P.x + Math.sin(y) * .55, fz = P.z + Math.cos(y) * .55, on = W.on, need = on.hungry?.() || {}; let best = null; lastT -= 1 / 60; if (lastT < 0) last = null;
     const put = (what, label, x, z, r, h = .9, obj = null, late = 0) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d > r) return; const a = Math.abs(wrap(Math.atan2(dx, dz) - y)), s = d + (d > .25 ? a * .28 : 0) + late; if (!best || s < best.s) best = { what, label, x, y: h, z, obj, s }; };
-    if (W.armed || G.over || G.treino) { mark.visible = false; return W.target = null; }
+    if (W.armed || G.over || G.treino) { mark.visible = false; return W.target = null; } if (W.room) { mark.visible = false; return W.target = W.room.pick(P, y); }
     // beds and what lies about: the one right in front, or the next one for the work she is at
     const soil = (what, label, o, h) => { const dx = o.x - P.x, dz = o.z - P.z, d = Math.hypot(dx, dz); if (d > (W.hold || last ? 2.1 : 1.75)) return; const s = Math.hypot(o.x - fx, o.z - fz) * .8 + d * .35 - (last === what ? W.hold ? 1.6 : .55 : 0) + (what === 'plantar' && !on.seeds() ? 1.2 : 0) + (what === 'arar' ? d < .5 ? .4 : .12 : 0); if (!best || s < best.s) best = { what, label, x: o.x, y: h, z: o.z, obj: o, s, soil: true }; };
     for (const o of field.lixo) if (Math.abs(o.x - P.x) < 2.2 && Math.abs(o.z - P.z) < 2.2) { const [w, t] = CLEAN[o.kind]; soil(w, t, o, o.kind === 'rocha' ? 1.0 : .7); }
@@ -70,6 +73,7 @@ export function createLida({ scene, env, hero, animals, builds, farm, bits, puff
   W.rate = () => hero.act?.work ? RATE[W.job && hero.name !== 'bolso' ? W.job.what : hero.name] || 1 : 1;
   /** Does what the target asks for. Returns false when there was nothing to do. */
   W.do = (T = W.target) => {
+    if (T?.room) { if (hero.act?.work || W.job) return false; W.hold = false; W.on.room(T); return true; }
     if (!T || W.armed || hero.act?.work && hero.t < hero.act.dur - .25 || W.job) return false; const w = T.what, on = W.on; if (w === 'loja' || w === 'placa' || w === 'casa') { W.hold = false; on.panel(w, T.obj); return true; } if (w === 'seco') { W.hold = false; say('O regador está vazio. Encha no poço ou na beira da lagoa.'); snd.no(); return true; }
     if (w === 'plantar' && !on.canPlant() || w === 'racao' && !on.canFeed(T.obj) || !on.able(w, T.obj)) { W.hold = false; return true; }
     W.job = { what: w, act: { catar: 'ovo', obra: 'martelar', quebrar: T.obj?.kind === 'rocha' ? 'quebraralto' : 'quebrar', encher: T.obj === 'poco' ? 'encherpoco' : 'encher' }[w] || w, obj: T.obj, at0: { x: T.x, z: T.z }, phase: 0, n: 0, t: 0, kind: W.seed, bed: T.obj?.bed ? T.obj : null, lixo: T.obj?.B ? T.obj : null }; if (T.obj?.kind === 'vaca' || w === 'afago') T.obj.hold = 12; last = FIELD.has(w) ? w : null; lastT = 5; return true;
@@ -96,6 +100,7 @@ export function createLida({ scene, env, hero, animals, builds, farm, bits, puff
   hero.onMark = what => {
     const J = W.job, p = J?.bed || null, y = root.rotation.y, fx = Math.sin(y), fz = Math.cos(y);
     if (what === 'troca') { if (W.swap === 'facao') { hero.take(undefined); K.quick = 60; K.bendy = undefined; snd.swish(.5); } else { const t = W.swap ? tools[W.swap] : null; hero.take(t); hero.bear(t?.carry || null); } puffs.flash(palm(W.swap === 'sementes' ? 'L' : 'R', v).setY(v.y + .02), .10); return; }
+    if (what === 'mexe') { W.on.stir?.(); return; } if (what === 'provou') { hero.take(null); hero.bear(null); hero.actor.mo.express('happy'); W.on.served?.(); return; }
     if (what === 'pano') return snd.play('pano', .8, 1.25); if (what === 'sopro') return snd.swish(.25);
     if (what === 'corta') { const o = J?.lixo; if (o) { v.set(o.x, .14, o.z); for (let i = 0; i < 3; i++) spray(v2.clone().set(o.x + (Math.random() - .5) * .5, .12, o.z + (Math.random() - .5) * .5), 7, 'folha', 1.4, 2.4); gone(J); } snd.rustle(.42); return snd.swish(.4); }
     if (what === 'racha') { const o = J?.lixo; if (!o) return; v.set(o.x, o.kind === 'rocha' ? .5 : .28, o.z); const wood = o.kind === 'toco', hit = W.power.marreta > 1 && !wood ? 4 : 1; o.hp -= hit; o.k = 1; puffs.flash(v, .20); spray(v.clone(), 9, wood ? 'palha' : 'pedra', 1.6, 2.4); snd.knock(); if (!wood) snd.dig(); cam.shake = Math.min(1, cam.shake + .40); G.stop = Math.max(G.stop, .055); if (o.hp <= 0) { spray(v.clone(), 16, wood ? 'palha' : 'pedra', 2.2, 2.8); puffs.dust(o.x, o.z, 10, 1.2); snd.pop(); gone(J); } return; }

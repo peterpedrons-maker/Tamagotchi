@@ -24,6 +24,8 @@ export function createSound() {
     moo(v = .4) { const k = rnd(.92, 1.08); S.voice([[0, 118 * k, 0, .6], [.18, 128 * k, .7, .7], [.55, 150 * k, 1, 1.5], [1.1, 138 * k, .8, 1.3], [1.55, 104 * k, 0, .7]], 420, 2.2, v); }, cluck(v = .5) { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) setTimeout(() => { const k = rnd(.9, 1.15) * (i === n - 1 ? 1.25 : 1); S.voice([[0, 420 * k, 0], [.02, 620 * k, 1], [.07, 470 * k, .7], [.11, 380 * k, 0]], 1250, 3, v * .30); }, i * 170); }, rooster() { S.voice([[0, 520, 0], [.05, 660, .8], [.18, 700, .8], [.22, 760, .5], [.34, 820, .9], [.42, 700, .5], [.50, 960, 1], [1.05, 930, .9], [1.35, 640, 0]], 1500, 2.4, .30); },
     /** Water falling, for as long as it is asked for. */
     water(v) { if (!ac) return; if (!rain) { if (!v) return; const s = ac.createBufferSource(), a = ac.createBiquadFilter(), h = ac.createBiquadFilter(); rain = ac.createGain(); rain.gain.value = 0; s.buffer = noise; s.loop = true; a.type = 'bandpass'; a.frequency.value = 3400; a.Q.value = .5; h.type = 'highpass'; h.frequency.value = 900; s.connect(a); a.connect(h); h.connect(rain); rain.connect(out); s.start(); } rain.gain.setTargetAtTime(v * (.8 + Math.random() * .4), ac.currentTime, .05); },
+    /** A little tune out of a small loudspeaker, a bite, and a door. */
+    radio() { [392, 494, 587, 494, 659, 587].forEach((f, i) => setTimeout(() => { S.note(f, f, .05, .16, 'square'); S.grain(2600, 2, .02, .10); }, i * 130)); }, crunch() { for (let i = 0; i < 3; i++) setTimeout(() => S.grain(2600, 1.2, .3, .06, 900), i * 110); }, door() { S.note(150, 90, .30, .12, 'triangle'); S.grain(700, 3, .18, .32, 1500); setTimeout(() => S.knock(), 260); },
     slam() { S.hit(3); S.play('passo', .9, .55); } };
   return S;
 }
