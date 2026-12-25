@@ -36,7 +36,7 @@ export const ACT_E={
  funil:G=>vozes(G)};
 /* ---------- as duas vozes ---------- */
 const CAM={p:[38.5,1.7,17.75],l:[38.5,.98,22.4],f:46},LZ={i:2.6,p:[38.5,2.6,19.4],a:[38.5,.8,23]};
-const brilha=(G,i)=>{G.W.dyn.pano.forEach((m,k)=>m.userData.k=i===k||i===2?1:i<0?.42:.3)};
+const brilha=(G,i)=>{G.W.dyn.pano.forEach(m=>{const u=m.userData,k=PX.indexOf(u.x);u.k=i===k||i===2?1:i<0?.42:.2;/* a conversa pausa o mundo: acende aos poucos por conta própria */clearInterval(u.tm);let n=0;u.tm=setInterval(()=>{u.q=lerp(u.q??u.k,u.k,.3);m.material.color.setScalar(u.q);if(++n>16)clearInterval(u.tm)},30)})};
 function vozes(G){const F=G.F,D=G.W.dyn;if(F.mae==='solta')return G.say('Ela dorme. É a primeira vez.');if(perto(G))return naoAgora(G);
  if(F.mae)return G.conversa(async({diz,escolhe})=>{await diz('Mãe','Vai, filha. Eu seguro ele daqui.');const r=await escolhe(['Eu vou te tirar daqui.','Obrigada, mãe.']);if(r===0)await solta(G,{diz,escolhe})},{cut:PERTO(G),ator:G.mae,luz:LM(G),voz:'mae'}).then(ok=>{G.save();if(F.mae==='solta')G.layMae()});
  if(!F.bebeu){if(!G.has('frasco_m'))return G.say('Um funil. As veias descem dele para as duas camas. Está seco.');G.inv.frasco_m=0;F.bebeu=1;G.freeze(3);A.play('water',{v:.7,dur:2});G.after(1.3,()=>A.play('gore3',{v:.5,rate:.8}));G.after(2.2,()=>{brilha(G,2);A.play('breath',{v:1,rate:.8});G.save()});G.after(3.1,()=>pergunta(G));return}
