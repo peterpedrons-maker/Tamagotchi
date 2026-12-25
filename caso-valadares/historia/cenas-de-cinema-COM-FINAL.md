@@ -37,3 +37,10 @@ Cada passagem tem duas metades de uns 10 s: **o que ficou para trás** (muda se 
 
 ## Capítulo 10
 Sem cena de cinema para a morte do Barros: o jogador está no comando o tempo todo. A última cena do jogo repete o plano 5 da abertura: uma mesa, um parabéns, uma cadeira vazia. Desta vez é a dele. As outras cadeiras vazias são as de quem o jogador perdeu.
+
+
+## Situação
+
+- Abertura: no jogo.
+- Passagens depois dos capítulos 1 a 4 (certo e errado): no jogo, em `src/passages.js`. Tocam uma vez, depois do jornal, e podem ser revistas em Capítulos.
+- O homem de costas aparece em todas: devolve o quepe, segura a porta, entrega a passagem, devolve a bola. Ninguém comenta.

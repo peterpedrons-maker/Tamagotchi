@@ -14,7 +14,6 @@ Object.assign(POSES, {
 });
 // attitudes of a hand: [direction of the fingers, where the palm looks, curl, thumb]
 const REACH = { hand: [-.05, -.12, .99], palm: [-.45, -.88, .05], curl: [.30, .34, .42, .5], thumb: .3, pole: [.62, -.70, -.3] }, PINCH = { hand: [-.25, .02, .97], palm: [-.80, -.58, 0], curl: [.62, .72, .95, 1.05], thumb: .72, pole: [.62, -.74, -.2] }, GIVE = { hand: [-.10, .06, .99], palm: [-.70, .70, .05], curl: [.45, .50, .55, .6], thumb: .5, pole: [.55, -.80, -.2] }, FLAT = { hand: [-.12, -.10, .98], palm: [-.05, -.99, -.10], curl: .10, thumb: .15, pole: [.72, -.62, -.2] };
-const TELL = { barros: 1 };
 
 /** K: the tools of the film (film.js). Returns, for a closed case, the scenes to be shown, their sets and their people. */
 export function createPassages(K) {
