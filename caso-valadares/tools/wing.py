@@ -169,6 +169,7 @@ def jantar(R):
         if i % 2: R.add('cake', box(.07, .05, .05, .006), 1.1, x=x + .02, y=y + .01, z=z, ry=20 * i, walk=False); R.add('petal', ball(.012, 1), 1., x=x + .02, y=y + .068, z=z, walk=False)
         else: q = cushion(.16, .05, .12, 2.4, 14); R.add('cloth', q, .95, x=x - .02, y=y + .03, z=z + sg * .02, ry=g.uniform(-40, 40), walk=False)
         R.end()
+    for q in R.parts: q['cast'] = q['cast'] and q['node'] != 'lugar'
     for x, a in ((-2.62, 90), (2.62, -90)): plate(R, x * .77, y, -.05); cutlery(R, at(x * .77, 0, -.05, 90), 0, y, 0); chair(R, x + (.12 if x < 0 else .02), -.05, a)
     candelabra(R, -1.05, y, -.05, .40, .8); candelabra(R, 1.05, y, -.05, .40, .8); flowers(R, 0, y, -.05, .95, 2.72, 12, n=26); R.add('metal', lathe([(.9, 0), (1., .02), (1.02, .06), (.95, .02), (0, .012)], 40).t(k=1.), 1.) if False else None
     for x in (-.45, .42): c = lathe([(0, 0), (.9, 0), (1., .05), (1.02, .06), (.92, .01), (0, .008)], 40); c.v = c.v * [.20, .5, .13]; R.add('metal', c, 1.2, x=x, y=y, z=-.05, walk=False); R.many('dye', [ball(.026, 2).t(x + np.sin(q * 2.4) * .11 * np.sqrt(q / 9), y + .035, -.05 + np.cos(q * 2.4) * .07 * np.sqrt(q / 9)) for q in range(9)], [2.45, 1.6, 4.7] * 3, walk=False)
