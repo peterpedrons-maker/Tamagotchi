@@ -80,18 +80,19 @@ export function canvasTex(w,h,fn,o={}){const c=document.createElement('canvas');
 export class Screen{
  constructor(canvas){const r=this.r=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'default'});r.debug.checkShaderErrors=false;r.setPixelRatio(1);r.shadowMap.enabled=true;r.shadowMap.type=THREE.BasicShadowMap;r.autoClear=true;
   this.rt=new THREE.WebGLRenderTarget(16,16,{magFilter:THREE.NearestFilter,minFilter:THREE.NearestFilter,type:THREE.HalfFloatType});
-  this.ar=new Ar(r,this.rt);this.u={t:{value:this.rt.texture},b:{value:this.ar.b[0].texture},bk:{value:1},somb:{value:new THREE.Color(1,1,1)},luz:{value:new THREE.Color(1,1,1)},res:{value:new THREE.Vector2()},time:U.time,panic:{value:0},hurt:{value:0},flash:{value:0},red:{value:0},fade:{value:0},bright:{value:1},grain:{value:1},treva:{value:0}};
+  this.ar=new Ar(r,this.rt);this.u={t:{value:this.rt.texture},b:{value:this.ar.b[0].texture},bk:{value:1},somb:{value:new THREE.Color(1,1,1)},luz:{value:new THREE.Color(1,1,1)},res:{value:new THREE.Vector2()},time:U.time,panic:{value:0},hurt:{value:0},flash:{value:0},red:{value:0},fade:{value:0},bright:{value:1},grain:{value:1},treva:{value:0},cega:{value:0},foco:{value:new THREE.Vector2()}};
   this.pm=new THREE.ShaderMaterial({uniforms:this.u,depthTest:false,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-   fragmentShader:`uniform sampler2D t,b;uniform vec3 somb,luz;uniform float bk;uniform vec2 res;uniform float time,panic,hurt,flash,red,fade,bright,grain,treva;varying vec2 v;
+   fragmentShader:`uniform sampler2D t,b;uniform vec3 somb,luz;uniform float bk;uniform vec2 res;uniform float time,panic,hurt,flash,red,fade,bright,grain,treva,cega;uniform vec2 foco;varying vec2 v;
    float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
    float bayer(vec2 p){vec2 a=mod(floor(p),4.);float x=a.x,y=a.y;float m=mod(x,2.)*2.+mod(y,2.)*3.-mod(x,2.)*mod(y,2.)*4.;float n=floor(x/2.)*2.+floor(y/2.)*3.-floor(x/2.)*floor(y/2.)*4.;return (m*4.+n)/16.;}
    vec3 g(vec3 c){c=max(c,0.);c=c/(1.+c*.35)*1.2;return mix(12.92*c,1.055*pow(c,vec3(.41666))-.055,step(.0031308,c));}
    void main(){vec2 uv=v,c=v-.5;float p=panic*panic;
-    float ca=.0009;vec3 col=vec3(texture2D(t,uv+c*ca*2.).r,texture2D(t,uv).g,texture2D(t,uv-c*ca*2.).b);
+    /* sem visão periférica: longe do centro a imagem borra, perde a cor e escurece */float rr=length((c-foco)*vec2(1.12,1.24))*2.,ca=.0009+cega*smoothstep(.3,1.2,rr)*.014;vec3 col=vec3(texture2D(t,uv+c*ca*2.).r,texture2D(t,uv).g,texture2D(t,uv-c*ca*2.).b);
     col+=texture2D(b,uv).rgb*bk;col=g(col*bright);float l=dot(col,vec3(.3,.59,.11));col*=mix(somb,luz,smoothstep(.04,.62,l));col=mix(vec3(l),col,mix(1.05,.8,p));
     /* breu: o que já é escuro fecha de vez, o que a luz toca continua */col*=mix(1.,.26+.74*smoothstep(.05,.46,l),treva);float vg=dot(c,c);col*=1.-vg*(.75+p*.55+treva*.5);
+    {float d=clamp(cega*1.32*(.72+.4*rr),0.,1.);l=dot(col,vec3(.3,.59,.11));col=mix(col,vec3(l)*mix(1.,1.06,d),d);float R=mix(2.05,.16,min(1.,cega));col*=1.-min(cega*1.9,.97+max(0.,cega-1.))*smoothstep(R*.42,R*1.08,rr);}
     col=mix(col,vec3(l*.9+.12,.0,.01),clamp(red,0.,1.)*.8);
-    float edge=smoothstep(.22,.75,length(c*vec2(1.1,1.))*1.35);col=mix(col,vec3(.3,0.,.01)*(l+.5),edge*hurt*.75);
+    float edge=smoothstep(.22,.75,length(c*vec2(1.1,1.))*1.35);col=mix(col,vec3(.3,0.,.01)*(l+.5),edge*hurt*.75*(1.-.88*min(1.,cega*1.6)));
     vec2 px=floor(v*res);col+=(h(px+fract(time)*91.)-.5)*(.036+p*.02)*grain;
     col+=(bayer(px)-.5)/34.;col=floor(col*39.+.5)/39.;col+=flash;col*=1.-fade;gl_FragColor=vec4(col,1.);}`});
   this.ps=new THREE.Scene();const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.pm);q.frustumCulled=false;this.ps.add(q);this.pc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.h=320;this.nv=0;this.nq=0;r.shadowMap.autoUpdate=false;this.size()}

@@ -35,7 +35,7 @@ export function comMov(a,tipo){const T=TIPO[tipo],B=a.bones,esc=a.o.scale||1,nom
   const an=M.ph;if(so>.02){const an2=Math.max(M.v,vira*.7);if(an2>.04)M.ph+=dt*clamp(an2/(st/so),0,2.4)*(1+(T.manca||0)*Math.sin(M.ph*6.283+.6))}
   for(const n of nomes){const q=AC[n],i=CL[n].info;q.setEffectiveWeight(w[n]<.003?0:w[n]);if(i.v)q.time=noTempo(i,M.ph);else q.time=(q.time+dt*(md==='caca'?1.7:1))%i.d}
   if(so>.02&&M.v>.3){const m=me/so,p=Math.floor(an),z=Math.floor(M.ph),x=an-p,y=M.ph-z;M.lado=z!==p?0:x<m&&y>=m?1:-1;if(M.lado>=0)M.pisou=true}else M.pisou=false;
-  M.bx=lerp(M.bx,M.req==='HitRecieve_2'&&M.v<.1?1:0,1-Math.exp(-dt*(M.req==='HitRecieve_2'?4:3)));baixo.time=(baixo.time+dt)%baixo.getClip().duration;const pb=S(clamp(M.bx,0,1))*.7;baixo.setEffectiveWeight(pb<.01?0:pb/(1.001-pb));
+  M.bx=lerp(M.bx,M.req==='HitRecieve_2'&&M.v<.1?1:M.abx||0,1-Math.exp(-dt*(M.req==='HitRecieve_2'?4:3)));baixo.time=(baixo.time+dt)%baixo.getClip().duration;const pb=S(clamp(M.bx,0,1))*.7;baixo.setEffectiveWeight(pb<.01?0:pb/(1.001-pb));
   /* na tela, o gesto pesa u; no misturador, isso é u/(1-u) */const um=M.um;if(um){um.t+=dt;const u=S(clamp(um.t/um.e,0,1))*S(clamp((um.d-um.t)/um.s,0,1));um.a.time=Math.min(um.a.getClip().duration-.01,um.i+um.t*um.r);um.a.setEffectiveWeight(u/(1.02-u));if(um.t>=um.d){um.a.stop();M.um=null}}
   a.fase=M.ph*6.2832;a.anda=so>.3&&M.v>.12;a.gesto1=M.um?1:0};
  const up=a.update.bind(a);a.update=dt=>{a._dt=dt;up(dt)};

@@ -1,6 +1,6 @@
 // O que os perseguidores aprendem sobre onde Helena se esconde. Só conta o que aconteceu com eles por perto; variar de lugar faz esquecer.
 // Lugar manjado: Anselmo passa corrente · a Baronesa amarra sininhos · o Barão deixa um olho vigiando. Tudo se vê de fora e se desfaz.
-import {THREE,ps1,clamp,rnd} from './gfx.js';import {A} from './audio.js';import {NOME} from './esconder.js';
+import {vasculha} from './garra.js';import {THREE,ps1,clamp,rnd} from './gfx.js';import {A} from './audio.js';import {NOME} from './esconder.js';
 const LS='altanegada_hab',PL={armario:'os armários',cama:'as camas',cortina:'as cortinas',roupa:'os carrinhos de roupa',arca:'as arcas',nicho:'as tapeçarias',tumba:'os túmulos'};
 /* frente de cada móvel: [distância, altura, meia largura] */
 const FR={armario:[.38,1.15,.5],cama:[.53,.42,.8],cortina:[.42,1.15,.5],roupa:[.4,.62,.48],arca:[.4,.5,.6],nicho:[.36,1.25,.42],tumba:[.8,.66,.72]};
@@ -42,7 +42,7 @@ export function installHabito(C){Object.assign(C.prototype,{
    if(!dela&&this.hab().arm.length<this.maxArm()&&Math.random()<.7){N.state='arma';N.aH=h;N.aT=0;N.aM=0;N.go(...h.out);return true}
    if(dela&&N.dist()<6){this.hbC=6;return false}
    /* só confere: vai direto e abre */N.state='procura';N.t=5;N.sr=h.room;N.sq=[h];N.si=0;N.sg=0;N.rv=0;if(dela){A.play('hit2',{v:.5});this.say(`Os passos vêm direto para cá. ${this.cap===2?'Ela':'Ele'} conhece este lugar.`,3.6)}return true}return false},
- armaTick(N,dt){const h=N.aH,P=this.pl;N.aM+=dt;if(!h||h.arm||N.aM>45||P.hide===h||P.state==='entrando'&&this.hd?.h===h){N.state='ronda';N.path=null;N.pw=.5;return}if(!N.aT&&N.move(dt,1.45))return;const o={x:h.x,z:h.z,r:18,occ:h.room===this.room?0:900},a=N.aT;N.aT+=dt;N.sp=0;N.h+=Math.atan2(Math.sin(Math.atan2(h.x-N.p.x,h.z-N.p.z)-N.h),Math.cos(Math.atan2(h.x-N.p.x,h.z-N.p.z)-N.h))*Math.min(1,dt*5);if(!a){N.act.faz('abre',{r:1.2,i:.35,d:1.3});for(let k=0;k<4;k++)A.play(['','metal2','bell','splash'][this.cap],{...o,v:[0,.6,.3,.35][this.cap],rate:[0,1.2,2.2,1.7][this.cap]+k*.12,delay:.25+k*.3,dur:.3})}if(N.aT>1.75){this.poeArm(h);if(this.cap===1)A.play('key1',{...o,v:1});N.state='ronda';N.path=null;N.pw=.8}},
+ armaTick(N,dt){const h=N.aH,P=this.pl;N.aM+=dt;if(!h||h.arm||N.aM>45||P.hide===h||P.state==='entrando'&&this.hd?.h===h){N.state='ronda';N.path=null;N.pw=.5;return}if(!N.aT&&N.move(dt,1.45))return;const o={x:h.x,z:h.z,r:18,occ:h.room===this.room?0:900},a=N.aT;N.aT+=dt;N.sp=0;N.h+=Math.atan2(Math.sin(Math.atan2(h.x-N.p.x,h.z-N.p.z)-N.h),Math.cos(Math.atan2(h.x-N.p.x,h.z-N.p.z)-N.h))*Math.min(1,dt*5);if(!a){vasculha(N,h,1.7,FR[h.type]);for(let k=0;k<4;k++)A.play(['','metal2','bell','splash'][this.cap],{...o,v:[0,.6,.3,.35][this.cap],rate:[0,1.2,2.2,1.7][this.cap]+k*.12,delay:.25+k*.3,dur:.3})}if(N.aT>1.75){this.poeArm(h);if(this.cap===1)A.play('key1',{...o,v:1});N.state='ronda';N.path=null;N.pw=.8}},
  /* sumiu de cena: às vezes aproveita e prepara um lugar que ela não está vendo */
  saiuHab(){if(!this.active||this.F.aula===1||this.pl.state==='cena'||this.dead)return;const h=this.lugares().find(h=>h!==this.pl.hide&&this.hd?.h!==h&&!this.W.vis.has(h.room));if(h&&this.hab().arm.length<this.maxArm()&&Math.random()<.45)this.poeArm(h)},
  poeArm(h){const H=this.hab(),k=this.hk(h);if(!H.arm.includes(k))H.arm.push(k);this.montaArm(h)},
